@@ -117,7 +117,7 @@ test('the values the other tests do not make, and what the app never writes', ()
     assert.deepEqual(asked('HistoryChecked', { entries: 4, fault: 'cut', faultAt: 5 }), [{ field: 'Entries checked without a fault', now: '4' }, { sentence: 'Old entries were deleted, and the history does not say so.' }, null]);
     assert.deepEqual(asked('HistoryChecked', { entries: 4, fault: 'changed', faultAt: 7, deleted: 2, deletedAt: 'then', erased: 3 }), [{ field: 'Entries checked without a fault', now: '4' },
         { sentence: 'Entry 7 was changed. Entries after this one could not be judged.' }, null, { field: 'Number of deleted entries', now: '2' }, null, { field: 'Entries without values, as a client or an account was deleted', now: '3' }]);
-    assert.deepEqual(asked('HistoryChecked', { fault: 'unreadable' }), [{ sentence: 'The history could not be read to its end. The database file is damaged.' }]);
+    assert.deepEqual(asked('HistoryChecked', { fault: 'unreadable' }), [{ sentence: "The history could not be read to its end. The database is damaged or cannot be read; the server's log names the reason." }]);
     // Not known: describe.ts shows it as it is
     assert.deepEqual(asked('HistoryChecked', { entries: 'x', fault: 'toString', faultAt: 7, expected: 5, last: 'x', deletedAt: 'then', gaps: null, note: 1, expectedHash: 1, other: 1 }), Array(10).fill(undefined));
     assert.deepEqual(asked('BackupRestored', { fault: 'toString', faultAt: 7, history: 'constructor', note: 'x', other: 1 }), Array(5).fill(undefined));

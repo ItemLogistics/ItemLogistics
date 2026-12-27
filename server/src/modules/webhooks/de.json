@@ -16,7 +16,7 @@
   "Leave blank for unsigned": "Leer lassen für Versand ohne Signatur",
   "No endpoints yet.": "Noch keine Endpunkte.",
   "Pick at least one event.": "Mindestens ein Ereignis auswählen.",
-  "Send signed JSON to external URLs when inventory events happen.": "Bei Ereignissen im Inventar signiertes JSON an externe URLs senden.",
+  "Send JSON to external URLs when inventory events happen, signed if a shared secret is set.": "Bei Ereignissen im Inventar JSON an externe URLs senden, signiert, wenn ein gemeinsamer Schlüssel gesetzt ist.",
   "Send without a signature": "Ohne Signatur senden",
   "Sent: HTTP {0}": "Gesendet: HTTP {0}",
   "Shared secret": "Gemeinsamer Schlüssel",

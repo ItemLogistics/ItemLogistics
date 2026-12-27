@@ -115,7 +115,7 @@ onServer('a newer package goes in beside the old one and both symlinks move afte
 onServer('a server with a version from before 1.0 is refused with nothing changed', (t) => {
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     for (const [old, pattern] of [
-        ['26.1223.2006-il', /26\.1223\.2006-il is installed, a version from before 1\.0; no release updates it\.\n {2}Install 1\.10\.0 anew: docs\/install\.md has the steps/],
+        ['26.1223.2006-il', /26\.1223\.2006-il is installed, a version from before 1\.0; no release updates it\.\n {2}Install 1\.10\.0 anew: 'Installing anew' in docs\/install\.md at https:\/\/github\.com\/ItemLogistics\/ItemLogistics has the steps/],
         ['1.9.1-dev.3.g0be5171e', /current points at '1\.9\.1-dev\.3\.g0be5171e', which is not a release/],
     ]) {
         for (const link of ['current', 'updater']) {

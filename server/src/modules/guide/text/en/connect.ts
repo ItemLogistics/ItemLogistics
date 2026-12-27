@@ -86,10 +86,12 @@ ${g.table(['Code', 'Meaning'], [
     [html`<code>NOT_CONSUMABLE</code>`, 'The item is a reusable item or a kit'],
     [html`<code>INVALID_QUANTITY</code>`, 'The quantity must be a whole number above 0'],
     [html`<code>INSUFFICIENT_QUANTITY</code>`, 'Not enough in stock. The answer says how much there is'],
+    [html`<code>CONFLICT</code>`, 'The booking was refused, and nothing was booked. The sentence says why'],
     [html`<code>INVALID_REQUEST</code>`, 'The request cannot be read'],
     [html`<code>RATE_LIMITED</code>`, html`Too many requests. Wait the seconds in <code>Retry-After</code>`],
     [html`<code>DATABASE_BUSY</code>`, 'Nothing was booked. Try again'],
     [html`<code>RESULT_UNKNOWN</code>`, 'The connection to the database broke while saving. Check the stock before you send the booking again'],
+    [html`<code>INTERNAL_ERROR</code>`, html`An error in the app. <code>sudo journalctl -u itemlogistics</code> on the server has the details`],
 ])}
 <p>A key can send 600 requests at once, then 20 a second.</p>`,
     },

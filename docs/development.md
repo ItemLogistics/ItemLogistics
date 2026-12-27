@@ -31,10 +31,13 @@ schema/              the tables of the database, written by npm run schema
 tests/contract/      the recorded answers of every route, and the test that compares them
 tests/e2e/           browser tests
 tests/scripts/       tests of the browser scripts, the package, the installer and the release scripts
+tests/postgres/      starts a PostgreSQL for the tests
+tests/fixtures/      files that several tests read
 tests/shared-db/     many bookings at the same time on one database
 tests/linux-update/  installing and updating in containers, by hand (linux-tests.md)
 tests/bench/         measurements against another build and of both databases, by hand
 linux/system/        system/ of the package: installer, units, admin and backup scripts
+samples/             the sample CSV file of the README
 tools/               the tools of a release: tag, compare, sign, publish
 .forgejo/            CI workflows and build scripts
 docs/                these documents, the mark as a file, and the pictures of the README (written by a command, see below)
@@ -253,7 +256,7 @@ The first command downloads the pinned Node (SHA256-checked, kept in `~/.cache/n
 puts the package together in `release/` and starts it as a test. What is in the package, and how its version is made:
 [install.md](install.md#build-the-package-yourself). Software from others that goes into it needs an entry in
 [NOTICES.md](../NOTICES.md); `tests/scripts/notices.test.mjs` checks the npm packages and the libraries of the pages.
-The script starts the server on port 5050 and the next two; `SMOKE_PORT=<port>` takes others.
+The script starts the server on a port from 20000 to 39999 and the next two; `SMOKE_PORT=<port>` names the first of them.
 
 The container tests of installing and updating are not in CI. Run them by hand before a release:
 [linux-tests.md](linux-tests.md).
@@ -261,10 +264,10 @@ The container tests of installing and updating are not in CI. Run them by hand b
 ## CI and the merge rule
 
 Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, also on PostgreSQL, runs the tests of the
-scripts, builds the package and checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and
-shared database". `postgres-15.yml` runs the tests on PostgreSQL 15 once a week, the oldest version that is supported, and marks no pull
+scripts, builds the package and checks its routes. `e2e.yml` runs three jobs on every push: "Browser tests", "Contract and
+shared database" and "Contract on PostgreSQL". `postgres-15.yml` runs the tests on PostgreSQL 15 once a week, the oldest version that is supported, and marks no pull
 request. `e2e-postgres.yml` runs the browser tests on PostgreSQL on `master`, on a pull request that changes a file with statements, and by hand; it
-is no condition of a merge. A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on
+is no condition of a merge. A pull request is merged only when CI and all three jobs of `e2e.yml` are green. CI keeps the package of each green commit on
 `master` for the project's test server, which installs it; the files of that server are not in this repository. All but the newest 10
 and those under two days old are deleted (`.forgejo/scripts/prune-packages.mjs`). A fork without the secret `RELEASE_TOKEN` publishes nothing.
 

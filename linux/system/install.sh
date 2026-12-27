@@ -28,6 +28,8 @@ umask 022
 R=${IL_ROOT:-}
 OPT=$R/opt/itemlogistics
 DATA=$R/var/lib/itemlogistics
+# Where the documents are that a message names: they are not in the package
+DOCS=https://github.com/ItemLogistics/ItemLogistics
 UPDATE_DIR=$R/var/lib/itemlogistics-update
 UNITS=$R/etc/systemd/system
 DROPINS=$UNITS/itemlogistics.service.d
@@ -145,7 +147,7 @@ installed=${installed##*/}
 if [ -n "$installed" ] && [ "$installed" != "$version" ]; then
   case $installed in [0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]-*)
     refuse "$installed is installed, a version from before 1.0; no release updates it.
-  Install $version anew: docs/install.md has the steps." ;; esac
+  Install $version anew: 'Installing anew' in docs/install.md at $DOCS has the steps." ;; esac
   release "$installed" || refuse "$OPT/current points at '$installed', which is not a release"
   [ "$(number "$version")" -gt "$(number "$installed")" ] \
     || refuse "ItemLogistics $installed is installed; this package ($version) is older"
@@ -167,7 +169,7 @@ if [ -z "$installed" ]; then
     state/failed-versions.json state/web-state.json status.json 2>/dev/null | head -n 1 || true)
   case $left in state/* | status.json) left=$UPDATE_DIR/$left ;; esac
   [ -z "$left" ] || refuse "$left is of a version from before 1.0.
-  Install $version anew: docs/install.md has the steps."
+  Install $version anew: 'Installing anew' in docs/install.md at $DOCS has the steps."
 fi
 
 # An update or rollback that a power cut or a kill ended is finished by its resume first (state.json, section 4.4).
@@ -443,7 +445,8 @@ if [ "$https" = yes ] && { [ -e "$DATA/https.pfx" ] || [ -L "$DATA/https.pfx" ];
 elif [ "$https" = yes ]; then
   cert() { env -i ${R:+"IL_ROOT=$R"} "$OPT/updater/node/node" "$OPT/updater/node/update.mjs" cert "$@"; }
   { [ -f "$UPDATE_DIR/ca/ca.json" ] || cert init $domains; } && cert issue && cert use || fail "HTTPS with the local CA was
-  not set up (see above); the app runs on $url. Later: sudo itemlogistics-cert (docs/https-local-ca.md)"
+  not set up (see above); the app runs on $url. Later: sudo itemlogistics-cert
+  (docs/https-local-ca.md at $DOCS)"
   say "HTTPS runs: put the CA on each device first (sudo itemlogistics-cert export-ca <USB stick>)."
   url="https://<this server>"
 fi

@@ -111,7 +111,8 @@ export async function stagePackage(l: Layout, source: PackageSource, manifest: M
 }
 
 /**
- * The files install.sh needs in a release; node/node must be executable. An installed updater refuses a package that
+ * The files without which a release cannot run, be updated or be gone back from; node/node must be executable. install.sh
+ * needs more and checks the rest itself. An installed updater refuses a package that
  * lacks a file of its own list, so a file leaves the package only with the commit that raises .forgejo/min-from-version
  * past the last release that asks for it. The lists of older releases are kept in tests/fixtures/old-updaters.json.
  */
@@ -123,7 +124,7 @@ export const REQUIRED_FILES = [
 /** Those of them that must be executable. */
 export const EXECUTABLE = ['node/node'];
 
-/** Check 6 on an unpacked release: VERSION and COMMIT as signed, every file install.sh needs, the programs runnable. */
+/** Check 6 on an unpacked release: VERSION and COMMIT as signed, the files of REQUIRED_FILES, the programs runnable. */
 export async function checkTree(dir: string, manifest: Manifest): Promise<void> {
     const refuse = (message: string): never => {
         throw new UpdateRefused(6, message);

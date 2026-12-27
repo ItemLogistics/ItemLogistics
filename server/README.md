@@ -1,7 +1,7 @@
 # The server of ItemLogistics
 
 One Node process answers everything: the pages, the APIs, the scripts and pictures of the pages, HTTPS. The
-data is one SQLite file. Node runs the TypeScript files as they are; the package carries one bundle, `node/server.mjs`.
+data is in one SQLite file or in PostgreSQL ([docs/database.md](../docs/database.md)). Node runs the TypeScript files as they are; the package carries one bundle, `node/server.mjs`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -11,7 +11,7 @@ It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.f
 cd server
 npm ci                # exact versions from package-lock.json; .npmrc turns install scripts off
 npm run typecheck     # tsc (TypeScript 7) as a checker only, it writes no files; then the browser scripts, page by page
-npm test              # node --test on the .ts files; the two that measure times run last, alone
+npm test              # node --test on the .ts files; those that measure times run last, one at a time
 npm run build         # esbuild: dist/server.mjs (the server), dist/update.mjs (the updater) and dist/postgres.mjs; all ship
 npm run test:postgres # the tests on PostgreSQL, inside of ../tests/postgres/run.sh, which starts one; without it they end with an error
 npm run smoke         # the process tests on dist/server.mjs, copied into an empty folder
@@ -26,7 +26,7 @@ properties), and imports name the `.ts` file.
 
 | Folder of `src/` | What is in it |
 |---|---|
-| `main.ts` | the commands: `start`, `migrate`, `https`, `notify`, `audit`, `restore`, `backup` |
+| `main.ts` | the commands: `start`, `migrate`, `database`, `https`, `notify`, `audit`, `restore`, `backup`, `keys` |
 | `front/` | the start and the stop, and the steps a request goes through before the app (below) |
 | `hosting/` | ports, certificates, Let's Encrypt (`acme/`), the log file, the message to systemd |
 | `routes/table.ts` | every route with its method, roles and module |
@@ -52,7 +52,7 @@ of each names its settings, from which `settings/module-screen.ts` makes its scr
 hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
 
-The exact form of the answers is a contract with the pages and with other programs. Numbers, dates and escaped characters in them are
+The exact form of the answers is a contract with the pages and with other programs. Until 1.0 the server was a .NET program, and its formats were kept. Numbers, dates and escaped characters in them are
 written as .NET writes them. The helpers for that have `dotnet` in their name, and their tests hold what .NET writes.
 
 ## The updater (`src/update`)

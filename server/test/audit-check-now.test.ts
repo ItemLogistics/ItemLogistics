@@ -53,7 +53,7 @@ async function site(t: TestContext) {
             const app = settingsOn(s.live), page = await (await app.ask('?tab=modules&section=audit', { lang })).text();
             assert.deepEqual(app.lines, []);
             const box = /<div id="audit-result" class="([^"]*)">[\s\S]*?<\/i>\s*<div>([\s\S]*?)<\/div>\s*<\/div>/.exec(page)!;
-            return { lines: [...`${box[2]!}</div>`.matchAll(/<div>([^<]*)<\/div>/g)].map((m) => m[1]!), alarm: box[1]!.includes('il-note-alarm'), hidden: box[1]!.includes('d-none'), page };
+            return { lines: [...`${box[2]!}</div>`.matchAll(/<div>([^<]*)<\/div>/g)].map((m) => m[1]!.replaceAll('&#39;', "'")), alarm: box[1]!.includes('il-note-alarm'), hidden: box[1]!.includes('d-none'), page };
         },
     };
 }
@@ -193,7 +193,7 @@ test('times and numbers the app never writes: the fault is told, and the screen 
 });
 
 test('a history that cannot be read is a fault with a warning in the log, never an error of the page', onlySqlite('it damages the pages of a SQLite file'), async (t) => {
-    const s = await site(t), says = 'The history could not be read to its end. The database file is damaged.';
+    const s = await site(t), says = "The history could not be read to its end. The database is damaged or cannot be read; the server's log names the reason.";
     assert.equal((await s.checked()).sound, true);
     damageTable(fileOf(s.live), 'AuditValues');
     const { sound, lines: said } = await s.checked();
@@ -205,12 +205,23 @@ test('a history that cannot be read is a fault with a warning in the log, never 
     assert.deepEqual([screen.lines, screen.alarm], [[says], true], 'the good result of the check before is not shown');
     damageTable(fileOf(s.live), 'AuditEntries');
     const { facts, ...worse } = await s.checked('de');
-    assert.deepEqual([worse.lines, facts], [['Der Nachweis ließ sich nicht bis zum Ende lesen. Die Datenbankdatei ist beschädigt.'], { entries: '—', size: '—', first: null, last: null }]);
+    assert.deepEqual([worse.lines, facts], [['Der Nachweis ließ sich nicht bis zum Ende lesen. Die Datenbank ist beschädigt oder nicht lesbar; der Grund steht im Log des Servers.'], { entries: '—', size: '—', first: null, last: null }]);
     assert.equal((await s.screen()).alarm, true);
 });
 
+test('the screen alone, without a check since the damage: what it says of the log is true', onlySqlite('it damages the pages of a SQLite file'), async (t) => {
+    const s = await site(t);
+    assert.equal((await s.checked()).sound, true);
+    damageTable(fileOf(s.live), 'AuditValues');
+    const app = settingsOn(s.live), page = await (await app.ask('?tab=modules&section=audit')).text();
+    assert.match(page, /The history could not be read to its end\. [^<]*log names the reason\./);
+    assert.deepEqual(app.lines.map(({ level, event, fault }) => [level, event, fault]), [['warn', 'audit-check', 'unreadable']]);
+    assert.match(String(app.lines[0]!['error']), /malformed/);
+    assert.deepEqual(s.warned(), [], 'nobody pressed the button');
+});
+
 test('damage only where the next entry goes: the older good result can still be read, but the screen shows the later check', onlySqlite('it damages the pages of a SQLite file'), async (t) => {
-    const s = await site(t), says = 'The history could not be read to its end. The database file is damaged.';
+    const s = await site(t), says = "The history could not be read to its end. The database is damaged or cannot be read; the server's log names the reason.";
     assert.equal((await s.checked()).sound, true);
     for (let i = 0; i < 100; i++) await s.rename(s.screws, `Screws of the ${i}. box, ${'with a long name '.repeat(8)}`);
     damageTable(fileOf(s.live), 'AuditValues', 'last page');

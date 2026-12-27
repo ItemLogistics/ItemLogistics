@@ -69,7 +69,7 @@ ${g.part(null, 'Hinzufügen, ändern und löschen')}
     <li>${g.w('Import')} daneben liest viele Artikel ${g.see('csv', 'aus einer CSV-Datei')} ein.</li>
     <li>${g.w('Edit')} und ${g.w('Delete')} stehen oben im geöffneten Artikel.</li>
 </ul>
-${g.warn('Ein gelöschter Artikel ist endgültig weg. Artikel mit ausgeliehenen Stücken oder Stücken in Prüfung lassen sich nicht löschen, ebenso wenig ein ausgeliehenes Kit.')}
+${g.warn('Ein gelöschter Artikel ist endgültig weg. Artikel mit ausgeliehenen oder eingebauten Stücken oder Stücken in Prüfung lassen sich nicht löschen, ebenso wenig ein ausgeliehenes Kit.')}
 
 ${g.part(null, 'Mit der Tastatur')}
 <p>Die Tasten gelten in der Übersicht und im Inventar. Die Leiste am unteren Rand zeigt, welche Tasten gerade gehen. Dort lassen sie sich auch anklicken.</p>

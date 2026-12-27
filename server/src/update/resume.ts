@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { DB_FILES, readBackup } from './backup.ts';
 import { certificateWords, databaseForWords, databaseOfSet, otherCertificate, staysWords } from './database.ts';
 import { lstatOrNull } from './files.ts';
+import { DOCS } from './paths.ts';
 import { linkedVersion } from './release.ts';
 import { activeState, RUNNING, startTimeout, stopService, subState } from './service.ts';
 import { removeScratch } from './sessions-carry.ts';
@@ -93,7 +94,7 @@ export async function resume(env: Env, s: RunRecord): Promise<Outcome> {
             + `Going back now would discard everything entered since the update, so nothing was changed and the app does `
             + `not start. Choose by hand. To keep ${s.to}: sudo rm ${l.stateFile}; sudo systemctl start itemlogistics. `
             + `To go back to ${s.from} with the data of ${s.set} (what was entered since is kept in a new backup set): `
-            + `sudo rm ${l.stateFile}; sudo itemlogistics-update rollback --yes (docs/updating.md, "After a power cut")`);
+            + `sudo rm ${l.stateFile}; sudo itemlogistics-update rollback --yes (docs/updating.md, "After a power cut", at ${DOCS})`);
     }
     const state = await activeState(sc);
     const running = RUNNING.includes(state);

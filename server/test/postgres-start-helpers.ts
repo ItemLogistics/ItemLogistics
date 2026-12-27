@@ -84,7 +84,9 @@ export function below(pid: number): { pid: number; line: string; env: string }[]
     const all = readdirSync('/proc').filter((name) => /^\d+$/.test(name)).flatMap((name) => {
         try {
             const stat = readFileSync(`/proc/${name}/stat`, 'utf8');
-            return [{ pid: Number(name), parent: Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]), line: readFileSync(`/proc/${name}/cmdline`, 'utf8'), env: readFileSync(`/proc/${name}/environ`, 'utf8') }];
+            const line = readFileSync(`/proc/${name}/cmdline`, 'utf8'), env = readFileSync(`/proc/${name}/environ`, 'utf8');
+            // One that has ended stays listed until its parent asks for its end. An older kernel gives root both of them empty then, and no error
+            return line === '' || env === '' ? [] : [{ pid: Number(name), parent: Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]), line, env }];
         } catch { return []; }
     });
     const found = [pid], out: typeof all = [];

@@ -12,7 +12,7 @@ ${g.table(['Type', 'Use it for', 'Buttons'], [
     [g.w('Reusable'), 'Things that go out and come back, such as laptops, tools and keys', html`${g.w('Check Out')}, ${g.w('Check In')}, ${g.w('Mark Lost')}`],
     [g.w('Consumable'), 'Stock that is used up, such as batteries, cable ties and cleaning supplies', html`${g.w('Consume stock')}, ${g.w('Refill')}`],
 ])}
-<p>For a reusable item, ${g.w('Available')} is what can be handed out now. Pieces that are checked out, ${g.see('check-places', 'in check')}, lost or in ${g.see('maintenance', 'maintenance')} are not counted. A consumable has only one number, ${g.w('In Stock')}.</p>
+<p>For a reusable item, ${g.w('Available')} is what can be handed out now. Pieces that are checked out, ${g.see('check-places', 'in check')}, lost, in ${g.see('maintenance', 'maintenance')} or ${g.see('installed-parts', 'installed in a machine')} are not counted. A consumable has only one number, ${g.w('In Stock')}.</p>
 <p>The third type is the ${g.w('Kit')}. It puts several items together, so that they are handed out in one step. It can be chosen while the module ${g.w('Kits & Bundles')} is on, see ${g.see('kits')}.</p>
 
 ${g.part('changing-type', "Changing an item's type")}
@@ -22,7 +22,7 @@ ${g.steps([
     html`Click the button under the type, for example ${g.w('Convert to {0}', 'Consumable')}.`,
     html`The button now asks ${g.w('Confirm convert to {0}?', 'Consumable')} Click it again within four seconds.`,
 ])}
-<p>A reusable item can only be changed when all its pieces are back. None may be checked out, in check, lost or in maintenance. Its ${g.see('serial-numbers', 'serial numbers')} must be removed first. The type of a kit cannot be changed.</p>
+<p>A reusable item can only be changed when all its pieces are back. None may be checked out, in check, lost, in maintenance or installed in a machine. Its ${g.see('serial-numbers', 'serial numbers')} must be removed first. The type of a kit cannot be changed.</p>
 ${g.note('The quantity stays as it is. The change is recorded in the activity log.')}`,
     },
     'adding-items': {
@@ -58,7 +58,7 @@ ${g.note(html`Many items at once are added faster with a ${g.see('csv', 'CSV fil
         title: 'Editing Items',
         body: (g) => html`
 <p>Click an item in the list to see everything about it. It opens beside the list. On a small screen it takes the place of the list, and ${g.w('Back to the list')} leads back.</p>
-<p>At the top are the picture, the type, the place, the category, the SKU and the tags. The figures below show ${g.w('Total')}, ${g.w('Available')}, ${g.w('Checked Out')}, ${g.w('In check')}, ${g.w('In maintenance')}, ${g.w('Lost')} and ${g.w('Min Qty')}, as far as they apply. A consumable shows ${g.w('In Stock')} and ${g.w('Min Qty')}.</p>
+<p>At the top are the picture, the type, the place, the category, the SKU and the tags. The figures below show ${g.w('Total')}, ${g.w('Available')}, ${g.w('Checked Out')}, ${g.w('In check')}, ${g.w('Installed')}, ${g.w('In maintenance')}, ${g.w('Lost')} and ${g.w('Min Qty')}, as far as they apply. A consumable shows ${g.w('In Stock')} and ${g.w('Min Qty')}.</p>
 
 ${g.part(null, 'Changing an item')}
 <p>Admins and Managers can change an item.</p>
@@ -75,10 +75,10 @@ ${g.table(['Tab', 'What is there'], [
     [g.w('Maintenance'), html`The ${g.see('maintenance', 'maintenance schedule')} of a reusable item, with its own button ${g.w('Save Schedule')}`],
 ])}
 <p>The last three tabs belong to modules and are only there while the module is on.</p>
-<p>The quantity of a reusable item cannot be set lower than what is checked out, in check, lost and in maintenance. If somebody books the item while it is being edited, the app shows the new quantity. Check it and save again.</p>
+<p>The quantity of a reusable item cannot be set lower than what is checked out, in check, lost, in maintenance and installed in a machine. If somebody books the item while it is being edited, the app shows the new quantity. Check it and save again.</p>
 
 ${g.part(null, 'Deleting an item')}
-<p>Admins and Managers delete an item on the page ${g.w('Inventory')}: open it, click the trash button at the top and confirm with ${g.w('Delete')}. An item cannot be deleted while pieces are checked out or in check, nor a kit while it is checked out.</p>
+<p>Admins and Managers delete an item on the page ${g.w('Inventory')}: open it, click the trash button at the top and confirm with ${g.w('Delete')}. An item cannot be deleted while pieces are checked out, in check or installed in a machine, nor a kit while it is checked out.</p>
 ${g.warn('Deleting cannot be undone. The checkout history of the item is deleted too.')}`,
     },
     'expiry-dates': {

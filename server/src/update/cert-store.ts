@@ -17,7 +17,7 @@ import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createNew, errno, lstatOrNull, openForReading, readSmall, writeAtomic } from './files.ts';
 import { liveHolder } from './lock.ts';
-import type { Layout } from './paths.ts';
+import { DOCS, type Layout } from './paths.ts';
 import { readState } from './state.ts';
 
 /** A refusal of the certificate tool: nothing was changed. */
@@ -215,7 +215,7 @@ export async function loadCa(l: Layout, { withKey = false, generation }: { withK
         if (number > 1) throw new CertRefused(`CA ${number} is not complete (${paths.info} is missing)`);
         if (await lstatOrNull(paths.key)) {
             throw new CertRefused(`${paths.dir} holds a CA key but no ca.json: an init did not finish; `
-                + 'move the folder\'s files aside and run init again (docs/https-local-ca.md)');
+                + `move the folder's files aside and run sudo itemlogistics-cert init again (docs/https-local-ca.md at ${DOCS})`);
         }
         throw new CertRefused('no local CA here: sudo itemlogistics-cert init makes one');
     }

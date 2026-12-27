@@ -161,7 +161,7 @@ find "$folder/" -maxdepth 1 -xtype f -name 'itemlogistics-autobackup-*.tar.gz' !
 chown -R "$owner" "$home/backups" 2>/dev/null || true
 echo "Nightly backup created: $archive"
 if [[ $kept == true ]]; then
-  echo "inventory.db is in it: $DATABASE_ENV names a PostgreSQL database, but nothing shows that the data was moved there (docs/database.md)."
+  echo "inventory.db is in it: $DATABASE_ENV names a PostgreSQL database, but nothing shows that the data was moved there (docs/database.md at https://github.com/ItemLogistics/ItemLogistics)."
 elif [[ $postgres == true ]]; then
-  echo "The data itself is NOT in it: it is in the PostgreSQL database that $DATABASE_ENV names. Back that up on its server (docs/database.md)."
+  echo "The data itself is NOT in it: it is in the PostgreSQL database that $DATABASE_ENV names. Back that up on its server with pg_dump (docs/database.md at https://github.com/ItemLogistics/ItemLogistics)."
 fi

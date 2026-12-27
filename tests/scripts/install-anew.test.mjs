@@ -38,7 +38,7 @@ onServer('what a version from before 1.0 left in the folder of the updater is re
         const before = snapshot(t.root);
         t.clearCalls();
         const named = path.startsWith('backups/') ? dirname(path) : path;
-        refused(t.run(app, ['--no-airgap']), new RegExp(`itemlogistics-update/${named.replaceAll('.', '\\.')} is of a version from before 1\\.0\\.\\n {2}Install 1\\.9\\.0 anew: docs/install\\.md has the steps`));
+        refused(t.run(app, ['--no-airgap']), new RegExp(`itemlogistics-update/${named.replaceAll('.', '\\.')} is of a version from before 1\\.0\\.\\n {2}Install 1\\.9\\.0 anew: 'Installing anew' in docs/install\\.md at https://github\\.com/ItemLogistics/ItemLogistics has the steps`));
         assert.equal(snapshot(t.root), before, path);
         assert.doesNotMatch(t.calls(), CHANGING);
         rmSync(t.at(updater), { recursive: true });

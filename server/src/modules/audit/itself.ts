@@ -62,7 +62,7 @@ function ofCheck(values: Values, name: string, { t: text, time, sum }: Say): Sai
     const [entries, expected, last, deleted, fault] = [number('entries'), number('expected'), number('last'), number('deleted'), entryOf(FOUND, values['fault'])];
     const isSound = values['fault'] === undefined && values['expected'] === undefined;
     if (name === 'fault') {
-        if (values['fault'] === UNREADABLE.fault) return { sentence: t('The history could not be read to its end. The database file is damaged.') };
+        if (values['fault'] === UNREADABLE.fault) return { sentence: t('The history could not be read to its end. The database is damaged or cannot be read; the server\'s log names the reason.') };
         const at = number('faultAt');
         if (fault === undefined || at === null) return undefined;
         return { sentence: values['fault'] === 'cut' ? t(fault) : `${t(fault, at)} ${t('Entries after this one could not be judged.')}` };

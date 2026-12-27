@@ -3,7 +3,7 @@
  *
  *   t('Save')   t('Moved to {0}', name)   tn(count, '{0} item', '{0} items')
  *
- * The English text is the key, see Texts.cs. Pass whole literal sentences, never joined parts.
+ * The English text is the key; the German one is in server/texts/de.json or in the de.json of the module. Pass whole literal sentences, never joined parts.
  * Values are inserted as they are: escape them when the result goes into innerHTML.
  */
 window.t = function (text) {

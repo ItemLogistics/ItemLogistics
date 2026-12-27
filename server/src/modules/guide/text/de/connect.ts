@@ -86,10 +86,12 @@ ${g.table(['Code', 'Bedeutung'], [
     [html`<code>NOT_CONSUMABLE</code>`, 'Der Artikel ist ein Mehrwegartikel oder ein Kit'],
     [html`<code>INVALID_QUANTITY</code>`, 'Die Menge muss eine ganze Zahl über 0 sein'],
     [html`<code>INSUFFICIENT_QUANTITY</code>`, 'Nicht genug auf Lager. Die Antwort nennt, wie viel da ist'],
+    [html`<code>CONFLICT</code>`, 'Die Buchung wurde abgelehnt, es wurde nichts gebucht. Der Satz nennt den Grund'],
     [html`<code>INVALID_REQUEST</code>`, 'Die Anfrage ist nicht lesbar'],
     [html`<code>RATE_LIMITED</code>`, html`Zu viele Anfragen. Die Sekunden in <code>Retry-After</code> abwarten`],
     [html`<code>DATABASE_BUSY</code>`, 'Es wurde nichts gebucht. Noch einmal versuchen'],
     [html`<code>RESULT_UNKNOWN</code>`, 'Die Verbindung zur Datenbank ist beim Speichern abgebrochen. Den Bestand prüfen, bevor die Buchung noch einmal gesendet wird'],
+    [html`<code>INTERNAL_ERROR</code>`, html`Ein Fehler in der App. Einzelheiten nennt <code>sudo journalctl -u itemlogistics</code> auf dem Server`],
 ])}
 <p>Ein Schlüssel kann 600 Anfragen auf einmal senden, danach 20 in der Sekunde.</p>`,
     },

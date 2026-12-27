@@ -116,6 +116,13 @@ test('the barcode reader names its authors, its exact sources and the archive th
     for (const part of ['Emscripten 3.1.44', '2010-2014 Emscripten authors', '2005-2020 Rich Felker, et al.', 'compiler-rt of LLVM']) assert.ok(text.includes(part), part);
 });
 
+test('.NET, which parts of the server follow, has an entry with the files that do', () => {
+    const text = entry(NOTICES, '.NET'), files = [...text.matchAll(/`(server\/src\/[^`]+)`/g)].map(([, file]) => file);
+    assert.equal(files.length, 2);
+    for (const file of files) assert.match(read(file), /\.NET/, file);
+    for (const part of ['**Copyright** (c) .NET Foundation and Contributors', '**License:** [MIT](#mit-licence)']) assert.ok(text.includes(part), part);
+});
+
 /** The versions that the files of a library say in their first lines. */
 const VERSIONS = [
     ['bootstrap', 'css/bootstrap.min.css', /Bootstrap +v(\S+)/],

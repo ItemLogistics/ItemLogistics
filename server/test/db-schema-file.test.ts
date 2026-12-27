@@ -5,10 +5,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { MIGRATIONS, start } from '../src/db/migrations.ts';
+import { MIGRATIONS, start, statementsOf } from '../src/db/migrations.ts';
 import { migrate } from '../src/db/migrator.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
 import { runScript } from '../src/db/sqlite.ts';
+import { POSTGRES_START } from '../src/db/start/postgres.ts';
 import { SQLITE_START } from '../src/db/start/sqlite.ts';
 import { START_ID } from '../src/db/start/tables.ts';
 import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
@@ -19,12 +20,15 @@ test('schema/sqlite/current.sql is what the migrations give (cd server && npm ru
     assert.equal(readFileSync(CURRENT_SQL, 'utf8'), renderCurrentSql());
 });
 
-// A database that has the start schema never gets it again, and a start repairs indexes and triggers only. So its tables must not
-// change: that is a new migration at the end of migrations.ts. Should its text ever have to change all the same, the pin changes in the same pull request, with the reason.
-test('the tables of the start schema are as they were released', () => {
+// These texts are out there since 1.0.0 and must not change: a database that has the start schema never gets it again. PostgreSQL then refuses
+// the start, as nothing is repaired there, and SQLite repairs indexes and triggers only. Every change is a new migration at the end of
+// migrations.ts. Should a text ever have to change all the same, its pin changes in the same pull request, with the reason.
+test('the start schema of both databases and the database of 1.0.0 are as they were released', () => {
     assert.equal(START_ID, 'v0001_start');
     assert.equal(MIGRATIONS[0], start);
-    assert.equal(sha256(JSON.stringify(SQLITE_START.tables)), 'b092a4f30820ca0c4047d9ecd1eec954d23bd9154f8d8d1e081f21e3251060b2');
+    assert.equal(sha256(JSON.stringify(statementsOf(SQLITE_START))), '56ff6e0fd685fe1cb7fcd73e2f022e2c2564a70037d49814d68579f0a501ee66');
+    assert.equal(sha256(JSON.stringify(statementsOf(POSTGRES_START))), '8dd58a5184228e32d05d5fb56162d8a963cd3511a598a800ac629b35674c15ae');
+    assert.equal(sha256(readFileSync(new URL('./fixtures/db/v1.0.0.sql', import.meta.url), 'utf8')), 'edd9aa9c7b1ac4e3d7a2f36f1571d840496f682ab5416f3191be419a5bde0206');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text. */

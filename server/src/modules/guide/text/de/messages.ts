@@ -66,7 +66,7 @@ ${g.table(['Feld', 'Hinweise'], [
     <li>Solange der Mailserver nicht erreichbar ist, warten die E-Mails bis zu 24 Stunden. Die letzte Zeile des Abschnitts nennt die Zeit der letzten E-Mail oder den Grund, warum sie nicht gesendet wurde.</li>
     <li>Jeder kann einzelne E-Mails für sich selbst ausschalten, siehe ${g.see('my-account')}. Für ${g.w('More addresses')} geht das nicht.</li>
 </ul>
-${g.note(html`Betreibt eine andere Firma den Server, kann nur der erste Administrator ${g.w('More addresses')} ändern.`)}`,
+${g.note(html`Betreibt eine andere Firma den Server, kann sie einstellen, dass nur der erste Administrator ${g.w('More addresses')} ändern kann. Das geht nur am Server, siehe <code>PROFESSIONAL_SERVICES_HOSTED</code> in <code>docs/operation.md</code> (auf Englisch) unter <code>github.com/ItemLogistics/ItemLogistics</code>.`)}`,
     },
     'password-reset': {
         title: 'E-Mail und vergessenes Passwort',
@@ -112,6 +112,6 @@ ${g.code(`sudo update-ca-certificates
 sudo systemctl restart itemlogistics`)}`,
 ])}
 <p>Gibt es im Netz kein DNS, die Adresse und den Namen des Mailservers in <code>/etc/hosts</code> eintragen.</p>
-${g.note(html`Betreibt eine andere Firma den Server, kann nur der erste Administrator den Mailserver und die ${g.w('Public Base URL')} ändern.`)}`,
+${g.note(html`Betreibt eine andere Firma den Server, kann sie einstellen, dass nur der erste Administrator den Mailserver und die ${g.w('Public Base URL')} ändern kann. Das geht nur am Server, siehe <code>PROFESSIONAL_SERVICES_HOSTED</code> in <code>docs/operation.md</code> (auf Englisch) unter <code>github.com/ItemLogistics/ItemLogistics</code>.`)}`,
     },
 };

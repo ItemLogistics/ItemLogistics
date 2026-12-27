@@ -263,7 +263,7 @@
 "Webhooks & Integrationen"
 </b>
 <small>
-"Bei Ereignissen im Inventar signiertes JSON an externe URLs senden."
+"Bei Ereignissen im Inventar JSON an externe URLs senden, signiert, wenn ein gemeinsamer Schlüssel gesetzt ist."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">

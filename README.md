@@ -74,7 +74,7 @@ Full-text search and Audit History.
 | Safety Data Sheets | hazard data from PubChem | yes |
 | Cost & Valuation | unit cost, inventory value, depreciation, Valuation report | |
 | Consumption Forecasting | run-out dates from the usage history | |
-| Webhooks & Integrations | signed JSON to other systems on inventory events | if the target is outside |
+| Webhooks & Integrations | JSON to other systems on inventory events, signed when a shared secret is set | if the target is outside |
 | Public API | a REST API with keys, see [API](#api) | |
 | Kits & Bundles | items grouped into kits that are checked out, used or restocked at once | |
 | Job Numbers | a job number on checkouts and usage, job reports | |
@@ -165,8 +165,9 @@ sudo umount /media/usb
 ```
 
 The server checks the signature and every file, keeps a copy of the data, and installs the new version. If that version
-does not start, the old one comes back with its data. How much free space that needs:
-[docs/updating.md](docs/updating.md#free-space-for-an-update).
+does not start, the old one comes back with its data. With PostgreSQL only the program goes back, and the data stays as it is:
+[make a backup with `pg_dump` before each update](docs/database.md#updates-and-the-copy-before-them). How much free space an
+update needs: [docs/updating.md](docs/updating.md#free-space-for-an-update).
 
 ### From the browser
 

@@ -23,7 +23,8 @@ its file.
   spaces and astral characters are escaped. The default one writes the translation files, the webhook and mail bodies and the
   queued sign-in notice.
 - **Bodies** are bound by `src/lib/json-body.ts`; a body that does not bind answers 400
-  `{"error": "The request is not valid."}` in the visitor's language.
+  `{"error": "The request is not valid."}` in the visitor's language. The routes of the API keys answer 400 or 415 without a
+  body instead, and so do the two lookups (400) for a query value that does not bind; `/api/v1` has its own error object.
 - **Dates and numbers** are read and written by `src/lib/date-input.ts`, `decimal.ts` and `dotnet-number.ts`.
 - **Module off**: 404 without a body.
 - **Large sites**: lists and the valuation are read in pages of 1,000 rows and built in slices with the event loop

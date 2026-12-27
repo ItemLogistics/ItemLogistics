@@ -69,7 +69,7 @@ ${g.part(null, 'Add, change and delete')}
     <li>${g.w('Import')} beside it reads many items from a ${g.see('csv', 'CSV file')}.</li>
     <li>${g.w('Edit')} and ${g.w('Delete')} are at the top of the opened item.</li>
 </ul>
-${g.warn('A deleted item is gone for good. Items with pieces out or in check cannot be deleted, and neither can a kit that is out.')}
+${g.warn('A deleted item is gone for good. Items with pieces that are out, in check or installed in a machine cannot be deleted, and neither can a kit that is out.')}
 
 ${g.part(null, 'With the keyboard')}
 <p>The keys work on the overview and in the inventory. The bar at the bottom shows which ones work at the moment. You can also click them there.</p>

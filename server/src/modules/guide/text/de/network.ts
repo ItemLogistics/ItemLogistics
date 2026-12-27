@@ -95,12 +95,12 @@ ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')
     <li>${g.path('Settings', 'Network')} zeigt nur noch, dass sich der Proxy um Adresse und Zertifikat kümmert.</li>
     <li><code>ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS=true</code> leitet Adressen mit <code>http://</code> auf <code>https://</code> weiter. Erledigt das schon der Proxy, <code>false</code> stehen lassen.</li>
 </ul>
-${g.warn(html`Unter <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code> nur die Adresse des Proxys eintragen, wie dieser Server sie sieht, zum Beispiel <code>10.0.0.5</code>. Bereiche und Namen gelten nicht. Bleibt der Eintrag leer, kann jeder, der den Port erreicht, eine andere Adresse vortäuschen. Die Wartezeit nach falschen Anmeldungen schützt dann weniger.`)}`,
+${g.warn(html`Unter <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code> nur die Adresse des Proxys eintragen, wie dieser Server sie sieht, zum Beispiel <code>10.0.0.5</code>. Mit einem Bereich oder einem Namen startet die App nicht; <code>sudo journalctl -u itemlogistics</code> nennt den Eintrag. Bleibt der Eintrag leer, kann jeder, der den Port erreicht, eine andere Adresse vortäuschen. Die Wartezeit nach falschen Anmeldungen schützt dann weniger.`)}`,
     },
     certificates: {
         title: 'Zertifikate für die Geräte',
         body: (g) => html`
-<p>Für einen Server mit eigener Zertifizierungsstelle, siehe ${g.see('custom-https')}. ${g.path('Settings', 'Certificates')} zeigt Admins, welches Zertifikat die App verwendet, für welche Namen und wie lange noch. Stimmt etwas nicht, steht das dort ganz oben. Was nicht warten kann, steht auch auf der Übersicht.</p>
+<p>Für einen Server mit eigener Zertifizierungsstelle, siehe ${g.see('custom-https')}. ${g.path('Settings', 'Certificates')} zeigt Administratoren, welches Zertifikat die App verwendet, für welche Namen und wie lange noch. Stimmt etwas nicht, steht das dort ganz oben. Was nicht warten kann, steht auch auf der Übersicht.</p>
 
 ${g.part(null, 'Ein Gerät einrichten')}
 <p>Jedes Gerät braucht einmal das Zertifikat der Zertifizierungsstelle. Danach öffnet es die App ohne Warnung.</p>
@@ -153,7 +153,7 @@ ${g.note(html`Auf einem Server ohne Internet ${g.w('Online Product Lookup')} aus
 
 ${g.part(null, 'Wenn die App nur bestimmte Netze erreichen darf')}
 <p>Das Installationsprogramm fragt, ob die App das Internet erreichen darf. Falls nicht, fragt es nach den Netzen der Computer und Handys. Die App erreicht dann nur diesen Server und diese Netze und ist nur von dort erreichbar. Alles im Internet ist für sie gesperrt, auch <code>ntfy.sh</code>, das Nachschlagen und Let's Encrypt.</p>
-<p>Sollen Geräte aus einem neuen Netz die App verwenden, diesen Befehl auf dem Server ausführen. Alle Netze nennen, auch die bisherigen. Ein VPN und ein Reverse Proxy in einem Container haben eigene Netze:</p>
+<p>Sollen Geräte aus einem neuen Netz die App verwenden, diesen Befehl auf dem Server ausführen. Alle Netze nennen, auch die bisherigen. Ein VPN und ein Reverse-Proxy in einem Container haben eigene Netze:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"')}
 <p>Braucht die App das Internet, die Einschränkung aufheben. Dann kann jedes Gerät, das den Server erreicht, die App öffnen, falls keine Firewall das verhindert:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/install.sh --no-airgap')}

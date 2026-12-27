@@ -100,6 +100,8 @@ start() {
   c=$1 img=$2
   set --
   for p in n1 next next-broken; do [ ! -d "$PKGS/$p" ] || set -- "$@" -v "$PKGS/$p:/root/pkgs/$p:ro"; done
+  # It times bookings to a few ms: with the data in memory that is the time of the app, not of a disk that others use as well
+  case $c in *-notify-airgap) set -- "$@" --tmpfs /var/lib/itemlogistics:mode=755 ;; esac
   "$DOCKER" rm -f "$c" >/dev/null 2>&1 || true
   running=$c
   "$DOCKER" run -d --name "$c" --hostname il-ctest --network none --cap-add SYS_ADMIN --cap-add SYS_PTRACE \

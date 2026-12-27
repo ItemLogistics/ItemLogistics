@@ -4,6 +4,6 @@ The first release of ItemLogistics, an inventory for small teams on their own Li
 - Scan with the camera or a scanner, print labels, import and export CSV files, reports and taking inventory.
 - Roles, a page for a shared tablet, and modules such as kits, maintenance and job numbers that can be turned on.
 - The data is in SQLite; PostgreSQL is an option.
-- Later updates come as a signed file and are installed from the browser or a USB stick.
+- Later updates come as a package with a signature file and are installed from the browser or a USB stick.
 
 Everything about it is in the user guide.

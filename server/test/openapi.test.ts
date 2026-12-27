@@ -1,6 +1,6 @@
 // The OpenAPI document of the Public API from Node (src/modules/public-api/openapi.ts, #65): the parsed
 // document equals the parsed record of tests/contract/expected/api-v1.json (with the contract's mask), it is sent as
-// Swashbuckle wrote it (two spaces, "[ ]") with its content type, and each operation documents 429 RATE_LIMITED.
+// Swashbuckle wrote it (two spaces, "[ ]") with its content type, and each operation documents 429 RATE_LIMITED, 500 and 503.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -43,12 +43,11 @@ test('the parsed document is the parsed record', () => {
     }
 });
 
-test('each of the five operations documents 429 with Retry-After; the description says so', () => {
+test('each of the five operations documents 429 with Retry-After, 500 and 503; the description says so', () => {
     const operations = Object.values(committed.paths).flatMap((methods) => Object.values(methods));
     assert.equal(operations.length, 5);
     for (const operation of operations) {
-        // After the answers .NET documented
-        assert.equal(Object.keys(operation.responses).at(-1), '429');
+        assert.deepEqual(Object.keys(operation.responses).slice(-3), ['429', '500', '503']);
         assert.ok(operation.responses['429']?.headers?.['Retry-After'], 'Retry-After');
     }
     assert.ok(committed.info.description.endsWith(' A key that sends too many requests gets 429 RATE_LIMITED; wait for Retry-After seconds.'));

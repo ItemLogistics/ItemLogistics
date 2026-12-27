@@ -33,7 +33,7 @@ sudo sh itemlogistics-<version>/app/system/install.sh`)}`,
 <p>Das Installationsprogramm fragt auf Englisch:</p>
 <ul>
     <li><strong>May the app reach the internet?</strong> (Darf die App das Internet erreichen?) Mit <code>y</code> ist nichts gesperrt, und jedes Gerät, das den Server erreicht, kann die App öffnen. Eine Firewall kann das einschränken. Mit <code>n</code> erreicht die App nur den Server und die Netze der nächsten Frage, und nur Geräte in diesen Netzen können sie öffnen.</li>
-    <li><strong>Networks of the clients</strong> (nur nach <code>n</code>): die Netze der Computer und Handys, die die App verwenden. <kbd>Enter</kbd> übernimmt die Netze des Servers. Andere Netze so eingeben, mit einem Leerzeichen dazwischen: <code>192.168.10.0/24 10.20.0.0/16</code>. Ein VPN und ein Reverse Proxy in einem Container haben eigene Netze, die auch zu nennen sind. Wie sich das später ändern lässt, steht unter ${g.see('internet')}.</li>
+    <li><strong>Networks of the clients</strong> (nur nach <code>n</code>): die Netze der Computer und Handys, die die App verwenden. <kbd>Enter</kbd> übernimmt die Netze des Servers. Andere Netze so eingeben, mit einem Leerzeichen dazwischen: <code>192.168.10.0/24 10.20.0.0/16</code>. Ein VPN und ein Reverse-Proxy in einem Container haben eigene Netze, die auch zu nennen sind. Wie sich das später ändern lässt, steht unter ${g.see('internet')}.</li>
     <li><strong>Set up HTTPS with a local CA now?</strong> Mit <code>y</code> stellt sich der Server selbst ein Zertifikat aus. Handys brauchen HTTPS für die Kamera, siehe ${g.see('custom-https')}. Das geht auch später.</li>
 </ul>
 <p>Fehlt etwas, nennt es das Installationsprogramm und ändert nichts.</p>
@@ -87,19 +87,20 @@ ${g.code('sudo itemlogistics-update rollback --yes')}
 <p>Zurück, aber mit den Daten von jetzt:</p>
 ${g.code('sudo itemlogistics-update rollback --keep-data --yes')}
 ${g.warn(html`Mit <code>rollback --yes</code> ist alles aus der App verschwunden, was seit dem Update eingegeben wurde. Es liegt nur noch in einer Sicherung auf dem Server.`)}
+<p>Mit PostgreSQL bleiben die Daten immer, wie sie sind, auch mit <code>rollback --yes</code>, siehe ${g.see('database')}.</p>
 <p>Auf beiden Wegen gelten auch wieder die Netze, die die App vor dem Update erreichen durfte. Seitdem hinzugefügte Netze neu eintragen, siehe ${g.see('internet')}.</p>
 
 ${g.part(null, 'Wenn während eines Updates der Strom ausfällt')}
-<p>Den Server wieder einschalten. Er bringt alles in Ordnung, bevor die App startet: Entweder ist das Update fertig, oder die alte Version ist mit ihren Daten zurück. <code>sudo itemlogistics-update status</code> sagt, was davon gilt.</p>
+<p>Den Server wieder einschalten. Er bringt alles in Ordnung, bevor die App startet. Entweder ist das Update fertig, oder die alte Version ist mit ihren Daten zurück (mit PostgreSQL bleiben die Daten, wie sie sind). <code>sudo itemlogistics-update status</code> sagt, was davon gilt.</p>
 
 ${g.part(null, 'Ein Paket ohne Signatur')}
 <p>Ein selbst gebautes Paket hat keine <code>.sig.json</code>-Datei. Es wird so installiert:</p>
 ${g.steps([
-    html`Die Daten sichern, mit ${g.path('Settings', 'Database', 'Download Backup')}.`,
+    html`Die Daten sichern, mit ${g.path('Settings', 'Database', 'Download Backup')}. Mit PostgreSQL stattdessen die Datenbank auf ihrem Server mit <code>pg_dump</code> sichern, siehe ${g.see('database')}.`,
     html`Das Paket prüfen, in einen neuen Ordner entpacken und dessen <code>install.sh</code> starten, wie unter ${g.see('installation')}.`,
 ])}
-<p>Startet die neue Version nicht richtig, kommt das alte Programm zurück, aber <strong>nicht die alten Daten</strong>. Dann die Sicherung wiederherstellen, bevor jemand weiterarbeitet, siehe ${g.see('database')}.</p>
-<p>Mehr über Updates, auch über den nötigen freien Speicherplatz, steht in <code>docs/updating.md</code> (auf Englisch). Diese Datei liegt nicht auf dem Server, sondern unter <code>github.com/ItemLogistics/ItemLogistics</code>.</p>`,
+<p>Startet die neue Version nicht richtig, kommt das alte Programm zurück, aber <strong>nicht die alten Daten</strong>. Dann die Sicherung wiederherstellen, bevor jemand weiterarbeitet, siehe ${g.see('database')}. Mit PostgreSQL stehen die Schritte in <code>docs/database.md</code>.</p>
+<p>Mehr über Updates, auch über den nötigen freien Speicherplatz, steht in <code>docs/updating.md</code>. Diese Dateien sind auf Englisch und liegen nicht auf dem Server, sondern unter <code>github.com/ItemLogistics/ItemLogistics</code>.</p>`,
     },
     database: {
         title: 'Datenbank sichern und wiederherstellen',

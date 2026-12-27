@@ -87,19 +87,20 @@ ${g.code('sudo itemlogistics-update rollback --yes')}
 <p>This goes back and keeps the data of now:</p>
 ${g.code('sudo itemlogistics-update rollback --keep-data --yes')}
 ${g.warn(html`With <code>rollback --yes</code>, everything entered since the update is gone from the app. It is only kept in a backup on the server.`)}
+<p>With PostgreSQL the data always stays as it is, also with <code>rollback --yes</code>, see ${g.see('database')}.</p>
 <p>Both ways also bring back the networks the app was allowed to reach before the update. Networks added since then have to be entered again, see ${g.see('internet')}.</p>
 
 ${g.part(null, 'When the power fails during an update')}
-<p>Switch the server on again. It puts things in order before the app starts: either the update is finished, or the old version is back with its data. <code>sudo itemlogistics-update status</code> says which.</p>
+<p>Switch the server on again. It puts things in order before the app starts: either the update is finished, or the old version is back with its data (with PostgreSQL the data stays as it is). <code>sudo itemlogistics-update status</code> says which.</p>
 
 ${g.part(null, 'A package without a signature')}
 <p>A package you built yourself has no <code>.sig.json</code> file. Install it like this:</p>
 ${g.steps([
-    html`Save the data with ${g.path('Settings', 'Database', 'Download Backup')}.`,
+    html`Save the data with ${g.path('Settings', 'Database', 'Download Backup')}. With PostgreSQL, save the database on its server with <code>pg_dump</code> instead, see ${g.see('database')}.`,
     html`Check the package, unpack it into a new folder and start its <code>install.sh</code>, as in ${g.see('installation')}.`,
 ])}
-<p>If the new version does not start properly, the old program comes back, but <strong>not the old data</strong>. Then restore the backup before anybody goes on working, see ${g.see('database')}.</p>
-<p>More on updates, also on the free disk space they need, is in <code>docs/updating.md</code>. This file is not on the server, but at <code>github.com/ItemLogistics/ItemLogistics</code>.</p>`,
+<p>If the new version does not start properly, the old program comes back, but <strong>not the old data</strong>. Then restore the backup before anybody goes on working, see ${g.see('database')}. With PostgreSQL the steps are in <code>docs/database.md</code>.</p>
+<p>More on updates, also on the free disk space they need, is in <code>docs/updating.md</code>. These files are not on the server, but at <code>github.com/ItemLogistics/ItemLogistics</code>.</p>`,
     },
     database: {
         title: 'Database Backup & Restore',

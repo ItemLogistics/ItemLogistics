@@ -58,6 +58,19 @@ test('the texts of each release: for both sites, in both languages, with short n
     }
 });
 
+test('a message of the installer, the backup, the updater or the certificate tool says where the document is that it names', () => {
+    const files = ['linux/system', 'server/src/update'].flatMap((folder) => readdirSync(at(folder)).map((name) => `${folder}/${name}`)).filter((name) => /\.(sh|ts)$/.test(name));
+    let named = 0;
+    for (const file of files) for (const line of read(file).split('\n')) {
+        // Not a comment, nor one that install.sh writes into a file
+        if (!/docs\/[\w.-]+\.md/.test(line) || /^\s*(#|\/?\*|\/\/|echo "# )/.test(line)) continue;
+        assert.ok(line.includes(GITHUB) || /\$DOCS\b|\$\{DOCS\}/.test(line), `${file}: ${line}`);
+        named++;
+    }
+    assert.ok(named >= 14, String(named));
+    for (const [file, start] of [['linux/system/install.sh', 'DOCS='], ['server/src/update/paths.ts', "export const DOCS = '"]]) assert.ok(read(file).includes(`\n${start}${GITHUB}`), file);
+});
+
 test('security reports come in only through the private form: it is linked, and there is no mail address', () => {
     for (const name of ['SECURITY.md', '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/question.md']) assert.ok(read(name).includes(`${GITHUB}/security/advisories/new`), name);
     for (const name of FILES) assert.doesNotMatch(read(name), /[\w.+-]+@[\w-]+\.\w|mailto:/, name);

@@ -78,7 +78,7 @@
   "The backup, with entries of the data before the restore": "Sicherung, mit Einträgen der Daten vor dem Einspielen",
   "The data before the restore": "Daten vor dem Einspielen",
   "The end of the history could not be compared, as the server has no usable note of the last entry. Entries removed there would not be noticed.": "Das Ende des Nachweises ließ sich nicht vergleichen, weil der Server keinen brauchbaren Vermerk des letzten Eintrags hat. Dort entfernte Einträge würden nicht auffallen.",
-  "The history could not be read to its end. The database file is damaged.": "Der Nachweis ließ sich nicht bis zum Ende lesen. Die Datenbankdatei ist beschädigt.",
+  "The history could not be read to its end. The database is damaged or cannot be read; the server's log names the reason.": "Der Nachweis ließ sich nicht bis zum Ende lesen. Die Datenbank ist beschädigt oder nicht lesbar; der Grund steht im Log des Servers.",
   "The history is being checked already. Try again when that is done.": "Der Nachweis wird bereits geprüft. Nach dem Ende der Prüfung erneut versuchen.",
   "the values of entry {0} are missing": "die Werte von Eintrag {0} fehlen",
   "The values of entry {0} are missing.": "Die Werte von Eintrag {0} fehlen.",

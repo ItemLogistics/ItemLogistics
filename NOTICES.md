@@ -4,8 +4,6 @@ ItemLogistics is licensed under the [MIT licence](#mit-licence), Copyright (c) 2
 LevelXStudios. A release package also contains the software below. Each entry names its version, its licence and where
 it is in the package. The licence texts that are not files of the package are at the end.
 
----
-
 ## Node.js
 
 Version 26.15.0, the program `node/node`. It runs the server.
@@ -16,8 +14,6 @@ https://github.com/nodejs/node
 
 It also contains SQLite, which `node/LICENSE` does not name. SQLite is in the public domain:
 https://www.sqlite.org/copyright.html
-
----
 
 ## npm packages in the server
 
@@ -49,7 +45,14 @@ https://github.com/nodemailer/nodemailer
 
 It contains punycode.js, Copyright Mathias Bynens (https://mathiasbynens.be/), [MIT](#mit-licence).
 
----
+## .NET
+
+Parts of the address checks in `node/server.mjs` (`server/src/lib/net-uri.ts` and `server/src/notify/webhook-url.ts` in the
+repository) follow the .NET runtime. A test in the repository, which is not in the package, uses cases of ASP.NET Core.
+
+**Copyright** (c) .NET Foundation and Contributors  
+**License:** [MIT](#mit-licence)  
+https://github.com/dotnet/runtime, https://github.com/dotnet/aspnetcore
 
 ## npm packages for PostgreSQL
 
@@ -159,8 +162,6 @@ Version 4.0.2, puts objects together.
 **License:** [MIT](#mit-licence)  
 https://github.com/Raynos/xtend
 
----
-
 ## Libraries of the pages
 
 They are in `wwwroot/lib`.
@@ -257,8 +258,6 @@ the two sources that `zbar.wasm` and `index.js` were built from:
 - zbar-wasm 0.11.0, commit c04ab59682681e27a24b36b36084806437a5d224 of https://github.com/undecaf/zbar-wasm.
 - ZBar 0.23.90, `zbar-0.23.90.tar.gz` from https://linuxtv.org/downloads/zbar/zbar-0.23.90.tar.gz, which the `Makefile` of
   zbar-wasm fetches.
-
----
 
 ## Swagger UI
 
@@ -362,13 +361,9 @@ Its scripts and its style sheet contain these parts, listed for version 5.34.1. 
 | xml 1.0.1 | (c) 2011-2016 Dylan Greene | [MIT](#mit-licence) |
 | zenscroll 4.0.2 | none, in the public domain | Unlicense, https://unlicense.org |
 
----
-
 ## Fonts of the pages
 
 Inter and Manrope, SIL Open Font License 1.1. They are in `wwwroot/fonts`, with the text of the licence beside them.
-
----
 
 ## Names of the time zones
 
@@ -378,15 +373,11 @@ The names in `node/zones.json` come from the Unicode CLDR data.
 **License:** Unicode License, text in the ICU part of `node/LICENSE`  
 https://cldr.unicode.org/
 
----
-
 ## GHS hazard pictograms
 
 The pictograms of the Globally Harmonized System (GHS) in `wwwroot/img/ghs` are the standard symbols published by the United
 Nations and are in the public domain.  
 https://unece.org/transport/dangerous-goods/ghs-pictograms
-
----
 
 ## Not in the package
 
@@ -401,8 +392,6 @@ pictures under Settings > Modules > Online Product Lookup.
 - **Open Library**: book details for ISBN barcodes, https://openlibrary.org/
 - **UPC Item DB**: details of retail products, https://www.upcitemdb.com/
 - **Open Food Facts**: details of food and drinks, https://world.openfoodfacts.org/
-
----
 
 ## Licence texts
 
