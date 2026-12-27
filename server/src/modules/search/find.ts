@@ -1,17 +1,21 @@
 // The full-text search (#237): every word of the text must be in the row, in any order and in any of the columns, as a part of
-// a longer word too. Words of three and more characters are found by the index, shorter ones by looking at each row that is
-// left. Which columns are looked into says the module's form; a switch that needs a module that is off does nothing. A word that
-// is a product code finds both of its forms (stock/code-forms.ts), the one that was asked for first.
+// a longer word too. With SQLite words of three and more characters are found by the index, shorter ones by looking at each row that is
+// left; PostgreSQL looks at each row for every word, and finds the same. Which columns are looked into says the module's form; a switch
+// that needs a module that is off does nothing. A word that is a product code finds both of its forms (stock/code-forms.ts), the one that
+// was asked for first.
 //
 // The order: that of the desk field (stock/search-rank.ts) for the text as a whole, then for its words, the worst of them
-// counting; then SQLite's rank, for which a name and a number weigh more than a note; then by name.
+// counting; then for each word what the columns that hold it weigh, a name and a number more than a note; then by name, then by Id. It is
+// the same with both databases, so nothing in it comes from an index.
 //
 // An item in a location that is inside another one (#23) is found by the names of the places around it too. The index does not
 // hold these, or moving one box would write it for every item in there: they are looked up for each search (inBoxes).
 //
 // null: the module is off, or its index is not ready, or damaged (keep.ts). Then the search of before answers (stock/list.ts).
-import { all, int, type Db } from '../../db/db.ts';
+import { all, int, type Db, type Row } from '../../db/db.ts';
+import { rowIdOf, type SearchIndex } from '../../db/search-names.ts';
 import { inBoth } from '../../stock/code-forms.ts';
+import { idsIn, textsIn } from '../../stock/in-list.ts';
 import { REUSABLE } from '../../stock/items.ts';
 import { namesInside, placesAbove } from '../../stock/place-tree.ts';
 import { searchRank } from '../../stock/search-rank.ts';
@@ -31,7 +35,6 @@ export interface Found {
 type Column = (typeof ITEM_COLUMNS)[number];
 /** What a hit in each column counts, in their order. */
 const WEIGHTS: Readonly<Record<Column, number>> = { Name: 10, Sku: 10, More: 4, Product: 2, Hazard: 2, Serials: 8, Who: 3, Job: 3, Notes: 1 };
-const RANK = `bm25("SearchItems", ${ITEM_COLUMNS.map((column) => WEIGHTS[column]).join(', ')})`;
 
 /** The columns of the items the settings let a search look into. */
 function columns(db: Db): Column[] {
@@ -45,18 +48,18 @@ const within = (names: readonly string[], phrases: readonly string[], how: 'AND'
 
 export interface Condition {
     readonly where: string;
+    /** The values ?1, ?2 and so on: first the words in their order, then what else the condition needs. */
     readonly params: readonly string[];
-    /** Whether the index is asked, which alone gives a rank */
-    readonly ranked: boolean;
 }
+const contains = (name: string, word: number): string => `instr("s"."${name}", ?${word + 1}) > 0`;
+/** The condition that each word, a number in the list of those the statement has as ?1, ?2 and so on, is in one of the columns. */
+const inColumns = (names: readonly string[], words: readonly number[]): string => words.map((word) => `(${names.map((name) => contains(name, word)).join(' OR ')})`).join(' AND ');
 /** The condition that every word is in one of the columns of an index, which is called "s" in the statement. */
-export function holds(index: string, names: readonly string[], words: readonly string[]): Condition {
-    const long = words.filter(isLong), short = words.filter((word) => !isLong(word));
-    const here = `(${names.map((name) => `instr("s"."${name}", ?) > 0`).join(' OR ')})`;
-    return {
-        where: [...(long.length > 0 ? [`"${index}" MATCH ?`] : []), ...short.map(() => here)].join(' AND '),
-        params: [...(long.length > 0 ? [within(names, long.map(phrase), 'AND')] : []), ...short.flatMap((word) => names.map(() => word))], ranked: long.length > 0,
-    };
+export function holds(db: Db, index: SearchIndex, names: readonly string[], words: readonly string[]): Condition {
+    const every = words.map((_, i) => i), long = db.postgres === undefined ? words.filter(isLong) : [];
+    if (long.length === 0) return { where: inColumns(names, every), params: words };
+    const short = every.filter((i) => !isLong(words[i]!));
+    return { where: `"s"."${index}" MATCH ?${words.length + 1}${short.length > 0 ? ` AND ${inColumns(names, short)}` : ''}`, params: [...words, within(names, long.map(phrase), 'AND')] };
 }
 
 /** What work gives, asked of an index that is ready; null else, and when it is damaged: then it is made in the background. */
@@ -65,20 +68,20 @@ export function asked<T>(db: Db, part: PartName, work: () => T): T | null {
     try {
         if (isReady(db, part)) return work();
     } catch (error) {
-        if (!isDamage(error)) throw error;
+        if (!isDamage(db, error)) throw error;
         noteDamage(db, error);
     }
     goOn(db.location() ?? '');
     return null;
 }
 
-interface Hit { readonly id: number; readonly name: string; readonly sku: string; readonly rank: number }
+interface Hit { readonly id: number; readonly name: string; readonly sku: string }
 const INDEX = PARTS.items.index;
+const hitOf = (r: Row): Hit => ({ id: Number(r['Id']), name: String(r['Name']), sku: String(r['Sku']) });
 
 function hits(db: Db, names: readonly Column[], words: readonly string[]): Hit[] {
-    const { where, params, ranked } = holds(INDEX, names, words);
-    return all(db, `SELECT "s".rowid AS "Id", "s"."Name", "s"."Sku", ${ranked ? RANK : '0'} AS "Rank" FROM "${INDEX}" AS "s" WHERE ${where}`, ...params)
-        .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), sku: String(r['Sku']), rank: Number(r['Rank']) }));
+    const { where, params } = holds(db, INDEX, names, words);
+    return all(db, `SELECT "s".${rowIdOf(db)} AS "Id", "s"."Name", "s"."Sku" FROM "${INDEX}" AS "s" WHERE ${where} -- any order`, ...params).map(hitOf);
 }
 
 /**
@@ -89,33 +92,48 @@ function hits(db: Db, names: readonly Column[], words: readonly string[]): Hit[]
 function inBoxes(db: Db, names: readonly Column[], words: readonly string[], known: readonly Hit[]): Hit[] {
     const above = placesAbove(db), folded = new Map([...above.values()].flat().map(({ name }) => [name, fold(name)]));
     // The words with the same places go together: an item is in one of these, or has them all itself
-    const groups = new Map<string, string[]>();
-    for (const word of words) {
+    const groups = new Map<string, number[]>();
+    words.forEach((word, i) => {
         const inside = JSON.stringify(namesInside(above, (name) => folded.get(name)!.includes(word))), group = groups.get(inside);
-        if (group === undefined) groups.set(inside, [word]);
-        else group.push(word);
-    }
+        if (group === undefined) groups.set(inside, [i]);
+        else group.push(i);
+    });
     const places = [...groups.keys()].filter((inside) => inside !== '[]');
     if (places.length === 0) return [];
-    const params: string[] = [JSON.stringify([...new Set(places.flatMap((inside) => JSON.parse(inside) as string[]))]), JSON.stringify(known.map(({ id }) => id))];
+    const id = rowIdOf(db), params: string[] = [...words, JSON.stringify([...new Set(places.flatMap((inside) => JSON.parse(inside) as string[]))]), JSON.stringify(known.map((hit) => hit.id))];
     const every = [...groups].map(([inside, group]) => {
-        const long = group.filter(isLong), short = holds(INDEX, names, group.filter((word) => !isLong(word)));
-        const itself = [...(long.length > 0 ? [`"s".rowid IN (SELECT rowid FROM "${INDEX}" WHERE "${INDEX}" MATCH ?)`] : []), ...(short.where === '' ? [] : [short.where])].join(' AND ');
-        params.push(...(inside === '[]' ? [] : [inside]), ...(long.length > 0 ? [within(names, long.map(phrase), 'AND')] : []), ...short.params);
-        return inside === '[]' ? itself : `("s".rowid IN (SELECT "Id" FROM "there" WHERE "Place" IN (SELECT "value" FROM json_each(?))) OR (${itself}))`;
+        const long = db.postgres === undefined ? group.filter((i) => isLong(words[i]!)) : [], short = group.filter((i) => !long.includes(i));
+        const itself = [...(long.length > 0 ? [`"s".${id} IN (SELECT ${id} FROM "${INDEX}" WHERE "${INDEX}" MATCH ?${params.push(within(names, long.map((i) => phrase(words[i]!)), 'AND'))})`] : []),
+            ...(short.length > 0 ? [inColumns(names, short)] : [])].join(' AND ');
+        return inside === '[]' ? itself : `("s".${id} IN (SELECT "Id" FROM "there" WHERE "Place" IN ${textsIn(`?${params.push(inside)}`)}) OR (${itself}))`;
     });
-    return all(db, `WITH "names" AS MATERIALIZED (SELECT "value" AS "Name" FROM json_each(?)), "there" ("Id", "Place") AS MATERIALIZED (
+    return all(db, `WITH "names" ("Name") AS MATERIALIZED ${textsIn(`?${words.length + 1}`)}, "there" ("Id", "Place") AS MATERIALIZED (
             SELECT "Id", "Location" FROM "InventoryItems" WHERE "Location" IN (SELECT "Name" FROM "names")
             UNION SELECT "u"."InventoryItemId", "l"."Name" FROM "ItemUnits" AS "u" INNER JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
                 INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
                 WHERE "u"."RetiredAt" IS NULL AND "l"."Name" IN (SELECT "Name" FROM "names"))
-        SELECT "s".rowid AS "Id", "s"."Name", "s"."Sku" FROM "${INDEX}" AS "s"
-        WHERE "s".rowid IN (SELECT "Id" FROM "there") AND "s".rowid NOT IN (SELECT "value" FROM json_each(?)) AND ${every.join(' AND ')}`, ...params)
-        .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), sku: String(r['Sku']), rank: 0 }));
+        SELECT "s".${id} AS "Id", "s"."Name", "s"."Sku" FROM "${INDEX}" AS "s"
+        WHERE "s".${id} IN (SELECT "Id" FROM "there") AND "s".${id} NOT IN ${idsIn(`?${words.length + 2}`)} AND ${every.join(' AND ')} -- any order`, ...params).map(hitOf);
 }
 
-/** The best first; only as many are put in order as are asked for, as a short word can be in every item. */
-function best(found: readonly Hit[], text: string, words: readonly string[], limit: number): number[] {
+/** Stands between the columns of a row that is read as one text and so is taken out of them; and as many rows are read at once. */
+const BETWEEN = '\x1f', AT_ONCE = 1_000;
+/**
+ * What the columns that hold a word count, for all words together, by Id. The words are looked for here, not in the statement: that would
+ * read each column again for every word, which takes several times as long with as many words as a text may have.
+ */
+function weights(db: Db, names: readonly Column[], words: readonly string[], found: readonly Hit[]): Map<number, number> {
+    const id = rowIdOf(db), text = names.map((name) => `replace("s"."${name}", '${BETWEEN}', ' ')`).join(` || '${BETWEEN}' || `), sums = new Map<number, number>();
+    for (let at = 0; at < found.length; at += AT_ONCE) {
+        const ids = JSON.stringify(found.slice(at, at + AT_ONCE).map((hit) => hit.id));
+        for (const r of all(db, `SELECT "s".${id} AS "Id", ${text} AS "Text" FROM "${INDEX}" AS "s" WHERE "s".${id} IN ${idsIn()} -- any order`, ids))
+            sums.set(Number(r['Id']), String(r['Text']).split(BETWEEN).reduce((sum, here, i) => (here === '' ? sum : sum + words.filter((word) => here.includes(word)).length * WEIGHTS[names[i]!]), 0));
+    }
+    return sums;
+}
+
+/** The best first; only as many are weighed and put in order as are asked for, as a short word can be in every item. */
+function best(db: Db, names: readonly Column[], found: readonly Hit[], text: string, words: readonly string[], limit: number): number[] {
     const groups = new Map<number, Hit[]>();
     for (const hit of found) {
         const place = searchRank(hit, text) * 10 + (words.length < 2 ? 0 : Math.max(...words.map((word) => searchRank(hit, word)))), group = groups.get(place);
@@ -125,7 +143,9 @@ function best(found: readonly Hit[], text: string, words: readonly string[], lim
     const ids: number[] = [];
     for (const place of [...groups.keys()].sort((a, b) => a - b)) {
         if (ids.length >= limit) break;
-        ids.push(...groups.get(place)!.sort((a, b) => a.rank - b.rank || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id)).map(({ id }) => id));
+        const group = groups.get(place)!, sums = group.length < 2 ? new Map<number, number>() : weights(db, names, words.map(inBoth), group);
+        const weight = (hit: Hit): number => sums.get(hit.id) ?? 0;
+        ids.push(...group.sort((a, b) => weight(b) - weight(a) || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id)).map(({ id }) => id));
     }
     return ids.slice(0, limit);
 }
@@ -157,6 +177,17 @@ export function nearest(word: string, text: string): number {
     return least;
 }
 
+/** The items with the most of these parts of a word in the columns, those with as many by Id, and the beginning of their text. */
+function alike(db: Db, names: readonly Column[], parts: readonly string[]): Row[] {
+    const id = rowIdOf(db), text = names.map((name) => `"s"."${name}"`).join(" || '\n' || ");
+    if (db.postgres !== undefined) return all(db, `WITH "texts" ("Id", "Text") AS MATERIALIZED (SELECT "s"."Id", ${text} FROM "${INDEX}" AS "s")
+        SELECT "m"."Id", "m"."Text" FROM (SELECT "x"."Id", substr("x"."Text", 1, ${READ}) AS "Text", ${parts.map((_, i) => `CASE WHEN instr("x"."Text", ?${i + 1}) > 0 THEN 1 ELSE 0 END`).join(' + ')} AS "Parts"
+            FROM "texts" AS "x" ORDER BY "Parts" DESC, "x"."Id" LIMIT ?${parts.length + 1}) AS "m" WHERE "m"."Parts" > 0 ORDER BY "m"."Parts" DESC, "m"."Id"`, ...parts, int(LOOKED_AT));
+    return all(db, `SELECT "s".${id} AS "Id", substr(${text}, 1, ${READ}) AS "Text" FROM (SELECT "i".${id} AS "Id", count(*) AS "Parts" FROM ${textsIn()} AS "p" CROSS JOIN "${INDEX}" AS "i"
+            WHERE "i"."${INDEX}" MATCH "p"."value" GROUP BY "i".${id} ORDER BY count(*) DESC, "i".${id} LIMIT ?) AS "most"
+        INNER JOIN "${INDEX}" AS "s" ON "s".${id} = "most"."Id" ORDER BY "most"."Parts" DESC, "most"."Id"`, JSON.stringify(parts.map((part) => within(names, [phrase(part)], 'OR'))), int(LOOKED_AT));
+}
+
 function similar(db: Db, names: readonly Column[], words: readonly string[]): number[] {
     const loose = words.filter((word) => mistakes(word) > 0);
     if (loose.length === 0 || words.join('').length > LONGEST) return [];
@@ -164,9 +195,7 @@ function similar(db: Db, names: readonly Column[], words: readonly string[]): nu
         const letters = [...word];
         return letters.slice(TRIGRAM - 1).map((_, i) => letters.slice(i, i + TRIGRAM).join(''));
     }));
-    const text = names.map((name) => `"s"."${name}"`).join(' || char(10) || ');
-    return all(db, `SELECT "s".rowid AS "Id", substr(${text}, 1, ${READ}) AS "Text" FROM "${INDEX}" AS "s" WHERE "${INDEX}" MATCH ? ORDER BY ${RANK} LIMIT ?`,
-        within(names, [...parts].map(phrase), 'OR'), int(LOOKED_AT)).flatMap((r) => {
+    return alike(db, names, [...parts]).flatMap((r) => {
         const here = String(r['Text']);
         const wrong = words.map((word) => (mistakes(word) === 0 ? (here.includes(word) ? 0 : Infinity) : nearest(word, here)));
         return wrong.every((n, i) => n <= mistakes(words[i]!)) ? [{ id: Number(r['Id']), wrong: wrong.reduce((sum, n) => sum + n, 0) }] : [];
@@ -180,7 +209,7 @@ export function findItems(db: Db, query: string, limit: number | null = null): F
     return asked(db, 'items', () => {
         const names = columns(db), either = words.map(inBoth), byIndex = hits(db, names, either);
         const found = [...byIndex, ...inBoxes(db, names, either, byIndex)];
-        if (found.length > 0 || !read(db, search.form.similar)) return { ids: limit === null ? found.map(({ id }) => id) : best(found, wholeOf(query), words, limit), similar: false };
+        if (found.length > 0 || !read(db, search.form.similar)) return { ids: limit === null ? found.map(({ id }) => id) : best(db, names, found, wholeOf(query), words, limit), similar: false };
         const ids = similar(db, names, either).slice(0, limit ?? MOST_SIMILAR);
         return { ids, similar: ids.length > 0 };
     });

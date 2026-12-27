@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BY_ITSELF, entryOf, findFaults, NOT_YET, notYet, READ_BY_HAND, SQLITE_ONLY } from './sql-both.mjs';
-import { readSqlTexts } from './sql-texts.mjs';
+import { BY_ITSELF, entryOf, findFaults, notForBoth, READ_BY_HAND, SQLITE_ONLY } from './sql-both.mjs';
+import { formOf, readSqlTexts } from './sql-texts.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
 const texts = readSqlTexts(root);
@@ -14,16 +14,15 @@ const at = ({ file, line }) => `${file}:${line}`;
 
 test('every SQL text is for both databases, and no entry of the lists is stale', () => {
     const found = findFaults(root, texts);
-    assert.deepEqual(found.filter((f) => !notYet(f)).map((f) => `${at(f)} ${f.fault}`), [],
+    assert.deepEqual(found.filter((f) => !notForBoth(f)).map((f) => `${at(f)} ${f.fault}`), [],
         'SQL that PostgreSQL refuses or reads in another way. docs/development.md has the rules.');
-    for (const key of Object.keys(NOT_YET)) assert.ok(found.some((f) => entryOf(NOT_YET, f) === key), `${key}: nothing is found there any more, take it out of NOT_YET`);
     for (const reason of [SQLITE_ONLY, BY_ITSELF].flatMap(Object.values)) assert.ok(reason.length > 20, `${reason}: give a longer reason`);
 });
 
 test('the reader finds the whole statement of every text, and leaves open only what was read by hand', () => {
     const { pieces, statements } = texts;
     assert.ok(statements.length > 800, `only ${statements.length} statements were found`);
-    const open = statements.filter((s) => s.open && !notYet(s));
+    const open = statements.filter((s) => s.open && !notForBoth(s));
     assert.deepEqual(open.filter((s) => entryOf(READ_BY_HAND, s) === undefined).map((s) => `${at(s)} ${s.sql}`), []);
     for (const key of Object.keys(READ_BY_HAND)) assert.ok(open.some((s) => entryOf(READ_BY_HAND, s) === key), `${key}: not open any more, take it out of READ_BY_HAND`);
     // A piece that looks like a statement is one, or it is the beginning of others
@@ -192,14 +191,40 @@ test('what both databases understand is let through', (t) => {
     good.forEach((text, i) => assert.deepEqual(faults(`f${i}`), [], text));
 });
 
+test('a statement about an index of the full-text search is one for SQLite or one for PostgreSQL, and rowid comes from one constant', (t) => {
+    const [index, written, table, mixed, unordered, other] = [
+        '`SELECT "s".${ID} AS "Id" FROM "SearchItems" AS "s" WHERE "s"."SearchItems" MATCH ? ORDER BY "s".${ID}`',
+        `'SELECT "s".rowid AS "Id" FROM "SearchItems" AS "s" WHERE "s"."SearchItems" MATCH ? ORDER BY "s".rowid'`,
+        `'SELECT "s"."Id" FROM "SearchItems" AS "s" WHERE instr("s"."Name", ?) > 0 ORDER BY "s"."Id"'`,
+        `'SELECT "s"."Id" FROM "SearchItems" AS "s" WHERE "s"."SearchItems" MATCH ? ORDER BY "s"."Id"'`,
+        `'SELECT "s"."Id" FROM "SearchItems" AS "s"'`,
+        `'SELECT "t"."Id" FROM "Tags" AS "t" WHERE "t".rowid = ? -- any order'`,
+    ], planted = [index, written, table, mixed, unordered, other];
+    const faults = check(t, `const ID = 'rowid';\n${functions(planted)}`);
+    assert.deepEqual(planted.slice(1).map((text) => formOf(text)), ['sqlite', 'postgres', 'sqlite', 'postgres', null]);
+    assert.deepEqual([faults('f0'), faults('f1'), faults('f2')], [[], ['rowid: say the key'], []]);
+    assert.match(faults('f3').join(), /^SQLite does not take it: no such column: s\.Id$/);
+    assert.match(faults('f4').join(), /^Several rows without ORDER BY/);
+    assert.match(faults('f5').join(), /^rowid: say the key$/);
+    const place = { file: 'server/src/modules/search/find.ts', within: [] };
+    assert.deepEqual([notForBoth({ ...place, sql: written }), notForBoth({ ...place, sql: table }), notForBoth(place)], [true, false, false]);
+});
+
+test('a query of WITH or FROM has the key of its one table, under the name it gives it', (t) => {
+    const from = (id) => `\`WITH "texts" ("Of", "Text") AS MATERIALIZED (SELECT ${id}, "Name" FROM "InventoryItems")
+        SELECT "m"."It" FROM (SELECT "x"."Of" AS "It", "x"."Text" FROM "texts" AS "x" ORDER BY "x"."Of" LIMIT 5) AS "m" ORDER BY "m"."It"\``;
+    const faults = check(t, functions([from('"Id"'), from('"Quantity"')]));
+    assert.deepEqual(faults('f0'), []);
+    assert.match(faults('f1').join(), /^ORDER BY leaves rows with equal values in any order/);
+});
+
 test('files for SQLite only are not looked at, and those of a later pull request are known as such', (t) => {
     const code = functions([`'SELECT "Id" FROM "Tags"'`]);
     assert.deepEqual(check(t, code, 'restore/planted.ts')('f0'), []);
     assert.equal(check(t, code, 'signin/planted.ts')('f0').length, 1);
-    assert.equal(notYet({ file: 'server/src/modules/search/find.ts', within: [] }), true);
-    assert.equal(notYet({ file: 'server/src/signin/planted.ts', within: [] }), false);
-    assert.equal(notYet({ file: 'server/src/db/postgres/planted.ts', within: [] }), true);
+    assert.equal(notForBoth({ file: 'server/src/signin/planted.ts', within: [] }), false);
+    assert.equal(notForBoth({ file: 'server/src/db/postgres/planted.ts', within: [] }), true);
     // A function alone
-    assert.equal(notYet({ file: 'server/src/modules/settings/database.ts', within: ['backupBytes'] }), true);
-    assert.equal(notYet({ file: 'server/src/modules/settings/database.ts', within: ['saveCopy'] }), false);
+    assert.equal(notForBoth({ file: 'server/src/modules/settings/database.ts', within: ['backupBytes'] }), true);
+    assert.equal(notForBoth({ file: 'server/src/modules/settings/database.ts', within: ['saveCopy'] }), false);
 });

@@ -9,7 +9,8 @@
 //   only a running server knows the value (sql-branches.mjs): both ways are taken. In a text such a value is ⟨its name⟩, and the statement
 //   is open: read it by hand. A list of them counts as one with one value. At most MOST ways are tried for one place, first those that turn
 //   off once, then twice; cuts names the places that have more: { file, line, at, within }.
-//   fault: what SQLite says against it on the tables of schema/sqlite/current.sql, null when it takes it; open ones are not asked.
+//   fault: what SQLite says against it on the tables of schema/sqlite/current.sql, null when it takes it; open ones are not asked. One for
+//   the tables PostgreSQL has instead of the indexes of the full-text search (formOf) is asked on such tables.
 // within: the names of the functions around it, the innermost first.
 //
 // Nothing of the server is started: a name is looked up in the text of the source, what comes from node: or a package stays
@@ -409,12 +410,24 @@ function fault(db, sql) {
     try { db.prepare(sql); return null; } catch (error) { return error.message; }
 }
 
+/** The three of the full-text search: an index in SQLite, a table in PostgreSQL. */
+const SEARCHED = ['SearchItems', 'SearchCheckouts', 'SearchLog'];
+/**
+ * Whether a whole statement about one of them is the one for 'sqlite', with rowid or MATCH, or the one for 'postgres', with "Id" (rowIdOf in
+ * db/search-names.ts). Each is put together in one place for both; null: any other statement.
+ */
+export const formOf = (sql) => (!SEARCHED.some((name) => sql.includes(`"${name}"`)) ? null : /\b(?:rowid|MATCH)\b/.test(sql) ? 'sqlite' : 'postgres');
+
 /** Every SQL text under server/src; only: a test of the file name, for the statements of some files. */
 export function readSqlTexts(root, only = () => true) {
     const sources = new Map(serverFiles(root).map((path) => [path, new Source(path)]));
     const reader = new Reader(sources);
-    const pieces = [], statements = [], cuts = [], db = new DatabaseSync(':memory:');
-    db.exec(readFileSync(join(root, 'schema', 'sqlite', 'current.sql'), 'utf8'));
+    const pieces = [], statements = [], cuts = [], [db, tables] = [1, 2].map(() => new DatabaseSync(':memory:'));
+    for (const one of [db, tables]) one.exec(readFileSync(join(root, 'schema', 'sqlite', 'current.sql'), 'utf8'));
+    for (const name of SEARCHED) {
+        const columns = tables.prepare('SELECT name FROM pragma_table_info(?)').all(name).map((c) => `"${c.name}" TEXT`);
+        if (columns.length > 0) tables.exec(`DROP TABLE "${name}"; CREATE TABLE "${name}" ("Id" INTEGER PRIMARY KEY, ${columns.join(', ')})`);
+    }
     /** Whether a statement can begin with this string: what begins with other words is none, whatever comes then. */
     const begins = (source, [from, to, quote]) => {
         const { code, literals } = source;
@@ -446,7 +459,7 @@ export function readSqlTexts(root, only = () => true) {
             seen.add(range[0]);
             if (range[0] === span[0] ? !begins(source, span) : source.code.startsWith('html`', range[0])) continue;
             if (reader.isPart(source, range[0])) continue;
-            const texts = reader.texts(source, range).filter((sql) => STATEMENT.test(sql)).map((sql) => ({ sql, open: sql.includes('⟨'), fault: sql.includes('⟨') ? null : fault(db, sql) }));
+            const texts = reader.texts(source, range).filter((sql) => STATEMENT.test(sql)).map((sql) => ({ sql, open: sql.includes('⟨'), fault: sql.includes('⟨') ? null : fault(formOf(sql) === 'postgres' ? tables : db, sql) }));
             if (reader.cut && texts.length > 0) cuts.push(place(range[0]));
             // A statement begins here, but no way gives its text: not left out in silence
             if (texts.length === 0 && range[0] === span[0]) texts.push({ sql: `⟨${written(source.code, span).replace(/[⟨⟩]/g, '')}⟩`, open: true, fault: null });

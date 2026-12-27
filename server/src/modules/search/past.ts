@@ -6,6 +6,7 @@
 // while that module is off, get only the checkouts of a client and no entry of the log.
 import { firstAdmin, isHosted } from '../../activity/recent.ts';
 import { all, int, type Db } from '../../db/db.ts';
+import { rowIdOf } from '../../db/search-names.ts';
 import { apiDate } from '../../lib/answers.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { today, zoneOfDb } from '../../lib/zone.ts';
@@ -31,11 +32,11 @@ export const readsReports = (db: Db, roles: readonly string[]): boolean => isOn(
 function ended(db: Db, words: readonly string[], reader: boolean, t: Translate): Json {
     const jobs = isOn(db, 'jobs'), { index } = PARTS.checkouts;
     return asked(db, 'checkouts', () => {
-        const { where, params } = holds(index, CHECKOUT_COLUMNS.filter((column) => jobs || column !== 'Job'), words);
+        const { where, params } = holds(db, index, CHECKOUT_COLUMNS.filter((column) => jobs || column !== 'Job'), words), id = rowIdOf(db);
         return all(db, `SELECT "r"."Id", "r"."InventoryItemId", "r"."CheckedOutBy", "r"."Quantity", "r"."CheckedInAt", "r"."IsLost", "r"."WrittenOffAt", "r"."JobNumber", "r"."Notes",
                 "i"."Name", "i"."SKU", "c"."FirstName", "c"."LastName", ${MARK_COLUMNS}
-            FROM "${index}" AS "s" INNER JOIN "CheckoutRecords" AS "r" ON "r"."Id" = "s".rowid INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "r"."InventoryItemId"
-            ${markJoin('r')} LEFT JOIN "Clients" AS "c" ON "c"."Id" = "r"."ClientId" WHERE ${where}${reader ? '' : ' AND "c"."Id" IS NOT NULL'} ORDER BY "s".rowid DESC LIMIT ?`, ...params, int(MOST))
+            FROM "${index}" AS "s" INNER JOIN "CheckoutRecords" AS "r" ON "r"."Id" = "s".${id} INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "r"."InventoryItemId"
+            ${markJoin('r')} LEFT JOIN "Clients" AS "c" ON "c"."Id" = "r"."ClientId" WHERE ${where}${reader ? '' : ' AND "c"."Id" IS NOT NULL'} ORDER BY "s".${id} DESC LIMIT ?`, ...params, int(MOST))
             .map((r) => ({
                 id: Number(r['Id']), itemId: Number(r['InventoryItemId']), itemName: String(r['Name']), sku: textOrNull(r['SKU']), quantity: Number(r['Quantity']),
                 checkedOutBy: r['Marked'] !== null ? holderIn(t)(textOrNull(r['CheckName']))
@@ -50,9 +51,9 @@ function ended(db: Db, words: readonly string[], reader: boolean, t: Translate):
 function entries(db: Db, words: readonly string[], t: Translate): Json {
     const { index } = PARTS.log, hidden = isHosted() ? firstAdmin(db) : null;
     return asked(db, 'log', () => {
-        const { where, params } = holds(index, LOG_COLUMNS, words), zone = zoneOfDb(db);
-        return all(db, `SELECT "a"."Id", "a"."Username", "a"."Action", "a"."Details", "a"."Timestamp" FROM "${index}" AS "s" INNER JOIN "ActivityLogs" AS "a" ON "a"."Id" = "s".rowid
-            WHERE ${where}${hidden === null ? '' : ' AND ("a"."UserId" IS NULL OR "a"."UserId" <> ?)'} ORDER BY "s".rowid DESC LIMIT ?`,
+        const { where, params } = holds(db, index, LOG_COLUMNS, words), id = rowIdOf(db), zone = zoneOfDb(db);
+        return all(db, `SELECT "a"."Id", "a"."Username", "a"."Action", "a"."Details", "a"."Timestamp" FROM "${index}" AS "s" INNER JOIN "ActivityLogs" AS "a" ON "a"."Id" = "s".${id}
+            WHERE ${where}${hidden === null ? '' : ' AND ("a"."UserId" IS NULL OR "a"."UserId" <> ?)'} ORDER BY "s".${id} DESC LIMIT ?`,
         ...params, ...(hidden === null ? [] : [int(hidden)]), int(MOST)).map((r) => {
             const at = apiDate(r['Timestamp'])!;
             return { id: Number(r['Id']), username: String(r['Username']), action: t(String(r['Action'])), details: textOrNull(r['Details']), timestamp: at, day: today(zone, Date.parse(at)) };

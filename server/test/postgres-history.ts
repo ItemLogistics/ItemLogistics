@@ -1,12 +1,10 @@
 // For the tests of the audit history on both databases (#50): the same work on a SQLite file and on PostgreSQL, and what each history says then.
-// DbAccess.write also keeps the index of the search, which PostgreSQL does not have yet; so a write here is the rest of it.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { checkHistory } from '../src/audit/check.ts';
-import { audited } from '../src/audit/record.ts';
 import type { Who } from '../src/audit/who.ts';
-import { all, get, insert, int, run, withImmediate, type Db, type Value } from '../src/db/db.ts';
+import { all, get, insert, int, run, type Db, type Value } from '../src/db/db.ts';
 import { openDb } from '../src/db/open.ts';
 import { fileOf, placeAt, type Place } from '../src/db/place.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
@@ -49,7 +47,10 @@ export function siteOn(t: TestContext, kind: Kind, accounts = true): Site {
     let at = START;
     const access: DbAccess = {
         place, dataDir: folder, read: (body) => real.read(body), readPaged: (body) => real.readPaged(body),
-        write: async (who, body) => on((db) => withImmediate(db, () => audited(db, who, new Date(at += 1_000), () => body(db)))),
+        write: async (who, body, options) => {
+            t.mock.timers.enable({ apis: ['Date'], now: at += 1_000 });
+            try { return await real.write(who, body, options); } finally { t.mock.timers.reset(); }
+        },
     };
     // Without the setting the module is on
     on((db) => setValue(db, SWITCH, 'false', new Date(START)));

@@ -8,7 +8,9 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { SERVER } from '../src/audit/who.ts';
 import { all, run } from '../src/db/db.ts';
+import { WATCHED } from '../src/db/start/search.ts';
 import { emptyIndex, resetSearch } from '../src/db/search-index.ts';
+import { rowIdOf } from '../src/db/search-names.ts';
 import { asSqlite } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { AT_ONCE, isReady, VERSION } from '../src/modules/search/keep.ts';
@@ -17,27 +19,27 @@ import { USER_HEADER } from '../src/visitor.ts';
 import { execute, fileOf, folderOf, openDb, type At } from './any-db.ts';
 import { digest, indexState, openUnguarded } from './db-helpers.ts';
 import { site } from './restore-helpers.ts';
-import { fill, mass, ready, searchDb, set, touch } from './search-helpers.ts';
+import { accessTo, fill, mass, onlySqlite, ready, searchDb, searchPlace, set, several, touch } from './search-helpers.ts';
 import { rows, sql, stepApp, stepDb } from './step7-helpers.ts';
 
 /** Everything the three indexes hold. */
 const holds = (file: At): unknown => {
     const db = openDb(file, { readOnly: true, timeoutMs: 10_000 });
     try {
-        return ['SearchItems', 'SearchCheckouts', 'SearchLog'].map((index) => all(db, `SELECT rowid AS Id, * FROM ${index} ORDER BY rowid`));
+        return ['SearchItems', 'SearchCheckouts', 'SearchLog'].map((index) => all(db, `SELECT ${rowIdOf(db)} AS "Id", * FROM ${index} ORDER BY 1`));
     } finally {
         db.close();
     }
 };
 /** The index is complete, and it is what a new one is. */
 async function right(file: At, what: string): Promise<void> {
-    const db = dbAccess(file);
+    const db = accessTo(file);
     assert.equal(indexState(file).queue, 0, what);
     const kept = holds(file);
     await db.write(SERVER, resetSearch);
     await ready(file);
     assert.deepEqual(kept, holds(file), what);
-    db.read((d) => all(d, "SELECT 1 FROM SearchItems WHERE SearchItems MATCH 'zebra'"));
+    db.read((d) => findItems(d, 'zebra'));
 }
 
 test('after every kind of change the index is what a new one would be, in the same transaction', async (t) => {
@@ -65,7 +67,7 @@ test('after every kind of change the index is what a new one would be, in the sa
     ];
     for (const step of steps) {
         const before = holds(file);
-        await db.write(SERVER, (d) => execute(d, step));
+        await db.write(SERVER, (d) => several(d, step));
         assert.equal(indexState(file).queue, 0, step);
         const kept = holds(file);
         assert.notDeepEqual(kept, before, `${step}: it is in the index`);
@@ -96,8 +98,7 @@ test('every column that is in the index is watched: a change of it alone is in t
     await set('search.log', true);
     sql(file, "INSERT INTO Tags (Id, Name) VALUES (2, 'Second tag')");
     await touch(db);
-    const watched = rows(file, "SELECT tbl_name AS T, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'TR_Search_%_Update'")
-        .flatMap((r) => [.../UPDATE OF (.*?) ON/.exec(String(r['sql']))![1]!.matchAll(/"(\w+)"/g)].map(([, column]) => `${String(r['T'])}.${column}`));
+    const watched = WATCHED.flatMap(({ table, columns }) => columns.map((column) => `${table}.${column}`));
     assert.deepEqual([...new Set(COLUMNS.map(([column]) => column))].sort(), watched.sort());
     for (const [column, value, where] of COLUMNS) {
         const what = `${column} = ${value} where ${where}`, [table, name] = column.split('.'), before = holds(file);
@@ -125,9 +126,9 @@ test('an import: a few items are in the index with it, many at once a moment lat
 });
 
 test('a search alone begins the index, when nothing was written since the start', async (t) => {
-    const file = stepDb(t, 'jobs');
+    const file = searchPlace(t, 'jobs');
     fill(file);
-    const db = dbAccess(file);
+    const db = accessTo(file);
     assert.equal(db.read((d) => findItems(d, 'zebraname')), null, 'the search of before answers');
     await ready(file, ['items']);
     assert.deepEqual(db.read((d) => findItems(d, 'zebraname')!.ids), [1]);
@@ -166,7 +167,7 @@ test('off: nothing is kept and nothing is noted; on again: everything is there',
 test('an index of another version of the rules is made anew', async (t) => {
     const { file, db, found } = await searchDb(t);
     sql(file, 'UPDATE SearchState SET Version = 0');
-    sql(file, 'DELETE FROM SearchItems WHERE rowid > 1');
+    sql(file, 'DELETE FROM SearchItems WHERE Name <> \'item 2\'');
     assert.equal(found('zebratag'), null);
     await touch(db);
     assert.deepEqual([indexState(file).items, rows(file, 'SELECT Version FROM SearchState')[0]!['Version'], found('zebratag')], [15, VERSION, [6]]);
@@ -191,7 +192,28 @@ test('a change to many items at once: the booking does not wait for them, and bo
     await right(file, 'after both');
 });
 
-test('while writes are held back for a restore the background waits, and goes on after it', async (t) => {
+test('the module off and on again while bookings run: each of them is saved, and at the end the index is what a new one would be', async (t) => {
+    const { file, db, set, found } = await searchDb(t);
+    mass(file, 100, 899);
+    const book = async (): Promise<void> => {
+        for (let i = 0; i < 40; i++) {
+            await db.write(SERVER, (d) => assert.equal(run(d, "UPDATE InventoryItems SET Name = 'Booked ' || ? WHERE Id = ?", String(i), BigInt(100 + i)), 1));
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+    };
+    const switches = async (): Promise<void> => {
+        for (const on of [false, true, false, true]) {
+            await set('search.enabled', on);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+    };
+    await Promise.all([book(), switches()]);
+    await ready(file, ['items']);
+    assert.deepEqual([indexState(file).items, found('booked')!.length, found('teil mass')!.length], [815, 40, 760]);
+    await right(file, 'after all of it');
+});
+
+test('while writes are held back for a restore the background waits, and goes on after it', onlySqlite('only a SQLite file is restored in the app'), async (t) => {
     const { file, db, found } = await searchDb(t);
     mass(file, 100, 1099);
     await touch(db);
@@ -218,7 +240,7 @@ const db = dbAccess(file);
 if (work === 'once') await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Name = 'From the other server' WHERE Id = 1"), { deadlineMs: 60000 });
 else for (let i = 0; i < 40; i++) await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Description = 'other server ' || ? WHERE Id % 40 = ?", String(i), BigInt(i)), { deadlineMs: 60000 });
 `;
-test('two servers on one database: what one writes the other finds, also while both make the index', async (t) => {
+test('two servers on one database: what one writes the other finds, also while both make the index', onlySqlite('one server for each database with PostgreSQL'), async (t) => {
     const { file, db, found } = await searchDb(t);
     const other = (work: string) => second(process.execPath, ['--input-type=module', '-e', OTHER, fileOf(file), work], { env: { PATH: process.env['PATH'] } });
     await other('once');
@@ -239,7 +261,7 @@ for (const [what, damage] of Object.entries({
     'its data is not that of an index': "UPDATE SearchItems_data SET block = x'00ff00ff00ff00ff'",
     'the number of its format is wrong': "UPDATE SearchItems_config SET v = 99 WHERE k = 'version'",
     'a table behind it is empty': 'DELETE FROM SearchItems_content',
-})) test(`a damaged index, ${what}: a search answers as before the search, a booking is saved, and it is made again`, async (t) => {
+})) test(`a damaged index, ${what}: a search answers as before the search, a booking is saved, and it is made again`, onlySqlite('an index of SQLite'), async (t) => {
     const { file, db, set } = await searchDb(t), { call } = stepApp(file);
     await set('jobs.enabled', true);
     // SQLite refuses such a write to every connection of the app
@@ -257,7 +279,7 @@ for (const [what, damage] of Object.entries({
     await right(file, what);
 });
 
-test('a write without the tables of the search is made as ever', async (t) => {
+test('a write without the tables of the search is made as ever', onlySqlite('PostgreSQL is used only after migrate'), async (t) => {
     const file = join(folderOf(stepDb(t, 'kits')), 'other.db');
     const db = openDb(file);
     // What the recorder asks before every write
@@ -267,7 +289,7 @@ test('a write without the tables of the search is made as ever', async (t) => {
     assert.equal(rows(file, 'SELECT * FROM T').length, 1);
 });
 
-test('a restore: the backup brings no index, everything else is the same, and the first write makes a new one', async (t) => {
+test('a restore: the backup brings no index, everything else is the same, and the first write makes a new one', onlySqlite('only a SQLite file is restored in the app'), async (t) => {
     const s = site(t), db = dbAccess(s.live);
     sql(s.live, 'DELETE FROM InventoryItems');
     fill(s.live);
@@ -285,7 +307,7 @@ test('a restore: the backup brings no index, everything else is the same, and th
     await right(s.live, 'after a restore');
 });
 
-test('an index that is emptied and made again is the same table, and the digest of the data does not know it', async (t) => {
+test('an index that is emptied and made again is the same table, and the digest of the data does not know it', onlySqlite('an index of SQLite'), async (t) => {
     const { file } = await searchDb(t), db = openDb(file);
     t.after(() => db.close());
     const was = digest(asSqlite(db));

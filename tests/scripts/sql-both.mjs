@@ -2,11 +2,11 @@
 // server/src and every whole statement (sql-texts.mjs). Run it by hand to see what it finds: node tests/scripts/sql-both.mjs
 // docs/development.md has the rules, sql-both.test.mjs one planted fault for each of them.
 //
-// Not everything is for both databases: SQLITE_ONLY and BY_ITSELF never will be, NOT_YET names the files and functions a later pull request
-// changes and takes out. The test that prepares every statement on PostgreSQL leaves out the same ones (notYet).
+// Not everything is for both databases: SQLITE_ONLY and BY_ITSELF never will be. A statement about an index of the full-text search is there
+// once for each database (formOf). The test that prepares every statement on PostgreSQL leaves out all of these (notForBoth).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readSqlTexts, serverFiles } from './sql-texts.mjs';
+import { formOf, readSqlTexts, serverFiles } from './sql-texts.mjs';
 
 /** Files (or folders, with / at the end) that only ever work on a SQLite file. */
 export const SQLITE_ONLY = {
@@ -24,6 +24,7 @@ export const SQLITE_ONLY = {
     'server/src/audit/carry.ts': 'takes the history over from one SQLite file into another',
     'server/src/audit/size.ts': 'the size of the history in a SQLite file',
     'server/src/db/sqlite.ts': 'opens a file, which only SQLite has',
+    'server/src/db/search-index.ts :: dropSearchOfUpload': 'empties the search in a SQLite file somebody uploads',
     'server/src/modules/settings/database.ts :: backupBytes': 'the size of the file a backup is, which only SQLite has',
 };
 
@@ -39,13 +40,8 @@ export const BY_ITSELF = {
     'server/src/db/db.ts :: withImmediate': 'BEGIN IMMEDIATE is of SQLite; PostgreSQL has a writer of its own (db/postgres/writer.ts)',
     'server/src/db/db.ts :: insertMany': 'one statement for each row with SQLite, one for many rows with PostgreSQL',
     'server/src/db/db.ts :: takeIds': 'each database keeps the last Id in its own way',
+    'server/src/db/search-index.ts :: emptyIndex': 'makes an index of SQLite again, also a damaged one; a table of PostgreSQL loses its rows',
     'server/src/db/db.ts :: walNormal': 'says something only to a SQLite file in WAL mode',
-};
-
-/** What a later pull request of #50 changes and then takes out here: a file, a folder, or "file :: function". The rest already holds. */
-export const NOT_YET = {
-    'server/src/modules/search/': 'G8, with a search of its own for PostgreSQL',
-    'server/src/db/search-index.ts': 'G8, with a search of its own for PostgreSQL',
 };
 
 /** Statements the reader leaves open, as they are put together while the server runs; each was read by hand. */
@@ -53,6 +49,7 @@ export const READ_BY_HAND = {
     'server/src/audit/things.ts :: column': 'one row by its key, of a table and a column of the list in tables.ts',
     'server/src/audit/check.ts :: strayValues': 'one row, the lowest number; side is < or >',
     'server/src/modules/audit/read.ts :: walkSql': 'fixed columns and conditions, in the order of At and Id with a LIMIT; INDEXED BY is for SQLite',
+    'server/src/modules/search/find.ts :: inBoxes': 'fixed columns and conditions with numbered parameters, one condition for each group of words; put in order in the code',
     'server/src/modules/cost/routes.ts :: saveCost': 'an UPDATE of one row by its Id, with fixed column names',
 };
 
@@ -62,7 +59,7 @@ export const entryOf = (list, { file, within }) => Object.keys(list).find((key) 
     return (path.endsWith('/') ? file.startsWith(path) : file === path) && (name === undefined || within.includes(name));
 });
 const otherwise = (place) => entryOf(SQLITE_ONLY, place) !== undefined || entryOf(BY_ITSELF, place) !== undefined;
-export const notYet = (place) => otherwise(place) || entryOf(NOT_YET, place) !== undefined;
+export const notForBoth = (place) => otherwise(place) || formOf(place.sql ?? '') === 'sqlite';
 
 // ---- The tables ----
 
@@ -80,7 +77,7 @@ export function tablesOf(sql) {
     }
     for (const [, table, columns] of sql.matchAll(/^CREATE UNIQUE INDEX "\w+"\s+ON "(\w+)" \(([^)]*)\);$/gm)) tables.get(table).unique.push([...columns.matchAll(/\w+/g)].map(String));
     for (const [, name, columns] of sql.matchAll(/^CREATE VIRTUAL TABLE "(\w+)" USING fts5\((.*), tokenize/gm)) {
-        tables.set(name, { columns: new Map([...columns.matchAll(/"(\w+)"/g)].map((m) => [m[1], true])), unique: [['rowid']] });
+        tables.set(name, { columns: new Map([...columns.matchAll(/"(\w+)"/g)].map((m) => [m[1], true])), unique: [['rowid'], ['Id']] });
     }
     return tables;
 }
@@ -291,7 +288,7 @@ function orderFaults(query, tables, withs) {
         for (let more = true; more;) {
             more = false;
             for (const f of from) {
-                const keys = tables.get(f.table)?.unique ?? (f.inner ? innerKeys(f.inner, tables) : withs.get(f.table) ?? []);
+                const keys = tables.get(f.table)?.unique ?? (f.inner ? innerKeys(f.inner, tables, withs) : withs.get(f.table) ?? []);
                 if (!done.has(f.alias) && keys.some((key) => key.every((name) => seen.has(`${f.alias}.${name}`)))) { done.add(f.alias); more = true; }
             }
             for (const [a, b] of equal) for (const [x, y] of [[a, b], [b, a]]) {
@@ -343,12 +340,17 @@ function orderFaults(query, tables, withs) {
     });
     return faults;
 }
-/** The columns that make a row of a query in FROM the only one: those it is grouped by, or those of its one table. */
-function innerKeys(inner, tables) {
+/** The columns that make a row of a query in FROM the only one, as it names them: those it is grouped by, or those of its one table. named: the names WITH gives them. */
+function innerKeys(inner, tables, withs, named = []) {
     const [query] = queries(inner);
-    if (query === undefined || query.parts.length !== 1) return [];
-    if (query.parts[0].GROUP.length === 0) { const from = sources(query.parts[0].FROM); return from.length === 1 ? tables.get(from[0].table)?.unique ?? [] : []; }
-    return [list(query.parts[0].GROUP, (t) => t.text === ',').map((g) => column(g)?.[1] ?? '')];
+    if (query === undefined || query.parts.length !== 1 || query.parts[0].FROM.length === 0) return [];
+    const [{ SELECT, FROM, GROUP }] = query.parts, from = sources(FROM), names = new Map();
+    list(SELECT, (t) => t.text === ',').forEach((item, i) => {
+        const [value, as] = list(item, (t) => t.up === 'AS'), name = named[i] ?? (as === undefined ? undefined : plainName(as[0]));
+        if (name !== undefined && column(value) !== null) names.set(column(value)[1], name);
+    });
+    const keys = GROUP.length > 0 ? [list(GROUP, (t) => t.text === ',').map((g) => column(g)?.[1] ?? '')] : from.length === 1 ? tables.get(from[0].table)?.unique ?? withs.get(from[0].table) ?? [] : [];
+    return keys.map((key) => key.map((name) => names.get(name) ?? name));
 }
 
 function groupFaults(part, tables) {
@@ -388,7 +390,9 @@ function statementFaults(all, tables) {
         // WITH "name" ("Column") AS (a UNION b): with UNION a row is there once
         if (t.up !== 'AS' || words[i + 1]?.text !== '(' && words[i + 1]?.up !== 'MATERIALIZED') return;
         const back = words[i - 1]?.text === ')' ? words.slice(0, i).findLastIndex((x) => x.text === '(') : i, name = words[back - 1];
-        if (isName(name)) withs.set(plainName(name), back === i ? [] : [words.slice(back + 1, i - 1).filter(isName).map(plainName)]);
+        if (!isName(name)) return;
+        const named = back === i ? [] : words.slice(back + 1, i - 1).filter(isName).map(plainName), open = words[i + 1].text === '(' ? i + 1 : i + 2;
+        withs.set(plainName(name), [...(named.length > 0 ? [named] : []), ...innerKeys(words.slice(open + 1, closing(words, open)), tables, withs, named)]);
     });
     for (const query of queries(all)) {
         if (query.depth === 0 && !query.insert || query.limit !== null) faults.push(...orderFaults(query, tables, withs));
@@ -406,7 +410,7 @@ function statementFaults(all, tables) {
 /** The one file that names json_each: idsIn and textsIn. */
 const LISTS = 'server/src/stock/in-list.ts';
 
-/** Every fault under server/src: { file, line, within, fault }, those of NOT_YET too. texts: what readSqlTexts gave for this folder. */
+/** Every fault under server/src: { file, line, within, fault }. texts: what readSqlTexts gave for this folder. */
 export function findFaults(root, texts = readSqlTexts(root)) {
     const files = texts.sources, [pieces, statements] = [texts.pieces, texts.statements].map((all) => all.filter((place) => !otherwise(place)));
     const tables = tablesOf(readFileSync(join(root, 'schema', 'sqlite', 'current.sql'), 'utf8'));
@@ -423,8 +427,8 @@ export function findFaults(root, texts = readSqlTexts(root)) {
         if (piece.file !== LISTS && words.some((t) => t.up === 'JSON_EACH')) add(piece, `json_each: take idsIn or textsIn (${LISTS})`);
     }
     for (const s of statements) {
-        const all = tokens(s.sql);
-        for (const fault of [...wordFaults(all.filter((t) => t.kind !== 'comment'), names), ...statementFaults(all, tables)]) add(s, fault);
+        const all = tokens(s.sql), form = formOf(s.sql);
+        for (const fault of [...wordFaults(all.filter((t) => t.kind !== 'comment'), names), ...statementFaults(all, tables)]) if (form !== 'sqlite' || !fault.startsWith('rowid:')) add(s, fault);
         if (s.fault !== null) add(s, `SQLite does not take it: ${s.fault}`);
     }
     for (const path of serverFiles(root)) {
@@ -435,5 +439,5 @@ export function findFaults(root, texts = readSqlTexts(root)) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-    for (const f of findFaults(new URL('../../', import.meta.url).pathname)) console.log(`${entryOf(NOT_YET, f) === undefined ? 'fault  ' : 'not yet'}  ${f.file}:${f.line}  ${f.fault}`);
+    for (const f of findFaults(new URL('../../', import.meta.url).pathname)) console.log(`${f.file}:${f.line}  ${f.fault}`);
 }

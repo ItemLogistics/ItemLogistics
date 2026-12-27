@@ -5,8 +5,9 @@ import { all, hasTable, ident, run, scalar, withImmediate, type Db } from './db.
 import { asSqlite } from './sqlite.ts';
 import { SEARCH_INDEXES } from './start/search.ts';
 
-/** Makes an index again, empty: at once, however large it was. */
+/** Makes an index again, empty: at once, however large it was. A table of PostgreSQL loses its rows one by one, so that those who read it still see them. */
 export function emptyIndex(db: Db, name: SearchIndex): void {
+    if (db.postgres !== undefined) return void run(db, `DELETE FROM ${ident(name)}`);
     try {
         run(db, `DROP TABLE ${ident(name)}`);
     } catch {

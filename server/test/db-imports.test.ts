@@ -61,7 +61,6 @@ const ASK: Readonly<Record<string, string>> = {
     'notify/cli.ts': 'as https-cli.ts',
     'db/place.ts': 'isThere, which all others ask',
     'db/audit-head-file.ts': 'whether another SQLite file is in the same folder',
-    'modules/search/keep.ts': 'whether the file of the index it still makes is there; goes with the search for PostgreSQL',
 };
 /** Files that ask about files of their own, such as the pages, the texts, the certificate and the log. */
 const OTHERS = ['db/postgres/client.ts', 'front/api-docs.ts', 'front/start.ts', 'front/static.ts', 'hosting/acme/files.ts', 'hosting/cert-file.ts', 'hosting/log-file.ts', 'hosting/updater.ts',

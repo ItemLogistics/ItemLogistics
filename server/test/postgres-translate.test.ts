@@ -136,15 +136,15 @@ test('the values come to their parameters as node:sqlite hands them out', () => 
     assert.equal(typed('SELECT ?, ?'), two, 'a text is read once');
 });
 
-test('every statement of the source is translated, but for those a later pull request changes', async (t) => {
+test('every statement of the source is translated, but for those that are not for both databases', async (t) => {
     const names = headNames(), texts = await sourceTexts(), refused: string[] = [];
-    let later = 0;
-    for (const { place, sql, later: isLater } of texts) {
-        try { translate(sql, names); } catch (error) { if (isLater) later++; else refused.push(`${place} ${(error as Error).message}`); }
+    let others = 0;
+    for (const { place, sql, other: isOther } of texts) {
+        try { translate(sql, names); } catch (error) { if (isOther) others++; else refused.push(`${place} ${(error as Error).message}`); }
     }
     assert.deepEqual(refused, []);
     assert.ok(names.size > 150 && texts.length > 600, `${names.size} names, ${texts.length} statements`);
-    t.diagnostic(`${texts.length} statements, ${later} refused that are for SQLite only or not ready`);
+    t.diagnostic(`${texts.length} statements, ${others} refused that are not for both databases`);
 });
 
 /** Rows as text, the way both databases can be compared: true and false as 1 and 0. */

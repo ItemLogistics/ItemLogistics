@@ -3,17 +3,18 @@
 // search looks into is decided when it is asked (find.ts), so a switch of the module counts at once.
 //
 // Of a client only the name and the number are in it, never a note, the date of birth, an address, a phone number or a mail address.
-import type { SearchIndex } from '../../db/search-names.ts';
-import { all, ident, int, run, type Db, type Row } from '../../db/db.ts';
+import { rowIdOf, type SearchIndex } from '../../db/search-names.ts';
+import { all, ident, insertMany, int, run, type Db, type Row } from '../../db/db.ts';
 import { displayName } from '../dashboard/summary.ts';
 import { markJoin } from '../../stock/check-places.ts';
+import { idsIn } from '../../stock/in-list.ts';
 import { KIT, REUSABLE } from '../../stock/items.ts';
 import { fold } from './fold.ts';
 
-const IN = 'IN (SELECT "value" FROM json_each(?))';
+const IN = `IN ${idsIn()}`;
 /** What is out or lost: it is not closed, as a lost piece can be found again. */
-const CURRENT = '"r"."WrittenOffAt" IS NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost")';
-const CURRENT_KIT = '"k"."CheckedInAt" IS NULL AND NOT "k"."IsLost"';
+const CURRENT = '"r"."WrittenOffAt" IS NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0)';
+const CURRENT_KIT = '"k"."CheckedInAt" IS NULL AND "k"."IsLost" = 0';
 
 type Texts = Map<number, unknown[]>;
 const lines = (values: readonly unknown[]): string => values.filter((v) => v !== null && v !== undefined && v !== '').map((v) => fold(String(v))).join('\n');
@@ -32,11 +33,9 @@ const client = (row: Row): unknown[] => (row['FirstName'] === null ? []
 
 /** Writes the rows of an index and takes those away whose source is gone. */
 function write(db: Db, index: SearchIndex, columns: readonly string[], ids: readonly number[], texts: ReadonlyMap<number, readonly string[]>): void {
-    for (const id of ids) {
-        const values = texts.get(id);
-        if (values === undefined) run(db, `DELETE FROM ${ident(index)} WHERE rowid = ?`, int(id));
-        else run(db, `INSERT OR REPLACE INTO ${ident(index)} (rowid, ${columns.map((c) => `"${c}"`).join(', ')}) VALUES (?${', ?'.repeat(columns.length)})`, int(id), ...values);
-    }
+    const id = rowIdOf(db);
+    run(db, `DELETE FROM ${ident(index)} WHERE ${id} ${IN}`, JSON.stringify(ids));
+    insertMany(db, index, [id.replaceAll('"', ''), ...columns], ids.flatMap((of) => (texts.has(of) ? [[int(of), ...texts.get(of)!]] : [])));
 }
 
 export const ITEM_COLUMNS = ['Name', 'Sku', 'More', 'Product', 'Hazard', 'Serials', 'Who', 'Job', 'Notes'] as const;
@@ -47,13 +46,13 @@ function items(db: Db, ids: readonly number[]): void {
     const these = JSON.stringify(ids);
     const [more, serials, hazard, who, job, notes]: Texts[] = [new Map(), new Map(), new Map(), new Map(), new Map(), new Map()] as Texts[];
     collect(more!, all(db, `SELECT "it"."InventoryItemId" AS "Of", "t"."Name" FROM "InventoryItemTags" AS "it" INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id"
-        WHERE "it"."InventoryItemId" ${IN}`, these), (r) => [r['Name']]);
+        WHERE "it"."InventoryItemId" ${IN} ORDER BY "it"."InventoryItemId", "it"."TagId"`, these), (r) => [r['Name']]);
     const pieces = all(db, `SELECT "u"."InventoryItemId" AS "Of", "u"."SerialNumber", "l"."Name" FROM "ItemUnits" AS "u"
         INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE} LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
-        WHERE "u"."InventoryItemId" ${IN} AND "u"."RetiredAt" IS NULL`, these);
+        WHERE "u"."InventoryItemId" ${IN} AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id"`, these);
     collect(more!, pieces, (r) => [r['Name']]);
     collect(serials!, pieces, (r) => [r['SerialNumber']]);
-    collect(hazard!, all(db, `SELECT "InventoryItemId" AS "Of", "ChemicalName", "CasNumber" FROM "SafetyDataSheets" WHERE "InventoryItemId" ${IN}`, these),
+    collect(hazard!, all(db, `SELECT "InventoryItemId" AS "Of", "ChemicalName", "CasNumber" FROM "SafetyDataSheets" WHERE "InventoryItemId" ${IN} ORDER BY "Id"`, these),
         (r) => [r['ChemicalName'], r['CasNumber']]);
     const out = [
         // A check place has the pieces that are in check, and no person (stock/check-places.ts)
@@ -61,17 +60,17 @@ function items(db: Db, ids: readonly number[]): void {
             "c"."FirstName", "c"."LastName", "c"."Number" FROM "CheckoutRecords" AS "r"
             INNER JOIN "InventoryItems" AS "i" ON "r"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
             LEFT JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id" LEFT JOIN "Clients" AS "c" ON "r"."ClientId" = "c"."Id"
-            WHERE "r"."InventoryItemId" ${IN} AND ${CURRENT}`, these),
+            WHERE "r"."InventoryItemId" ${IN} AND ${CURRENT} ORDER BY "r"."Id"`, these),
         ...all(db, `SELECT "k"."KitItemId" AS "Of", "k"."CheckedOutBy" AS "By", "k"."JobNumber", "k"."Notes", "c"."FirstName", "c"."LastName", "c"."Number" FROM "KitCheckouts" AS "k"
             INNER JOIN "InventoryItems" AS "i" ON "k"."KitItemId" = "i"."Id" AND "i"."ItemType" = ${KIT} LEFT JOIN "Clients" AS "c" ON "k"."ClientId" = "c"."Id"
-            WHERE "k"."KitItemId" ${IN} AND ${CURRENT_KIT}`, these),
+            WHERE "k"."KitItemId" ${IN} AND ${CURRENT_KIT} ORDER BY "k"."Id"`, these),
     ];
     collect(who!, out, (r) => [r['By'], ...client(r)]);
     collect(job!, out, (r) => [r['JobNumber']]);
     collect(notes!, out, (r) => [r['Notes']]);
     const texts = new Map(all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU", "i"."Location", "i"."Description", "c"."Name" AS "Category", "p"."Brand", "p"."Name" AS "Product", "p"."Description" AS "About"
         FROM "InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id" LEFT JOIN "ProductMetadata" AS "p" ON "i"."SelectedMetadataId" = "p"."Id"
-        WHERE "i"."Id" ${IN}`, these).map((r) => {
+        WHERE "i"."Id" ${IN} -- any order`, these).map((r) => {
         const id = Number(r['Id']), of = (part: Texts | undefined): string => lines(part?.get(id) ?? []);
         return [id, [lines([r['Name']]), lines([r['SKU']]), lines([r['Location'], r['Category'], ...(more!.get(id) ?? []), r['Description']]),
             lines([r['Brand'], r['Product'], r['About']]), of(hazard), of(serials), of(who), of(job), of(notes)]] as const;
@@ -86,12 +85,12 @@ function items(db: Db, ids: readonly number[]): void {
 function checkouts(db: Db, ids: readonly number[]): void {
     write(db, 'SearchCheckouts', CHECKOUT_COLUMNS, ids, new Map(all(db, `SELECT "r"."Id", CASE WHEN "m"."CheckoutRecordId" IS NULL THEN "r"."CheckedOutBy" ELSE "p"."Name" END AS "By", "r"."JobNumber", "r"."Notes",
             "c"."FirstName", "c"."LastName", "c"."Number" FROM "CheckoutRecords" AS "r" ${markJoin('r')} LEFT JOIN "Clients" AS "c" ON "r"."ClientId" = "c"."Id"
-        WHERE "r"."Id" ${IN} AND NOT (${CURRENT}) AND ("m"."CheckoutRecordId" IS NULL OR "r"."WrittenOffAt" IS NOT NULL)`, JSON.stringify(ids))
+        WHERE "r"."Id" ${IN} AND NOT (${CURRENT}) AND ("m"."CheckoutRecordId" IS NULL OR "r"."WrittenOffAt" IS NOT NULL) -- any order`, JSON.stringify(ids))
         .map((r) => [Number(r['Id']), [lines([r['By'], ...client(r)]), lines([r['JobNumber']]), lines([r['Notes']])]])));
 }
 
 function log(db: Db, ids: readonly number[]): void {
-    write(db, 'SearchLog', LOG_COLUMNS, ids, new Map(all(db, `SELECT "Id", "Username", "Details" FROM "ActivityLogs" WHERE "Id" ${IN}`, JSON.stringify(ids))
+    write(db, 'SearchLog', LOG_COLUMNS, ids, new Map(all(db, `SELECT "Id", "Username", "Details" FROM "ActivityLogs" WHERE "Id" ${IN} -- any order`, JSON.stringify(ids))
         .map((r) => [Number(r['Id']), [lines([r['Username'], r['Details']])]])));
 }
 
@@ -109,24 +108,24 @@ export interface Part {
 
 export const PARTS = {
     items: {
-        index: 'SearchItems', make: items, own: 'item', all: 'SELECT "Id" FROM "InventoryItems"',
+        index: 'SearchItems', make: items, own: 'item', all: 'SELECT "Id" FROM "InventoryItems" ORDER BY "Id"',
         leads: {
-            record: [`SELECT "InventoryItemId" AS "Id" FROM "CheckoutRecords" WHERE "Id" ${IN}`],
-            client: [`SELECT "r"."InventoryItemId" AS "Id" FROM "CheckoutRecords" AS "r" WHERE "r"."ClientId" ${IN} AND ${CURRENT}`,
-                `SELECT "k"."KitItemId" AS "Id" FROM "KitCheckouts" AS "k" WHERE "k"."ClientId" ${IN} AND ${CURRENT_KIT}`],
-            category: [`SELECT "Id" FROM "InventoryItems" WHERE "CategoryId" ${IN}`],
-            tag: [`SELECT "InventoryItemId" AS "Id" FROM "InventoryItemTags" WHERE "TagId" ${IN}`],
-            location: [`SELECT "InventoryItemId" AS "Id" FROM "ItemUnits" WHERE "LocationId" ${IN}`],
-            product: [`SELECT "Id" FROM "InventoryItems" WHERE "SelectedMetadataId" ${IN}`],
+            record: [`SELECT "InventoryItemId" AS "Id" FROM "CheckoutRecords" WHERE "Id" ${IN} -- any order`],
+            client: [`SELECT "r"."InventoryItemId" AS "Id" FROM "CheckoutRecords" AS "r" WHERE "r"."ClientId" ${IN} AND ${CURRENT} -- any order`,
+                `SELECT "k"."KitItemId" AS "Id" FROM "KitCheckouts" AS "k" WHERE "k"."ClientId" ${IN} AND ${CURRENT_KIT} -- any order`],
+            category: [`SELECT "Id" FROM "InventoryItems" WHERE "CategoryId" ${IN} -- any order`],
+            tag: [`SELECT "InventoryItemId" AS "Id" FROM "InventoryItemTags" WHERE "TagId" ${IN} -- any order`],
+            location: [`SELECT "InventoryItemId" AS "Id" FROM "ItemUnits" WHERE "LocationId" ${IN} -- any order`],
+            product: [`SELECT "Id" FROM "InventoryItems" WHERE "SelectedMetadataId" ${IN} -- any order`],
         },
     },
     checkouts: {
-        index: 'SearchCheckouts', make: checkouts, own: 'record', all: `SELECT "r"."Id" FROM "CheckoutRecords" AS "r" WHERE NOT (${CURRENT})`,
+        index: 'SearchCheckouts', make: checkouts, own: 'record', all: `SELECT "r"."Id" FROM "CheckoutRecords" AS "r" WHERE NOT (${CURRENT}) ORDER BY "r"."Id"`,
         leads: {
-            client: [`SELECT "Id" FROM "CheckoutRecords" WHERE "ClientId" ${IN}`],
-            location: [`SELECT "CheckoutRecordId" AS "Id" FROM "CheckRecords" WHERE "LocationId" ${IN}`],
+            client: [`SELECT "Id" FROM "CheckoutRecords" WHERE "ClientId" ${IN} -- any order`],
+            location: [`SELECT "CheckoutRecordId" AS "Id" FROM "CheckRecords" WHERE "LocationId" ${IN} -- any order`],
         },
     },
-    log: { index: 'SearchLog', make: log, own: 'log', all: 'SELECT "Id" FROM "ActivityLogs"', leads: {} },
+    log: { index: 'SearchLog', make: log, own: 'log', all: 'SELECT "Id" FROM "ActivityLogs" ORDER BY "Id"', leads: {} },
 } as const satisfies Readonly<Record<string, Part>>;
 export type PartName = keyof typeof PARTS;
