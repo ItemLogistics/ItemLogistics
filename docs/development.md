@@ -25,7 +25,7 @@ tests/linux-update/  installing and updating in containers, by hand (linux-tests
 tests/bench/         measurements against another build, by hand
 linux/system/        system/ of the package: installer, units, admin and backup scripts
 tools/               the tools of a release: tag, compare, sign, publish
-.forgejo/            CI workflows, build scripts and the files of the test server
+.forgejo/            CI workflows and build scripts
 docs/                these documents, the mark as a file, and the pictures of the README (written by a command, see below)
 ```
 
@@ -194,7 +194,7 @@ The recorded answers of the contract test: [tests/contract/README.md](../tests/c
 
 ```bash
 sh .forgejo/scripts/package-linux.sh release
-sh .forgejo/scripts/dump-routes.sh --check release/app-<commit>.tar.gz    # its routes are those of routes.json
+sh .forgejo/scripts/dump-routes.sh --check release/itemlogistics-<version>-linux-x64.tar.gz    # its routes are those of routes.json
 ```
 
 The first command downloads the pinned Node (SHA256-checked, kept in `~/.cache/node-dist`), builds the bundle with it,
@@ -209,8 +209,9 @@ The container tests of installing and updating are not in CI. Run them by hand b
 
 Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, also on PostgreSQL, runs the tests of the
 scripts, builds the package and checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and
-shared database". A pull request is merged only when CI and both e2e jobs are green. Each green commit on `master` is installed on the project's test
-server; CI deletes all its packages but the newest 10 and those under two days old (`.forgejo/scripts/prune-packages.mjs`).
+shared database". A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on `master` for the
+project's test server, which installs it; its files are not in this repository. All but the newest 10 and those under two days old are
+deleted (`.forgejo/scripts/prune-packages.mjs`). A fork without the secret `RELEASE_TOKEN` publishes nothing.
 
 **Releases.** A signed tag starts `release.yml`, which tests, builds the package and attaches it to a draft release. The
 maintainer builds the same commit again, compares both packages, signs offline and publishes on Forgejo and GitHub with one command

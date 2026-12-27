@@ -2,8 +2,8 @@
 # docs/linux-tests.md), sourced by scenarios.sh after n1.sh, notify.sh and lookups-airgap.sh, whose helpers it uses.
 # - service: one process under the product's unit, that said it is ready; the log file and the journal hold the same lines,
 #   warnings with their priority; seven quick restarts; a certificate file that cannot be read leaves port 5050 working; a stop and a start
-#   with an upload under way take less than 6 s, and the server ends by itself, without an error; the memory after $SOAK_MINUTES of pages and bookings; then the unit of the test
-#   instance (.forgejo/deploy/inventar.service), which starts Node itself too.
+#   with an upload under way take less than 6 s, and the server ends by itself, without an error; NODE_OPTIONS set for the
+#   service does not reach it; the memory after $SOAK_MINUTES of pages and bookings.
 # - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
 # - https_renewal, part of https: the renewal keeps to the app's settings and leaves no process beside the app.
 # - https_names, part of https: the approved names, and what status.json tells the app.
@@ -391,6 +391,15 @@ s_service() {
   rm -f "$DATA/https.pfx" && setting https.enabled false && systemctl restart itemlogistics
   check "healthy without it" wait_health 30
 
+  # NODE_OPTIONS of the machine must not reach the server (UnsetEnvironment= of the unit); there is nothing at that path, so Node would not start with it
+  mkdir -p "$DROPINS" && printf '[Service]\nEnvironment=NODE_OPTIONS=--require=/nonexistent/ctest.cjs\n' >"$DROPINS/ctest-node.conf"
+  systemctl daemon-reload
+  has "NODE_OPTIONS set for the service" "$(systemctl show -p Environment itemlogistics)" 'NODE_OPTIONS=--require=/nonexistent/ctest.cjs'
+  check "  ... a restart" systemctl restart itemlogistics
+  check "  ... healthy" wait_health 30
+  check "  ... no NODE_* variable reaches the server" sh -c "tr '\\0' '\\n' <'/proc/$(main_pid)/environ' >/tmp/environ && grep -q '^ITEMLOGISTICS_DATA=' /tmp/environ && ! grep '^NODE_' /tmp/environ"
+  rm -f "$DROPINS/ctest-node.conf" && systemctl daemon-reload
+
   minutes=${SOAK_MINUTES:-1}
   check "the token of the sign-in" api_ready
   # An item of its own: an hour books more than the 20,000 pieces of the other one
@@ -417,31 +426,6 @@ s_service() {
   check "the log file and the journal hold the same $(file_lines | wc -l) lines" same_lines
   expect "journalctl -p warning gives the lines of warnings and errors" \
     "$(journalctl -u itemlogistics --no-pager -o cat -p warning | grep -c '^{' || true)" "$(file_lines | grep -cE '"level":"(warn|error)"' || true)"
-
-  s_deployed_unit
-}
-
-# The unit of the test instance, which starts Node as the product's unit does. /bin/sh is dash on all three.
-s_deployed_unit() {
-  expect "/bin/sh is dash" "$(readlink -f /bin/sh)" /usr/bin/dash
-  useradd --system --user-group --home-dir /var/lib/inventar --no-create-home --shell /usr/sbin/nologin inventar
-  mkdir -p /srv/inventar && cp -a "$OPT/releases/$V1" /srv/inventar/v1 && ln -sfn v1 /srv/inventar/current
-  mkdir -p /srv/inventar/v1/deploy && cp /root/ctest/backup-db.sh /srv/inventar/v1/deploy/
-  cp /root/ctest/inventar.service /etc/systemd/system/
-  # NODE_OPTIONS of the machine must not reach the server, and there is nothing at that path
-  printf '[Service]\nEnvironment=NODE_OPTIONS=--require=/nonexistent/ctest.cjs\n' >/tmp/node-options.conf
-  mkdir -p /etc/systemd/system/inventar.service.d && cp /tmp/node-options.conf /etc/systemd/system/inventar.service.d/
-  systemctl daemon-reload
-  check "the test instance's unit starts" systemctl start inventar
-  check "healthy" wait_health 60
-  main=$(systemctl show -p MainPID --value inventar)
-  expect "its main process is the server" "$(readlink "/proc/$main/exe")" /srv/inventar/v1/node/node
-  expect "  ... and is the only one" "$(processes_of inventar | tr '\n' ' ')" "$main "
-  check "  ... without NODE_OPTIONS" sh -c "! tr '\\0' '\\n' <'/proc/$main/environ' | grep -q '^NODE_'"
-  check "a restart" systemctl restart inventar
-  check "healthy" wait_health 60
-  check "a stop" systemctl stop inventar
-  expect "  ... ended as wanted" "$(systemctl show -p Result --value inventar)" success
 }
 
 RESET=/root/ctest/reset

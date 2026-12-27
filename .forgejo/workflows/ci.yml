@@ -96,7 +96,7 @@ jobs:
   test:
     name: Test and package
     runs-on: ubuntu-latest
-    # 25 minutes for the tests and the two packages, 5 more for pruning old releases.
+    # 25 minutes for the tests and the package, 5 more for pruning old releases.
     timeout-minutes: 30
 
     steps:
@@ -120,13 +120,11 @@ jobs:
       # The route table of the server must match tests/contract/routes.json: a route that is added, removed or changed is
       # seen in review (#65). The packed Node reads it, and no port is bound.
       - name: Routes match tests/contract/routes.json
-        env:
-          SHA: ${{ github.sha }}
-        run: sh .forgejo/scripts/dump-routes.sh --check "release/app-${SHA}.tar.gz"
+        run: sh .forgejo/scripts/dump-routes.sh --check release/itemlogistics-*-linux-x64.tar.gz
 
-      # After all checks on purpose: a green commit means its release is there. .forgejo/deploy polls for it.
-      # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.
-      # PACKAGE is the generic package of the test instance; .forgejo/deploy/deployer.sh fetches it by the same name.
+      # After all checks on purpose: a green commit means its release is there. The test instance looks for it by the names below, which
+      # must stay as they are: the generic package PACKAGE, its version the commit, app-<commit>.tar.gz with its .sha256. It is the package
+      # built above. RELEASE_TOKEN needs write access to packages; without it nothing is published.
       - name: Publish for the test instance
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
@@ -138,9 +136,12 @@ jobs:
             echo "::warning::RELEASE_TOKEN is not set, release not published"
             exit 0
           fi
+          cd release
+          cp itemlogistics-*-linux-x64.tar.gz "app-${SHA}.tar.gz"
+          sha256sum "app-${SHA}.tar.gz" >"app-${SHA}.tar.gz.sha256"
           base="${GITHUB_SERVER_URL}/api/packages/${GITHUB_REPOSITORY%%/*}/generic/${PACKAGE}/${SHA}"
           upload() {
-            curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: token ${RELEASE_TOKEN}" --upload-file "release/$1" "$base/$1"
+            curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: token ${RELEASE_TOKEN}" --upload-file "$1" "$base/$1"
           }
           for f in "app-${SHA}.tar.gz" "app-${SHA}.tar.gz.sha256"; do
             code=$(upload "$f")

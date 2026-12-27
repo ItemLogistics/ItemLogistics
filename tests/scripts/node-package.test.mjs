@@ -1,9 +1,9 @@
 // Tests for the Node part of the Linux package (#65 step 3d), without building it: node-folder.sh lays out the node/
-// folder, the layout package-linux.sh builds is the one the deployers check, and a package has what the installed updaters ask for.
+// folder, package-linux.sh lays out and checks the rest, and a package has what the installed updaters ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,15 +13,13 @@ import { checkVersions } from '../../server/src/update/verify.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-test('the package layout is the one the deployers check', () => {
+test('package-linux.sh checks the server before it packs, and the package carries app/system/ and nothing of a server of ours', () => {
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
     assert.match(pack, /-name node_modules/, 'the leak check refuses node_modules');
     assert.match(pack, /\/health\?node=1/, 'the smoke start checks Node');
     assert.match(pack, /^cp linux\/system\/\* "\$rel\/system\/"$/m, 'the package carries app/system/');
-    assert.match(pack, /^cp linux\/system\/reset-admin-password\.sh "\$rel\/deploy\/"$/m, 'the test instance keeps the admin reset');
-    const deployer = readFileSync(repo('.forgejo/deploy/deployer.sh'), 'utf8');
-    assert.match(deployer, /\[ -x "\$tmp\/app\/node\/node" \] && \[ -f "\$tmp\/app\/node\/server\.mjs" \]/);
-    assert.match(deployer, /HEALTH_URL:-http:\/\/127\.0\.0\.1:5050\/health\?node=1\}/);
+    assert.doesNotMatch(pack, /deploy/);
+    assert.ok(!existsSync(repo('.forgejo/deploy')));
 });
 
 test('node-folder.sh refuses an unknown target, an existing folder and bad test keys before it downloads anything', () => {

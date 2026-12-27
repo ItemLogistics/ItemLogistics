@@ -41,16 +41,6 @@ test('the unit takes away every NODE_* variable the pinned Node reads', () => {
     assert.deepEqual(taken, read, 'UnsetEnvironment= of the unit; a new name that is no variable goes into CONSTANTS here');
 });
 
-test('the unit of the test instance starts the same command, and takes away the same variables', () => {
-    const theirs = settings(repo('.forgejo/deploy/inventar.service'));
-    const part = (lines: string[], name: RegExp): string[] => lines.filter((line) => name.test(line)).map((line) => line.replaceAll('/srv/inventar/', '/opt/itemlogistics/'));
-    for (const name of [/ ExecStart=/, / UnsetEnvironment=/, / (?:Type|NotifyAccess|Restart|RestartSec|SuccessExitStatus)=/, / Environment=UV_/])
-        assert.deepEqual(part(theirs, name), part(settings(unit), name));
-    // Its settings: those the server reads (front/config.ts), and none of its own time
-    assert.deepEqual(part(theirs, / Environment=/).filter((line) => !line.includes('=UV_')), ['DATA=/var/lib/inventar', 'HOME=/var/lib/inventar', 'PROXY_PORT=5050',
-        'PROXY_TRUSTED_PROXIES=127.0.0.1'].map((set) => `[Service] Environment=${set.startsWith('HOME') ? '' : 'ITEMLOGISTICS_'}${set}`));
-});
-
 test('the unit holds these settings and no others, in this order', () => {
     assert.deepEqual(settings(unit).filter((line) => !line.includes('UnsetEnvironment=')), [
         '[Unit] Description=ItemLogistics',
