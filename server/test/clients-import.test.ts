@@ -2,21 +2,27 @@
 // ClientNumberTests and NumberTemplateTests of the .NET app, on a database file.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { csvRecords } from '../src/lib/csv-read.ts';
-import { birthDate, clientColumns, importClients, isDay } from '../src/modules/clients/import.ts';
+import { birthDate, clientColumns, clientRecords, importClients, isDay } from '../src/modules/clients/import.ts';
 import type { StockChange } from '../src/stock/change.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { setting } from './step7-helpers.ts';
-import { refusal, rows, stock, watched } from './stock-helpers.ts';
+import { english, refusal, rows, stock, watched } from './stock-helpers.ts';
 import { add } from './stock-read-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
+
+/** The records of a file whose quotation marks are in order. */
+function records(csv: string): Exclude<ReturnType<typeof clientRecords>, string> {
+    const found = clientRecords(csv, english);
+    if (typeof found === 'string') assert.fail(found);
+    return found;
+}
 
 function fixture(t: TestContext) {
     const s = stock(t);
     const clients = () => rows(s.file, 'SELECT * FROM Clients ORDER BY Id');
     return {
         ...s, clients,
-        run: (csv: string, template: number | null = null) => s.book((change) => importClients(change, csvRecords(csv), template)),
+        run: (csv: string, template: number | null = null) => s.book((change) => importClients(change, records(csv), template)),
         known: (first: string, last: string | null = null, number: string | null = null) => s.client(clients().length + 1, number, first, last),
         template: (id: number, kind: number, prefix: string, next = 1) => add(s.file, 'NumberTemplates', { Id: id, Kind: kind, Prefix: prefix, NextNumber: next, Digits: 1 }),
         numbers: () => clients().map((c) => c['Number']),
@@ -119,6 +125,23 @@ test('a bad row is named by its place in the file, the rest is imported', async 
     });
 });
 
+test('a quotation mark inside a cell is a character of it, and the rows behind it are imported', async (t) => {
+    const f = fixture(t);
+    assert.deepEqual(await f.run('Name,Notes\nAnna,Monitor 27"\nBen,\nCarl,TV 40"\nDora,\n'), { imported: 4, skipped: 0, errors: [], unused: [] });
+    assert.deepEqual(f.clients().map((c) => [c['FirstName'], c['Notes']]), [['Anna', 'Monitor 27"'], ['Ben', null], ['Carl', 'TV 40"'], ['Dora', null]]);
+    // An address over two lines is one row, and a problem names the line its row starts on
+    assert.deepEqual((await f.run('sep=;\r\nName;Address;DateOfBirth\r\nEve;"Main St 1;\r\nSpringfield ""West""";\r\nFinn;;soon\r\n')).errors,
+        ['Row 5: date of birth must look like 1990-04-02 or 4/2/1990.']);
+    assert.equal(f.clients()[4]!['Address'], 'Main St 1;\nSpringfield "West"');
+});
+
+test('a quotation mark that is missing or in the wrong place refuses the file with its row', () => {
+    const refused = (row: number): string => `Row ${row}: A quotation mark is missing or in the wrong place. Nothing was imported.`;
+    assert.equal(clientRecords('Name,Notes\nAnna,\nBen,"Monitor\nCarl,\nDora,\n', english), refused(3));
+    assert.equal(clientRecords('Name,Notes\nAnna,"Monitor" 27\nBen,\n', english), refused(2));
+    assert.equal(clientRecords('Name, Address\nAnna, "Main St 1, Berlin"\n', english), refused(2), 'with a space before it the address would fall apart');
+});
+
 test('a file without a name column imports nothing', async (t) => {
     const f = fixture(t);
     for (const csv of ['', 'Phone,Email\n555,a@example.test\n'])
@@ -163,7 +186,7 @@ async function reads(f: ReturnType<typeof fixture>, csv: string): Promise<{ impo
     let selects: string[] = [];
     const { imported } = await f.book((change) => {
         const { db, statements } = watched(change.db);
-        const result = importClients(Object.create(change, { db: { value: db } }) as StockChange, csvRecords(csv), 1);
+        const result = importClients(Object.create(change, { db: { value: db } }) as StockChange, records(csv), 1);
         selects = statements.filter((text) => /^\s*SELECT/i.test(text));
         return result;
     });

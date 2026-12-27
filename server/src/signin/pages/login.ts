@@ -53,6 +53,8 @@ export const WRITE_MS = 10_000;
 /** The forgot page (8i): the most of the budget its token write may wait for the lock, and the most a send may take. */
 export const TOKEN_MS = 4_000;
 export const SEND_MS = 10_000;
+/** The forgot page: so long after its answer the work for it begins, when the answer has left the server. */
+const LATER_MS = 100;
 const SECRET_READ_MS = 60_000;
 
 /**
@@ -73,6 +75,8 @@ export interface SignInParts {
     readonly writeMs: number;
     readonly tokenMs: number;
     readonly sendMs: number;
+    /** The forgot page: starts the work of a request after its answer; it never fails. */
+    readonly later: (work: () => Promise<void>) => void;
 }
 
 export function signInParts(log: Log, given: Partial<SignInParts> = {}): SignInParts {
@@ -89,6 +93,7 @@ export function signInParts(log: Log, given: Partial<SignInParts> = {}): SignInP
         writeMs: given.writeMs ?? WRITE_MS,
         tokenMs: given.tokenMs ?? TOKEN_MS,
         sendMs: given.sendMs ?? SEND_MS,
+        later: given.later ?? ((work) => void setTimeout(() => void work(), LATER_MS)),
     };
 }
 

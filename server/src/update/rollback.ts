@@ -65,7 +65,7 @@ export async function rollback(env: Env, options: RollbackOptions): Promise<Outc
     if (!options.yes) {
         if (postgres) log.info(await planWords(l, database, set.info.created));
         else if (!options.keepData) {
-            log.info(`everything changed in ItemLogistics since ${set.info.created} would be lost.`);
+            log.info(`everything changed in ItemLogistics since ${set.info.created} would be gone from the running data; the rollback first keeps it in a new backup set.`);
             if (await hasHistory(l)) log.info('the entries of the audit history since then would stay only in the backup set that the rollback makes first.');
         }
         return { result: 'planned', from: current, to: version, message: 'nothing was changed; to roll back, run it again with --yes' };

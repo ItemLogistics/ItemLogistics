@@ -1,4 +1,4 @@
-// The reader of the item import's CSV file (src/lib/item-csv.ts, #65 step 10i): every rule, always with the number of records,
+// The reader of the CSV files of both imports (src/lib/item-csv.ts, #65 step 10i): every rule, always with the number of records,
 // every cell and the line each record starts on.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -75,6 +75,21 @@ test('a first line sep= is no record, but a line of the file; the header still d
 test('a quotation mark that does not open the cell is an ordinary character: no row behind it is lost', () => {
     assert.deepEqual(read('Consumable,Monitor 27",3\nConsumable,Bolt,5\nReusable,3" pipe "old",1\nConsumable, "Nut",2\n'),
         [[1, 'Consumable', 'Monitor 27"', '3'], [2, 'Consumable', 'Bolt', '5'], [3, 'Reusable', '3" pipe "old"', '1'], [4, 'Consumable', '"Nut"', '2']]);
+});
+
+test('white space before the first mark of a cell: an ordinary character, or refused where the caller asks for it', () => {
+    /** The line of the refused record, or the number of records below zero. */
+    const strict = (text: string): number => {
+        try {
+            return -[...itemCsvRecords(text, itemCsvForm(text), false)].length;
+        } catch (error) {
+            assert.ok(error instanceof BadQuote);
+            return error.line;
+        }
+    };
+    assert.deepEqual(read('a, "b, c"'), [[1, 'a', '"b', 'c"']]);
+    assert.deepEqual(['a,b\n\nc, "d, e"\n', 'a;b\nc;\u00a0"d;e"', ' "a",b'].map(strict), [3, 2, 1]);
+    assert.deepEqual(['a,b\nc," d, e "\n', 'a,3" pipe "old"\nb,c', '"""x"" y",b'].map(strict), [-2, -2, -1], 'any other mark is as before');
 });
 
 test('a mark that is never closed, and text behind a closing one, refuse the file with the line of the record', () => {

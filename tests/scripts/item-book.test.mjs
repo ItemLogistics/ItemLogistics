@@ -65,7 +65,7 @@ test('an Enter held back says so, also on a button and in the field of a client 
 // element with the markup of the button, as the form of a kit is made anew after a booking.
 function desk(delay) {
     const page = load([...WINDOW, 'item-kits.js', 'item-maintenance.js']), els = {}, on = [], sent = [], due = []; let now = 5000, alert = '';
-    const el = page.document.getElementById = id => els[id] ??= { value: '', dataset: {}, hidden: new Set(['d-none']), focus() {},
+    const el = page.document.getElementById = id => els[id] ??= { value: id.endsWith('-qty') ? '1' : '', validity: { badInput: false }, closest: () => null, dataset: {}, hidden: new Set(['d-none']), focus() {},
         get classList() { return { add: n => this.hidden.add(n), remove: n => this.hidden.delete(n), toggle: (n, isOn) => { if (isOn) this.hidden.add(n); else this.hidden.delete(n); }, contains: n => this.hidden.has(n) }; } };
     Object.assign(page, { performance: { now: () => now }, navigator: { onLine: true }, showToast() {}, flashStat() {},
         showAlert: (id, text, type) => { alert = `${type}: ${text}`; el(id).hidden.clear(); }, clearAlert: id => { alert = ''; el(id).hidden.add('d-none'); } });

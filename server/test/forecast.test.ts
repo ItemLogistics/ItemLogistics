@@ -8,8 +8,8 @@ import { MAX_MS, MIN_MS } from '../src/modules/forecast/routes.ts';
 import type { At } from './any-db.ts';
 import { addItem, answer, DAY, JSON_TYPE, NOW, setting, sql, stepApp, stepDb } from './step7-helpers.ts';
 
-const consume = (file: At, item: number, quantity: number, at: number, type = 'Consume') =>
-    sql(file, 'INSERT INTO StockMovements (InventoryItemId, ChangeType, Quantity, Timestamp) VALUES (?, ?, ?, ?)', item, type, quantity, efDate(new Date(at)));
+const consume = (file: At, item: number, quantity: number, at: number, type = 'Consume', kitCheckout: number | null = null) =>
+    sql(file, 'INSERT INTO StockMovements (InventoryItemId, ChangeType, Quantity, Timestamp, KitCheckoutId) VALUES (?, ?, ?, ?, ?)', item, type, quantity, efDate(new Date(at)), kitCheckout);
 
 interface Row { id: number; name: string; quantity: number; avgDailyUse: number; daysRemaining: number; runOutDate: string }
 
@@ -49,6 +49,23 @@ test('the consumes since the cutoff (inclusive) of consumables, by days left, ti
         .sort((a, b) => (a[2] as number) - (b[2] as number)));
     assert.match(text, /"avgDailyUse":0.3,"daysRemaining":100,"runOutDate":"2027-03-25T12:00:00.000Z"/);
     assert.deepEqual(rows.map((r) => r.id), [empty, tieB, tieA, paper]);
+});
+
+test('what came back unused with a kit was not used', async (t) => {
+    const file = stepDb(t, 'forecast');
+    const screws = addItem(file, 'Screws', { quantity: 100 }), glue = addItem(file, 'Glue', { quantity: 8 }), tape = addItem(file, 'Tape', { quantity: 5 });
+    consume(file, screws, 100, NOW - 3 * DAY, 'Consume', 1);
+    consume(file, screws, 90, NOW - DAY, 'Restock', 1);
+    // One that went out before the window: what came back of it is not taken off what others used since
+    consume(file, glue, 50, NOW - 31 * DAY, 'Consume', 2);
+    consume(file, glue, 40, NOW - DAY, 'Restock', 2);
+    consume(file, glue, 6, NOW - DAY);
+    // Everything came back, and the delivery of new ones is no return
+    consume(file, tape, 5, NOW - 2 * DAY, 'Consume', 3);
+    consume(file, tape, 5, NOW - DAY, 'Restock', 3);
+    consume(file, screws, 7, NOW - DAY, 'Restock');
+    const rows = await (await stepApp(file).call('/api/forecast')).json() as Row[];
+    assert.deepEqual(rows.map((r) => [r.name, r.avgDailyUse, Math.round(r.daysRemaining)]), [['Glue', 0.2, 40], ['Screws', 10 / 30, 300]]);
 });
 
 test('doubles as .NET writes them, and the run-out date cut to the millisecond', async (t) => {

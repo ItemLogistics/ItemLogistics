@@ -83,7 +83,7 @@ test('its files, versions, limits and messages are those of the code', () => {
         assert.ok(read('docs/operation.md').includes(`| \`${name}\` |`), name);
     }
     const facts = { shown: '', encoding: 'UTF8', schema: 'public', user: 'a', maySchema: true, mayTable: true };
-    assert.match(GUIDE, /tried with PostgreSQL 15, 16 and 17\. An older version is refused\./);
+    assert.match(GUIDE, /tried with PostgreSQL 15 to 18\. An older version is refused\./);
     assert.deepEqual([unfit({ ...facts, version: 150_000 }), unfit({ ...facts, version: 140_099 }) === null], [null, false]);
     assert.match(read('server/src/db/postgres/copy.ts'), /needRoom\(dataDir, 2 \* bytesOf\(.*\) \+ 16 \* MB,[^]*newBackup\(dataDir, head, new Date\(\), 3,/);
     assert.match(read('server/src/front/migrate.ts'), /timeoutMs = 10 \* 60_000/);

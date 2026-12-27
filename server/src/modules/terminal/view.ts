@@ -28,9 +28,9 @@ const again = (label: string | Html, look = ' w-100 mt-3'): Html => html`
                 <button class="btn btn-outline-secondary term-btn${look}" onclick="termReset()">${label}</button>`;
 const nextItem = (t: T): Html => again(html`${icon('arrow-left', 'me-1')} ${t('Next item')}`);
 
-/** How many: the field between its two buttons. */
-const quantity = (id: string, width: number, less: Html, more: Html | string): Html => html`<div class="input-group" style="max-width:${width}px">${less}
-                            <input${attrs({ type: 'number', id, class: 'form-control term-step-input', value: 1, min: 1 })}>${more}
+/** How many: the field between its two buttons. name: what a screen reader calls it where no label of the page does. */
+const quantity = (id: string, width: number, less: Html, more: Html | string, name: string | null = null): Html => html`<div class="input-group" style="max-width:${width}px">${less}
+                            <input${attrs({ type: 'number', id, class: 'form-control term-step-input', value: 1, min: 1, 'aria-label': name })}>${more}
                         </div>`;
 
 const jobField = (id: string, t: T): Html =>
@@ -88,7 +88,7 @@ const warnings = (): Html => join(WARNINGS.map(([id, text, tone, look, picture])
 const checkOut = (t: T, jobs: boolean): Html => html`<div id="term-reusable" class="d-none">
                     <div id="term-checkout-box">
                         <div id="term-client">
-                            <label class="form-label fs-6 fw-semibold mb-1">${t('Borrower')}</label>
+                            <label class="form-label fs-6 fw-semibold mb-1" for="term-client-input">${t('Borrower')}</label>
                             <div class="position-relative mb-2">
                                 <input type="text" id="term-client-input" class="form-control term-input" placeholder="${t('Search name…')}" autocomplete="off" />
                                 ${kept('term-client-id')}${slot('term-client-dd', 'client-list d-none')}
@@ -96,7 +96,7 @@ const checkOut = (t: T, jobs: boolean): Html => html`<div id="term-reusable" cla
                         </div>
                         <div class="d-flex align-items-center gap-2 mb-2">${quantity('term-co-qty', 230,
                             html`<button type="button" class="btn btn-outline-secondary term-step-btn" onclick="termStep('term-co-qty',-1)">−</button>`,
-                            html`<button type="button" class="btn btn-outline-secondary term-step-btn" onclick="termStep('term-co-qty',1)">+</button>`)}</div>
+                            html`<button type="button" class="btn btn-outline-secondary term-step-btn" onclick="termStep('term-co-qty',1)">+</button>`, t('Qty'))}</div>
                         ${jobs ? jobField('term-co-job', t) : ''}
                         <button id="term-checkout-btn" class="btn btn-primary term-btn term-btn-lg w-100" onclick="termCheckout()">
                             ${icon('box-arrow-up-right', 'me-1')} <span id="term-checkout-text" class="text-break">${t('Check Out')}</span></button>
@@ -107,7 +107,7 @@ const checkOut = (t: T, jobs: boolean): Html => html`<div id="term-reusable" cla
 /** A consumable: − uses some, + adds some, for those who may. */
 const adjust = ({ t, THtml }: PageContext['texts'], jobs: boolean, canRestock: boolean): Html => html`<div id="term-consumable" class="d-none">
                     ${jobs ? jobField('term-adjust-job', t) : ''}
-                    <label class="form-label fs-6 fw-semibold mb-1">${t('Adjust stock')}</label>
+                    <label class="form-label fs-6 fw-semibold mb-1" for="term-adjust-qty">${t('Adjust stock')}</label>
                     ${quantity('term-adjust-qty', 300,
                         html`<button type="button" id="term-consume-btn" class="btn btn-danger term-step-btn" onclick="termConsume()"${called(t('Consume (use stock)'))}>${icon('dash-lg')}</button>`,
                         canRestock ? html`<button type="button" id="term-restock-btn" class="btn btn-success term-step-btn" onclick="termRestock()"${called(t('Restock (add stock)'))}>${icon('plus-lg')}</button>` : '')}

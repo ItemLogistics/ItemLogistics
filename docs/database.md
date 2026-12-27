@@ -45,8 +45,8 @@ All pages and reports are the same with both. You can start with SQLite and [mov
 This is for a PostgreSQL on the same computer as ItemLogistics. For another computer, read
 [the next part](#postgresql-on-another-computer) as well.
 
-ItemLogistics was tried with PostgreSQL 15, 16 and 17. An older version is refused. Debian 12 has version 15, Ubuntu 24.04 has 16
-and Debian 13 has 17, so the package of the distribution is enough.
+ItemLogistics was tried with PostgreSQL 15 to 18. An older version is refused. Debian 12 has version 15, Ubuntu 24.04 has 16,
+Debian 13 has 17 and Ubuntu 26.04 has 18, so the package of the distribution is enough.
 
 On a new server the [installer can do steps 4 to 6](install.md#install-with-postgresql).
 
@@ -106,6 +106,8 @@ sudo systemctl start itemlogistics
 ```
 
 The first start makes the tables. Settings > Database must now say "PostgreSQL: itemlogistics on /run/postgresql:5432."
+The `inventory.db` in the data folder is from step 2. It is empty and not used. A warning `audit-note` in the log of this first start does
+no harm: it belongs to that file.
 
 ## PostgreSQL on another computer
 
@@ -326,6 +328,9 @@ Everything entered since the backup is missing afterwards. The old database stay
    sudo sh -c 'runuser -u postgres -- pg_restore --exit-on-error --single-transaction --dbname=itemlogistics < /var/backups/itemlogistics/itemlogistics-<date>.dump'
    ```
 
+   If it says that `itemlogistics_old` already exists, that one is from an earlier time. Delete it first, if nobody needs it any more, with the
+   line of step 6.
+
 3. The backup also brings back the sign-ins and the waiting messages of that time. End these sign-ins, and delete the messages, so that none is
    sent a second time. The last line does the same for the daily or weekly summary by mail, and for the key by which the app knows a browser again:
 
@@ -387,6 +392,9 @@ You need this only when the data from before an update must come back. Everythin
    sudo runuser -u postgres -- psql -c "CREATE DATABASE itemlogistics OWNER itemlogistics ENCODING 'UTF8' TEMPLATE template0"
    ```
 
+   If it says that `itemlogistics_old` already exists, that one is from an earlier time. Delete it first, if nobody needs it any more, with the
+   line of step 4.
+
 3. Find the copy, read it and start:
 
    ```bash
@@ -394,6 +402,8 @@ You need this only when the data from before an update must come back. Everythin
    sudo itemlogistics-server database put-back --from /var/lib/itemlogistics/backups/<time>-migrate-to-<name>.db
    sudo systemctl start itemlogistics
    ```
+
+4. Once all is well: `sudo runuser -u postgres -- psql -c 'DROP DATABASE itemlogistics_old'`
 
 The command compares every value and changes nothing when something does not fit. With a large database it takes minutes. All
 sign-ins end, and waiting messages are not sent any more. The check of the audit history can then report that newer entries are missing
@@ -419,7 +429,8 @@ sudo sh -c 'for f in /var/lib/itemlogistics/inventory.db*; do [ ! -e "$f" ] || m
 sudo systemctl start itemlogistics
 ```
 
-The setup page is open to everybody then, so create the admin right away.
+The setup page is open to everybody then, so create the admin right away. Once nobody needs the old database any more, delete it as in step 4
+of [Put a copy back](#put-a-copy-back).
 
 ## When the database is away
 
@@ -471,7 +482,7 @@ The commands print them. For the app itself, `sudo journalctl -u itemlogistics -
 | `it has no such database` | The name in the address is wrong, or step 3 is missing. |
 | `it wants a password, and ITEMLOGISTICS_DATABASE_PASSWORD is not set` | Add the password to `database.env`. |
 | `it does not take this account with this password` | The password or the account is wrong. |
-| `it does not let this account in from here (pg_hba.conf)` | The line in `pg_hba.conf` is missing or has another address. On the same computer: the account has another name than `itemlogistics`. |
+| `it does not let this account in from here (pg_hba.conf)` | The line in `pg_hba.conf` is missing or has another address. On the same computer: step 3 is missing, or the account has another name than `itemlogistics`. |
 | `its certificate is not trusted` | The [certificate authority](#tls) is not known on this server. |
 | `its certificate is for another name` | The certificate must have the name that is in the address. |
 | `the name of the computer cannot be looked up` | Use the address of the computer, or a line in `/etc/hosts`. |

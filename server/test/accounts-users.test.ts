@@ -7,6 +7,8 @@ import { test, type TestContext } from 'node:test';
 import { addUser, changeOwnPassword, checkAdmin, checkEdit, checkNewUser, deleteUser, editUser, listUsers, ownPassword, protectedAccount, setActive, setPassword,
     type By, type Edit } from '../src/accounts/users.ts';
 import type { Db } from '../src/db/db.ts';
+import { resetAdmin } from '../src/accounts/local-reset.ts';
+import { isOpen, issueToken, useToken } from '../src/signin/reset-tokens.ts';
 import { Refused } from '../src/stock/change.ts';
 import { brokenLinks } from './any-db.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
@@ -232,4 +234,35 @@ test('the own password: only for an active account under its name, and only if i
     assert.deepEqual([a.user(SAM.id)['PasswordHash'], a.user(SAM.id)['SecurityStamp']], ['h', stamp]);
     assert.notEqual(setPassword(a.db, was, 'h', by.now), stamp, 'a new password has a new stamp each time');
     assert.deepEqual(a.log(), [passwordRow(SAM.id, 'sam'), passwordRow(SAM.id, 'sam')]);
+});
+
+test('every new password ends the open reset links of its account, and of no other one', (t) => {
+    const a = accounts(t), at = NOW - 60_000;
+    secondAdmin(a);
+    const links = () => a.all('SELECT UserId, UsedAt FROM PasswordResetTokens ORDER BY Id').map((r) => [r['UserId'], r['UsedAt']]);
+    a.db.prepare("INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt, UsedAt) VALUES (2, 'used', '2099-01-01', '2026-01-01', '2026-01-02')").run();
+    const other = issueToken(a.db, ALEX.id, at), raw: string[] = [];
+    const ways: readonly (() => unknown)[] = [
+        () => setPassword(a.db, SAM, 'h1', by.now), () => changeOwnPassword(a.db, ownPassword(a.db, SAM.id, 'sam')!, 'h2', by), () => editUser(a.db, SAM.id, { ...SAME, role: 0 }, 'h3', by),
+    ];
+    for (const way of ways) {
+        raw.push(issueToken(a.db, SAM.id, at));
+        assert.ok(isOpen(a.db, raw.at(-1)!, NOW));
+        way();
+        assert.ok(!isOpen(a.db, raw.at(-1)!, NOW));
+        assert.equal(useToken(a.db, raw.at(-1)!, 'late', NOW), null);
+        assert.ok(isOpen(a.db, other, NOW));
+    }
+    assert.equal(a.user(SAM.id)['PasswordHash'], 'h3');
+    assert.deepEqual(links(), [[2, '2026-01-02'], [1, null], ...ways.map(() => [2, '2026-12-15 12:00:00'])], 'the time a link was used stays');
+    assert.equal(resetAdmin(a.db, 'h4', by.now)?.username, 'alex');
+    assert.ok(!isOpen(a.db, other, NOW), 'the reset on the server too');
+    // An edit without a password leaves the link
+    const kept = issueToken(a.db, SAM.id, at);
+    editUser(a.db, SAM.id, { ...SAME, role: 0, firstName: 'Sam' }, null, by);
+    assert.ok(isOpen(a.db, kept, NOW));
+    // The use of one link ends another one that is open as well
+    a.db.prepare("INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt) VALUES (2, 'second', '2099-01-01', '2026-01-01')").run();
+    assert.equal(useToken(a.db, kept, 'h5', NOW)?.username, 'sam');
+    assert.equal(a.all('SELECT count(*) AS n FROM PasswordResetTokens WHERE UsedAt IS NULL')[0]!['n'], 0);
 });

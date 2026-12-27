@@ -15,7 +15,7 @@ first run, and how to move or remove it. The short version is in the [README](..
 - A few packages from the distribution, the same on Debian and Ubuntu. Install them during the first setup, while the
   server still has internet: `libatomic1 curl iproute2 python3`
 
-Installing, updating and going back were tested on Debian 13, Debian 12 and Ubuntu 24.04, in containers with systemd,
+Installing, updating and going back were tested on Debian 13, Debian 12, Ubuntu 26.04 and Ubuntu 24.04, in containers with systemd,
 without network after the packages. [linux-tests.md](linux-tests.md) says what was checked and what a container cannot
 show.
 
@@ -92,9 +92,9 @@ starts the app and waits until `/health` answers `Healthy`:
 | `/opt/itemlogistics/current` | link to the version that runs |
 | `/opt/itemlogistics/updater` | link to the version whose updater `itemlogistics-update` runs: the last one that ran healthy |
 | `/var/lib/itemlogistics/` | the [data](operation.md#data-backup-and-restore), owned by `itemlogistics` and closed to other accounts |
-| `/var/lib/itemlogistics-update/` | root's folders for the offline updates: `staging/`, `backups/` (a backup set of the data per update), `ca/` (the local certificate authority, if you made one), `state/` (run logs, `state.json` of an open run), `status.json` (the last result) |
+| `/var/lib/itemlogistics-update/` | the folders for the offline updates, which belong to root: `inbox/` (requests [from the browser](updating.md#from-the-browser); the only one that belongs to `itemlogistics`), `staging/`, `backups/` (a backup set of the data per update), `ca/` (the local certificate authority, if you made one), `state/` (run logs, `state.json` of an open run), `status.json` (the last result) |
 | `/etc/systemd/system/itemlogistics.service` | the unit; the site's own settings go into drop-ins in `itemlogistics.service.d/`. It requires `itemlogistics-update-resume.service`, which finishes an update a power cut ended before the app starts, and wants `itemlogistics-update.path`, which watches for [updates from the browser](updating.md#from-the-browser). `itemlogistics-cert-renew.service` and its timer renew a certificate of the local certificate authority |
-| `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert`, `itemlogistics-server` | the commands for [offline updates](updating.md), for [HTTPS with a local certificate authority](https-local-ca.md), and for what the app's own program does at the server, such as `sudo itemlogistics-server audit check`, with a [PostgreSQL](database.md) that `/etc/itemlogistics/database.env` names |
+| `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert`, `itemlogistics-server` | the commands for [offline updates](updating.md), for [HTTPS with a local certificate authority](https-local-ca.md), and for what the app's own program does at the server, such as [checking the audit history](operation.md#check-the-audit-history). It uses the [PostgreSQL](database.md) that `/etc/itemlogistics/database.env` names, if there is one |
 
 The unit runs `/opt/itemlogistics/current/node/node` with `node/server.mjs start` as `itemlogistics`, restarts it when it
 stops, and lets it bind ports 80 and 443 for HTTPS.
@@ -308,7 +308,7 @@ With PostgreSQL, the address and the database are left. This deletes them for go
 
 ```bash
 sudo rm -rf /etc/itemlogistics
-sudo runuser -u postgres -- psql -c 'DROP DATABASE itemlogistics' -c 'DROP ROLE itemlogistics'
+sudo runuser -u postgres -- psql -c 'DROP DATABASE IF EXISTS itemlogistics_old' -c 'DROP DATABASE itemlogistics' -c 'DROP ROLE itemlogistics'
 ```
 
 The [daily backup of the database](database.md#backup-and-restore) ends with `sudo rm /etc/cron.daily/itemlogistics-dump` on the

@@ -1,14 +1,17 @@
 // The import of clients from a CSV file (#65 step 10f; ClientImportService of the .NET app). The first row names the
 // columns, in any order and spelling ("First Name", "first_name" and "FirstName" are the same), in English or German; a name
 // is all a row needs. The columns nothing was read from are named.
+// A quotation mark in the wrong place refuses the whole file (lib/item-csv.ts), as in the import of items.
 // Everything is saved in one stock change: nobody else can give away a number while the rows are checked, and a refused
 // number template imports nothing. A row with a problem is left out and named; a name on file, or twice in the file, is
 // counted as skipped.
 import { columnKey } from '../../lib/csv-columns.ts';
 import { trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
+import { BadQuote, itemCsvForm, itemCsvRecords, type ItemCsvRecord } from '../../lib/item-csv.ts';
 import type { StockChange } from '../../stock/change.ts';
 import { insertClient, type ClientInput } from '../../stock/clients.ts';
 import { CLIENT_NUMBER, takeMany } from '../../stock/numbers.ts';
+import type { Translate } from '../texts/catalog.ts';
 import { displayName } from '../dashboard/summary.ts';
 import { listClients, numberTooLong, splitName } from './store.ts';
 
@@ -81,10 +84,20 @@ function nameFrom(first: string | null, last: string | null, whole: string | nul
     return whole === null ? null : splitName(whole).map((part) => (part === null ? null : trimNet(part))) as [string, string | null];
 }
 
-/** Imports the records of a file (lib/csv-read.ts) in the caller's stock change. */
-export function importClients(change: StockChange, records: readonly (readonly string[])[], numberTemplateId: number | null): ImportResult {
+/** The records of a file, their line breaks as the form of a client sends them, or what is wrong with its quotation marks. */
+export function clientRecords(text: string, t: Translate): ItemCsvRecord[] | string {
+    try {
+        return Array.from(itemCsvRecords(text, itemCsvForm(text), false), ({ line, cells }) => ({ line, cells: cells.map((cell) => cell.replace(/\r\n?/g, '\n')) }));
+    } catch (error) {
+        if (!(error instanceof BadQuote)) throw error;
+        return t('Row {0}: A quotation mark is missing or in the wrong place. Nothing was imported.', error.line);
+    }
+}
+
+/** Imports the records of a file in the caller's stock change. A problem names the line its row starts on. */
+export function importClients(change: StockChange, records: readonly ItemCsvRecord[], numberTemplateId: number | null): ImportResult {
     const { t } = change;
-    const { columns, unused } = clientColumns(records[0] ?? []);
+    const { columns, unused } = clientColumns(records[0]?.cells ?? []);
     if (!columns.has('name') && !columns.has('firstname'))
         return { imported: 0, skipped: 0, errors: [t('The first row must be a header with a Name or FirstName column.')], unused: [] };
 
@@ -97,10 +110,9 @@ export function importClients(change: StockChange, records: readonly (readonly s
     const lastIsWhole = columns.get('lastname') === columns.get('name');
     let skipped = 0;
 
-    records.forEach((record, i) => {
+    records.forEach(({ line: row, cells: record }, i) => {
         if (i === 0 || record.every((cell) => cell === '')) return;
         const value = (column: string): string | null => record[columns.get(column) ?? -1] || null;
-        const row = i + 1;
         const name = nameFrom(value('firstname'), value('lastname'), value('name'), lastIsWhole);
         if (name === null) return void errors.push(t('Row {0}: no name.', row));
         const birth = value('dateofbirth');

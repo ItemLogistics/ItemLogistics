@@ -15,7 +15,7 @@ const VIEW = `<div id="modal-alert" class="alert d-none"></div><div id="modal-ha
     <div id="sdsInfoModal"><div id="sds-info-body"></div></div>
     <div id="modal-cost-block" class="d-none"><dd id="modal-cost-unit">-</dd><dd id="modal-cost-line">-</dd></div>
     <input id="jobs-filter"><div id="jobs-summary"></div><div id="jobs-list"></div>`;
-const EDIT = `<div id="edit-alert" class="alert d-none"></div>${['maintenance', 'safety', 'cost'].map(name => `<li id="edit-tab-${name}" class="d-none"></li>`).join('')}
+const EDIT = `<div id="editItemModal" class="show"><input id="edit-name" value="Case"><button id="edit-save-btn"></button></div><div id="edit-alert" class="alert d-none"></div>${['maintenance', 'safety', 'cost'].map(name => `<li id="edit-tab-${name}" class="d-none"></li>`).join('')}
     <div id="edit-kit-block" class="d-none"><input id="edit-kit-search"><div id="edit-kit-dd" class="d-none"></div><div id="edit-kit-members"></div></div>
     <input id="edit-sds-name"><button id="edit-sds-lookup-btn"></button><div id="edit-sds-status"></div><div id="edit-sds-result"></div>
     <span id="edit-cost-currency">$</span><input id="edit-cost-unit"><input id="edit-cost-purchase"><input id="edit-cost-life"><button id="edit-cost-save-btn"></button><span id="edit-cost-status"></span>
@@ -33,7 +33,7 @@ function open(key, { modules = {}, item = {} } = {}) {
         t: (text, ...values) => text.replace(/\{(\d+)\}/g, (_, i) => values[i]), fmtUtc: (at, how) => `${at}/${how}`,
         fetch: (url, options = {}) => new Promise((done, refuse) => asked.push({ url, method: options.method ?? 'GET', body: options.body && JSON.parse(options.body), done, refuse })),
         setTimeout: (work, ms) => { timers.set(++last, { work, ms }); return last; }, clearTimeout: id => timers.delete(id),
-        clientField: (...fields) => page.bound.push(fields), holdScans: (win, alert) => page.bound.push([win.id, alert]), refreshModal: async () => { page.read = (page.read ?? 0) + 1; }, showToast: (text, type) => page.bound.push([text, type]),
+        clientField: (...fields) => page.bound.push(fields), holdScans: (win, alert) => page.bound.push([win.id, alert]), refreshModal: async () => { page.read = (page.read ?? 0) + 1; }, showToast: (text, type) => page.bound.push([text, type]), reloadPage: said => page.bound.push(['page', said]),
         confirm: text => { page.questions.push(text); return page.isSure; },
         bootstrap: { Modal: { getOrCreateInstance: el => ({ show() { windows.push(el.id); }, hide() { el.tell('hidden.bs.modal'); } }) } } });
     fill(page, VIEW + EDIT);
@@ -61,7 +61,7 @@ function open(key, { modules = {}, item = {} } = {}) {
 // A day from today on, as the server writes it
 const day = by => { const d = new Date(); d.setDate(d.getDate() + by); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const shown = date => new Date(date + 'T00:00:00').toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
-const lost = new TypeError('no connection');
+const lost = new TypeError('no connection'), NO_NUMBER = ['alert alert-danger', 'Enter the quantity as a whole number.'];
 
 // ── Maintenance ──────────────────────────────────────────────────────────────
 
@@ -121,8 +121,10 @@ test('maintenance: sent out with a vendor, a quantity and a note, and back', asy
     w.view(); await w.answer(200, { schedule: null, openVisit: visit }); await w.press('handleMaintenanceReturn');
     assert.deepEqual(await w.answer(400, 'not out'), ['POST', '/api/inventory/maintenance/return', { itemId: 5 }]); assert.deepEqual(w.alert(), ['alert alert-danger', 'not out']);
     w.pause(); w.page.handleMaintenanceReturn(); await turn(); await w.answer(200, {}); assert.deepEqual(w.alert(), ['alert alert-success', 'Returned from maintenance.']);
-    // Without a vendor and with nothing typed: one, for nobody
-    const plain = await toSend(); plain.byId('maint-qty').value = ''; await plain.press('handleMaintenanceOut');
+    // Without a number nothing goes out; the 1 the field begins with is one, here without a vendor
+    const plain = await toSend();
+    for (const wrong of ['', '0', '1.5', '-1']) { plain.byId('maint-qty').value = wrong; await plain.press('handleMaintenanceOut'); plain.none(); assert.deepEqual(plain.alert(), NO_NUMBER); plain.pause(); }
+    plain.byId('maint-qty').value = '1'; await plain.press('handleMaintenanceOut');
     assert.deepEqual((await plain.answer(lost))[2], { itemId: 5, quantity: 1, vendorId: null, notes: '' }); assert.equal(plain.alert()[0], 'alert alert-danger');
 });
 
@@ -205,7 +207,9 @@ test('kits: handed out to somebody', async () => {
     w.pause(); Object.entries({ by: ' Sam ', 'client-id': '3', qty: '2', job: ' J-1 ' }).forEach(([name, value]) => { w.byId(`kit-co-${name}`).value = value; }); await w.send();
     assert.deepEqual(await w.answer(200, { completed: true, needsConfirmation: false }), ['POST', '/api/inventory/kit/checkout', { quantity: 2, checkedOutBy: 'Sam', clientId: 3, jobNumber: 'J-1', kitId: 5 }]);
     assert.deepEqual([w.alert(), w.changed, ['by', 'client-id', 'job', 'qty'].map(name => w.byId(`kit-co-${name}`).value)], [['alert alert-success', 'Kit checked out.'], [5], ['', '', '', '1']]);
-    w.pause(); w.byId('kit-co-by').value = 'Kim'; w.byId('kit-co-qty').value = ''; await w.send(); assert.deepEqual((await w.answer(400, { error: 'x' }))[2], { quantity: 1, checkedOutBy: 'Kim', clientId: null, jobNumber: '', kitId: 5 }); assert.equal(w.alert()[0], 'alert alert-danger');
+    w.pause(); w.byId('kit-co-by').value = 'Kim';
+    for (const wrong of ['', '0', '1.5', '-1']) { w.byId('kit-co-qty').value = wrong; await w.send(); w.none(); assert.deepEqual(w.alert(), NO_NUMBER); w.pause(); }
+    w.byId('kit-co-qty').value = '1'; await w.send(); assert.deepEqual((await w.answer(400, { error: 'x' }))[2], { quantity: 1, checkedOutBy: 'Kim', clientId: null, jobNumber: '', kitId: 5 }); assert.equal(w.alert()[0], 'alert alert-danger');
 });
 
 test('kits: what is short is named; it goes out with what is there only where that is allowed and somebody says so', async () => {
@@ -238,7 +242,9 @@ test('kits: the count of what was used, or of what came back, when a kit is chec
     assert.deepEqual([w.press(0, 1), w.press(0, 1, 9), w.press(0, -1), w.press(1, -1)], ['1', '4', '3', '0'], 'no more than went out, no less than none');
     w.fields[1].value = '7'; w.byId('kit-recon-confirm').click(); await turn();
     assert.deepEqual(await w.answer(200, {}), ['POST', '/api/inventory/kit/checkin', { kitCheckoutId: 12, usage: [{ consumableItemId: 3, usedQuantity: 3 }, { consumableItemId: 4, usedQuantity: 1 }] }]); assert.equal(w.byId('kit-recon-modal'), null, 'the window is gone');
-    const back = count('remain'); assert.match(back.win.said, /^How many came back unused\?/); back.press(0, 1); back.fields[1].value = '-2'; back.byId('kit-recon-confirm').click(); await turn(); assert.deepEqual((await back.answer(200, {}))[2].usage, [{ consumableItemId: 3, usedQuantity: 3 }, { consumableItemId: 4, usedQuantity: 1 }]);
+    const back = count('remain'); assert.match(back.win.said, /^How many came back unused\?/); back.press(0, 1);
+    for (const wrong of ['', '1.5', '-2']) { back.fields[1].value = wrong; back.byId('kit-recon-confirm').click(); await turn(); back.none(); assert.equal(back.said('kit-recon-alert'), NO_NUMBER[1]); }
+    back.fields[1].value = '0'; back.byId('kit-recon-confirm').click(); await turn(); assert.deepEqual((await back.answer(200, {}))[2].usage, [{ consumableItemId: 3, usedQuantity: 3 }, { consumableItemId: 4, usedQuantity: 1 }]);
     const skipped = count('used'); skipped.byId('kit-recon-skip').click(); await turn(); assert.deepEqual((await skipped.answer(200, {}))[2], { kitCheckoutId: 12 });
     // Opened twice there is one window; without the reports nothing can wait for its count
     const twice = count('used', { reports: false }); twice.the('itemParts[0].countDialog(13, "used", count)'); assert.deepEqual([twice.page.body.querySelectorAll('#kit-recon-modal').length, twice.byId('kit-recon-skip')], [1, null]);
@@ -253,10 +259,57 @@ test('kits: what is in a kit, in the edit window', async () => {
     const [input, remove] = ['input', 'button'].map(tag => w.byId('edit-kit-members').children[0].querySelector(tag));
     input.value = '6'; input.tell('change'); assert.deepEqual(await w.answer(200, {}), ['POST', '/api/inventory/kit/quantity', { kitId: 5, componentItemId: 3, quantity: 6 }]);
     assert.deepEqual(await w.answer(200, { components: [{ ...tape, perKitQuantity: 6 }] }), ['GET', '/api/inventory/kit/5/components', undefined]); assert.deepEqual(rows(), [['Tape <b> Consumable per kit', '6']]);
-    for (const wrong of ['0', '', '-3']) { w.page.changeKitMemberQty(3, wrong); assert.equal((await w.answer(200, {}))[2].quantity, 1); await w.answer(200, { components: [tape] }); }
+    for (const wrong of ['0', '', '-3', '1.5']) { w.page.changeKitMemberQty(3, wrong); w.none(); assert.equal(w.said('edit-alert'), NO_NUMBER[1]); }
     // Refused: it says why, and what is in the kit now is shown; without an answer to that the list stays
     remove.click(); assert.deepEqual(await w.answer(403), ['POST', '/api/inventory/kit/unlink', { kitId: 5, componentItemId: 3 }]); assert.match(w.said('edit-alert'), /^You do not have permission/);
-    await w.answer(lost); assert.deepEqual(rows(), [['Tape <b> Consumable per kit', '4']]);
+    await w.answer(lost); assert.deepEqual(rows(), [['Tape <b> Consumable per kit', '6']]);
+});
+
+// Save in the edit window of a kit with two items. The form itself is in item-window-scripts.test.mjs: what is in it when it is read is its name here
+const saving = () => {
+    const tape = { componentItemId: 3, name: 'Tape', itemType: 'Consumable', perKitQuantity: 2 }, saw = { componentItemId: 4, name: 'Saw', itemType: 'Reusable', perKitQuantity: 1 };
+    const w = open('kits', { item: { ...kit, components: [tape, saw] } }); w.edit(); w.the("_editReady = true; _editModal = { hide() {} }; editedValues = id => ({ id, name: document.getElementById('edit-name').value })");
+    const fields = () => w.byId('edit-kit-members').querySelectorAll('input');
+    return { ...w, saw, tape, fields, save: async () => { w.the('void saveEditItem()'); await turn(); }, type: (i, value) => { fields()[i].value = value; fields()[i].tell('change'); }, values: () => fields().map(field => field.value) };
+};
+const EDITED = ['POST', '/api/inventory/edit', { id: 5, name: 'Case' }], sends = (id, quantity) => ['POST', '/api/inventory/kit/quantity', { kitId: 5, componentItemId: id, quantity }];
+test('kits: Save waits until every quantity in the kit is one, also when the items are shown again', async () => {
+    const w = saving(); w.type(0, '2.5'); w.none(); w.type(1, '3'); await w.save();
+    assert.deepEqual(await w.answer(200, {}), sends(4, 3)); await w.answer(200, { components: [w.tape, { ...w.saw, perKitQuantity: 3 }] });
+    assert.deepEqual(w.values(), ['2.5', '3'], 'what was typed stays'); w.none(); assert.equal(w.said('edit-alert'), NO_NUMBER[1]); await w.save(); w.none();
+    w.type(0, '4'); await w.save(); await w.answer(200, {}); await w.answer(200, { components: [{ ...w.tape, perKitQuantity: 4 }, w.saw] }); assert.deepEqual(w.values(), ['4', '1']);
+    assert.deepEqual(await w.answer(200, {}), EDITED);
+});
+test('kits: a quantity that is typed and not stored stays in its field, and Save sends it: after a refusal, a lost connection and before the cursor leaves it', async () => {
+    const w = saving(), all = quantity => ({ components: [{ ...w.tape, perKitQuantity: quantity }, w.saw] }), first = w.fields()[0];
+    w.type(0, '9'); await w.answer(400, { error: 'Too many.' }); await w.answer(200, all(2)); assert.deepEqual(w.values(), ['9', '1']);
+    for (let i = 0; i < 2; i++) { w.byId('edit-alert').textContent = ''; await w.save(); await w.save(); assert.deepEqual(await w.answer(400, { error: 'Too many.' }), sends(3, 9)); await w.answer(200, all(2)); w.none(); assert.equal(w.said('edit-alert'), 'Too many.'); }
+    w.type(0, '4'); await w.answer(lost); await w.answer(lost); assert.equal(first, w.fields()[0], 'the field stays, and the cursor in it'); assert.deepEqual(w.values(), ['4', '1']);
+    await w.save(); assert.deepEqual(await w.answer(200, {}), sends(3, 4)); await w.answer(200, all(4)); assert.deepEqual(await w.answer(200, {}), EDITED);
+    // Typed, but the browser has not said so yet, when the answer for the other item comes
+    const other = saving(); other.type(1, '3'); other.fields()[0].value = '30'; await other.answer(200, {}); await other.answer(200, { components: [other.tape, { ...other.saw, perKitQuantity: 3 }] }); assert.deepEqual(other.values(), ['30', '3']);
+    await other.save(); assert.deepEqual(await other.answer(200, {}), sends(3, 30));
+    // Back to the number from before while the change is on its way, still with the cursor in the field
+    const back = saving(), four = { components: [{ ...back.tape, perKitQuantity: 4 }, back.saw] }; back.type(0, '4'); back.fields()[0].value = '2'; await back.answer(200, {}); await back.answer(200, four); assert.deepEqual(back.values(), ['2', '1']);
+    back.fields()[0].tell('change'); await back.answer(lost); await back.answer(200, four); assert.deepEqual([back.values()[0], back.isHidden('edit-alert')], ['2', false]); await back.save(); assert.deepEqual(await back.answer(200, {}), sends(3, 2));
+});
+test('kits: Save waits for a change that begins while it waits, and a refusal counts only for what is still in the field', async () => {
+    const w = saving(); w.type(0, '3'); await w.save(); w.type(1, '9'); await w.answer(200, {}); await w.answer(400, { error: 'Too many.' }); await w.answer(200, { components: [{ ...w.tape, perKitQuantity: 3 }, w.saw] }); await w.answer(200, { components: [{ ...w.tape, perKitQuantity: 3 }, w.saw] });
+    w.none(); assert.deepEqual([w.said('edit-alert'), w.values()], ['Too many.', ['3', '9']]);
+    const late = saving(), now = { components: [{ ...late.tape, perKitQuantity: 4 }, late.saw] }; late.type(0, '5000'); late.type(0, '4'); await late.save(); await late.answer(400, { error: 'Too many.' }); await late.answer(200, {}); await late.answer(200, now); await late.answer(200, now);
+    assert.deepEqual([await late.answer(200, {}), late.isHidden('edit-alert')], [EDITED, true]);
+});
+test('kits: Save that waits takes the form of its own item, and says so when another one is in it now', async () => {
+    for (const status of [200, 400]) {
+        const w = saving(), typed = []; w.the('itemParts').push({ module: 'units', beforeSave: async () => typed.push(w.the('_editItemId')) });
+        w.type(0, '3'); await w.save(); w.the("_editOpening++; _editItemId = 6; document.getElementById('edit-name').value = 'Other'"); await w.answer(status, status === 200 ? {} : { error: 'Too many.' }); await w.answer(200, { components: [] }); w.none();
+        assert.deepEqual([typed, w.values()], [[], ['3', '1']], 'neither the form nor the other parts of the item that is shown now'); const notes = w.page.bound.filter(([, type]) => type === 'danger').map(([said]) => said);
+        assert.deepEqual(notes, [...status === 400 ? ['Case: Too many.'] : [], 'Case: Save failed.']);
+    }
+    // Only closed: the form still has the item, and it is saved; nothing opens again later
+    const w = saving(); w.type(0, '3'); await w.save(); w.byId('editItemModal').classList.remove('show'); await w.answer(200, {}); await w.answer(200, { components: [{ ...w.tape, perKitQuantity: 3 }, w.saw] }); assert.deepEqual(await w.answer(200, {}), EDITED);
+    assert.deepEqual(w.page.bound, [['page', 'Changes saved.']], 'the list is loaded again'); w.byId('editItemModal').tell('hidden.bs.modal'); assert.deepEqual(w.windows, []); w.none();
+    const gone = saving(); gone.type(0, '9'); gone.byId('editItemModal').classList.remove('show'); await gone.answer(400, { error: 'Too many.' }); assert.deepEqual([gone.page.bound.at(-1), gone.isHidden('edit-alert')], [['Case: Too many.', 'danger'], true]);
 });
 
 test('kits: the search for something to put into the kit', async () => {
@@ -377,7 +430,7 @@ test('the edit window shows nothing of the item it was opened for before', async
     assert.equal(await late('cost', {}, { unitCost: 12.5 }, w => w.byId('edit-cost-unit').value), '');
     assert.equal(await late('sds', {}, [acetone], w => w.said('edit-sds-result')), '');
     const w = open('sds'); w.byId('edit-sds-name').value = 'water'; w.page.lookupSds(); w.the('_editItemId = 6'); await w.answer(200, { success: true, sheets: [water] }); assert.deepEqual([w.said('edit-sds-result'), w.byId('edit-sds-lookup-btn').disabled], ['', false]);
-    const box = open('kits', { item: { ...kit, components: [] } }); box.edit(); box.page.removeKitMember(3); box.the('_editItemId = 6'); await box.answer(200, {});
+    const box = open('kits', { item: { ...kit, components: [] } }); box.edit(); box.page.removeKitMember(3); box.the('_editOpening++; _editItemId = 6'); await box.answer(200, {});
     assert.equal((await box.answer(200, { components: [{ componentItemId: 4, name: 'Saw', itemType: 'Reusable', perKitQuantity: 1 }] }))[1], '/api/inventory/kit/5/components'); assert.match(box.said('edit-kit-members'), /^No items yet/);
 });
 

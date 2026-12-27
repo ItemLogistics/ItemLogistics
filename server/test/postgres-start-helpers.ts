@@ -79,7 +79,10 @@ export async function firstAdmin({ url }: Pick<Server, 'url'>, password = 'Corre
     };
 }
 
-/** The programs below this one, each with its command line and its environment; one that ends meanwhile is left out. */
+/**
+ * The programs below this one, each with its command line and its environment; one that ends meanwhile is left out, and so is one that is
+ * just being started: for a moment it is a copy of the program that starts it, with that one's command line and environment.
+ */
 export function below(pid: number): { pid: number; line: string; env: string }[] {
     const all = readdirSync('/proc').filter((name) => /^\d+$/.test(name)).flatMap((name) => {
         try {
@@ -89,8 +92,8 @@ export function below(pid: number): { pid: number; line: string; env: string }[]
             return line === '' || env === '' ? [] : [{ pid: Number(name), parent: Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]), line, env }];
         } catch { return []; }
     });
-    const found = [pid], out: typeof all = [];
-    for (const parent of found) for (const one of all.filter((p) => p.parent === parent)) { found.push(one.pid); out.push(one); }
+    const lineOf = new Map(all.map((one) => [one.pid, one.line])), found = [pid], out: typeof all = [];
+    for (const parent of found) for (const one of all.filter((p) => p.parent === parent && p.line !== lineOf.get(parent))) { found.push(one.pid); out.push(one); }
     return out;
 }
 

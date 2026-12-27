@@ -63,6 +63,15 @@ test('the server tests of a release find the same small disk as those of ci.yml'
     assert.equal(disk(workflow), disk(read('.forgejo/workflows/ci.yml')));
 });
 
+test('the server tests of a release have /tmp in memory, and end by themselves before the job does, with more time than in ci.yml', () => {
+    const ci = read('.forgejo/workflows/ci.yml');
+    for (const text of [ci, workflow]) assert.match(text, /^\s+options: .*--tmpfs \/tmp:exec,size=\dg/m);
+    const limit = (text) => Number(text.match(/timeout --signal=INT --kill-after=30 (\d+) npm test$/m)?.[1]);
+    const job = Number(workflow.match(/^\s+timeout-minutes: (\d+)$/m)[1]) * 60;
+    assert.ok(limit(workflow) > limit(ci) && limit(workflow) + 600 < job, `${limit(ci)} < ${limit(workflow)} < ${job}`);
+    assert.equal(workflow.match(/npm test/g).length, 1);
+});
+
 test('package-linux.sh packs one package, and always in the same way', () => {
     const product = pack.indexOf('pack "$product"');
     const manifest = pack.indexOf('release-manifest.mjs');

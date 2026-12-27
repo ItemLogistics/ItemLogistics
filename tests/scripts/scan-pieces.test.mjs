@@ -173,12 +173,27 @@ test('a quantity set by hand is what counts: nothing taken off before is given b
     // Typed and not confirmed: taken by the next scan, and by a new "Where to"
     const typed = await five(), core = typed.page.scanListCore, row = { quantity: 3, less: 2 };
     core.setQuantity(row, '3');
-    assert.deepEqual(row, { quantity: 3, less: 2 }, 'left as it is');
+    assert.deepEqual(row, { quantity: 3, less: 2, typed: null }, 'left as it is');
     core.setQuantity(row, '1');
-    assert.deepEqual(row, { quantity: 1, less: 0 });
+    assert.deepEqual(row, { quantity: 1, less: 0, typed: null });
     type(typed, 0, '1');
     await scan(typed, 'DRL');
     sends(typed, 4, false);
+    // No number: nothing can be sent until there is one, typed or from a button
+    const none = await five(), state = () => [none.button('send').disabled, none.rows().filter(text => text.includes('Enter the quantity as a whole number.')).length];
+    for (const put of [() => type(none, 0, '2'), () => none.click('minus', 0), () => none.click('plus', 0)]) {
+        type(none, 0, ''); assert.deepEqual(state(), [true, 1]);
+        put(); assert.deepEqual(state(), [false, 0]);
+    }
+    // Its only piece is then in the list by serial number: the row is a line without a field and holds nothing up. Without that piece it asks again
+    const line = whole(box(0));
+    await scan(line, 'K-1', 'DRL');
+    type(line, 0, '');
+    await scan(line, 'FXC');
+    assert.ok(line.rows().some(text => text.includes('Drill: Less by 1: in the list by serial number.')), line.rows().join('|'));
+    assert.deepEqual([line.button('send').textContent.includes('Check out 1 to Muster GmbH'), line.button('send').disabled], [true, false]);
+    line.click('remove', 1);
+    assert.deepEqual([line.button('send').disabled, line.rows().filter(text => text.includes('Enter the quantity as a whole number.')).length], [true, 1]);
 });
 
 // The camera and the list together: [ms since the picture before, codes of the picture], each read four times, or what is done between

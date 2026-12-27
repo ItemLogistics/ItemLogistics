@@ -17,7 +17,7 @@
     const lineHtml = ({ consumableItemId, name, allocatedQuantity }: KitCountLine) => `
         <div class="d-flex justify-content-between align-items-center mb-2" data-id="${consumableItemId}">
             <div><div class="fw-semibold">${escHtml(name)}</div><div class="text-muted small">${t('{0} went out', allocatedQuantity)}</div></div>
-            <div class="il-step" style="width:140px">${stepButton(-1, '&minus;')}<input type="number" class="rec-input" value="0" min="0" max="${allocatedQuantity}" />${stepButton(1, '+')}</div>
+            <div class="il-step" style="width:140px">${stepButton(-1, '&minus;')}<input type="number" class="rec-input" aria-label="${escHtml(name)}" value="0" min="0" max="${allocatedQuantity}" />${stepButton(1, '+')}</div>
         </div>`;
 
     window.openReconcile = async id => {
@@ -38,18 +38,17 @@
         allowConfirm();
     };
 
-    /** The number in a field and so many more, from none to what went out */
-    const heldIn = (field: HTMLInputElement, more = 0) => Math.min(Number(field.max), Math.max(0, (parseInt(field.value, 10) || 0) + more));
-
     window.recStep = (button, by) => {
         const field = button.parentElement!.querySelector<HTMLInputElement>('.rec-input')!;
-        field.value = String(heldIn(field, by));
+        field.value = String(Math.min(Number(field.max), Math.max(0, (parseInt(field.value, 10) || 0) + by)));
     };
 
     window.submitReconcile = async () => {
         if (!kit?.lines || isSending) return;
-        const fields = part('lines').querySelectorAll<HTMLInputElement>('.rec-input');
-        const usage = kit.lines.map(({ consumableItemId, allocatedQuantity }, i): KitUsage => ({ consumableItemId, usedQuantity: allocatedQuantity - heldIn(fields[i]!) }));
+        const counts = Array.from(part('lines').querySelectorAll<HTMLInputElement>('.rec-input'), field => piecesFrom(field.value, 0));
+        if (counts.includes(null)) { sayError(noQuantity()); return; }
+        // Typed, it can be more than went out
+        const usage = kit.lines.map(({ consumableItemId, allocatedQuantity }, i): KitUsage => ({ consumableItemId, usedQuantity: allocatedQuantity - Math.min(counts[i]!, allocatedQuantity) }));
         isSending = true;
         allowConfirm();
         try {

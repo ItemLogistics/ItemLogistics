@@ -22,7 +22,7 @@ import { whoOf } from '../../audit/who.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { notUsed } from '../../lib/csv-columns.ts';
-import { csvRecords, fileText } from '../../lib/csv-read.ts';
+import { fileText } from '../../lib/csv-read.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { bookingTime, refused, SIGNED_IN } from '../../lib/guard.ts';
@@ -42,7 +42,7 @@ import { deleteClient } from '../../stock/clients.ts';
 import { CLIENT_NUMBER, freeNumbers, isOn, numberTemplates } from '../../stock/numbers.ts';
 import { language, roles, user } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
-import { importClients, isDay } from './import.ts';
+import { clientRecords, importClients, isDay } from './import.ts';
 import { clientJson, searchClients } from './read.ts';
 import { createClient, listClients, quickCreate, updateClient } from './store.ts';
 import { clientRows, clientsPage } from './view.ts';
@@ -169,7 +169,8 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
         const form = await uploaded(c), text = form === null ? '' : fileText(form.file);
         // A NUL is in no text: the file is a workbook, say, or UTF-16 without its mark. Its names would be saved with NULs in them
         if (form === null || text.includes('\0')) return back({ problem: t('Choose a CSV file no larger than 2 MB.') });
-        const records = csvRecords(text);
+        const records = clientRecords(text, t);
+        if (typeof records === 'string') return back({ problem: records });
         const result = await save(c, (change) => {
             const read = importClients(change, records, form.templateId);
             if (read.imported > 0) recordEvent(change.db, importedFile('ClientsImported', form.name, read.imported, read.skipped + read.errors.length));

@@ -83,7 +83,7 @@ ${g.part(null, 'Die Prognose lesen')}
     <li>${g.w('Days Left')}: wie lange der Bestand dabei noch reicht.</li>
     <li>${g.w('Projected Run-out')}: der Tag, an dem nichts mehr da ist.</li>
 </ul>
-<p>Der Bericht führt nur Verbrauchsartikel auf, die im betrachteten Zeitraum verbraucht wurden.</p>
+<p>Der Bericht führt nur Verbrauchsartikel auf, die im betrachteten Zeitraum verbraucht wurden. Was mit einem Kit unbenutzt zurückkam, zählt nicht als verbraucht.</p>
 
 ${g.part(null, 'Den Zeitraum ändern')}
 <p>Der Durchschnitt kommt aus den letzten 30 Tagen. Ein Administrator ändert das am Modul mit ${g.w('Configure')} im Feld ${g.w('Usage window (days)')}. Ein kurzer Zeitraum folgt Änderungen schnell. Ein langer gleicht einzelne große Entnahmen aus.</p>

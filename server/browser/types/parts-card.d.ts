@@ -32,4 +32,6 @@ interface PartsTaking {
     notes?: string | null;
     look: { go: string; btn: string };
     book(url: string, body: object): Promise<unknown>;
+    /** Nothing was sent, and why */
+    failed(message: string): void;
 }

@@ -8,25 +8,31 @@
 // counted); the brake for the address, or for a browser that signed in to the typed username before (known.ts),
 // and the SHA-256 of the typed text, trimmed: every request that passes the form rules counts at once, in the same
 // synchronous step as the check, whatever comes of it; during a wait: 429 with the form and the wait in its warning,
-// nothing read, written or sent. Then the request's 12 s start:
-//   1. without a public base URL in Settings, a host that does not name this computer gets the warning about it
-//      (reset-mail.ts linkBase);
-//   2. the user by exact username, else the first by exact e-mail address; none, suspended or without an address:
-//      the confirmation only;
-//   3. one transaction ends the user's open links and writes the new one (reset-tokens.ts), waiting for the write lock
-//      up to 4 s of the budget; still locked: 503, nothing written or sent;
-//   4. the mail in the visitor's language (send-one.ts), cut off after at most 10 s and 1 s before the budget's end;
-//   5. only when it was sent, the PasswordResetRequested row, with what is left of the budget (at least one try);
+// nothing read, written or sent. Then the account is read, by exact username and by exact e-mail address. Without a
+// public base URL in Settings, a host that does not name this computer gets the warning about it (reset-mail.ts linkBase).
+//
+// Everybody else gets the confirmation, the same for every input. It is sent before anything is done for the request, so it
+// takes the same time for every input too. The work begins after it (parts.later) with a budget of 12 s, and what goes wrong in
+// it is only in the log:
+//   1. no account, a suspended one or one without an address: nothing;
+//   2. one transaction reads the account again (1. holds for it as it is then, and the mail goes to the address it has then),
+//      ends its open links and writes the new one (reset-tokens.ts), waiting for the write lock up to 4 s of the budget;
+//      still locked: a warning, nothing written or sent;
+//   3. the mail in the visitor's language (send-one.ts), cut off after at most 10 s and 1 s before the budget's end; a
+//      failed send has its mail-failed line;
+//   4. only when it was sent, the PasswordResetRequested row, with what is left of the budget (at least one try);
 //      still locked: the row is left out with a warning, as the mail went out.
-// The answer is the confirmation, the same for every input; a failed send is not shown (the mail-failed line says it).
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { recordEvent } from '../../audit/events.ts';
-import { whoOf } from '../../audit/who.ts';
+import { whoOf, type Who } from '../../audit/who.ts';
 import { efDate, get, int, run, type Db } from '../../db/db.ts';
 import { empty } from '../../lib/answers.ts';
+import type { DbAccess } from '../../lib/db-access.ts';
 import { setting } from '../../lib/settings.ts';
+import { errorText } from '../../log.ts';
 import { isOn } from '../../modules/registry.ts';
+import type { Translate } from '../../modules/texts/catalog.ts';
 import { mailReady } from '../../notify/adapters/mail/index.ts';
 import { sendOne } from '../../notify/send-one.ts';
 import type { NotifyContext } from '../../notify/sender.ts';
@@ -60,10 +66,15 @@ interface Account {
     readonly IsActive: number;
 }
 
-// UserRepository.GetByUsernameAsync, else GetByEmailAsync: exact (text is compared bytewise), the first account
-const account = (d: Db, text: string): Account | undefined =>
-    (get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Username = ? LIMIT 1', text)
-        ?? get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Email = ? ORDER BY Id LIMIT 1', text)) as Account | undefined;
+// By username, else by e-mail address: exact (text is compared bytewise), the first account. Both are read for every input
+function account(d: Db, text: string): Account | undefined {
+    const named = get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Username = ? LIMIT 1', text);
+    const addressed = get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Email = ? ORDER BY Id LIMIT 1', text);
+    return (named ?? addressed) as Account | undefined;
+}
+
+type Reachable = Account & { readonly Email: string };
+const reachable = (user: Account | undefined): user is Reachable => user !== undefined && user.IsActive === 1 && !isBlank(user.Email);
 
 const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
@@ -114,9 +125,6 @@ export function registerForgotPage(app: Hono, deps: PageDeps, log: Log, parts: S
             return answer(c, ctx, { submitted: false, warning, field }, 429, { 'Retry-After': String(Math.max(1, Math.ceil(taken.waitMs / 1000))) });
         }
         taken.fail();
-        const started = performance.now();
-        // whole milliseconds: the timers of the send and the lock waits take no fractions
-        const left = (): number => Math.floor(parts.budgetMs - (performance.now() - started));
 
         const found = db.read((d) => ({ configured: setting(d, PUBLIC_BASE_URL_KEY), user: account(d, input) }));
         const base = linkBase(found.configured, shell.https, shell.host, parts.own);
@@ -124,35 +132,48 @@ export function registerForgotPage(app: Hono, deps: PageDeps, log: Log, parts: S
             const warning = t('No reset link can be sent from this address. An Admin has to enter the public base URL in Settings first.');
             return answer(c, ctx, { submitted: false, warning, field });
         }
-        const confirmation = (): Response => answer(c, ctx, { submitted: true, warning: null, field });
-        const user = found.user;
-        if (user === undefined || user.IsActive !== 1 || isBlank(user.Email)) return confirmation();
+        const user = found.user, who = whoOf(c);
+        parts.later(async () => {
+            try {
+                if (reachable(user)) await sendLink(db, user.Id, base, t, who);
+            } catch (error) {
+                log('error', 'the work for a reset request failed', { event: 'reset-failed', error: errorText(error) });
+            }
+        });
+        return answer(c, ctx, { submitted: true, warning: null, field });
+    });
 
-        let raw: string;
+    /** Writes the link, sends it and writes the row of the log. */
+    async function sendLink(db: DbAccess, userId: number, base: string, t: Translate, who: Who): Promise<void> {
+        const started = performance.now();
+        // whole milliseconds: the timers of the send and the lock waits take no fractions
+        const left = (): number => Math.floor(parts.budgetMs - (performance.now() - started));
+        let link: { readonly user: Reachable; readonly raw: string } | null;
         try {
-            raw = await db.write(whoOf(c), (d) => {
+            link = await db.write(who, (d) => {
+                const user = get(d, 'SELECT Id, Username, Email, IsActive FROM Users WHERE Id = ?', int(userId)) as Account | undefined;
+                if (!reachable(user)) return null;
                 recordEvent(d, { action: 'PasswordResetRequested', about: { type: 'User', id: user.Id, name: user.Username } });
-                return issueToken(d, user.Id, now());
+                return { user, raw: issueToken(d, user.Id, now()) };
             }, { deadlineMs: Math.max(0, Math.min(parts.tokenMs, left())) });
         } catch (error) {
             if (!isBusy(error)) throw error;
-            log('warn', 'the database stayed locked: the reset request answers 503 and wrote nothing', { event: 'reset-busy' });
-            return c.body(t('Signing in is not possible just now. Try again in a minute.'), 503, { 'Content-Type': 'text/plain; charset=utf-8' });
+            log('warn', 'the database stayed locked: nothing was written or sent for a reset request', { event: 'reset-busy' });
+            return;
         }
+        if (link === null) return;
+        const { user, raw } = link;
         const message = resetMail(t, user.Username, resetLink(base, raw));
-        const settings = db.read(mailSettings);
-        const result = await sendOne(mail!, settings, { to: user.Email!, ...message }, log, Math.max(1, Math.min(parts.sendMs, left() - 1_000)));
-        if (result.reason === 'sent') {
-            try {
-                await db.write(whoOf(c), (d) => {
-                    run(d, `INSERT INTO ActivityLogs (UserId, Username, Action, EntityType, EntityId, Details, Timestamp)
-                        VALUES (?, ?, 'PasswordResetRequested', NULL, NULL, 'Password reset link emailed', ?)`, int(user.Id), user.Username, efDate(new Date(now())));
-                }, { deadlineMs: Math.max(0, left()) });
-            } catch (error) {
-                if (!isBusy(error)) throw error;
-                log('warn', 'the database stayed locked: the reset request\'s activity row was left out', { event: 'reset-row-skipped' });
-            }
+        const result = await sendOne(mail!, db.read(mailSettings), { to: user.Email, ...message }, log, Math.max(1, Math.min(parts.sendMs, left() - 1_000)));
+        if (result.reason !== 'sent') return;
+        try {
+            await db.write(who, (d) => {
+                run(d, `INSERT INTO ActivityLogs (UserId, Username, Action, EntityType, EntityId, Details, Timestamp)
+                    VALUES (?, ?, 'PasswordResetRequested', NULL, NULL, 'Password reset link emailed', ?)`, int(user.Id), user.Username, efDate(new Date(now())));
+            }, { deadlineMs: Math.max(0, left()) });
+        } catch (error) {
+            if (!isBusy(error)) throw error;
+            log('warn', 'the database stayed locked: the reset request\'s activity row was left out', { event: 'reset-row-skipped' });
         }
-        return confirmation();
-    });
+    }
 }

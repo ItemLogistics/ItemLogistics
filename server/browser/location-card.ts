@@ -108,7 +108,9 @@ function checkOffer(location: LocationFound, item: ItemStatus, look: LocationLoo
         if (field) {
             offer.appendChild(h('label', { class: 'd-flex align-items-center gap-2 mt-2' }, t('Quantity'), field));
             field.addEventListener('change', function () {
-                row.quantity = Math.min(core.quantity(field!.value), m.record!.quantity);
+                var typed = piecesFrom(field!.value);
+                if (typed === null) return;    // said when it is sent
+                row.quantity = Math.min(typed, m.record!.quantity);
                 field!.value = String(row.quantity);
                 requestId = core.newId();
             });
@@ -116,6 +118,7 @@ function checkOffer(location: LocationFound, item: ItemStatus, look: LocationLoo
         var send = h('button', { type: 'button', class: look.move + ' mt-2', 'data-check': true }, h('i', { class: 'bi bi-clipboard-check me-1' }), m.text);
         offer.appendChild(send);
         send.addEventListener('click', function () {
+            if (field && piecesFrom(field.value) === null) { on.failed(noQuantity()); return; }
             send.disabled = true;
             if (field) field.disabled = true;
             apiSend('/api/scan/move', core.request(requestId, [row], target, null)).then(function () {

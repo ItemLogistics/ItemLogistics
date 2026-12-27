@@ -32,7 +32,9 @@ window.doQuickAdd = () => {
     const read = (field: string): string => scanField(`qa-${field}`).value.trim(), name = read('name'), no = lookupNo;
     showScanPart('qa-name-error', !name);
     if (!name) { scanField('qa-name').focus(); return; }
-    const sent = { name, quantity: scanQuantity('qa-qty'), itemType: parseInt(read('type')), location: read('location') || null, sku: read('sku') || null, metadataId: parseInt(read('metadata-id')) || null };
+    const quantity = scanQuantity('qa-qty');
+    if (quantity === null) return;
+    const sent = { name, quantity, itemType: parseInt(read('type')), location: read('location') || null, sku: read('sku') || null, metadataId: parseInt(read('metadata-id')) || null };
     isQuickAdding = true;
     const added = apiSend('/api/inventory/quick-add', sent).then((answer) => answer.json() as Promise<ItemStatus>).then((item) => {
         // Unless something else was scanned meanwhile its card is shown, and a client scanned next takes it

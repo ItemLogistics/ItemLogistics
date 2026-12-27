@@ -161,7 +161,14 @@
     // to the usual place.
     // What a row will do there. text: what it means; problem: why it cannot be booked yet; question: the problem is a question
     // to answer, not an error; ask: the checkouts to choose from; serial: serial numbers have to be scanned first (#10).
+    // A quantity that is none (row.typed) comes before every other problem.
     function meaning(row: ScanRow, target: ScanTarget | null): ScanMeaning {
+        var m = booked(row, target);
+        return typeof row.typed === 'string' && hasQuantity(row, m) ? Object.assign(m, { problem: noQuantity(), question: false, serial: false }) : m;
+    }
+    // Whether the row asks how many: not what moves as a whole, nor a piece with a serial number, nor a row that is only a line (isCounted)
+    function hasQuantity(row: ScanRow, m: ScanMeaning): boolean { return isCounted(row) && m.kind !== 'move' && m.kind !== 'refused' && !row.item.unit; }
+    function booked(row: ScanRow, target: ScanTarget | null): ScanMeaning {
         var item = row.item, place = target && target.place, person = target && target.person;
         if (target && target.machine) return scanMachines.meaning(row, target.machine);
         if (item.itemType === 2) return { kind: 'refused', problem: t('{0} is a kit. Open the kit to check it out or return it.', item.name) };
@@ -315,11 +322,12 @@
         })) as ['div', ElementAttributes, ...HTMLElement[]]);
     }
 
-    // The quantity typed into a row: at least 1, at most what the server can read (an unreadable one is an empty 400)
-    function quantity(value: string | number): number { return Math.min(Math.max(1, parseInt(value as string, 10) || 1), 999999999); }
+    // The quantity typed into a row: at most what the server can read (an unreadable one is an empty 400). What is no number of pieces
+    // stays in the field, and the row says so (meaning).
     // Set by hand: the row has that many now, so what was taken off it for the pieces in the list (row.less) is not given back
     function setQuantity(row: ScanRow, value: string | number): void {
-        var n = quantity(value);
+        var typed = piecesFrom(String(value)), n = Math.min(typed || row.quantity, 999999999);
+        row.typed = typed === null ? String(value) : null;
         if (n !== row.quantity) { row.quantity = n; row.less = 0; }
     }
 
@@ -352,9 +360,9 @@
         var whose = m.ask ? choices(m, look) : null, less = scanPieces.lessText(row);
         var moveAll = m.canMoveAll ? h('button', { type: 'button', class: look.btn + ' w-100 my-1', 'data-act': 'moveall' },
             row.moveAll ? t('Keep usual place {0}', item.location) : t('Move all pieces to {0} instead', target!.place!.name)) : null;
-        var quantity = m.kind === 'move' || m.kind === 'refused' || item.unit ? null : h('div', { class: 'd-flex align-items-center gap-2 mt-1' },
+        var quantity = !hasQuantity(row, m) ? null : h('div', { class: 'd-flex align-items-center gap-2 mt-1' },
             h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'minus', 'aria-label': '−' }, '−'),
-            h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: String(row.quantity), 'data-qty': true, readonly: locked, 'aria-label': t('Quantity') }),
+            h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: typeof row.typed === 'string' ? row.typed : String(row.quantity), 'data-qty': true, readonly: locked, 'aria-label': t('Quantity') }),
             h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'plus', 'aria-label': '+' }, '+'));
         // A piece can be the machine that is filled instead (#11, modules/machines/js/install.ts)
         var into = !locked && !(target && target.machine) && window.partsInto && partsInto!.fits(item)
@@ -388,6 +396,6 @@
     }
 
     window.scanListCore = { MAX: MAX, DAYS: DAYS, PREFIX: PREFIX, keeping: keeping, meaning: meaning, count: count, buttonText: buttonText, doneText: doneText,
-        request: request, openText: openText, h: h, icon: icon, isCounted: isCounted, rowNode: rowNode, choices: choices, flash: flash, newId: newId, quantity: quantity, setQuantity: setQuantity, settle: settle,
+        request: request, openText: openText, h: h, icon: icon, isCounted: isCounted, rowNode: rowNode, choices: choices, flash: flash, newId: newId, setQuantity: setQuantity, settle: settle,
         groupsOf: groupsOf, named: named, whose: whose, free: free, fromShelf: fromShelf, tooMany: tooMany, takesShelf: takesShelf };
 }());

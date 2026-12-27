@@ -1,8 +1,7 @@
 # Container tests of the Linux server
 
 The scripts in `tests/linux-update/` install, update, roll back and resume ItemLogistics in a real systemd, one
-container per scenario, on Debian 13, Debian 12 and Ubuntu 24.04. `run.sh` also knows Ubuntu 26.04, but nothing was run there
-yet, so it is not among the supported systems. How the updater works: [offline-updates.md](offline-updates.md).
+container per scenario, on Debian 13, Debian 12, Ubuntu 24.04 and Ubuntu 26.04. How the updater works: [offline-updates.md](offline-updates.md).
 
 The tests cover what the script tests with stand-ins cannot: the unit's sandbox, the air-gap drop-in, `Requires=` on the resume
 unit, the crash loop of a broken release, a killed updater and a power cut, the local CA with `openssl`, and HTTPS on port 443 as
@@ -53,7 +52,7 @@ only a new or empty folder or one it made before (with `versions.env`).
   `il-ctest-ubuntu2404` and `il-ctest-ubuntu2604`, with the packages of [install.md](install.md#requirements), systemd, and `openssl`, `sqlite3` and
   `procps` to check with. No ICU: `install` and `service` look whether the server has loaded a library of the system for ICU or
   OpenSSL (Node has its own). The scenarios `pg-*` have images of their own, `il-ctest-debian13-postgres` and so on, which also hold
-  `cron`, `sudo` and the PostgreSQL of the distribution: 17 on Debian 13, 15 on Debian 12, 16 on Ubuntu 24.04. Built once, with network, when a scenario needs one; `REBUILD=1` builds them again.
+  `cron`, `sudo` and the PostgreSQL of the distribution: 17 on Debian 13, 15 on Debian 12, 16 on Ubuntu 24.04, 18 on Ubuntu 26.04. Built once, with network, when a scenario needs one; `REBUILD=1` builds them again.
 - **Packages** (`packages.sh`): a throwaway Ed25519 key (`sign.mjs keygen`), then `package-linux.sh` twice with
   `TEST_UPDATE_KEYS`, so the updater of both trusts that key. Both build the working tree; `GIT_SHA` gives them their
   commit: v2 is `HEAD`, v1 the commit before it (or `V1_COMMIT`, `V2_COMMIT`). `TEST_VERSION`, which `package-linux.sh` takes only

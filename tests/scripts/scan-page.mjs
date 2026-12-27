@@ -1,7 +1,7 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
 // test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs and scan-machine-form.test.mjs.
 import vm from 'node:vm';
-import { webText } from './script-page.mjs';
+import { noQuantity, piecesFrom, webText } from './script-page.mjs';
 // An element as far as these scripts use it
 export function element(tag = 'div', type = '', attributes = {}) {
     const el = {
@@ -158,7 +158,7 @@ export function whole(codes, { statuses = () => null, keep, install = false, mor
     const played = [], messages = [], cleared = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : found.machine ? { machines: [found.machine] } : { items: [found] };
     load(['client-pick.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
-        performance: { now: () => ms.at }, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
+        performance: { now: () => ms.at }, piecesFrom, noQuantity, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },
         isLocationLabel: code => /^LOC\d{5,}$/i.test(code),
         findItems: code => find(code).then(found => { if (found === GONE) throw 'This location no longer exists.'; return found ?? []; }),

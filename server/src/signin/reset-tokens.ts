@@ -11,13 +11,16 @@ export const tokenHash = (raw: string): string => createHash('sha256').update(ra
 /** SignInRules.NewStamp: 16 random bytes as upper-case hex. */
 export const newStamp = (): string => randomBytes(16).toString('hex').toUpperCase();
 
+/** Ends the open links of an account: a new link and every new password do, in their own transaction. */
+export const endLinks = (db: Db, userId: number, now: number): void =>
+    void run(db, 'UPDATE PasswordResetTokens SET UsedAt = ? WHERE UserId = ? AND UsedAt IS NULL', efDate(new Date(now)), int(userId));
+
 /** In one transaction (the caller's): ends the user's open links and writes a new one; the raw code for the mail. */
 export function issueToken(db: Db, userId: number, now: number): string {
-    const at = efDate(new Date(now));
-    run(db, 'UPDATE PasswordResetTokens SET UsedAt = ? WHERE UserId = ? AND UsedAt IS NULL', at, int(userId));
+    endLinks(db, userId, now);
     const raw = randomBytes(32).toString('base64url');
     run(db, 'INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt, UsedAt) VALUES (?, ?, ?, ?, NULL)',
-        int(userId), tokenHash(raw), efDate(new Date(now + TOKEN_LIFETIME_MS)), at);
+        int(userId), tokenHash(raw), efDate(new Date(now + TOKEN_LIFETIME_MS)), efDate(new Date(now)));
     return raw;
 }
 
@@ -34,7 +37,7 @@ export interface ResetDone {
 
 /**
  * In one transaction (the caller's BEGIN IMMEDIATE, so nothing changes between its statements): if the link is still
- * open and its user active, marks the link used and writes the new hash, a new stamp (every session ends at its next
+ * open and its user active, marks the link used, ends every other one and writes the new hash, a new stamp (every session ends at its next
  * check) and the PasswordResetCompleted row. null: the link was used or ended meanwhile, or its user is suspended;
  * nothing is written.
  */
@@ -47,6 +50,7 @@ export function useToken(db: Db, raw: string, passwordHash: string, now: number)
     if (run(db, 'UPDATE PasswordResetTokens SET UsedAt = ? WHERE TokenHash = ? AND UsedAt IS NULL AND ExpiresAt > ?', at, hash, at) !== 1) return null;
     const userId = Number(row['UserId']);
     const username = String(row['Username']);
+    endLinks(db, userId, now);
     run(db, 'UPDATE Users SET PasswordHash = ?, SecurityStamp = ? WHERE Id = ?', passwordHash, newStamp(), int(userId));
     run(db, `INSERT INTO ActivityLogs (UserId, Username, Action, EntityType, EntityId, Details, Timestamp)
         VALUES (?, ?, 'PasswordResetCompleted', NULL, NULL, 'Password reset via emailed link', ?)`, int(userId), username, at);

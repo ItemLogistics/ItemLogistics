@@ -28,6 +28,7 @@
   "Service was due {0}.": "Die Wartung war am {0} fällig.",
   "Set a service schedule on a reusable item under its <strong>Edit &rsaquo; Maintenance</strong> tab, then send it out for service from the item's view.": "Der Wartungsplan eines Mehrwegartikels wird unter <strong>Bearbeiten &rsaquo; Wartung</strong> festgelegt. In Wartung gegeben wird der Artikel in seiner Ansicht.",
   "since {0}": "seit {0}",
+  "The day of the last maintenance is not a valid date.": "Der Tag der letzten Wartung ist kein gültiges Datum.",
   "This item is already out for maintenance.": "Dieser Artikel ist bereits in Wartung.",
   "This item is currently being serviced.": "Dieser Artikel wird gerade gewartet.",
   "This item is not currently out for maintenance.": "Dieser Artikel ist derzeit nicht in Wartung.",

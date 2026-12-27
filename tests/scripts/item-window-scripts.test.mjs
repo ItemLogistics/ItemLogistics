@@ -167,6 +167,7 @@ test('the edit window saves only the item whose data it shows', async () => {
     const page = load(['site.js', ...ITEM_WINDOW], {}), byId = keepElements(page);
     const sent = [], filled = [], notes = [], alerts = [], loads = {}, saves = [];
     page.bootstrap = { Modal: class { show() {} hide() { filled.push('hide'); } } };
+    byId('editItemModal').classList.contains = () => true;    // it is shown all the time
     page.populateEditForm = data => filled.push(data.item);
     page.showToast = (text, type) => notes.push([text, type]);
     page.showEditAlert = text => alerts.push(text);
@@ -197,7 +198,7 @@ test('the edit window saves only the item whose data it shows', async () => {
         assert.deepEqual([off(), notes.at(-1), quantity(), alerts.length], [true, note, null, 1]);
         loads[5].answer('E'); await other; assert.equal(off(), false);
     }
-    assert.deepEqual([sent, filled.includes('hide')], [[4, 4], false]);
+    assert.deepEqual([sent, filled.includes('hide'), vm.runInContext('_needsReload', page)], [[4, 4], false, true], 'the list is loaded again when that window closes');
 });
 
 test('a quantity is a whole number or left empty; anything else is refused before it is sent', () => {

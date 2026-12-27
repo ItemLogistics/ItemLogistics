@@ -144,8 +144,8 @@
                 case 'clear': emptyList(); return;
                 case 'undo': undo(); return;
                 case 'remove': rows.splice(rows.indexOf(row!), 1); break;
-                case 'minus': core.setQuantity(row!, row!.quantity - 1); break;
-                case 'plus': row!.quantity++; break;
+                case 'minus': core.setQuantity(row!, Math.max(1, row!.quantity - 1)); break;
+                case 'plus': row!.quantity++; row!.typed = null; break;
                 case 'whose': row!.recordId = +button.dataset.record!; break;
                 case 'moveall': row!.moveAll = !row!.moveAll; break;
                 case 'into': list.setMachine(partsInto!.target(row!.item)!); return;

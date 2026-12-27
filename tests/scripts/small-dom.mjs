@@ -44,6 +44,7 @@ export class Element {
     // What is typed, and until then what the markup says
     get value() { return this.typed ?? this.getAttribute('value') ?? ''; }
     set value(value) { this.typed = String(value); }
+    get validity() { return { badInput: false }; }
     get max() { return this.getAttribute('max') ?? ''; }
     get textContent() { return this.nodes.map(node => (node instanceof Element ? node.textContent : node)).join(''); }
     set textContent(text) { this.nodes = text === '' ? [] : [String(text)]; }

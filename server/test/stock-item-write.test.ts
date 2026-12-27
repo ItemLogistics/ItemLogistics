@@ -340,6 +340,30 @@ test('serial numbers: no quantity below them, and no new SKU that is one of them
     s.sound();
 });
 
+test('serial numbers: no quantity with which the numbered pieces and those gone without a number do not fit together', async (t) => {
+    const s = fixture(t);
+    const id = s.reusable('Drill', 6, 'DR-1');
+    const edit = (quantity: number, openingQuantity: number) => s.edit(id, { sku: 'DR-1', quantity, openingQuantity });
+    const lend = (quantity: number, unitId?: number) => s.book((c) => checkOut(c, { itemId: id, checkedOutBy: 'Sam', quantity, notes: null, ...(unitId === undefined ? {} : { unitId }) }));
+    const [a1] = ['A1', 'B1'].map((serial) => addUnit(s.file, id, serial, { CreatedAt: '2026-01-01 00:00:00' }));
+    await lend(3);
+    const before = s.whole();
+    for (const quantity of [3, 4]) {
+        assert.equal(await refusal(edit(quantity, 6)), `Cannot set Quantity to ${quantity}: Pieces with a serial number: 2, checked out, installed or lost without one: 3. Return or correct those pieces first.`);
+        assert.equal(s.whole(), before);
+    }
+    await edit(5, 6);
+    await lend(1, a1);
+    s.sound();
+    // Numbered after the loan, both pieces can be among the three that are out: then three pieces are all there are
+    const late = s.reusable('Saw', 5);
+    await s.book((c) => checkOut(c, { itemId: late, checkedOutBy: 'Kim', quantity: 3, notes: null }));
+    for (const serial of ['L1', 'L2']) addUnit(s.file, late, serial, { CreatedAt: '2027-01-01 00:00:00' });
+    await s.edit(late, { quantity: 3, openingQuantity: 5 });
+    assert.equal(s.item(late)['Quantity'], 3);
+    s.sound();
+});
+
 test('no new SKU that is the other form of a serial number of the item (#10)', async (t) => {
     const s = fixture(t);
     const upc = '036000291452', ean = `0${upc}`;

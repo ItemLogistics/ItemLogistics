@@ -17,7 +17,7 @@ const editShown = (name: string, isShown: boolean) => editField(name).classList[
 // reads "1,5" in a number field as empty.
 function wholeNumber(id: string) {
     const el = document.getElementById(id) as HTMLInputElement, text = el.value.trim();
-    if (el.validity.badInput || (text && !/^-?\d+$/.test(text))) throw t('Enter the quantity as a whole number.');
+    if (el.validity.badInput || (text && !/^-?\d+$/.test(text))) throw noQuantity();
     return text ? Number(text) : null;
 }
 function idOrNull(value: string) { return Number(value) || null; }
@@ -208,16 +208,21 @@ function setupNewCategory() {
 
 // Waits for the edit modal to fully close, then reopens the refreshed view so the two never stack. The list is loaded again
 // when that one closes; an item beside the list and its row are read again when the edit window closes (inventory-detail.js), or
-// here if it was closed before the answer. If the window was opened again in the meantime, it stays and only a note is shown.
+// here if it was closed before the answer. If the window was closed or opened again in the meantime, only a note is shown, and a list
+// without that place beside it is loaded again: at once, or when the window with the other item closes.
 function showSavedItem(opening: number, id: number) {
-    const frame = document.getElementById('editItemModal')!, isOther = opening !== _editOpening;
-    if (itemView.inPanel && (isOther || !frame.classList.contains('show'))) {
+    const frame = document.getElementById('editItemModal')!, isLeft = !isEditShown(opening);
+    if (itemView.inPanel && isLeft) {
         itemView.changed(id);
         if (id === _currentItemId) refreshModal();
     }
     window.inventoryList?.noRefusal();
-    if (isOther || itemView.inPanel) showToast(t('Changes saved.'), 'success');
-    if (isOther) return;
+    if (isLeft && !itemView.inPanel) {
+        if (!frame.classList.contains('show')) { reloadPage!(t('Changes saved.')); return; }
+        _needsReload = true;
+    }
+    if (isLeft || itemView.inPanel) showToast(t('Changes saved.'), 'success');
+    if (isLeft) return;
     setEditReady(false);
     if (!itemView.inPanel) {
         frame.addEventListener('hidden.bs.modal', () => { openItemModal(_editItemId!); _needsReload = true; }, { once: true });
@@ -233,6 +238,7 @@ let _editSaving = false, _converting = false;
 // What is in the form, as the server takes it (server/src/modules/stock). Throws the sentence for a quantity that is none
 function editedValues(id: number) {
     const text = (name: string) => editField(name).value.trim();
+    if (isWrongDate(editField('expiry'))) throw t('The expiry date is not a valid date.');
     return {
         id, name: text('name'), sku: text('sku'), description: text('description'), scanWarning: text('scan-warning'), expiryDate: text('expiry'),
         quantity: wholeNumber('edit-quantity'), openingQuantity: _editOpeningQuantity, minimumQuantity: wholeNumber('edit-min-quantity'),
@@ -251,7 +257,10 @@ async function saveEditItem() {
     editShown('alert', false);
     try {
         // What was typed for a part that saves by itself, and what of it is on its way: it comes first, and its refusal stops the save
-        for (const part of itemParts) await part.beforeSave?.();
+        for (const part of itemParts) {
+            await part.beforeSave?.();
+            if (opening !== _editOpening) throw t('Save failed.');    // the form and the next part have another item now
+        }
         const answer = await apiFetch('/api/inventory/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(editedValues(id)) });
         if (answer.status === 409) {
             // The message names the new stock, so saving again is a decision made with that number.

@@ -213,6 +213,7 @@
         const client = formValues(), go = button('btn-save-client');
         sayNameIsMissing(!client.firstName);
         if (!client.firstName) { field('firstname').focus(); return; }
+        if (isWrongDate(field('dob'))) { editFailed(t('The date of birth is not a valid date.')); field('dob').focus(); return; }
         isSaving = go.disabled = true;
         try {
             const answer = await apiFetch(edited ? `/api/clients/${edited}` : '/api/clients',

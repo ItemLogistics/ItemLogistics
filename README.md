@@ -104,7 +104,7 @@ A few packages come from the distribution. Install them while the server still h
 sudo apt update && sudo apt install libatomic1 curl iproute2 python3
 ```
 
-Installing, updating and going back are tested on Debian 13, Debian 12 and Ubuntu 24.04, in containers
+Installing, updating and going back are tested on Debian 13, Debian 12, Ubuntu 26.04 and Ubuntu 24.04, in containers
 ([how](docs/linux-tests.md)).
 
 ### Install on Debian or Ubuntu

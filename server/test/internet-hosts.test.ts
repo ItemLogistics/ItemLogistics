@@ -60,7 +60,6 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'hosting/acme/client.ts': ["Automatic certificate (Let's Encrypt)"],
     'hosting/certificate.ts': 'a handshake with itself inside the process, over a pair of streams and no socket',
     'restore/children.ts': 'this program itself, as the child of a restore or a backup',
-    'hosting/local-status.ts': 'asks the system for its route only: a UDP socket that sends nothing',
     'hosting/ready.ts': 'systemd-notify, a program of the system on this computer',
     'lib/local-address.ts': 'asks the system for its route only: a UDP socket that sends nothing',
     'pages/offline.ts': 'the browser asks this server',

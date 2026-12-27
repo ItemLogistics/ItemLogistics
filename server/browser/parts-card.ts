@@ -89,9 +89,9 @@
         if (numbered(record)) row.unitId = record.unit!.id;
         return { requestId: requestId, rows: [row], locationId: location ? location.id : null, check: location ? false : null, to: null, clientId: null, jobNumber: null };
     }
-    // How many of these come out: the field, and the list for what is in it. Its id stays until the quantity changes, so that a
-    // second press after a lost answer books once
-    function howMany(record: CheckoutRecord, most: number, location: LocationFound | null, id?: string): { field: HTMLInputElement; body(): ScanRequest } {
+    // How many of these come out: the field, and the list for what is in it, null when that is no number of pieces. Its id stays until
+    // the quantity changes, so that a second press after a lost answer books once
+    function howMany(record: CheckoutRecord, most: number, location: LocationFound | null, id?: string): { field: HTMLInputElement; body(): ScanRequest | null } {
         var field = document.createElement('input'), requestId = scanListCore!.newId(), last = 1;
         field.type = 'number';
         if (id) field.id = id;
@@ -102,13 +102,14 @@
         field.setAttribute('aria-label', t('Quantity'));
         field.setAttribute('data-take-qty', '');
         function read() {
-            var now = Math.min(scanListCore!.quantity(field.value), most);
+            var typed = piecesFrom(field.value), now = Math.min(typed || 0, most);
+            if (typed === null) return null;
             field.value = String(now);
             if (now !== last) requestId = scanListCore!.newId();
             return last = now;
         }
         field.addEventListener('change', read);
-        return { field: field, body: function () { var quantity = read(); return listOf(requestId, record, quantity, location); } };
+        return { field: field, body: function () { var quantity = read(); return quantity === null ? null : listOf(requestId, record, quantity, location); } };
     }
     function button(className: string, mark: string, text: string): HTMLButtonElement {
         var el = document.createElement('button');
@@ -121,7 +122,7 @@
 
     // "Take Out" on a record, the same in the view of an item, the scan window and the Terminal. One piece comes out at once; of more it
     // asks how many. on: { at: the row of the record, where it asks, notes, look: { go, btn }, book(url, body): books and says so, a
-    // promise that ends in any case }
+    // promise that ends in any case, failed(message): nothing was sent }
     window.takeOut = function (record, on) {
         if (record.quantity === 1) return on.book('/api/inventory/checkin', { recordId: record.id, notes: on.notes || null });
         var open = on.at.querySelector<HTMLElement>('[data-take-qty]');
@@ -135,6 +136,7 @@
         no.addEventListener('click', function () { box.remove(); });
         go.addEventListener('click', function () {
             var parts = [ask.field, no, go], body = ask.body();
+            if (!body) { on.failed(noQuantity()); return; }
             parts.forEach(function (el) { el.disabled = true; });
             on.book('/api/scan/move', body).finally(function () { parts.forEach(function (el) { el.disabled = false; }); });
         });
@@ -170,6 +172,7 @@
             box.append(row);
             go.addEventListener('click', function () {
                 var all = box.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input'), body = ask.body();
+                if (!body) { on.failed(noQuantity()); return; }
                 all.forEach(function (el) { el.disabled = true; });
                 apiSend('/api/scan/move', body).then(function () { on.moved(t('Taken out.')); }, function (message) {
                     all.forEach(function (el) { el.disabled = false; });

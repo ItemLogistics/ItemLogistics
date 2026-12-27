@@ -6,6 +6,12 @@ declare function hydrateDates(root?: ParentNode): void;
 declare function escHtml(value: unknown): string;
 /** Shows or takes away the line "Nothing matches" beside a list, with a button that calls clear. */
 declare function showNoMatch(list: Element, none: boolean, clear: () => void): void;
+/** The whole number of pieces a field says, at least `least` (1); null: it says none. */
+declare function piecesFrom(text: string, least?: number): number | null;
+/** The sentence for a field that says none. */
+declare function noQuantity(): string;
+/** Whether a date that is seen on the page is typed incompletely or does not exist, so that its field has no value. */
+declare function isWrongDate(field: HTMLInputElement): boolean;
 /** The sentence for a device without a connection. */
 declare function noConnection(): string;
 /** The sentence for a request that got no answer: it may have been carried out all the same. */

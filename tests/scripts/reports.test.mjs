@@ -244,9 +244,15 @@ test('the count: a line for each consumable, from none to what went out, and wha
     assert.equal(w.page.reloads, 1);
 });
 
-test('the count: a number out of the range is held inside it', async () => {
-    const w = kit(); w.open(1); await w.answer(200, meta()); w.fields()[0].value = '99'; w.fields()[1].value = '-5'; w.confirm();
+test('the count: more than went out is all of it, and what is no number is not sent', async () => {
+    const w = kit(); w.open(1); await w.answer(200, meta()); w.fields()[0].value = '99';
+    for (const typed of ['', '0.5', '-5']) {
+        w.fields()[1].value = typed; w.confirm();
+        assert.deepEqual([w.alert(), w.byId('rec-confirm').disabled, w.fields().map(field => field.value)], ['Enter the quantity as a whole number.', false, ['99', typed]], typed);
+    }
+    w.fields()[1].value = '0'; w.confirm();
     assert.deepEqual((await w.answer(200, {}))[2].usage.map(line => line.usedQuantity), [0, 1]);
+    assert.deepEqual(w.fields().map(field => field.getAttribute('aria-label')), LINES.map(line => line.name), 'each field has the name of its item');
 });
 
 test('the count: a refusal is told, and it can be sent again', async () => {
