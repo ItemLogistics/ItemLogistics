@@ -3,12 +3,15 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { inspect } from 'node:util';
-import type { Db } from '../src/db/db.ts';
-import { PLACE_NOTE, refusedPlace, savePlaceNote } from '../src/db/place-note.ts';
+import { readNote, saveNote } from '../src/db/audit-head-file.ts';
+import { withImmediate, type Db } from '../src/db/db.ts';
+import { dropMark, markMove, readMove, type Mark } from '../src/db/moved.ts';
+import { openDb } from '../src/db/open.ts';
+import { PLACE_NOTE, refusedPlace, savePlaceNote, settleMove } from '../src/db/place-note.ts';
 import { DATABASE, PASSWORD, PlaceError, placeText, readPlace, takePassword, type Place, type PostgresPlace } from '../src/db/place.ts';
 import { currentDb, tempFolder } from './db-helpers.ts';
 import { sql } from './notify-helpers.ts';
@@ -116,10 +119,62 @@ test('the start with PostgreSQL: tables are enough only for the one of the note,
     const { place } = ourDatabase(t), at = noted(t);
     const why = (...args: Parameters<typeof at>): string | null => { const { file, dataDir } = at(...args); return refusedPlace(place, file, dataDir); };
     assert.deepEqual([why('missing', place), why('account', place), why('missing'), why('tables')], [null, null, null, null], 'tables without an account');
-    assert.match(why('account')!, /^the data is in .*inventory\.db; moving it to PostgreSQL is not possible in this version$/);
-    assert.match(why('account', 'same')!, /^the data of this server was in .*inventory\.db on /);
+    assert.match(why('account')!, /^the data is still in .*inventory\.db: move it with sudo itemlogistics-server database move --from .*inventory\.db, or take the address out of \/etc\/itemlogistics\/database\.env to go on with the file$/);
+    assert.match(why('account', 'same')!, /^the data is still in .*inventory\.db: move it with /);
+    assert.match(why('tables', 'same')!, /^the data of this server was in .*inventory\.db on /);
     assert.match(why('missing', ELSEWHERE)!, /^the data of this server was in PostgreSQL stock on /);
     assert.match(why('missing', 'broken')!, /cannot be read/);
     sql(place, ACCOUNT);
     assert.deepEqual([why('account'), why('account', 'same'), why('missing', ELSEWHERE), why('missing', 'broken')], [null, null, null, null], 'with an account');
+});
+
+test('the start after a move: the marks of both databases say which of them has the data', onPostgres, (t) => {
+    const { place } = ourDatabase(t), at = noted(t), text = placeText(place);
+    const onIt = <T>(where: Place, work: (db: Db) => T): T => { const db = openDb(where); try { return withImmediate(db, () => work(db)); } finally { db.close(); } };
+    const mark = (where: Place, name: Mark, id: string, other: string): void => onIt(where, (db) => markMove(db, name, { id, place: other, at: '2026-12-27T10:00:00Z' }));
+    const marked = (content: 'tables' | 'account', name?: Mark, id = 'one', note?: 'same'): { file: string; sqlite: Place; start: (where: Place) => [string | null, string | null]; has: (name: Mark) => string | undefined } => {
+        const { file, place: sqlite, dataDir } = at(content, note);
+        if (name !== undefined) mark(sqlite, name, id, text);
+        return { file, sqlite, start: (where) => [settleMove(where, file), refusedPlace(where, file, dataDir)], has: (what) => onIt(sqlite, (db) => readMove(db, what)?.id) };
+    };
+
+    // PostgreSQL does not have the data (yet)
+    const early = marked('account', 'moving');
+    assert.match(early.start(place)[1]!, /^the data is still in /);
+    assert.equal(early.has('moving'), 'one', 'nobody knows yet');
+    const [settled, refused] = early.start(early.sqlite);
+    assert.match(settled!, /^the move of .*inventory\.db to PostgreSQL .* was stopped, so the server goes on with the file$/);
+    assert.deepEqual([refused, early.has('moving'), early.start(early.sqlite)], [null, undefined, [null, null]]);
+    const elsewhere = marked('account', 'to');
+    assert.match(elsewhere.start(place)[1]!, /^the data was moved to PostgreSQL .* on 2026-12-27T10:00:00Z, and PostgreSQL .* does not have it: check /);
+    assert.match(elsewhere.start(elsewhere.sqlite)[1]!, /^the data was moved to PostgreSQL .* on 2026-12-27T10:00:00Z: the address is missing in \/etc\/itemlogistics\/database\.env; to work with this old file again, run sudo itemlogistics-server database use --db /);
+
+    // PostgreSQL has it, also without an account, and whatever the note says
+    mark(place, 'from', 'one', '/old/inventory.db');
+    const last = marked('account', 'moving', 'one', 'same'), [ended, none] = last.start(place);
+    assert.match(ended!, /was stopped after everything was saved, and is done now$/);
+    assert.deepEqual([none, last.has('moving'), last.has('to'), last.start(place)], [null, undefined, 'one', [null, null]]);
+    // The command was stopped before the note of the history went along, or could not know the data folder: the start does it. One of another file stays
+    const noteAbout = (file: string, about: string): string | undefined => {
+        saveNote(join(dirname(file), about), { startHash: null, id: 5, hash: 'a'.repeat(64), at: 'then' });
+        last.start(place);
+        return readNote(place, dirname(file))?.place;
+    };
+    assert.deepEqual([noteAbout(last.file, 'inventory.db'), noteAbout(last.file, 'copy.db'), noteAbout(elsewhere.file, 'inventory.db')], [text, undefined, undefined]);
+    assert.notEqual(last.start(last.sqlite)[1], null);
+    for (const other of [marked('account'), marked('account', 'moving', 'two')]) assert.match(other.start(place)[1]!, /^PostgreSQL .* has the data of \/old\/inventory\.db from 2026-12-27T10:00:00Z, and .*inventory\.db was used after that: to go on with the file, /);
+    assert.match(marked('account', 'to', 'two').start(place)[1]!, /does not have it: check /);
+    assert.deepEqual(marked('tables').start(place), [null, null]);
+    const taken = (content: 'missing' | 'nothing' | 'damaged'): void => { const { file, dataDir } = at(content); assert.deepEqual([settleMove(place, file), refusedPlace(place, file, dataDir)], [null, null], content); };
+    for (const content of ['missing', 'nothing'] as const) taken(content);
+    // A mark nobody can read fits no other
+    const odd = marked('account', 'to');
+    onIt(odd.sqlite, (db) => db.prepare("UPDATE NodeState SET Value = 'x' WHERE Key = 'database.moved-to'").run());
+    assert.match(odd.start(odd.sqlite)[1]!, /^the data was moved to another database on a day that cannot be read: /);
+    assert.match(odd.start(place)[1]!, /does not have it/);
+    // A backup was put into PostgreSQL after the move: its mark is gone, and it has an account
+    sql(place, ACCOUNT);
+    taken('damaged');
+    onIt(place, (db) => dropMark(db, 'from'));
+    assert.deepEqual(marked('account', 'to').start(place), [null, null]);
 });

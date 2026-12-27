@@ -21,6 +21,8 @@ export const BOTH = {
     'server/src/db/search-index.ts': { names: ['asSqlite'], reason: 'an index of SQLite that is damaged can only be dropped with its protection off' },
     'server/src/audit/record.ts': { names: ['asSqlite'], reason: 'SQLite notes the changed rows itself; with PostgreSQL triggers do (db/postgres/noted.ts)' },
     'server/src/db/postgres/copy.ts': { names: ['all', 'openDb', 'run', 'Db'], reason: 'copies the rows of PostgreSQL into a SQLite file, and back' },
+    'server/src/db/postgres/move.ts': { names: ['openDb', 'run', 'scalar', 'Db'], reason: 'moves the data of a SQLite file into PostgreSQL, and marks the file' },
+    'server/src/db/postgres/odd-values.ts': { names: ['all', 'ident', 'Db'], reason: 'looks at every value of a SQLite file before it goes into PostgreSQL' },
     'server/src/db/postgres/put-back.ts': { names: ['openDb', 'run', 'scalar', 'Db'], reason: 'reads a SQLite file into PostgreSQL' },
 };
 const HOME = 'server/src/db/', IMPORT = /^import (type )?\{([^}]*)\} from '([^']+)';\n/gm;

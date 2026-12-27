@@ -154,7 +154,7 @@ test('another database than the one with the data is refused, unless it is one w
     assert.deepEqual(await Promise.all(Array.from({ length: 60 }, async () => { const res = await visitor.get('/'); await res.arrayBuffer(); return res.status; })), Array(60).fill(200), '60 dashboards at once with the file too');
     await stopped(sqlite);
     rmSync(join(sqlite.data, PLACE_NOTE));
-    await refused(await onDatabase(t, testDatabase(t), { data: sqlite.data }), /^the server does not start: the data is in .*inventory\.db; moving it to PostgreSQL is not possible in this version$/);
+    await refused(await onDatabase(t, testDatabase(t), { data: sqlite.data }), /^the server does not start: the data is still in .*inventory\.db: move it with sudo itemlogistics-server database move --from .*inventory\.db, or take the address out of /);
     // A note that cannot be read: a database with an account is taken, and noted anew, another is not
     writeFileSync(join(sqlite.data, PLACE_NOTE), '{');
     await refused(await onDatabase(t, testDatabase(t), { data: sqlite.data }), new RegExp(`${PLACE_NOTE} should say where the data of this server is and cannot be read`));

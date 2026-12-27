@@ -2,7 +2,7 @@
 //   start           the server (front/start.ts); its settings come from the environment, it takes no arguments
 //   https           sets or shows the HTTPS settings for the certificate tool and exits (https-cli.ts)
 //   migrate         sets up or updates the tables of the database and exits (migrate-cli.ts, src/db)
-//   database        looks at a PostgreSQL database, or puts a copy of one back (database-cli.ts)
+//   database        looks at a PostgreSQL database, moves the data of a SQLite file into one, or puts a copy of one back (database-cli.ts)
 //   notify          shows or brakes the notification sender (notify/cli.ts)
 //   audit           checks the audit history of a database (audit/cli.ts)
 //   keys            lists the signing keys this server trusts, as `update.mjs keys` does (update/keys.ts); the release check reads them
@@ -37,7 +37,7 @@ if (command === 'start' && args.length === 0) await startServer(process.env, fil
 process.stderr.write('usage: node server.mjs start   (the server; its settings come from the environment)\n'
     + '       node server.mjs https use-local|restore|status ...   (the certificate tool runs it)\n'
     + '       node server.mjs migrate [--check | --for-restore | --wipe] [--db <file>]   (the server runs it before it starts)\n'
-    + '       node server.mjs database check|put-back ...   (a PostgreSQL database and the copies of it)\n'
+    + '       node server.mjs database check|move|use|put-back ...   (a PostgreSQL database, the move to it, and the copies of it)\n'
     + '       node server.mjs restore|backup ...   (the server runs them)\n'
     + '       node server.mjs notify status|pause|resume [--db <file>]   (the notification sender)\n'
     + '       node server.mjs audit check [--db <file>] [--entry <number>]   (whether the audit history is complete and unchanged)\n'

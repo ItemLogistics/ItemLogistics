@@ -9,7 +9,7 @@ test('start takes no argument; an unknown command, also one of an earlier versio
         const run = spawnSync(process.execPath, [MAIN, ...args], { encoding: 'utf8', input: '', timeout: 60_000 });
         assert.deepEqual([run.status, run.stdout], [2, ''], args.join(' '));
         assert.match(run.stderr, /^usage: node server\.mjs start /);
-        for (const command of ['https', 'migrate', 'database check|put-back', 'restore|backup', 'notify', 'audit check [--db <file>]', 'keys'])
+        for (const command of ['https', 'migrate', 'database check|move|use|put-back', 'restore|backup', 'notify', 'audit check [--db <file>]', 'keys'])
             assert.ok(run.stderr.includes(`node server.mjs ${command} `), command);
     }
 });

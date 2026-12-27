@@ -48,6 +48,12 @@ test('a good file: the data is replaced, the .bak is the data before, every sign
     assert.equal(s.quantity(s.bak), PLENTY - 1);
 });
 
+test('a backup of a database that was moved to PostgreSQL has no mark of that any more', async (t) => {
+    const s = site(t), marked = s.backup("INSERT INTO NodeState (Key, Value) VALUES ('database.moving', '{}'), ('database.moved-to', '{}'), ('database.moved-from', '{}')");
+    assert.equal(await s.restore(marked), null);
+    assert.equal(value(fileOf(s.live), "SELECT COUNT(*) FROM NodeState WHERE Key LIKE 'database.%'"), 0);
+});
+
 test('a file that is no backup is refused with its text, and nothing changes', async (t) => {
     const s = site(t);
     const good = s.backup();
@@ -73,6 +79,9 @@ test('a file that is no backup is refused with its text, and nothing changes', a
     const newer = await s.restore(s.backup("INSERT INTO SchemaMigrations VALUES ('v9999_future', '2030-01-01 00:00:00')"));
     assert.equal(newer!.code, 'refused');
     assert.match(said(newer), /^Restore failed: .*newer release/);
+    const high = await s.restore(s.backup("INSERT INTO AppSettings (Id, Key, Value, UpdatedAt) VALUES (9223372036854775807, 'x', 'x', 'x'); DELETE FROM sqlite_sequence"));
+    assert.equal(high!.code, 'refused');
+    assert.match(said(high), /^Restore failed: .*Ids beyond 2\^53, which the app cannot read, in AppSettings$/);
     assert.equal(s.quantity(), PLENTY - 1);
     assert.deepEqual(s.copies(), []);
 });
