@@ -36,7 +36,7 @@ sudo itemlogistics-cert issue
 # switches HTTPS on, the app restarts
 sudo itemlogistics-cert use`)}
 <p>Then every phone, tablet and computer needs the certificate of the certificate authority, once. Until then, the browser warns. The QR code for it is under ${g.path('Settings', 'Certificates')}, see ${g.see('certificates')}. The server renews its certificate by itself, at night.</p>
-<p>How to move to another server and how to use a certificate of your company is in <code>docs/https-local-ca.md</code>. This file is not on the server, but on the project page the package comes from.</p>
+<p>How to move to another server and how to use a certificate of your company is in <code>docs/https-local-ca.md</code>. This file is not on the server, but at <code>github.com/ItemLogistics/ItemLogistics</code>.</p>
 
 ${g.part(null, "Automatic certificate from Let's Encrypt")}
 <p>Let's Encrypt issues free certificates over the internet. It needs three things:</p>

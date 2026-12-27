@@ -1,5 +1,4 @@
-// The Public API (#65 step 7h, 11.5; the stock changes step 10a), answered as the .NET handlers answered it (PublicApi.cs
-// before 7h and 10a). The two stock changes are in v1-stock.ts:
+// The Public API (#65), answered as the .NET handlers answered it (PublicApi.cs). The two stock changes are in v1-stock.ts:
 //   GET /api/v1/consumables?q=&lowStock=        {count, items}: the consumables, q matched in name, SKU or location
 //                                               ignoring case (OrdinalIgnoreCase), lowStock=true only those at or
 //                                               below their minimum; ordered by name (below)

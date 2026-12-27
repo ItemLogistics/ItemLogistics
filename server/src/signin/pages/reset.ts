@@ -11,10 +11,10 @@
 //      brake counts it; no brake: the code is the limit); no turn: 503, nothing written, the link still open;
 //   3. one transaction decides (reset-tokens.ts useToken): the link is used, the hash, a new stamp and the
 //      PasswordResetCompleted row written, or nothing when the link was used or ended meanwhile (the invalid state).
-//      The write waits for the lock for what is left of the request's 12 s budget, at most 10 s (decision 61, as the
+//      The write waits for the lock for what is left of the request's 12 s budget, at most 10 s (as the
 //      sign-in page), else 503 and nothing is written.
 // Then 302 to the sign-in page with "Password reset. You can now sign in.", and the sign-in brake of that username
-// forgets its failures and waits (decision 63), so the new password signs in at once.
+// forgets its failures and waits, so the new password signs in at once.
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';

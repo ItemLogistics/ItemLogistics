@@ -36,7 +36,7 @@ for(const name of ['chromium','firefox']){
  outside.length=0; const said=[]; await page.goto('/Inventory'); await page.evaluate(()=>openAddItemModal()); await page.fill('#add-sku','4006381333948');
    let ans=page.waitForResponse(r=>r.url().includes('/api/barcode-lookup'),{timeout:20000}); await page.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
    said.push((await ans).status()); await page.locator('#upc-lookup-spinner.d-none').waitFor({state:'attached',timeout:15000});
-   // No source can be reached: the modal says so (#65 step 8e, owner decision O3), not "no products found"
+   // No source can be reached: the modal says so (#65), not "no products found"
    const offline=(await page.locator('#upc-lookup-results .alert-warning').allInnerTexts()).map(x=>x.trim()).join('|'), empty=await page.locator('#upc-lookup-empty:not(.d-none)').count();
    ok(offline==='Suche fehlgeschlagen: keine Verbindung.'&&empty===0,name+': the product modal says there is no connection',offline+' empty='+empty);
  await page.goto('/Inventory'); await page.evaluate(()=>openMetadataExplorer()); await page.locator('#md-explorer-table-wrap:not(.d-none)').waitFor({timeout:10000});

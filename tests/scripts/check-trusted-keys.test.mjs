@@ -27,7 +27,7 @@ test('a release needs a real key in the current slot', () => {
         { keyId: 'il-2027-1', slot: 'current', fingerprint: fingerprintOf(a.publicKey) },
         { keyId: 'il-2027-2', slot: 'next', fingerprint: fingerprintOf(b.publicKey) },
     ]);
-    // Until the owner commits the real key, the release workflow fails before it builds anything, naming the guide.
+    // While no real key is committed, the release workflow fails before it builds anything, naming the guide.
     const run = spawnSync(process.execPath, [script], { encoding: 'utf8' });
     if (TRUSTED_KEYS.current === null) {
         assert.equal(run.status, 1);

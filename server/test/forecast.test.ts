@@ -1,6 +1,6 @@
 // GET /api/forecast in Node (src/modules/forecast, #65 step 7e; how the window is read: module-settings.test.ts): the
 // consumes since the cutoff, consumables only, the order, the doubles as .NET writes them, and the two dates clamped
-// where .NET threw (#65 decision 32); the roles and the module switch.
+// where .NET threw (#65); the roles and the module switch.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { efDate } from '../src/db/db.ts';
@@ -63,7 +63,7 @@ test('doubles as .NET writes them, and the run-out date cut to the millisecond',
     assert.match(text, /"avgDailyUse":0.1,"daysRemaining":10,"runOutDate":"2026-12-25T12:00:00.000Z"/);
 });
 
-test('the dates .NET could not hold are clamped (#65 decision 32); a use past 32 bits answers 500', async (t) => {
+test('the dates .NET could not hold are clamped (#65); a use past 32 bits answers 500', async (t) => {
     const file = stepDb(t, 'forecast');
     setting(file, 'module.forecast.windowdays', '2147483647'); // the cutoff would be before the year 1
     const far = addItem(file, 'Far', { quantity: 2147483647 });

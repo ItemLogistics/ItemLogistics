@@ -1,6 +1,6 @@
 // What the sender lets through and what it stops (src/notify/deliver.ts, sender.ts, db/notify-queue.ts): the gates of
-// the fan-out (topic, switches, module, enabled endpoints), the drops at send time with their counts, the limits of
-// brief 3.4 and 5.2, rows Node cannot read, and target states another release wrote.
+// the fan-out (topic, switches, module, enabled endpoints), the drops at send time with their counts, the limits
+// of the queue, rows Node cannot read, and target states another release wrote.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TARGETS } from '../src/db/notify-queue.ts';

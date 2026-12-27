@@ -1,4 +1,4 @@
-// The GETs of the online lookups (#65 step 7: barcode sources and PubChem), with the rules of the step 7 brief, 9.4.
+// The GETs of the online lookups (#65 step 7: barcode sources and PubChem): the rules they go out by.
 // Each hop goes as http.ts sends it (fetch, the proxy of the environment, the system's CAs, node:http for a port fetch
 // refuses).
 //

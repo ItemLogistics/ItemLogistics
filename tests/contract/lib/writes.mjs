@@ -110,7 +110,7 @@ import { N } from './notify-fixtures.mjs';
 // (#11: parts installed in one) do the same.
 // lookups-online is phase L (PHASE_L_AREAS): phase B skips it; run.sh runs it after phase B, on a copy of the data from
 // before phase B, against the fake upstream. signin-brake (#65 step 8) sends the failed sign-ins and reset requests that
-// reach the brake of owner decision O1, on users of its own, right before the last areas.
+// reach the brake, on users of its own, right before the last areas.
 export const WRITE_AREAS = ['pages-data', 'reads', 'reports-data', 'reports-csv', 'reports-zones', 'inventory-data',
     'stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan', 'ntfy', 'notify', 'lookups',
     'lookups-online', 'settings-network', 'page-items', 'page-items-edge', 'page-import', 'units', 'machines', 'page-stock', 'page-catalog', 'page-config',

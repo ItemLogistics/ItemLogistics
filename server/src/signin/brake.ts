@@ -1,4 +1,4 @@
-// The brake on failed sign-ins (#65 step 8h, owner decision O1): after 5 failures of one key within a sliding 15
+// The brake on failed sign-ins (#65): after 5 failures of one key within a sliding 15
 // minutes, the key waits 15 minutes from the 5th; every try during the wait is answered at once, without reading the
 // user or hashing, a right password too, and does not extend it. A key is a client (its network address, address.ts,
 // or a browser that signed in to the account before, known.ts) together with the SHA-256 of the typed account text,

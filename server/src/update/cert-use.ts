@@ -26,7 +26,7 @@ import { takeLockAfterWeb } from './lock.ts';
 import type { Layout } from './paths.ts';
 import { UpdateRefused } from './verify.ts';
 
-/** Days before the end from which renew-if-due renews (docs/offline-updates.md, D11). */
+/** Days before the end from which renew-if-due renews (docs/offline-updates.md, section 7.2). */
 export const RENEW_DAYS = 60;
 const SERVER_AUTH = '1.3.6.1.5.5.7.3.1';
 

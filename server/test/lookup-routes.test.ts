@@ -1,7 +1,7 @@
 // The routes of the online product lookup in Node (src/modules/lookup, #65 step 7f): the roles the front hands on,
 // the module switch before the binding, the answers of the barcode lookup, the explorer's list, refresh and
 // delete, and the clear of the saved lookups, in English and German, as the .NET handlers answered them (the records of
-// tests/contract/expected hold the answers .NET gave) with the changes of brief 9.2 and 9.5.
+// tests/contract/expected hold the answers .NET gave) but for what routes.ts names.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openDb, type At } from './any-db.ts';

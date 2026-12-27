@@ -5,7 +5,7 @@
 // signed-in identities send them only without the antiforgery token, which the page refuses before the handler runs;
 // so does anonymous (noCsrfAs). /Auth/Setup and /Auth/ForgotPassword only redirect in a contract run (the first admin
 // exists, email delivery is not set up), so they go to all seven identities.
-// A failed sign-in counts toward the brake of #65 step 8 (5 per address and account in 15 minutes, owner decision O1),
+// A failed sign-in counts toward the brake of #65 step 8 (5 per address and account in 15 minutes),
 // so each failing account is tried 3 times per run at most (one per identity without a cookie): one account per
 // language, c-wrong-en and c-wrong-de (seeded, nobody signs in with them) and c-nobody-en and c-nobody-de (no such
 // user). cases.test.mjs counts the tries of every account; the brake itself is in writes/signin-brake.mjs.

@@ -52,7 +52,7 @@ test('the 10 minutes also hold while the client picked for everything was releas
     t.scans.code('K-100');
     t.scans.code('DRILL');
     await t.settled();
-    t.release();    // closing; "Where to" stays (decision 2)
+    t.release();    // closing; "Where to" stays
     t.clock.now += 9 * 60 * 1000;
     t.send.click();
     assert.deepEqual(t.sent, [1], 'within the 10 minutes');

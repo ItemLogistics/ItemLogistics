@@ -1,4 +1,4 @@
-// v1.mjs <base URL> <data dir> [<base URL> <data dir>]: what the Public API costs on a large site (#65 step 7h, 18.5).
+// v1.mjs <base URL> <data dir> [<base URL> <data dir>]: what the Public API costs on a large site (#65).
 // Each database gets consumables up to 20,000 items (the same rows in each; at least the one the consumes book on), the
 // api module on and one key. Then per
 // server, after 5 that warm up: BENCH_V1_LISTS (default 20) GET /api/v1/consumables one after the other (every second

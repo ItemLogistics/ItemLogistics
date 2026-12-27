@@ -1,4 +1,4 @@
-// dashboard.mjs <base URL> <data dir> [<base URL> <data dir>]: what GET / costs on a large site (#65 step 8g, 15.6):
+// dashboard.mjs <base URL> <data dir> [<base URL> <data dir>]: what GET / costs on a large site (#65):
 // the dashboard reads every item to count what is available and low. run.sh runs it after valuation.mjs and v1.mjs,
 // which fill each database up to 20,000 items (it checks the count). As c-admin, per server: BENCH_DASHBOARDS
 // (default 60) loads of / one after the other, after 5 that warm up, the whole answer read. Prints p50 and p95 in ms per

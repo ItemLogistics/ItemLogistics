@@ -5,7 +5,9 @@ labels: [bug, Triage]
 ---
 
 **What happens**
-<!-- The message in its own words, if there is one. A picture helps; please cover names of clients on it. -->
+<!-- A security hole does not belong here, as everybody can read this:
+https://github.com/ItemLogistics/ItemLogistics/security/advisories/new
+The message in its own words, if there is one. A picture helps; please cover names of clients on it. -->
 
 
 **How to get there**
@@ -18,6 +20,7 @@ labels: [bug, Triage]
 **Where**
 - ItemLogistics (Settings > App Info shows the version):
 - Server (Debian or Ubuntu, and which release):
+- Database (SQLite, which is the standard, or PostgreSQL):
 - Browser and device (such as Firefox on a PC, Safari on an iPad):
 
 <!-- Does the server refuse to start, or does an update fail? Then the last lines of the log are the most useful part.

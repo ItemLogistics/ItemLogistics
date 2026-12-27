@@ -1,7 +1,7 @@
 # Signing updates: the key guide
 
 How the maintainer makes, keeps, uses and replaces the key that signs ItemLogistics updates for offline servers
-(phase P2 of `docs/offline-updates.md`, sections 3.1 to 3.4). A site's server takes an update from a USB stick only if
+([offline-updates.md](offline-updates.md), sections 3.1 to 3.4). A server takes an update from a USB stick only if
 its manifest is signed by a key the **installed** release trusts. The private key exists only on the maintainer's
 machine and its offline backups; the repository holds public keys only.
 
@@ -20,15 +20,15 @@ machine and its offline backups; the repository holds public keys only.
   test builds (section 6).
 - **Trusted keys:** `server/src/update/trusted-keys.ts` has two slots, `current` (the key that signs now) and `next`
   (the key that takes over at the next rotation, or `null`). Each holds the key id and the base64 of the 32-byte
-  public key. They are compiled into `node/update.mjs`, the updater, and `node/server.mjs`, the server, which will
-  check an update from the browser before root does; nothing in an update file can add a key.
+  public key. They are compiled into `node/update.mjs`, the updater, and `node/server.mjs`, the server, which
+  checks an update from the browser before root does; nothing in an update file can add a key.
 - **Fingerprint:** the first 16 bytes of the SHA-256 of the public key, in hex. The tool prints it; compare it on a
   second channel when a key changes hands.
 - **The key file:** JSON with the key id, the public key, scrypt parameters (N = 2^17, r = 8, p = 1), and the PKCS#8
   private key encrypted with AES-256-GCM under a key derived from the passphrase. Key id and public key are bound in
   as authenticated data, so neither can be swapped. A wrong passphrase fails the GCM check.
 
-## 2. Create the signing key (once, the owner, on his own machine)
+## 2. Create the signing key (once, on the maintainer's own machine)
 
 Needs a clone of the repository, Node 24 or newer (the pinned Node of `.forgejo/scripts/fetch-node.sh` is best) and
 git. No network is needed.
@@ -55,7 +55,7 @@ git. No network is needed.
 ## 3. Keep it offline, back it up
 
 - Two copies of the key file on two separate media (e.g. two encrypted sticks), kept in different places. Never in a
-  git repository, a cloud folder, a Forgejo secret, an e-mail or a chat (decision D2).
+  git repository, a cloud folder, a Forgejo secret, an e-mail or a chat.
 - The passphrase on paper, kept apart from the sticks. The file is useless without it; the passphrase is useless
   without the file.
 - The ledger `signed-versions.txt` (section 4) lives beside the key on the medium you sign from. That one file, with its lines from before 1.0, is
@@ -76,7 +76,7 @@ git. No network is needed.
    most 1500 characters each). Links have their full address, and no text says `#12`: that is another issue on each site. Then
    `sh tools/tag-release.sh <version>` makes the signed tag `v<version>`. The first version is 1.0.0; after it only the next last
    number (repairs), the next middle one (new functions or a change of the database) or the next first one (something the
-   admin must act on) is taken. `git push origin v<version>` (with the owner's OK)
+   admin must act on) is taken. `git push origin v<version>`
    starts `release.yml`, which attaches the package, `.sha256` and the unsigned `.manifest.json` to a draft release.
 2. Copy the package, its `.sha256` and its `.manifest.json` from the draft into an empty folder.
 3. Build the same commit again on your own computer, in the image that `release.yml` names, and compare. This is the only protection
@@ -137,7 +137,7 @@ git. No network is needed.
      them back and publishes. After that nothing can be changed any more: a mistake becomes the next version.
 
    After a break, start the same command again: it goes on where it stopped. Only this tool pushes to GitHub.
-8. Send the package and the `.sig.json` to the sites without internet.
+8. Tell the sites without internet that there is a new version. They need the package and its `.sig.json`.
 
 **Rehearsal.** `--trial --forgejo <address> --github <address>` goes the whole way with other repositories, also private ones. It refuses
 the repositories of the project and a release signed with a real key, so it needs a test build (section 6) of the tagged commit, signed
@@ -195,4 +195,4 @@ It reads `<file>.sig.json` beside the package (or a second path) and checks, in 
 files, (2) the signature by a key compiled into the installed updater, (3) product, platform and file name, (4) the
 version against `/opt/itemlogistics/current/VERSION`: newer only, and the installed one at least `minFromVersion`,
 (5) the package's size and sha256. It changes nothing; it prints what it checked or "refused (check N of 6)" with the
-reason. `apply` installs the update (phase P3a, the README's "Updating").
+reason. `apply` installs the update ([updating.md](updating.md)).

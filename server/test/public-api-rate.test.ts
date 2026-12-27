@@ -1,4 +1,4 @@
-// The rate limit of the Public API (src/modules/public-api/rate.ts, #65 step 7h, decision 9): 600 at once, then 20 a
+// The rate limit of the Public API (src/modules/public-api/rate.ts, #65 step 7h): 600 at once, then 20 a
 // second per key; 429 RATE_LIMITED with Retry-After, counted after the key and before the module; invalid keys are not
 // counted; the v1 reads and the stock POSTs share one bucket per key.
 import assert from 'node:assert/strict';

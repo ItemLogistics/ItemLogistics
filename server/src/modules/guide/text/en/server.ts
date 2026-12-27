@@ -13,13 +13,13 @@ ${g.part(null, 'What the server needs')}
 <ul>
     <li>Debian 12, Debian 13 or Ubuntu 24.04, 64-bit (x86-64), with systemd.</li>
     <li>Internet only for step 1. After that, everything works in a closed network.</li>
-    <li>The package <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> and its <code>.sha256</code> file, for example on a USB stick.</li>
+    <li>The package <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> and its <code>.sha256</code> file, for example on a USB stick. Both are at <code>github.com/ItemLogistics/ItemLogistics/releases</code>.</li>
 </ul>
 
 ${g.part(null, 'Install')}
 ${g.steps([
     html`Install four programs while the server still has internet:
-${g.code('sudo apt install libatomic1 curl iproute2 python3')}`,
+${g.code('sudo apt update && sudo apt install libatomic1 curl iproute2 python3')}`,
     html`Copy both files into one folder on the server. Not into <code>/tmp</code>, as programs often cannot run there. Then check the package in this folder. For <code>&lt;version&gt;</code>, always enter the version from the file name:
 ${g.code('sha256sum -c itemlogistics-<version>-linux-x64.tar.gz.sha256')}
 Go on only if the answer ends in OK.`,
@@ -48,7 +48,7 @@ sudo systemctl restart itemlogistics    # start it again`)}
     updates: {
         title: 'Updates',
         body: (g) => html`
-<p>${g.path('Settings', 'App Info')} shows the installed version. ItemLogistics does not look for new versions by itself, so ask for a new package from time to time.</p>
+<p>${g.path('Settings', 'App Info')} shows the installed version. ItemLogistics does not look for new versions by itself. So look from time to time at <code>github.com/ItemLogistics/ItemLogistics/releases</code>.</p>
 <p>An update needs two files and no internet: the package <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> and its signature file with the ending <code>.sig.json</code>. An Admin installs it in the browser, or it is installed at the server.</p>
 
 ${g.part(null, 'Install in the browser')}
@@ -60,7 +60,7 @@ ${g.steps([
     html`Click ${g.w('Install update')} and confirm. The page can stay open: it says when the server is restarting and how the update ended.`,
 ])}
 <p>If the page says that the server has not begun yet, run the command it shows at the server. After ten minutes without a start, the request is taken back and nothing was changed.</p>
-<p>${g.w('Last update')} keeps the result. If there is no form, the page says why, or shows the command for the server. The first update from an older version without this form is installed at the server. Restart the service once after it: ${g.path('Settings', 'Network')}, ${g.w('Restart Service')}.</p>
+<p>${g.w('Last update')} keeps the result. If there is no form, the page says why, or shows the command for the server.</p>
 
 ${g.part(null, 'Install at the server')}
 ${g.steps([
@@ -99,7 +99,7 @@ ${g.steps([
     html`Check the package, unpack it into a new folder and start its <code>install.sh</code>, as in ${g.see('installation')}.`,
 ])}
 <p>If the new version does not start properly, the old program comes back, but <strong>not the old data</strong>. Then restore the backup before anybody goes on working, see ${g.see('database')}.</p>
-<p>More on updates, also on the free disk space they need, is in <code>docs/updating.md</code>. This file is on the project page the package comes from, not on the server.</p>`,
+<p>More on updates, also on the free disk space they need, is in <code>docs/updating.md</code>. This file is not on the server, but at <code>github.com/ItemLogistics/ItemLogistics</code>.</p>`,
     },
     database: {
         title: 'Database Backup & Restore',
@@ -118,7 +118,7 @@ ${g.part(null, 'Back up every night')}
 <p>The server can save all data by itself every night at 02:00. Switch this on once, on the server:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh')}
 <p>The backup is a <code>.tar.gz</code> file in the folder <code>~/backups/autobackups</code> of the user who ran the command. Only the newest one is kept, so copy it to another computer regularly.</p>
-<p>The page ${g.path('Settings', 'Database')} cannot restore this file. The commands for it are in <code>docs/operation.md</code>, on the project page the package comes from, not on the server. Keep a copy of these instructions with the backups.</p>
+<p>The page ${g.path('Settings', 'Database')} cannot restore this file. The commands for it are in <code>docs/operation.md</code>. This file is not on the server, but at <code>github.com/ItemLogistics/ItemLogistics</code>. Keep a copy of these instructions with the backups.</p>
 
 ${g.part(null, 'Restore a backup')}
 ${g.warn('Restoring replaces all data. Everything entered since the backup is then missing.')}

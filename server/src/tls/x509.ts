@@ -91,7 +91,7 @@ export interface CaOptions {
     readonly now: Date;
     /** Permitted DNS names: the site's domain suffixes and the server's short names. */
     readonly domains: readonly string[];
-    /** Whether the name constraints are marked critical (the default; D11 waits for the device test). */
+    /** Whether the name constraints are marked critical (the default). */
     readonly critical: boolean;
     readonly serial: Buffer;
 }

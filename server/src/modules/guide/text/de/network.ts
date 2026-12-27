@@ -36,7 +36,7 @@ sudo itemlogistics-cert issue
 # schaltet HTTPS ein, die App startet neu
 sudo itemlogistics-cert use`)}
 <p>Danach braucht jedes Handy, jedes Tablet und jeder Computer einmal das Zertifikat der Zertifizierungsstelle. Bis dahin warnt der Browser. Der QR-Code dafür steht unter ${g.path('Settings', 'Certificates')}, siehe ${g.see('certificates')}. Sein Zertifikat erneuert der Server nachts von selbst.</p>
-<p>Der Umzug auf einen anderen Server und der Weg mit einem Zertifikat der Firma stehen in <code>docs/https-local-ca.de.md</code>. Diese Datei liegt nicht auf dem Server, sondern auf der Projektseite, von der das Paket stammt.</p>
+<p>Der Umzug auf einen anderen Server und der Weg mit einem Zertifikat der Firma stehen in <code>docs/https-local-ca.de.md</code>. Diese Datei liegt nicht auf dem Server, sondern unter <code>github.com/ItemLogistics/ItemLogistics</code>.</p>
 
 ${g.part(null, "Automatisches Zertifikat von Let's Encrypt")}
 <p>Let's Encrypt stellt kostenlose Zertifikate über das Internet aus. Dafür ist dreierlei nötig:</p>

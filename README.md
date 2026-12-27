@@ -9,13 +9,13 @@
 
 Inventory software for small teams, on your own Linux server, used in the browser.
 
-[![Release: v26.1223.2006-il](https://img.shields.io/badge/release-v26.1223.2006--il-0f5561.svg)](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
+[![Download the newest release](https://img.shields.io/badge/download-newest%20release-0f5561.svg)](https://github.com/ItemLogistics/ItemLogistics/releases)
 [![Server: Debian or Ubuntu](https://img.shields.io/badge/server-Debian%20%7C%20Ubuntu-444.svg)](docs/install.md#requirements)
 [![Languages: English and German](https://img.shields.io/badge/languages-English%20%7C%20German-444.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [Get started](#get-started) · [Updating](#updating) · [Help](#help) · [Documents](#documents) ·
-[Releases](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
+[Releases](https://github.com/ItemLogistics/ItemLogistics/releases)
 
 <img src="docs/images/dashboard.png" alt="The dashboard: what is overdue, in check and low, and the number of items, stock and checkouts" width="860">
 
@@ -36,10 +36,6 @@ The pictures show made-up demo data.
 | <img src="docs/images/terminal.png" alt="The Terminal with large buttons to check an item out and in" width="340"> | <img src="docs/images/phone.png" alt="The dashboard on a phone" width="260"> |
 
 ## Features
-
-> [!NOTE]
-> This page describes the current state of the code. Some of it can be newer than the last release, whose notes name what is
-> in it.
 
 **Stock**
 - Reusable items: check out and check in, tracked per person or client. An item can be switched to consumable and back.
@@ -102,44 +98,43 @@ A 64-bit x86 server with Debian or Ubuntu and systemd. The package brings its ow
 A few packages come from the distribution. Install them while the server still has internet:
 
 ```bash
-sudo apt install libatomic1 curl iproute2 python3
+sudo apt update && sudo apt install libatomic1 curl iproute2 python3
 ```
-
-> [!IMPORTANT]
-> Release `26.1223.1314-il` and older ones still contain .NET. They also need ICU and OpenSSL 3, and a processor with SSE4.2
-> and POPCNT. For them, install the packages of [this table](docs/install.md#releases-with-net) while the server has internet.
 
 Installing, updating and going back are tested on Debian 13, Debian 12 and Ubuntu 24.04, in containers
 ([how](docs/linux-tests.md)).
 
 ### Install on Debian or Ubuntu
 
-1. Sign in to forgejo.skyfar.de first; without a sign-in the next page says "not found". Download the package
-   `itemlogistics-<version>-linux-x64.tar.gz` and its `.sha256` file from the
-   [releases page](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases). Copy both to the server.
-2. On the server, in the folder with both files, check the package:
+1. Download the package `itemlogistics-<version>-linux-x64.tar.gz` and its `.sha256` file from the
+   [releases page](https://github.com/ItemLogistics/ItemLogistics/releases) (the same files are also
+   [here](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)). The archives named "Source code" there are not the package. Copy
+   both files to the server.
+2. On the server, in the folder with both files, check the package. In all commands, `<version>` is the version you
+   downloaded, such as `1.0.0`:
 
    ```bash
-   sha256sum -c itemlogistics-26.1223.2006-il-linux-x64.tar.gz.sha256   # put in the version you downloaded
+   sha256sum -c itemlogistics-<version>-linux-x64.tar.gz.sha256
    ```
 
 3. Go on only if it says `OK`. Unpack the package and run its installer:
 
    ```bash
-   mkdir itemlogistics-26.1223.2006-il
-   tar -xzf itemlogistics-26.1223.2006-il-linux-x64.tar.gz -C itemlogistics-26.1223.2006-il
-   sudo sh itemlogistics-26.1223.2006-il/app/system/install.sh
+   mkdir itemlogistics-<version>
+   tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C itemlogistics-<version>
+   sudo sh itemlogistics-<version>/app/system/install.sh
    ```
 
 4. The installer checks the server first and changes nothing if something is missing. It asks whether the app may
    reach the internet. After `y` nothing is blocked, and every device that can reach the server can open the app
-   (limit that with a firewall, or answer `n`). After `n` it asks for the networks of the clients. Name every one of them, also that of a VPN
-   or of a proxy in a container: browsers from other networks are blocked, and the app can reach only these networks
-   ([change it later](docs/install.md#change-the-networks-later)). At the end it
-   asks about HTTPS with a local certificate authority. That can also be done later.
+   (limit that with a firewall, or answer `n`). After `n` it asks for the networks of the clients. Name every one of
+   them, also that of a VPN or of a proxy in a container: browsers from other networks are blocked, and the app can reach
+   only these networks ([change it later](docs/install.md#change-the-networks-later)). At the end it asks about HTTPS
+   with a local certificate authority. That can also be done later.
 5. If the server has a firewall, open port 5050. With ufw: `sudo ufw allow 5050/tcp`.
 
-Every step in detail, installing anew, building from source: [docs/install.md](docs/install.md).
+Every step in detail, [moving to another server](docs/install.md#move-to-another-server), [removing
+it](docs/install.md#remove-it), building from source: [docs/install.md](docs/install.md).
 
 ### First run
 
@@ -156,7 +151,8 @@ Then add the other users, turn on the modules you need and set up HTTPS, all und
 
 ### Offline, from a USB stick (signed update)
 
-Copy the new package and its signature (`.tar.gz.sig.json`) from the releases page to a USB stick. Then, on the server:
+Copy the new package and its signature (`.tar.gz.sig.json`) from the
+[releases page](https://github.com/ItemLogistics/ItemLogistics/releases) to a USB stick. Then, on the server:
 
 ```bash
 # lsblk shows the name of the stick's partition, here sdX1
@@ -166,12 +162,12 @@ sudo umount /media/usb
 ```
 
 The server checks the signature and every file, keeps a copy of the data, and installs the new version. If that version
-does not start, the old one comes back with its data. The first start may need much free space:
+does not start, the old one comes back with its data. How much free space that needs:
 [docs/updating.md](docs/updating.md#free-space-for-an-update).
 
-> [!IMPORTANT]
-> After the update from `v26.1218.0849-il`: if you use the nightly backup, set it up once more, as the same user as
-> before: `sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh`. An update does not replace its script.
+### From the browser
+
+An Admin can also choose both files under Settings > App Info, over HTTPS: [docs/updating.md](docs/updating.md#from-the-browser).
 
 ### With install.sh
 
@@ -185,7 +181,11 @@ Without the signature, for example with a package you built yourself: make a bac
 - **Front desk tablet, phones, restarting the app:** [docs/operation.md](docs/operation.md#everyday-use).
 - **Forgotten or lost admin password:** [docs/operation.md](docs/operation.md#passwords).
 - **It does not start:** `sudo journalctl -u itemlogistics -n 50` shows the last lines of the log.
-- **Questions, wishes and bugs:** [the issues](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues) (sign in first).
+- **Questions, wishes and bugs:** [open an issue on GitHub](https://github.com/ItemLogistics/ItemLogistics/issues/new/choose).
+- **Security holes:** only in private, see [SECURITY.md](SECURITY.md).
+
+ItemLogistics is developed on [forgejo.skyfar.de](https://forgejo.skyfar.de/SkyfaR/ItemLogistics), which anyone can read; please
+report on GitHub. How to send a patch: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Configuration
 
@@ -211,21 +211,22 @@ With the Public API module on, other programs can read consumables and book usag
 
 ## Development
 
-Layout of the repository, build, tests and CI: [docs/development.md](docs/development.md).
+Layout of the repository, build, tests, CI and releases: [docs/development.md](docs/development.md). How the server works inside:
+[server/README.md](server/README.md). The key that signs the releases: [docs/update-signing.md](docs/update-signing.md).
 
 ## Documents
 
 | Document | What is in it |
 |---|---|
-| [install.md](docs/install.md) | requirements, installing, first run, building the package from source |
-| [operation.md](docs/operation.md) | everyday use, configuration, HTTPS and proxy, data and backup, updating, passwords |
-| [updating.md](docs/updating.md) | updates in detail: what changes, going back, after a power cut |
+| [install.md](docs/install.md) | requirements, installing, first run, building the package from source, moving to another server, removing |
+| [operation.md](docs/operation.md) | everyday use, configuration, HTTPS and proxy, data and backup, updating, passwords, notifications |
+| [updating.md](docs/updating.md) | updates in detail: at the server and in the browser, going back, after a power cut |
 | [https-local-ca.md](docs/https-local-ca.md) ([German](docs/https-local-ca.de.md)) | HTTPS without internet, with the server's own certificate authority |
 | [api.md](docs/api.md) | the Public API and the health check |
-| [development.md](docs/development.md) | layout, build, tests, CI |
+| [development.md](docs/development.md) | layout, build, tests, CI, releases |
 | [brand.md](docs/brand.md) | logo, name and colours |
 | [linux-tests.md](docs/linux-tests.md) | the container tests of installing and updating |
-| [offline-updates.md](docs/offline-updates.md), [update-signing.md](docs/update-signing.md) | how signed updates are designed, and how a release is signed |
+| [offline-updates.md](docs/offline-updates.md), [update-signing.md](docs/update-signing.md) | how signed updates work inside, and how a release is signed |
 
 ## License and credits
 

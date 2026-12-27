@@ -24,7 +24,7 @@ Environment=ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS=false
 # a client that goes around the proxy can set the scheme, host and address the
 # app sees, also the address the sign-in limit counts.
 # Block the port in the firewall for every address but the proxy's, and set
-# this, so that limit sees each visitor's own address (docs/updating.md).
+# this, so that limit sees each visitor's own address (docs/operation.md).
 #Environment=ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=10.0.0.5
 
 # For a proxy that is to use the usual port 5050: take out the line with ITEMLOGISTICS_PROXY_PORT and turn this on in its

@@ -1,4 +1,4 @@
-// The saved lookups (src/modules/lookup/cache.ts, #65 step 7f, brief 9.7): the misses of the barcode sources for a
+// The saved lookups (src/modules/lookup/cache.ts, #65 step 7f): the misses of the barcode sources for a
 // day, read before the down state and the network; what is never saved; Version; the limits of the prune; a broken
 // cache that fails no request; the Clear button; and the rows the explorer's refresh and delete change.
 import assert from 'node:assert/strict';

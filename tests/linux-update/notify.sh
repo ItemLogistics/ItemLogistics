@@ -1,4 +1,4 @@
-# The scenarios of the notification queue (#65 step 6e, design section 11.4; docs/linux-tests.md), sourced by
+# The scenarios of the notification queue (#65; docs/linux-tests.md), sourced by
 # scenarios.sh after lib.sh and n1.sh (whose cookie jars, get, post, login and page_token they use).
 # Every push and webhook goes to receiver.py on 127.0.0.1:7901 inside the container, which has no network
 # (--network none). Besides, every scenario but notify-airgap sets the test guard ITEMLOGISTICS_NODE_OUTBOUND=loopback

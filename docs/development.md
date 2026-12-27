@@ -1,7 +1,18 @@
 # Development
 
-How the repository is laid out, and how to build, run and test the server. How the server itself works is in
-[server/README.md](../server/README.md).
+How the repository is laid out, how to build, run and test the server, and how a change becomes a release. How the server itself
+works is in [server/README.md](../server/README.md). How to report something or send a patch: [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+- [Layout](#layout)
+- [Build and run](#build-and-run)
+- [The scripts of the pages](#the-scripts-of-the-pages)
+- [SQL for both databases](#sql-for-both-databases)
+- [Tests](#tests)
+- [The package](#the-package)
+- [CI and the merge rule](#ci-and-the-merge-rule)
+- [Releases](#releases)
+- [Reports from GitHub](#reports-from-github)
+- [A security repair](#a-security-repair)
 
 ## Layout
 
@@ -31,8 +42,25 @@ docs/                these documents, the mark as a file, and the pictures of th
 
 ## Build and run
 
-**Needs:** Linux x86-64, `libatomic1`, and Node 26.15.0 or a later 26.x (npm refuses other versions). There is one build tool,
-esbuild, which `npm ci` brings.
+You need Linux on x86-64 and Node 26.15.0, the version that ships and that CI uses. npm refuses older ones and 27. On Debian or
+Ubuntu, these are the tools for building and for all tests but the one on PostgreSQL:
+
+```bash
+sudo apt update && sudo apt install git curl python3 openssl libatomic1 iproute2 procps
+git clone https://forgejo.skyfar.de/SkyfaR/ItemLogistics.git
+cd ItemLogistics
+```
+
+This downloads the right Node, checks it and puts it into a folder of its own. The last two lines hold for this terminal only:
+
+```bash
+mkdir -p ~/.local/node-26.15.0
+tar -xzf "$(sh .forgejo/scripts/fetch-node.sh linux-x64.tar.gz)" -C ~/.local/node-26.15.0 --strip-components=1
+export PATH="$HOME/.local/node-26.15.0/bin:$PATH"
+node --version    # v26.15.0
+```
+
+Then start the server from its sources. There is one build tool, esbuild, which `npm ci` brings:
 
 ```bash
 cd server
@@ -56,8 +84,7 @@ ITEMLOGISTICS_DATA="$HOME/.local/share/itemlogistics-dev" ITEMLOGISTICS_ENVIRONM
   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider dist/server.mjs start
 ```
 
-There is no default for the data folder: without `ITEMLOGISTICS_DATA` the server does not start. A data folder of earlier
-development runs moves with `mv ~/.local/share/inventorystore-dev ~/.local/share/itemlogistics-dev` while the server is stopped.
+There is no default for the data folder: without `ITEMLOGISTICS_DATA` the server does not start.
 
 `node src/main.ts` without a command prints the other commands: the database setup, the certificates and the queue of the
 notifications.
@@ -99,7 +126,7 @@ version ([tests/contract/README.md](../tests/contract/README.md)).
 
 ## SQL for both databases
 
-The server runs on SQLite, and PostgreSQL is being added (#50). A statement is written so that both read it in the same way;
+The server runs on SQLite, and support for PostgreSQL is being added (#50). A statement is written so that both read it in the same way;
 `node tests/scripts/sql-both.mjs` lists what is not, and a test refuses it. Its lists name the files that are for SQLite only.
 `node tests/scripts/sql-texts.mjs` lists every whole statement it reads, one for each way the code can put it together.
 
@@ -136,8 +163,11 @@ In `server/`:
 npm run typecheck        # the server, then the browser scripts page by page; one page: node browser/typecheck.mjs frame
 npm test                 # the sources; a file alone: node --test test/texts.test.ts
 npm run build && npm run smoke    # the bundle
-../tests/postgres/run.sh npm run test:postgres    # on PostgreSQL, which run.sh starts: the one of this computer, or the image postgres:17-alpine
+../tests/postgres/run.sh npm run test:postgres    # on PostgreSQL, see below
 ```
+
+`run.sh` starts a PostgreSQL of its own for the last one and removes it afterwards. It downloads nothing: PostgreSQL has to be
+installed on this computer, or docker has to hold the image that the script names.
 
 A test with a database does not say which one it is: `testPlace` of `server/test/any-db.ts`, or `signinDb` with three accounts,
 makes it, `openDb` opens it, and `execute` runs several statements. `sqlite-only.json` has the tests about SQLite itself, each
@@ -151,22 +181,31 @@ npm:
 node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs
 ```
 
-These start the bundle, so run `npm run build` in `server/` first. They need `python3` and `openssl`:
+These start the bundle, so run `npm run build` in `server/` first. They need `python3`, `openssl`, `ip` and `ps`. The contract test
+ends in a network of its own, where fixed ports are free, so users without root must be allowed to make one. Debian allows it. Ubuntu
+from 24.04 on refuses it, and the run then ends with `hosting.sh: needs unshare -rn`. This allows it until the next restart of the computer; the
+browser tests need it too:
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0    # only on Ubuntu
+```
+
 
 ```bash
 CHECK_WRITES=1 tests/contract/run.sh        # every route against its recorded answers
 tests/shared-db/run.sh                      # many bookings at once
 ```
 
-The browser tests run in Chromium, which `npx` downloads here. They need `python3`, which writes the demo data. They start the
-bundle as it is, so build it after every change of the server; an old one is tested without a warning.
+The browser tests run in Chromium. `npx` downloads it here and installs the system packages it needs with `apt`, for which it asks
+for your password. On another distribution leave `--with-deps` out and install them yourself. The tests need `python3`, which writes
+the demo data. They start the bundle as it is, so build it after every change of the server; an old one is tested without a warning.
 [tests/e2e/README.md](../tests/e2e/README.md) has single tests, workers and ports.
 
 ```bash
 (cd server && npm run build)
 cd tests/e2e
 npm ci
-npx playwright-core install chromium
+npx playwright-core install --with-deps chromium
 ./ci.sh
 ```
 
@@ -201,6 +240,7 @@ The first command downloads the pinned Node (SHA256-checked, kept in `~/.cache/n
 puts the package together in `release/` and starts it as a test. What is in the package, and how its version is made:
 [install.md](install.md#build-the-package-yourself). Software from others that goes into it needs an entry in
 [NOTICES.md](../NOTICES.md); `tests/scripts/notices.test.mjs` checks the npm packages and the libraries of the pages.
+The script starts the server on port 5050 and the next two; `SMOKE_PORT=<port>` takes others.
 
 The container tests of installing and updating are not in CI. Run them by hand before a release:
 [linux-tests.md](linux-tests.md).
@@ -209,11 +249,46 @@ The container tests of installing and updating are not in CI. Run them by hand b
 
 Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, also on PostgreSQL, runs the tests of the
 scripts, builds the package and checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and
-shared database". A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on `master` for the
-project's test server, which installs it; its files are not in this repository. All but the newest 10 and those under two days old are
-deleted (`.forgejo/scripts/prune-packages.mjs`). A fork without the secret `RELEASE_TOKEN` publishes nothing.
+shared database". A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on
+`master` for the project's test server, which installs it; the files of that server are not in this repository. All but the newest 10
+and those under two days old are deleted (`.forgejo/scripts/prune-packages.mjs`). A fork without the secret `RELEASE_TOKEN` publishes nothing.
 
-**Releases.** A signed tag starts `release.yml`, which tests, builds the package and attaches it to a draft release. The
-maintainer builds the same commit again, compares both packages, signs offline and publishes on Forgejo and GitHub with one command
-for each ([update-signing.md](update-signing.md#4-sign-and-publish-a-release)). The text of a release is `docs/releases/<version>.md`; the
-two `.txt` files beside it are the short notes that the app shows before an update.
+Issues and pull requests are on Forgejo. `#12` in a commit or a comment is a number there.
+
+## Releases
+
+The details, the key and what to do after a break are in [update-signing.md](update-signing.md#4-sign-and-publish-a-release).
+
+1. Run the container tests: [linux-tests.md](linux-tests.md). They are not in CI.
+2. Merge the texts: `docs/releases/<version>.md` for both release pages, and beside it the two short `.txt` files that the app shows
+   before an update.
+3. `sh tools/tag-release.sh <version>` makes the signed tag. `git push origin v<version>` starts `release.yml`.
+4. CI tests the commit, builds the package and puts it into a draft on Forgejo.
+5. Download the files of the draft into an empty folder.
+6. Build the same commit again on your own computer and compare: `node tools/compare-packages.mjs <package of CI> <own package>`.
+7. Sign the package of CI offline: `node tools/sign-update.mjs sign ...`.
+8. Put the source archive of the barcode reader into the folder.
+9. `node tools/publish-release.mjs <version> --dir <folder>` looks at everything. With `--go forgejo`, then `--go github` it publishes.
+10. Close the reports on GitHub that this release answers.
+
+## Reports from GitHub
+
+People report on GitHub, and the work happens on Forgejo. The talk stays on GitHub. What is accepted gets an issue on Forgejo, in our
+own words and with the full address of the report. After the release that has it, the report gets the answer "in 1.0.1" and is
+closed. Write no "fixes #12" in a commit: GitHub would close its own issue 12.
+
+## A security repair
+
+The branches, `master` and the logs of CI can be read by everybody. So a repair made there would show the hole before anybody can
+install the new version. It is made like this:
+
+1. The report and all questions stay in the private report on GitHub. Nothing about it goes into the public repository.
+2. Bring a private copy of the repository to the state of the public `master`. The repair, its tests, CI and the review happen there.
+   Its titles and texts are neutral. The copy must not have the secret `RELEASE_TOKEN`, neither its own nor one of the account: with it, CI
+   uploads the package of every commit on `master` to the packages of the account. Those can be public although the copy is
+   private, and the package shows the repair.
+3. Prepare the rest there too: the merge on `master`, the texts of the release and the signed tag. The advisory waits as a draft in
+   the private report.
+4. Then all at once, when whoever signs is there: `git push --atomic <the public repository> master v<version>`, and the steps 4 to 9
+   above. The release should be out within an hour, as the repair can be read in that time.
+5. Publish the advisory after the release. It says which versions have the hole and who must update.

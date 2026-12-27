@@ -1,4 +1,4 @@
-// The OpenAPI document of the Public API from Node (src/modules/public-api/openapi.ts, #65 step 7h, 11.6): the parsed
+// The OpenAPI document of the Public API from Node (src/modules/public-api/openapi.ts, #65): the parsed
 // document equals the parsed record of tests/contract/expected/api-v1.json (with the contract's mask), it is sent as
 // Swashbuckle wrote it (two spaces, "[ ]") with its content type, and each operation documents 429 RATE_LIMITED.
 import assert from 'node:assert/strict';

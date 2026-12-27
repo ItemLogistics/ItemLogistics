@@ -9,6 +9,9 @@ Everyday use, settings, HTTPS, the data and its backup, updates and passwords. I
 - [Data, backup and restore](#data-backup-and-restore)
 - [Updating](#updating)
 - [Passwords](#passwords)
+- [Too many failed sign-ins](#too-many-failed-sign-ins)
+- [Pushes, webhooks and mail](#pushes-webhooks-and-mail)
+- [Lookups without internet](#lookups-without-internet)
 
 ## Everyday use
 
@@ -82,14 +85,23 @@ sudo systemctl daemon-reload && sudo systemctl restart itemlogistics
 ```
 
 The proxy port listens on all addresses. Block it in the firewall except for the proxy, and set
-`ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` to the proxy's address only (what to check:
-[updating.md](updating.md#sign-ins-after-the-update-to-65-step-5), "Behind a reverse proxy"). With the air-gap
-drop-in, a proxy on another computer must be in one of its networks.
+`ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` to the proxy's address, as this server sees it. While the setting is empty, the app
+believes the `X-Forwarded-*` headers of whoever reaches the port, so a client that goes around the proxy could name any
+address as its own. A request from an address that is not in the list is taken as it arrives, as plain HTTP. When the
+server blocks the internet, a proxy on another computer must be in one of the allowed networks.
 
-The proxy must let large files through: an update sent in the browser is a package of up to 100 MB, and a backup to
-restore may have up to 1 GB. nginx takes only 1 MB unless it is told otherwise. In its `server` block, allow a little
-more than your largest file, for example `client_max_body_size 200m;`. The proxy must also send
-`X-Forwarded-Proto: https`, or the app takes the connection for plain HTTP and accepts no update over it.
+The proxy has to do this:
+
+- **Send `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`.** Without `X-Forwarded-Proto: https` the app takes the
+  connection for plain HTTP: the sign-in cookies are then not marked `Secure`, and no update is accepted in the browser.
+- **Let large files through.** An update is a package of about 55 MB, and a backup to restore may have up to 4096 MB. nginx takes
+  only 1 MB unless it is told otherwise. In its `server` block, allow a little more than your largest file, for
+  example `client_max_body_size 200m;`.
+
+Check afterwards that signing in through the proxy works and that the browser marks the cookie `inv_session` as Secure.
+
+**Use one address.** A browser that signed in over HTTPS cannot sign in over plain HTTP on the same host name, whatever the port:
+`https://server` and `http://server:5050` share their cookies. Use one address, or delete the cookies of the site in that browser.
 
 ## Data, backup and restore
 
@@ -104,7 +116,6 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
 | `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three), and a file on its way in or out (`transfer/`); `backups/` is not in the nightly backup |
 | `logs/itemlogistics/itemlogistics.log` | the log file (the unit sets `ITEMLOGISTICS_LOG_DIR`). At 500 MB it becomes `.1`, and `.1` becomes `.2`. |
-| `keys/`, `zones.json` | left by a release with .NET, if one was installed. This version does not read them, [going back](updating.md#back-to-a-release-with-net) to such a release needs them |
 
 The folder and its files are readable only by the service account (and root). The app also logs to the journal:
 `sudo journalctl -u itemlogistics -f`. Every start (`node/server.mjs migrate`) creates or updates the tables,
@@ -162,11 +173,8 @@ sudo systemctl start itemlogistics-backup.service       # back up now
 systemctl list-timers itemlogistics-backup.timer        # next run
 ```
 
-> [!IMPORTANT]
-> Did you set up the nightly backup with `v26.1218.0849-il`? Then run `setup-autobackup.sh` once more after the update,
-> as the same user as before. The timer runs a copy of the script in `/usr/local/bin`, and an update does not replace
-> that copy. The old copy also packs the folder `backups/`, so the archives are larger than needed and hold old copies
-> of the database.
+The timer runs a copy of the script, `/usr/local/bin/itemlogistics-autobackup`. An update leaves that copy as it is. To bring it
+up to date, run the first command once more, as the same user as before.
 
 ### Restore an archive
 
@@ -220,7 +228,7 @@ To go back, stop the service, delete `inventory.db`, `inventory.db-wal` and `inv
 ### Check the audit history
 
 The database holds an audit history: entries that say who changed what. It is written while the module "Audit History" is on
-(Settings > Modules), as it is from the start, also after an update from a version without it. It begins with the entry
+(Settings > Modules), as it is from the start. It begins with the entry
 `HistoryStarted` of the server. Off and on again are entries too, and those already there stay. Each entry has a check value made
 from its content and from the entry before it. Without a history the check finds 0 entries.
 
@@ -328,6 +336,10 @@ new chain. It is then named in the same entry and log line: `fault` and `faultAt
 
 ## Updating
 
+The app never looks for updates by itself. New versions are on the
+[releases page](https://github.com/ItemLogistics/ItemLogistics/releases). An Admin can install one in the browser, under Settings >
+App Info ([updating.md](updating.md#from-the-browser)), or at the server:
+
 ### Offline, from a USB stick (signed update)
 
 Copy the package `itemlogistics-<version>-linux-x64.tar.gz` and its `.tar.gz.sig.json` onto a USB stick, then:
@@ -342,8 +354,7 @@ sudo itemlogistics-update status            # installed and previous version, th
 it keeps the database, the rest of the data folder and the units in a backup set, switches `current` and waits for
 `Healthy`; if that fails, or the power goes before then, all of it comes back byte for byte. A failed version is
 refused until `apply --reinstall`; `rollback --yes` goes back to the previous version and its data. More, and the way
-back by hand: [updating.md](updating.md). If `apply` says installing comes later, use `install.sh` once.
-`apply` does not check the free space that the first start of the new version needs:
+back by hand: [updating.md](updating.md). `apply` does not check the free space that the first start of the new version needs:
 [updating.md](updating.md#free-space-for-an-update).
 
 ### With the installer
@@ -374,12 +385,11 @@ archive](#restore-an-archive):
 sudo systemctl stop itemlogistics
 sudo ln -sfn releases/<old version> /opt/itemlogistics/current
 sudo tar -xzf ~/backups/before-update/itemlogistics-autobackup-<date>.tar.gz -C /var/lib --exclude=itemlogistics/audit-head.json
-# here the migrate line of Restore an archive, unless <old version> is v26.1218.0849-il or older (it has none)
+# here the migrate line of Restore an archive
 sudo systemctl start itemlogistics
 ```
 
-Old versions stay in `/opt/itemlogistics/releases/` until `sudo itemlogistics-update prune`; the app never checks for
-updates by itself. HTTPS with a local CA: `install.sh --https-local` or `itemlogistics-cert`,
+Old versions stay in `/opt/itemlogistics/releases/` until `sudo itemlogistics-update prune`. HTTPS with a local CA: `install.sh --https-local` or `itemlogistics-cert`,
 [https-local-ca.md](https-local-ca.md).
 
 ## Passwords
@@ -400,3 +410,60 @@ oldest admin account that is not suspended and signs that admin out everywhere. 
 the oldest one and reactivates it. It finds the data folder and port in the service's
 settings, talks only to the service's own process on 127.0.0.1 and proves it runs on the server with the key file
 `local-api.key` from the data folder. The service must be running.
+
+## Too many failed sign-ins
+
+After 5 wrong passwords for one account from one address within 15 minutes, that address waits 15 minutes for that account. The
+right password is refused as well while it waits. The account is never locked: other addresses can sign in to it, and so can a browser
+that signed in to it before.
+
+- **Forgotten passwords:** after 5 reset requests for one name or e-mail address, that address waits too, and no mail is sent.
+- **Changing the own password:** after 5 wrong current passwords, the account waits in every browser. Signing in still works.
+- **What ends a wait:** the 15 minutes or a restart of the service. A new password through the mailed link ends the wait for signing
+  in, but not the other two. A new password set by an admin ends none.
+
+Behind a reverse proxy, proxy mode is needed for this. Without it, all visitors have the address of the proxy and share one count.
+With a second proxy in front of the first, such as a CDN, visitors share the address of the outer one.
+
+The log names each wait, for example `sign-in brake: login from <address> waits 15 min`. fail2ban or CrowdSec may ban by these lines
+only in two setups, as in any other one a client can name the address of somebody else, or many visitors have the same address:
+
+- browsers reach the app directly, with no reverse proxy, and proxy mode is off;
+- there is one reverse proxy, on another computer, and its address is the only entry in `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES`.
+
+Never let them ban the address of the proxy or 127.0.0.1, or nobody gets in. Lines with `known browser`, `unknown` or `account <id>` in
+the place of the address are not for banning.
+
+## Pushes, webhooks and mail
+
+A stock change writes its messages into the database together with the change. The server then sends them, one at a time to each
+receiver. While a receiver cannot be reached, its messages wait: up to 6 hours for ntfy, up to 24 hours for webhooks and mail.
+
+- **Retries:** after the answers 408, 425, 429 and 5xx, or when a mail server asks for a later try, a message is tried again after 1, 5,
+  15 and 60 minutes, five times in all. Other refusals end it, but for the two below that make a receiver wait. One that does not answer
+  within 10 seconds (a mail server 15) counts as not reachable.
+- **Twice is possible.** A message whose answer got lost is sent again. Every webhook has the header
+  `X-ItemLogistics-Delivery`, the same on every attempt, so that a receiver can leave out the second one. The order is not certain.
+- **ntfy** stops after the answers 401 and 403, **mail** when the mail server refuses the login or the sender. The messages wait, within
+  the hours above, until the settings are changed or a test message gets through. `notify status` (below) shows such a receiver as `paused`.
+- **Mail server:** its certificate is always checked. One of your own authority counts once that authority is in the store of the
+  system (user guide, "Email & Password Reset"). Mails with a reset link and test mails are sent once and do not wait.
+- **Proxy:** `http_proxy` and `https_proxy` count for ntfy and webhooks, not for mail. A SOCKS proxy cannot be
+  used: such a value is left out with one warning in the log (`notify-proxy`), and the requests go to the internet directly, past the proxy.
+
+To stop all sending at once, and to look at the queue:
+
+```bash
+cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
+  /opt/itemlogistics/current/node/server.mjs notify pause --db /var/lib/itemlogistics/inventory.db
+```
+
+`notify resume` sends again, `notify status` shows each receiver with its open messages and its failures of the last day. The
+pause stays over restarts and updates.
+
+## Lookups without internet
+
+Barcodes, product data and safety data are looked up on the internet. On a server without internet, switch off the modules
+`lookup` and `sds` (Settings > Modules), or the single services on the screens of these modules. Left on, a lookup fails, and it may take up
+to 10 seconds: when the name server in the network does not answer, and also when it does answer but the packets to the internet are
+dropped, as they are after the answer `n` in `install.sh`.

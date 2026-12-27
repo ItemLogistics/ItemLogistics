@@ -9,7 +9,7 @@
 // without a network the product modal (a barcode asked nowhere before), the refresh and the safety data lookup say so
 // in both, and a saved sheet is still attached; Clear
 // deletes the saved lookups, on the screen of either module while the other one is off; a GET to either lookup route
-// answers 405. At the end the server's log file and its output must not hold a looked-up barcode or chemical name (6.3 of the step 7 brief: no query string is logged). Nothing
+// answers 405. At the end the server's log file and its output must not hold a looked-up barcode or chemical name, as no query string is logged. Nothing
 // leaves the machine: the upstream answers on 127.0.0.1 from fixture files.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';

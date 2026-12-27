@@ -84,7 +84,7 @@ export const P = {
 // The dedicated usernames a write case may be sent as (identity) or be about (user)
 export const PAGE_USERS = Object.values(P.username);
 
-// The users of the area signin-brake (#65 step 8, owner decision O1), added last of all rows of phase B
+// The users of the area signin-brake (#65), added last of all rows of phase B
 // (seedBrakeUsers in lib/seed-page-writes.mjs), with the seed's password: wrong is refused until the brake holds,
 // other signs in from the same address meanwhile, mail asks for reset links (it has an address).
 export const BRAKE = {

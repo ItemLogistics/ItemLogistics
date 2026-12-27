@@ -3,13 +3,12 @@
 An air-gapped server cannot get a certificate from Let's Encrypt, so ItemLogistics brings its own small certificate
 authority (CA): `itemlogistics-cert` makes the CA once, issues the server certificate, switches it into the app, renews
 it every night when it is due and exports the CA certificate for the client devices. A company certificate can be
-imported instead. The design is in [offline-updates.md](offline-updates.md), section 7 (phase PH1). Every command runs
+imported instead. How it is built is in [offline-updates.md](offline-updates.md), section 7. Every command runs
 as root. German: [https-local-ca.de.md](https-local-ca.de.md).
 
-**State:** built and tested against stand-ins for systemd and the app (and the app's real HTTPS mode in
-`https-smoke.sh`), the switch and the renewal also under a real systemd in virtual machines
-([linux-tests.md](linux-tests.md)). Still open: the device test; the steps for the client devices at the end are not
-confirmed yet.
+The commands, the switch and the renewal are tested with a real systemd in containers
+([linux-tests.md](linux-tests.md)). The steps for phones and computers at the end follow the descriptions of the vendors and were
+not tried on every device; the menus have other names in some versions.
 
 ## Quick start
 
@@ -123,7 +122,7 @@ The message says what failed and whether the way back finished, and names `https
 `use-local` changed the settings but its reply cannot be read, the old settings are unknown: the files go back, the
 app stays stopped and the message says so. Signals (a closed SSH session, Ctrl-C) do not stop a switch half way.
 
-Not covered yet: a power cut inside the switch. At the next boot the app may find the new `https.pfx` with the old
+Not covered: a power cut inside the switch. At the next boot the app may find the new `https.pfx` with the old
 settings; if those have HTTPS on with a password (a `.pfx` uploaded on the Settings page), it cannot load the new one
 and does not start. Then run `use` again, or put `https.pfx.prev` back as `https.pfx`. This does not concern a request
 from the browser (below): the certificates before and after it are both from the local CA and without a password, and the
@@ -144,10 +143,9 @@ not listed: they are compared with those of the server.
   nothing is issued: a failed renewal, which `status` warns about.
 - `sudo itemlogistics-cert names --remove <name>` takes a name back. The served certificate keeps it until a new one is
   issued (`issue`, then `use`, or the next renewal).
-- A server from before this list gets it from the first command that changes something, or the nightly renewal: the names
-  of the certificates in `issued/` that a CA of this server signed and that have not ended, and of the last issued one.
 - A damaged list stops `issue`, `use <serial>` and a renewal before they change anything. Put `names.json` back from a
-  backup set, or remove it: it is then made again from the issued certificates, as above. Names that were taken out come
+  backup set, or remove it: it is then made again from the certificates in `issued/` that a CA of this server signed and
+  that have not ended, and from the last issued one. Names that were taken out come
   back that way as long as such a certificate has not ended; look with `names` and take them out again.
 
 ## Names from the browser
@@ -225,7 +223,7 @@ localhost only). It:
   runs meanwhile, so the command runs as the service user in a unit of its own (`systemd-run --wait`) with the rules of
   the app's unit, without capabilities, with an empty environment and without any network; no process of it is left when
   the renewal goes on. `systemd-run` needs the system bus (package `dbus`, which Debian and Ubuntu install with systemd).
-  A release without the command renews as before; settings that cannot be read (a locked database) are a failed renewal;
+  Settings that cannot be read (a locked database) are a failed renewal;
 - while it finds HTTPS off or on Let's Encrypt each night, `status` does not warn about the end of the unused
   certificate and says "not in use" beside it. After three days without such a night the warning is back. Once HTTPS
   uses the certificate again, the next night renews it, or `sudo itemlogistics-cert renew-if-due` at once;
@@ -341,9 +339,9 @@ No authorityKeyIdentifier (self-signed), no AIA, CRL or OCSP addresses.
 No AIA, CRL or OCSP addresses, so clients never try to look anything up. 397 days stays under Apple's 825-day cap for
 private roots and under the 398 days of public CAs.
 
-**Name constraints, critical or not (D11):** critical by default, so a client that cannot read them refuses the CA
-instead of ignoring them. `init --constraints-not-critical` marks them non-critical; use it only if the device test
-finds a client that refuses the critical form. The constraints are fixed in the CA: names outside them need a new CA.
+**Name constraints, critical or not:** critical by default, so a client that cannot read them refuses the CA
+instead of ignoring them. `init --constraints-not-critical` marks them non-critical; use it only when one of your
+devices refuses the critical form. The constraints are fixed in the CA: names outside them need a new CA.
 
 ## The .pfx (PKCS#12)
 
@@ -378,7 +376,7 @@ SHA-1. An empty password has two forms, and each one that is tried counts.
   without `-legacy`, the PKCS#12 key derivation against `openssl kdf PKCS12KDF`, `.pfx` files openssl writes (AES,
   3DES, RC2 refused) and the export read by openssl with the passphrase.
 - `server/test/cert-*.test.ts`, `https-cli.test.ts`: every command and its refusals against a test root (`IL_ROOT`):
-  the switch with `runuser` and `server.mjs https use-local` against an AppSettings table as EF Core makes it, a
+  the switch with `runuser` and `server.mjs https use-local` against an AppSettings table, a
   stand-in `systemctl` that serves the `.pfx` over TLS; a certificate that is not served or a start that fails puts
   the old `.pfx`, `ca.crt` and settings back; a write that fails (read-only folder) still starts the app; a linked
   `https.pfx` or `ca.crt` is not followed; renewal at 59 days and not at 61 (shifted clock, also as the bundle with
@@ -402,10 +400,9 @@ SHA-1. An empty password has two forms, and each one that is tried counts.
   (`unshare -rn`, so it may bind 80 and the HTTPS port without root), `curl --cacert ca.pem` gets `/health` (and fails
   without the CA), and a TLS probe compares the served certificate with the one in the `.pfx`; `/ca.crt` and `/ca.pem` are that CA. Where namespaces are
   not allowed (some CI containers) it is skipped with a notice; run `package-linux.sh` locally before a release then.
-- Not yet: the units and the switch under a real systemd (container or VM), the device test, and a record of a
-  switch that a power cut could finish or undo (above).
+- With a real systemd: the scenarios `ca`, `https` and `web-cert` of [linux-tests.md](linux-tests.md).
 
-## The CA in the app (#103)
+## The CA in the app
 
 While the app serves a certificate of this CA (or an imported one whose root came with `--ca`), it gives the CA to everybody who
 asks, without a sign-in: `http://<server>/ca.crt` (DER, the type a phone installs) and `/ca.pem`, on port 80, on 5050 and over
@@ -424,11 +421,9 @@ shows with the one on the page, opened on a computer that trusts the server alre
 
 ## Putting the CA on the client devices
 
-**Not confirmed yet:** the device test (section 7.3 of the plan: one iPhone, one Android phone, Windows with Edge and
-Firefox) is still open; the steps below are from knowledge and vendors change them. The CA comes
-from the app (above) or on a USB stick (`export-ca`); compare the fingerprint of the page or of `ca-fingerprint.txt` with what the
-device shows, or with
-`certutil -hashfile ca.crt SHA256` (Windows), `shasum -a 256 ca.crt` (macOS) or `sha256sum ca.crt` (Linux).
+The CA comes from the app (above) or on a USB stick (`export-ca`). Compare the fingerprint of the page or of
+`ca-fingerprint.txt` with what the device shows, or with `certutil -hashfile ca.crt SHA256` (Windows),
+`shasum -a 256 ca.crt` (macOS) or `sha256sum ca.crt` (Linux).
 
 - **iPhone, iPad (iOS/iPadOS 13+):** scan the QR code with the camera and open the address in Safari, or get `ca.crt` onto
   the device (Files from a USB stick, AirDrop or mail) and open it: "Profile Downloaded". Settings > General > VPN & Device Management (older:

@@ -52,8 +52,8 @@ of each names its settings, from which `settings/module-screen.ts` makes its scr
 hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
 
-Many answers have the exact form of the .NET app that this server replaced, so that nothing that reads them had to change. The
-helpers for that have `dotnet` in their name, and their tests hold what .NET answered.
+The exact form of the answers is a contract with the pages and with other programs. Numbers, dates and escaped characters in them are
+written as .NET writes them. The helpers for that have `dotnet` in their name, and their tests hold what .NET writes.
 
 ## The updater (`src/update`)
 
@@ -150,8 +150,7 @@ every changing `fetch` to the site itself. It is compared in fixed time.
 
 ## Notifications (`src/notify`)
 
-Pushes to ntfy, webhooks and (from #13) mail go through a queue in the shared database (`src/db/notify-queue.ts`, tables
-of m0004). A change writes a row of `Notifications` (`Kind` `notice` or `event`, `Name`, the JSON `Payload`) in its own
+Pushes to ntfy, webhooks and mail go through a queue in the database (`src/db/notify-queue.ts`). A change writes a row of `Notifications` (`Kind` `notice` or `event`, `Name`, the JSON `Payload`) in its own
 transaction; the sender fans each one out into `NotificationDeliveries`, one per target, and sends them. `bookStock`
 (`src/stock/change.ts`) writes the rows of a stock change inside its transaction, right before the commit, so a message that
 cannot be written fails the change and a failed change leaves no message; a sign-in writes its `login` notice with its session
@@ -237,7 +236,7 @@ The Test buttons `POST /api/ntfy/test` and `POST /api/webhooks/{id}/test` send a
 and opens the target when it gets through. The status of a webhook test is tried for up to 2 s, the opening of a target for
 50 ms, in tries of 5 ms as the sender's.
 
-**Mail** (#12, #13: server, mails about events, summary, routes): [`src/notify/README.md`](src/notify/README.md).
+**Mail** (the server, mails about events, the summary, the routes): [`src/notify/README.md`](src/notify/README.md).
 
 **The webhook endpoints** of the Settings page (`src/modules/webhooks/endpoints.ts`, Admin): `GET /api/webhooks` gives
 `[{id, url, events, enabled, lastStatus, lastSentAt, signed}]` by id, never the secret. `POST /api/webhooks` adds one; an address
@@ -296,7 +295,7 @@ and names the file a text belongs in.
 
 `/i18n/<code>.js` is the catalog as `window.I18N = <JSON>;`. The pages link it as `/i18n/de.js?v=<version>` and let browsers keep
 it a year; the version is the first 12 hex characters of the SHA-256 of that JSON, so the address changes whenever the texts
-do. The JSON is escaped as .NET's `JsonSerializer` did it (`src/lib/dotnet-json.ts`), the manifests as its relaxed encoder did.
+do. The JSON is escaped as .NET's `JsonSerializer` does it (`src/lib/dotnet-json.ts`), the manifests as its relaxed encoder does.
 `test/fixtures/stj-escapes.json` holds what .NET 11 escapes, for every BMP code point and both encoders;
 `test/dotnet-json.test.ts` checks the writer against it.
 
@@ -317,33 +316,19 @@ to do, 4 `--wipe` left the database ready but skipped the rebuild (`wipe-skipped
 a newer release, which it leaves alone). Each line on stdout is a JSON log line, which the server logs at its level. When
 `migrate` fails, the server does not start, and a restore is refused.
 
-- **Migrations** are in `src/db/migrations`, run in the order of `index.ts`, each once, all in one `BEGIN IMMEDIATE`
-  transaction, recorded in `SchemaMigrations` (id, time). A shipped migration never changes (`test/db-schema-file.test.ts`
-  pins them): a change of the tables is a new migration at the end of `index.ts`, then `npm run schema` and a new migration
-  test. A migration's `drops` name the tables it drops: the check before `COMMIT` accepts those gone when their rows are
-  declared, and no others. Its `settings` name the `AppSettings` keys it deletes, its `seed` the rows that are in
-  `current.sql` too.
-
-  | Migration | What it does |
-  |---|---|
-  | `m0001_adopt` | brings the database of any earlier release to one state, as their own set-up did (`m0001-tables.ts` holds its SQL) |
-  | `m0002_normalize` | rebuilds every table and index whose text differs from `m0001-ef-schema.ts`, keeping every row, rowid and `sqlite_sequence` value. Four orphaned references become NULL; `InventoryItems.MetadataSource` is dropped if empty |
-  | `m0003_signin` | adds `Sessions` and `NodeState`, the sign-ins |
-  | `m0004_notify` | adds the queue: `Notifications`, the changes to tell about, `NotificationDeliveries`, the state of each send, and the `NodeState` row `notify.expanded-to` = `0` |
-  | `m0005_no_usage_id` | deletes the `AppSettings` row `usage.installid` (event `usage-id-removed`) and sets `usage.prompt.resolved` to `true`, so an older release never asks about its usage message and sends nothing |
-  | `m0006_no_assistant` | drops `ChatConversations` and `ChatMessages` and deletes the settings `module.ai.*` (event `assistant-removed` with the counts, never the text), with `secure_delete` on, and asks for the wipe |
-  | `m0007_lookup_cache` | adds `LookupCache`, the saved answers of the lookup services (misses for a day, PubChem's complete sheets for 30 days), pruned every hour; an older release ignores it |
-  | `m0008_activity_timestamp` | adds the index `IX_ActivityLogs_Timestamp`; an older release does not need it, but refuses a backup made with it |
-  | `m0009_check_places` | adds `CheckPlaces`, the locations where returned items wait until they are released, and `CheckRecords`, the checkout records such a place holds instead of a person. An older release ignores both and shows those pieces as lent to "In check: <place>" until they are checked in, but refuses a backup made with it |
-  | `m0010_no_tunnels` | deletes the settings of the removed tunnels: `tunnel.autostart`, `tunnel.token`, `tunnel.url`, `tunnel.lt.subdomain`, `tunnel.serveo.subdomain`, `serveo.ssh.public`, `serveo.ssh.private` and `privacy.tunnels` (event `tunnels-removed` with the count `settings`, and `token` and `key` as 1 where one was saved, never the text), with `secure_delete` on, and asks for the wipe. An older release takes the tunnels as never set up |
-  | `m0011_item_units` | adds `ItemUnits`, the single pieces of an item that have a serial number, and the column `CheckoutRecords.UnitId`, the piece a record is about, which at most one open or lost record may name. An older release ignores both and books by count, but refuses a backup made with it |
-  | `m0012_audit` | adds `AuditEntries`, `AuditValues` and `AuditCuts`, the audit history, still empty, and the triggers that let it only be added to. An older release writes nothing to it, and refuses a backup made with it |
-  | `m0013_accent_color` | adds the column `Users.AccentColor`, the colour of the app an account chose; NULL is petrol. An older release ignores it, but refuses a backup made with it |
-  | `m0014_location_parent` | adds the column `Locations.ParentId`, the location a location is in, empty for all, and its index. An older release ignores it, but refuses a backup made with it; where it deletes a location, those in it keep an Id that is gone, which counts as none |
-  | `m0015_search` | adds the index of the full-text search (#237), still empty: `SearchItems`, `SearchCheckouts` and `SearchLog`, with `SearchState`, `SearchQueue` and the triggers that note what a write changed. An older release ignores it, but refuses a backup made with it |
-  | `m0016_installed_parts` | adds `ClientMachines`, the machines of clients that are not in the inventory, and three columns of the checkouts: `InstalledInUnitId` and `InstalledInClientMachineId`, the machine a part is installed in, and `ComesBack`. An older release ignores them and shows installed parts as checked out to the name of the machine, where they can be returned, but refuses a backup made with it; where it deletes a machine or a client, a link to nothing stays, and the pages then show that name |
-  | `m0017_audit_erased` | adds an index to `AuditEntries`, so that erasing the values about a client or an account does not take longer and longer with the number of its entries. An older release ignores it, but refuses a backup made with it |
-  | `m0018_installed_for` | adds the column `CheckoutRecords.InstalledForClientId`, the client for whom it was said that a part in a machine comes back, and fills it for the parts that are in one now: with the client who has had the machine since. Where it was with somebody else too, also with one who is no client or is gone by now, the answer was over already, and `ComesBack` becomes 0. An older release ignores the column, but refuses a backup made with it |
+- **Whose database it is** comes first, before anything is written (`src/db/migrator.ts`). An empty file gets every migration. A
+  database with the migrations of this release but some at the end gets those. One that has all of them and more was made by a newer
+  release (below). Anything else is refused: "this database was made by a version before 1.0 or by another program".
+- **Migrations** are in the list of `src/db/migrations.ts`. The pending ones run in this order, each once, all in one
+  `BEGIN IMMEDIATE` transaction, and are recorded in `SchemaMigrations` (id, time). The first, `v0001_start`, makes the tables of
+  1.0.0; its texts are in `src/db/start`, one for SQLite and one for PostgreSQL.
+- **A change of the tables** is a new migration at the end of the list, `v0002_<words>` and so on, with a part for each database
+  (`src/db/migration.ts` says what it may contain), then `npm run schema` and a test. A shipped migration never changes. An update can
+  be taken back without the data, so the release before must be able to work on the new tables: a new column may be NULL or has a
+  default, and no column or table that release uses is renamed, removed or made stricter. A migration's `drops` name the tables it
+  drops: the check before `COMMIT` accepts those gone when their rows are declared, and no others.
+  `test/fixtures/db/v1.0.0.sql` is a database as 1.0.0 leaves it, and `test/db-next-migration.test.ts` runs made-up later migrations
+  on it.
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
   refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page; a disk
@@ -355,8 +340,13 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   `schema/sqlite/current.sql`. Anything else rolls back, the file is unchanged, and the copy is removed again. A start
   with nothing to do reads no more than the schema (no integrity check, which reads the whole file); `--check` runs the
   check and names damage in a warning (`damaged`). Views and triggers are dropped before a rebuild and made again from
-  their text after it. A trigger of the audit history that is missing or changed is made again at the next start, with a
-  backup first (event `audit-triggers-repaired`); the row `audit.triggers-repaired` in `NodeState` tells the server to write the
+  their text after it.
+- **What another program changed:** a start with no migration pending also makes an index or a trigger again that is missing or
+  changed, and rebuilds a table that has the same columns but another text, with a backup first (event `drift-repaired`). A missing
+  table, and a column that is missing or too many, is refused. Tables, indexes, views and triggers of an admin's own stay, with a
+  warning (`extra-objects`). `--for-restore` refuses a backup with views or triggers this app never makes, as they run code on reads
+  and writes, also one of its own triggers with another text or on another table. When it was a trigger of the audit history, the
+  event is `audit-triggers-repaired`; the row `audit.triggers-repaired` in `NodeState` tells the server to write the
   entry `HistoryUnprotected`.
 - **The index of the search** is made of the other tables, so it can be thrown away at any time: a restore, an update of the
   words (`VERSION` in `modules/search/keep.ts`) and damage of its content make it empty, and the server fills it again in small
@@ -369,21 +359,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   `notify-dropped`, reason `restore`): the live data most likely sent them after the backup was made. Last, the copy
   is rebuilt (event `wiped`; the wipe, below).
   The file must be an intact backup with a user first of all; each refusal has a `code` (`restore-*`).
-- **An older release** started on the same file (a rollback) adds back what it misses at its start. The next start of
-  this release finds the tables no longer as they should be and rebuilds them again (event `drift-repaired`), with a
-  backup first, also when a migration is pending. When the older release's mark is back (`InventoryItems.MetadataSource`)
-  the live rows of `Sessions` are deleted (event `sessions-cleared`): a sign-out under that release deleted only its own
-  cookie. Ended rows stay, so a sign-out under this release still counts. Open deliveries are dropped
-  (`notify-dropped`, reason `older-release`): that release sent its own messages. A table a migration dropped that is
-  back (`v26.1218.0849-il` makes the assistant's tables at every start) is dropped again with its rows, and a setting a
-  migration deleted that is back (an admin switched the assistant on there and saved a key) is deleted again, both
-  counted (event `dropped-again`), then wiped, also with no migration pending. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
-  with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
-  refuses a backup with views or triggers this app never makes (they run code on reads and writes), also one of its own
-  triggers with another text or on another table. A rebuild that
-  would lose a column of unknown origin is refused.
-- **The wipe** (`src/db/wipe.ts`): after the `COMMIT` of a migration that asks for it (m0006, m0010) or of a table dropped
-  again or a setting deleted again, `VACUUM` writes the file anew and `PRAGMA wal_checkpoint(TRUNCATE)` empties the `-wal` file, so text freed
+- **The wipe** (`src/db/wipe.ts`): after the `COMMIT` of a migration that asks for it (`wipe`; none does now), and with `--wipe`, `VACUUM` writes the file anew and `PRAGMA wal_checkpoint(TRUNCATE)` empties the `-wal` file, so text freed
   before the update (rows a cascade deleted, a key overwritten in place) leaves the file too (event `wiped`). It needs
   free space of twice the database in its folder and of once the database in SQLite's temporary folder, where the
   `VACUUM` builds its copy (the first writable of `SQLITE_TMPDIR`, `TMPDIR`, `/var/tmp`, `/usr/tmp`, `/tmp`). Too
@@ -399,20 +375,18 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   rebuilds it. A Restore from Backup in the app removes `<database>.wipe-pending` once a `wal_checkpoint(TRUNCATE)`
   has put every restored page into the file, as the old pages are then only in `<database>.bak`; while another
   connection reads the `-wal` file, it stays. Copies keep what they held: migrate's own copies in
-  `backups/` (also the one made at the start that deletes a setting again), the updater's backup sets, the nightly
+  `backups/`, the updater's backup sets, the nightly
   backup and `<database>.bak` of a restore in the app.
-- **Sign-ins carried over a data rollback** (#65 step 5b): the updater's `rollback` with data and its put-back after a
-  failed update restore a backup set, whose `Sessions` rows are those of that moment. So it reads the sign-ins of the
-  data it replaces (from a scratch copy, never the live file), ends those that no longer counted there, and leaves them
-  in `<data folder>/.sessions-carry.json` (0600, owned by the data folder's owner; never part of a backup set). The
-  next start applies the file once the database is ready: `Sessions` and the carried `NodeState` keys become its rows
-  (rows of a user that is gone are skipped), event `sessions-carried` {count, skipped}, and the file goes. It is renamed
-  to `.sessions-carry.json.applying` first and removed only after `COMMIT`. A file that is not valid, or an `.applying`
-  one left by a start cut short, ends every live sign-in instead (`sessions-carry-refused`): a sign-out, never a
-  revival. When the older release's mark was found at this start, only the file's ended rows are applied. `--check`,
-  `--for-restore` and a newer release's database leave the file alone. A target from before step 4 or without
-  `Sessions` gets no file. In the same transaction the open deliveries of the restored data are dropped
-  (`notify-dropped`, reason `rollback`): the newer data may have sent them.
+- **Sign-ins carried over a data rollback** (`src/db/sessions-carry-file.ts`): the updater's `rollback` with data and its put-back
+  after a failed update restore a backup set, whose `Sessions` rows are those of that moment. So it reads the sign-ins of the data it
+  replaces (from a scratch copy, never the live file), ends those that no longer counted there, and leaves them in
+  `<data folder>/.sessions-carry.json` (0600, owned by the data folder's owner; never part of a backup set): the header
+  `{"carry":"sessions","format":1}`, then one JSON line per row. The next start applies the file once the database is ready:
+  `Sessions` becomes its rows (those of a user that is gone are skipped), event `sessions-carried` {count, skipped}, and the file
+  goes. It is renamed to `.sessions-carry.json.applying` first and removed only after `COMMIT`. A file that is not valid, or an
+  `.applying` one left by a start cut short, ends every live sign-in instead (`sessions-carry-refused`): a sign-out, never a
+  revival. `--check`, `--for-restore` and a newer release's database leave the file alone. In the same transaction the open
+  deliveries of the restored data are dropped (`notify-dropped`, reason `rollback`): the newer data may have sent them.
 - **A newer release's database** (it has a migration this release does not know) is left alone at a start, with a
   warning; a restore refuses it. This release goes on working on it after an update that failed, and the audit history
   then finds the values of a changed row by the names of their columns (`src/audit/newer.ts`): columns and tables this
@@ -420,8 +394,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   change of a table that lost a column this release knows is refused. So a migration that drops or renames a column
   takes the writes to that table away from the release before.
 - `schema/sqlite/current.sql` is the result, generated (`npm run schema`); tests create their databases from it.
-  `test/db-*.test.ts` run the migrations on the tables of eight older releases (`test/fixtures/db`), with data;
-  `ITEMLOGISTICS_REAL_DBS=<folder> npm test` also on copies of real databases from that folder.
+  `schema/postgres/current.sql` has the statements for PostgreSQL.
 
 ## One database file
 
@@ -433,7 +406,7 @@ takes first; the log rows and messages are in the same transaction. Every `DbAcc
 (`src/audit/who.ts`), so a new write without it does not compile, and runs in the recorder of the audit history
 (`src/audit/record.ts`): while the module `audit` is on, the entries of the change are in its transaction too, else the change
 is not saved either (on a newer release's database without what this release does not know, see above). The module is on by
-default, also for a database from before it; a row `module.audit.enabled` that says `false` or holds NULL (an admin switched it off) keeps it off. The first entry is `HistoryStarted`, with the version of the server and the number of its
+default; a row `module.audit.enabled` that says `false` or holds NULL (an admin switched it off) keeps it off. The first entry is `HistoryStarted`, with the version of the server and the number of its
 migrations: made by the server at its start, or by the first change recorded after that. A later start with others is `ServerUpdated` (`src/audit/updated.ts`). When a client or an
 account is deleted, that transaction also takes every value about it out of the history, those of the client's machines too,
 and leaves the customer number or the login name (`src/audit/erase.ts`), even while the module is off. What changes no
