@@ -130,6 +130,8 @@ const listen = async (handler) => {
         res.writeHead(599);
         res.end(String(error.stack));
     }));
+    // Node closes a connection that rests for 5 s. On a busy computer that met the next request on it, which then failed with ECONNRESET
+    server.keepAliveTimeout = 10 * 60e3;
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     after(() => {
         server.closeAllConnections();

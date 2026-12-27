@@ -134,7 +134,7 @@ save = await hold('**/api/inventory/create', r => r.fulfill({ status: 400, conte
 await Promise.all([page.waitForEvent('load'), save()]); same([early, await until(async () => (await toasts(page)).includes('Third: No.'))], [false, true], 'closed while the next one is sent, its answer is not lost'); await openAdd({ name: 'Last' }); sent.length = 0;
 await Promise.all([page.waitForEvent('load'), page.click('#add-save-btn')]); same(sent, [{ ...PLAIN, name: 'Last', sku: '' }], 'and the next one can be saved');
 await openAdd({ name: 'Meanwhile' }); await page.click('#add-more > summary'); await page.fill('#add-sds-name', 'Acetone'); let find; const finding = new Promise(r => { find = r; });
-answer = async r => { await finding; await r.fulfill({ json: { success: true, sheets: [sheet] } }); }; await page.click('#add-sds-lookup-btn'); await until(() => sent.length > 0); sent.length = 0; save = await hold('**/api/inventory/create'); await page.click('#add-save-btn');
+answer = async r => { await finding; await r.fulfill({ json: { success: true, sheets: [sheet] } }); }; sent.length = 0; await page.click('#add-sds-lookup-btn'); await until(() => sent.length > 0); sent.length = 0; save = await hold('**/api/inventory/create'); await page.click('#add-save-btn');
 find(); await until(async () => /Found/.test(await status())); await Promise.all([page.waitForEvent('load'), save()]);
 same(sent, [{ ...PLAIN, name: 'Meanwhile', sku: '' }, `?itemId=${newest('Meanwhile')}&name=Acetone`], 'found only while the item is saved: it gets them too');
 
