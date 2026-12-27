@@ -328,7 +328,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   default, and no column or table that release uses is renamed, removed or made stricter. A migration's `drops` name the tables it
   drops: the check before `COMMIT` accepts those gone when their rows are declared, and no others.
   `test/fixtures/db/v1.0.0.sql` is a database as 1.0.0 leaves it, and `test/db-next-migration.test.ts` runs made-up later migrations
-  on it.
+  on it. The same with real packages is not in CI: the container tests, by hand ([linux-tests.md](../docs/linux-tests.md)).
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
   refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page; a disk

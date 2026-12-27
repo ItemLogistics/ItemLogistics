@@ -11,6 +11,7 @@ set -u
 . /root/ctest/lookups-airgap.sh
 # The pages of #65 step 8 over updates and rollbacks, without internet, and the reset page with each kind of host name.
 . /root/ctest/pages.sh
+. /root/ctest/next.sh # a later release with one more migration, over updates and rollbacks
 . /root/ctest/stock.sh # items made and changed by Node (#65 step 10i) over updates and rollbacks
 # The server as a service of systemd, whose processes hold up an update.
 . /root/ctest/service.sh
@@ -66,6 +67,13 @@ s_install() {
   expect "the wrappers are root's 0755" \
     "$(stat -c '%U %a' /usr/local/sbin/itemlogistics-update /usr/local/sbin/itemlogistics-cert 2>&1 | tr '\n' ' ')" 'root 755 root 755 '
   check "the resume unit ended before the app's process started" resume_between 0
+  # The unit names the folder of the log file in the data folder, as /var/log is read-only for the app
+  log=$DATA/logs/itemlogistics
+  check "the log file has the start of the app" grep -q '"msg":"starting"' "$log/itemlogistics.log"
+  expect "the log file and its folders are the service user's" "$(stat -c %U:%G "$DATA/logs" "$log" "$log/itemlogistics.log" 2>&1 | tr '\n' ' ')" \
+    'itemlogistics:itemlogistics itemlogistics:itemlogistics itemlogistics:itemlogistics '
+  check "no line says that the log file cannot be written" sh -c "! journalctl -u itemlogistics --no-pager -o cat | grep 'cannot be written'"
+  check "nothing of the app in /var/log" sh -c "! test -e /var/log/itemlogistics"
 }
 
 # 2. install.sh again with the same package changes nothing and restarts nothing.
@@ -427,6 +435,8 @@ case ${1:-} in
   broken) s_broken ;;
   migrate-refuses) s_migrate_refuses ;;
   rollback) s_rollback ;;
+  next) s_next ;;
+  next-broken) s_next_broken ;;
   kill) s_kill ;;
   power-cut-a) s_power_cut_a "$2" ;;
   power-cut-b) s_power_cut_b "$2" ;;

@@ -113,13 +113,13 @@ ${MIGRATES}`);
     refused(t.run(app, ['--no-airgap']), /see 'Installing anew' in docs\/install\.md/);
     rmSync(data, { recursive: true });
 
-    // Taken: an empty file, which the start fills as if there were none, and a sound one of a later release, as before
+    // Taken: an empty file, which goes, as root may have made it and the app could not write it, and a sound one of a later release, as before
     for (const [content, checked] of [['', false], [readFileSync(newer), true]]) {
         put('inventory.db', content);
         t.clearCalls();
         ok(t.run(app, ['--no-airgap']));
         assert.equal(/^checked/m.test(t.calls()), checked);
-        assert.deepEqual(readFileSync(file), Buffer.from(content));
+        assert.deepEqual(existsSync(file) ? readFileSync(file) : null, checked ? content : null);
         for (const path of [data, t.at('opt'), t.at('var/lib/itemlogistics-update')]) rmSync(path, { recursive: true });
         rmSync(join(t.state, 'active-itemlogistics'));
     }
