@@ -76,7 +76,7 @@
 // A case of a phase L area (PHASE_L_AREAS) runs against the fake upstream (lib/upstream.mjs): its record keeps the
 // requests the server sent there (upstream, a sorted list).
 import { readdirSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { closeGaps, openAppDb, tablesOf } from './app-db.mjs';
 import { htmlDigest } from './digest.mjs';
 import { caseRecord } from './cases.mjs';
 import { answerHeaders } from './headers.mjs';
@@ -297,10 +297,10 @@ export function keepSent(record, c, sent, late) {
 export async function queueDrained(dataDir, timeout = WAIT_MS) {
     const end = Date.now() + timeout;
     for (;;) {
-        const db = new DatabaseSync(dbFile(dataDir), { readOnly: true, timeout: 5000 });
+        const db = openAppDb(dbFile(dataDir), { readOnly: true });
         let left;
         try {
-            if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'NotificationDeliveries'").get()) return;
+            if (!tablesOf(db).includes('NotificationDeliveries')) return;
             const now = Date.now();
             const targets = JSON.parse(db.prepare("SELECT Value FROM NodeState WHERE Key = 'notify.targets'").get()?.Value ?? '{}');
             const waits = (t) => t?.state === 'paused' || (t?.state === 'down' && t.retryAt > now);
@@ -388,6 +388,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
         putBack(restores);
     }
     const after = readRows(dbFile(dataDir), { signIns: true });
+    closeGaps(dbFile(dataDir), before, after);
     const untold = audit?.look(c, dbFile(dataDir), end, before, after);
     const raw = dropColumns(diffRows(before, after), c.ignore);
     const fresh = newIds(before, raw);

@@ -235,7 +235,7 @@ test('removeRows (pages-data): the rows above the marks go, each counter back, a
     const tables = ['ActivityLogs', 'Categories', 'CheckoutRecords', 'Clients', 'InventoryItems', 'KitCheckouts', 'KitComponents', 'Locations',
         'MaintenanceSchedules', 'MaintenanceVisits', 'Users'];
     for (const t of tables) db.exec(`CREATE TABLE ${t} (Id INTEGER PRIMARY KEY AUTOINCREMENT, V TEXT)`);
-    db.exec('CREATE TABLE Sessions (Id INTEGER PRIMARY KEY, UserId INTEGER)');
+    db.exec('CREATE TABLE Sessions (Id INTEGER PRIMARY KEY, UserId INTEGER); CREATE TABLE CheckRecords (CheckoutRecordId INTEGER PRIMARY KEY)');
     const add = t => db.prepare(`INSERT INTO ${t} (V) VALUES ('x')`).run();
     // Every table but KitComponents has had a row (one of them since deleted: its counter is above its rows)
     for (const t of tables.filter(t => t !== 'KitComponents')) add(t), add(t);
@@ -245,10 +245,11 @@ test('removeRows (pages-data): the rows above the marks go, each counter back, a
     const marks = markTables(db);
     assert.equal(marks.KitComponents.seq, undefined);
     for (const t of tables) add(t), add(t);
-    db.exec('INSERT INTO Sessions (UserId) VALUES (3), (1)');
+    db.exec('INSERT INTO Sessions (UserId) VALUES (3), (1); INSERT INTO CheckRecords VALUES (3), (1)');
     removeRows(db, marks);
     assert.deepEqual(counters(), was, 'KitComponents has no counter again, Clients is back at 2');
     assert.deepEqual(tables.map(t => db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n), [2, 2, 2, 1, 2, 2, 0, 2, 2, 2, 2]);
     assert.deepEqual(db.prepare('SELECT UserId FROM Sessions').all().map(r => r.UserId), [1]);
+    assert.deepEqual(db.prepare('SELECT CheckoutRecordId AS id FROM CheckRecords').all().map(r => r.id), [1]);
     db.close();
 });

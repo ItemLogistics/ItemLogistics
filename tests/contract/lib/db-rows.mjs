@@ -21,9 +21,8 @@
 //     (notice/login, queued with the sign-in from #65 step 6c), and the id counters of both tables (db-writes.mjs)
 // Phase B reads them too (signIns), as a write may sign in (the sign-in page, the own new password); its harness signs
 // in only before it reads the rows of a case or after it read them again (lib/writes.mjs).
-import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { countersOf, dbFile, keyOf, openAppDb, tablesOf } from './app-db.mjs';
 import { maskText } from './mask.mjs';
 import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
 import { W } from './write-fixtures.mjs';
@@ -36,23 +35,22 @@ const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
 export const signInRow = (table, row) => (table === 'ActivityLogs' && row.Action === 'Login')
     || (table === 'Notifications' && row.Kind === 'notice' && row.Name === 'login');
 
-export const dbFile = dir => join(dir, 'inventory-dev.db');
+export { dbFile };
 
 // readRows(file[, { signIns }]): { tables: { name: [row] }, keys: { name: [primary key columns] },
 // sequence: { name: seq }, top: { name: highest Id } } with the ignored columns left out, and without signIns: true
 // also the sign-in rows and columns (top counts them too). Rows are plain objects in the order of their primary key.
 export function readRows(file, { signIns = false } = {}) {
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const db = openAppDb(file, { readOnly: true });
     try {
-        const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-            .all().map(t => t.name).filter(name => !IGNORED_TABLES.includes(name) && !SEARCH.test(name));
+        const names = tablesOf(db).filter(name => !IGNORED_TABLES.includes(name) && !SEARCH.test(name));
         const tables = {}, keys = {}, sequence = {}, top = {};
         for (const name of names) {
-            const info = db.prepare(`PRAGMA table_info("${name}")`).all();
-            keys[name] = info.filter(c => c.pk > 0).sort((a, b) => a.pk - b.pk).map(c => c.name);
-            if (keys[name].join() === 'Id') top[name] = db.prepare(`SELECT max("Id") AS id FROM "${name}"`).get().id ?? 0;
+            keys[name] = keyOf(db, name);
             const order = keys[name].length ? ` ORDER BY ${keys[name].map(k => `"${k}"`).join(', ')}` : '';
-            tables[name] = db.prepare(`SELECT * FROM "${name}"${order}`).all()
+            const all = db.prepare(`SELECT * FROM "${name}"${order}`).all();
+            if (keys[name].join() === 'Id') top[name] = all.at(-1)?.Id ?? 0;
+            tables[name] = all
                 .filter(row => signIns || !signInRow(name, row))
                 .map(row => {
                     const plain = { ...row };
@@ -61,16 +59,14 @@ export function readRows(file, { signIns = false } = {}) {
                     return plain;
                 });
         }
-        if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").get())
-            for (const row of db.prepare('SELECT name, seq FROM sqlite_sequence ORDER BY name').all())
-                if (!IGNORED_TABLES.includes(row.name)) sequence[row.name] = row.seq;
+        for (const [name, last] of Object.entries(countersOf(db))) if (!IGNORED_TABLES.includes(name) && !SEARCH.test(name)) sequence[name] = last;
         return { tables, keys, sequence, top };
     } finally {
         db.close();
     }
 }
 
-const keyOf = (row, cols) => JSON.stringify(cols.length ? cols.map(c => row[c]) : row);
+const keyText = (row, cols) => JSON.stringify(cols.length ? cols.map(c => row[c]) : row);
 const compareKeys = (a, b) => {
     const x = JSON.parse(a), y = JSON.parse(b);
     for (let i = 0; i < Math.min(x.length, y.length); i++)
@@ -91,8 +87,8 @@ export function diffRows(before, after) {
     const names = [...new Set([...Object.keys(before.tables), ...Object.keys(after.tables)])].sort();
     for (const name of names) {
         const cols = after.keys[name] ?? before.keys[name] ?? [];
-        const was = new Map((before.tables[name] ?? []).map(r => [keyOf(r, cols), r]));
-        const now = new Map((after.tables[name] ?? []).map(r => [keyOf(r, cols), r]));
+        const was = new Map((before.tables[name] ?? []).map(r => [keyText(r, cols), r]));
+        const now = new Map((after.tables[name] ?? []).map(r => [keyText(r, cols), r]));
         const keys = [...new Set([...was.keys(), ...now.keys()])].sort(cols.length ? compareKeys : undefined);
         const added = [], changed = [], removed = [];
         for (const k of keys) {

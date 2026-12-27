@@ -2,9 +2,8 @@
 // when the area starts, with ids far above those of the seeds, as lib/item-write-fixtures.mjs does; like the rows
 // every other write leaves, they stay.
 import { SEED_TIME as T, SEED_TIME_LATER as T2 } from './fixtures.mjs';
-import { dbFile } from './db-rows.mjs';
+import { dbFile, inWrite } from './app-db.mjs';
 import { adder } from './item-write-fixtures.mjs';
-import { inWrite } from './report-fixtures.mjs';
 
 const REUSABLE = 1, FIRST = 50001;
 const counter = start => names => Object.fromEntries(names.map(name => [name, start++]));

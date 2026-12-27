@@ -9,8 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { dbFile, openAppDb } from '../lib/app-db.mjs';
 import { PASSWORD, USERS } from '../lib/fixtures.mjs';
 import { Jar, afToken, send } from '../lib/http.mjs';
 
@@ -21,7 +20,7 @@ const decode = text => text.replace(/&#x([0-9a-f]+);|&#(\d+);/gi, (_, hex, dec) 
     .replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 const appTz = html => JSON.parse(html.match(/<script type="application\/json" id="app-config">([^<]*)<\/script>/)?.[1] ?? 'null')?.tz;
 const count = sql => {
-    const db = new DatabaseSync(join(data, 'inventory-dev.db'), { readOnly: true, timeout: 5000 });
+    const db = openAppDb(dbFile(data), { readOnly: true });
     try { return db.prepare(sql).get().n; } finally { db.close(); }
 };
 

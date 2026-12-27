@@ -1,12 +1,12 @@
-// race.mjs: several writers book the same item at the same time, on one database file (#65, step 2). See server/README.md, "One database file".
+// race.mjs: several writers book the same item at the same time, on one database file (#65, step 2) or, with DB=postgres, on one PostgreSQL (#50). See server/README.md, "One database file".
 //   node race.mjs seed <data dir>              adds an API key and the item; the app must be stopped
 //   node race.mjs run <data dir> <base url>    the race, against the running app; ROUNDS (5), BOOKINGS (60), WORKERS (10),
 //                                              SIGNINS (0)
 // In each round the app consumes 1 piece BOOKINGS times through /api/v1 (its Node server since step 10a, one change of
 // server/src/stock/change.ts each), while WORKERS worker threads here restock 2 pieces BOOKINGS times together, each with
-// its own connection: BEGIN IMMEDIATE, read the quantity, write it and a StockMovements row, COMMIT, with a short busy
+// its own connection: in one write of their own (withImmediate) they read the quantity, write it and a StockMovements row, with a short busy
 // timeout and retries. The different amounts show which side lost a change. With UNSAFE=1 the workers read before
-// BEGIN, so the check must find lost changes (to see that it can). Then a second process saves an item while the app checks it out over
+// it, so the check must find lost changes (to see that it can). Then a second process saves an item while the app checks it out over
 // HTTP, books lists of scanned items that are sent twice (step 10c) and kits (race-kits.mjs, step 10e), ten people want the same piece (#10) and install one (#11), and after the rounds a backup is restored under
 // load (race-http.mjs, step 10a).
 // Notifications are on all the while (#65 step 6c): ntfy and one webhook for every event, both a receiver on 127.0.0.1
@@ -28,11 +28,11 @@
 // the setup page while the Node workers book back to back: 302 to / within 10 s, one account; then it adds the accounts
 // of SIGNINS (seed adds them only when the first admin exists) and the rounds begin.
 import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import http from 'node:http';
-import { join } from 'node:path';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
+import { isBusy, journalMode, withImmediate } from '../../server/src/db/db.ts';
+import { LOCKED, POSTGRES, dbFile, inWrite, openAppDb } from '../contract/lib/app-db.mjs';
 import { PASSWORD, USERS } from '../contract/lib/fixtures.mjs';
 import { httpRound, partRound, pieceRound, restoreUnderLoad, scanRound, seedDrill } from './race-http.mjs';
 import { kitRound, seedKit } from './race-kits.mjs';
@@ -43,11 +43,12 @@ const ITEM = 'Shared stock race';
 const START = 100_000;
 // Short, so that a long write (a restore) does not hold a worker; the retries cover a busy moment.
 const BUSY_MS = 2000, RETRIES = 10;
+// A worker rests up to this long between two bookings of its second half. A writer that has to wait polls the file of SQLite, and that spreads them;
+// PostgreSQL hands the lock on at once, so without a longer rest the workers would be done before the app has begun.
+const LATE_GAP_MS = POSTGRES ? 200 : 10;
 
 // The way the app writes a date: UTC, without "Z", up to seven digits after the second.
 const efDate = (d = new Date()) => d.toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
-const dbFile = dir => join(dir, 'inventory-dev.db');
-const run = (db, sql) => db.prepare(sql).run();
 // The accounts of SIGNINS, and their password hashed as server/src/signin/password.ts does
 const SIGNIN_USERS = [1, 2, 3, 4, 5].map(n => `race-signin-${n}`);
 const SIGNIN_PASSWORD = 'Race-Signin-Only-42!';
@@ -60,8 +61,8 @@ const hashPassword = password => {
 
 if (!isMainThread) {
     // A worker: its bookings one after the other, on its own connection.
-    const { file, id, count, unsafe, start, gap } = workerData;
-    const db = new DatabaseSync(file, { timeout: BUSY_MS });
+    const { file, id, count, unsafe, start, gap, lateGap } = workerData;
+    const db = openAppDb(file, { timeoutMs: BUSY_MS });
     const read = db.prepare('SELECT Quantity FROM InventoryItems WHERE Id = ?');
     const write = db.prepare('UPDATE InventoryItems SET Quantity = ?, UpdatedAt = ? WHERE Id = ?');
     const move = db.prepare(`INSERT INTO StockMovements (InventoryItemId, ChangeType, Quantity, Timestamp, Username, Notes)
@@ -75,22 +76,20 @@ if (!isMainThread) {
         // answer: beside many sign-ins the app needs longer for it than all of these take, and nothing would overlap.
         const late = n >= count / 2;
         if (late) Atomics.wait(start, 1, 0, 10_000);
-        pause(Math.random() * (late ? gap / 5 : gap));
+        pause(Math.random() * (late ? lateGap : gap));
         const t0 = performance.now();
         let tries = 0, error = null;
         for (;;) {
             try {
                 const before = unsafe ? read.get(id).Quantity : null;
-                run(db, 'BEGIN IMMEDIATE');
-                try {
+                withImmediate(db, () => {
                     const quantity = unsafe ? before : read.get(id).Quantity;
                     write.run(quantity + 2, efDate(), id);
                     move.run(id, efDate());
-                    run(db, 'COMMIT');
-                } catch (e) { run(db, 'ROLLBACK'); throw e; }
+                }, 0);
                 break;
             } catch (e) {
-                if (/SQLITE_BUSY|database is locked/i.test(`${e.code} ${e.errstr} ${e.message}`) && ++tries <= RETRIES) {
+                if (isBusy(e) && ++tries <= RETRIES) {
                     pause(20 * tries);
                     continue;
                 }
@@ -105,10 +104,12 @@ if (!isMainThread) {
 }
 
 function seed(dir) {
-    const db = new DatabaseSync(dbFile(dir), { timeout: 5000 });
     const now = efDate();
+    inWrite(dbFile(dir), db => seedRows(db, now));
+    console.log(`seeded ${dbFile(dir)}: API key and "${ITEM}" with ${START} pieces`);
+}
+function seedRows(db, now) {
     const admin = db.prepare('SELECT Id FROM Users ORDER BY Id LIMIT 1').get();
-    run(db, 'BEGIN');
     db.prepare(`INSERT INTO ApiKeys (Name, KeyHash, Prefix, Enabled, CreatedAt) VALUES ('race', ?, ?, 1, ?)`)
         .run(createHash('sha256').update(API_KEY).digest('hex'), API_KEY.slice(0, 8), now);
     for (const key of ['module.api.enabled', 'module.audit.enabled']) db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', ?)
@@ -118,10 +119,6 @@ function seed(dir) {
     seedDrill(db, now, admin?.Id ?? 1);
     seedKit(db, now, admin?.Id ?? 1);
     if (admin) addAccounts(db, now);
-    run(db, 'COMMIT');
-    console.log(`seeded ${dbFile(dir)}: API key and "${ITEM}" with ${START} pieces${admin ? '' : ', no accounts yet'}, `
-        + `journal mode ${db.prepare('PRAGMA journal_mode').get().journal_mode}`);
-    db.close();
 }
 
 // The accounts of SIGNINS and of the reset, their password hashed as server/src/signin/password.ts does
@@ -134,7 +131,7 @@ function addAccounts(db, now) {
 // Node's workers, each with its own connection, ready to book count times once start is set; done gives their results.
 async function nodeWorkers(file, id, workers, count, start) {
     const threads = Array.from({ length: workers }, (_, w) => new Worker(new URL(import.meta.url), {
-        workerData: { file, id, count: count(w), unsafe: !!process.env.UNSAFE, start, gap: 50 },
+        workerData: { file, id, count: count(w), unsafe: !!process.env.UNSAFE, start, gap: 50, lateGap: LATE_GAP_MS },
     }));
     await Promise.all(threads.map(t => new Promise((resolve, reject) => {
         t.once('message', resolve); t.once('error', reject);
@@ -167,7 +164,7 @@ async function setupDuringBookings(file, baseUrl, id, bookings, workers) {
     });
     const { ms: took, text } = res;
     const node = (await Promise.all(done)).flat();
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const db = openAppDb(file, { readOnly: true });
     const users = db.prepare('SELECT count(*) AS n FROM Users').get().n;
     db.close();
     const problems = [];
@@ -184,7 +181,7 @@ async function setupDuringBookings(file, baseUrl, id, bookings, workers) {
 // The audit history (#236) has one entry for each consume of the app, and some of the checkouts of the app and of the second process,
 // which the counts of the rounds have already compared; run.sh checks its chain after the restores
 function historyComplete(file) {
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const db = openAppDb(file, { readOnly: true });
     const count = (sql, ...values) => db.prepare(`SELECT count(*) AS n FROM ${sql}`).get(...values).n;
     const consumed = count("StockMovements WHERE Username = 'api:race'"), entries = count("AuditEntries WHERE ApiKeyName = 'race' AND Action = 'Consume'");
     const others = ['page', 'server'].map(origin => count('AuditEntries WHERE Origin = ?', origin));
@@ -206,7 +203,7 @@ async function receiver(file) {
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`, now = efDate();
-    const db = new DatabaseSync(file, { timeout: 5000 });
+    const db = openAppDb(file);
     for (const [key, value] of [['ntfy.server', `${base}/ntfy`], ['ntfy.topic', 'race'], ['ntfy.notify.checkout', 'true'],
         ['ntfy.notify.checkin', 'true'], ['ntfy.notify.lost', 'true'], ['ntfy.notify.lowstock', 'true'], ['module.webhooks.enabled', 'true']])
         db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`)
@@ -252,7 +249,7 @@ async function resetOnce(file, baseUrl, n) {
     try {
         const raw = randomBytes(32).toString('base64url');
         codes.push(raw);
-        const db = new DatabaseSync(file, { timeout: 5000 });
+        const db = openAppDb(file);
         const user = db.prepare('SELECT Id FROM Users WHERE Username = ?').get(RESET_USER);
         const before = db.prepare("SELECT count(*) AS n FROM ActivityLogs WHERE Action = 'PasswordResetCompleted'").get().n;
         db.prepare('INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt, UsedAt) VALUES (?, ?, ?, ?, NULL)')
@@ -273,7 +270,7 @@ async function resetOnce(file, baseUrl, n) {
         const shown = answers.map(r => r.text);
         if (statuses !== '200 302' || !set.startsWith('/Auth/Login?success=') || ms >= LIMIT_MS)
             return fail(`${statuses} after ${ms.toFixed(0)} ms ${set} ${shown.join(' ').slice(0, 200)}`);
-        const check = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+        const check = openAppDb(file, { readOnly: true });
         const rows = check.prepare("SELECT count(*) AS n FROM ActivityLogs WHERE Action = 'PasswordResetCompleted'").get().n - before;
         check.close();
         if (rows !== 1) return fail(`${rows} PasswordResetCompleted rows`);
@@ -283,7 +280,7 @@ async function resetOnce(file, baseUrl, n) {
 }
 
 async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) {
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const db = openAppDb(file, { readOnly: true });
     const state = () => ({
         quantity: db.prepare('SELECT Quantity FROM InventoryItems WHERE Id = ?').get(id).Quantity,
         consumes: db.prepare(`SELECT count(*) AS n FROM StockMovements WHERE InventoryItemId = ? AND ChangeType = 'Consume'`).get(id).n,
@@ -339,7 +336,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     if (after.quantity !== expected) problems.push(`quantity ${after.quantity}, expected ${expected} (${before.quantity} - ${okApp} + 2 x ${okNode}): lost changes`);
     if (after.consumes - before.consumes !== okApp) problems.push(`${after.consumes - before.consumes} Consume movements for ${okApp} bookings`);
     if (after.restocks - before.restocks !== okNode) problems.push(`${after.restocks - before.restocks} Restock movements for ${okNode} bookings`);
-    if (errors.some(e => /locked|busy/i.test(e))) problems.push('"database is locked" seen');
+    if (errors.some(e => LOCKED.test(e) || /locked|busy/i.test(e))) problems.push('a locked database seen');
     if (rows.length !== okApp || rows.some(r => r !== 'item.consumed')) problems.push(`${rows.length} notifications queued for ${okApp} bookings`);
     if (keys.size !== rows.length || delivered.length !== rows.length || delivered.some(r => !/^[0-9a-f]{32}$/.test(r.key ?? '')))
         problems.push(`${delivered.length} webhooks with ${keys.size} delivery keys for ${rows.length} notifications`);
@@ -362,23 +359,23 @@ async function race(dir, baseUrl) {
     const rounds = +(process.env.ROUNDS ?? 5), bookings = +(process.env.BOOKINGS ?? 60), workers = +(process.env.WORKERS ?? 10);
     const signinCount = +(process.env.SIGNINS ?? 0);
     const file = dbFile(dir);
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const db = openAppDb(file, { readOnly: true });
     const item = db.prepare('SELECT Id FROM InventoryItems WHERE Name = ?').get(ITEM);
-    const mode = db.prepare('PRAGMA journal_mode').get().journal_mode;
+    const mode = journalMode(db);
     db.close();
     if (!item) { console.error(`no item "${ITEM}" in ${file}: run "race.mjs seed" first`); return 1; }
-    const fresh = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const fresh = openAppDb(file, { readOnly: true });
     const noAccounts = fresh.prepare('SELECT count(*) AS n FROM Users').get().n === 0;
     fresh.close();
     const admin = noAccounts ? { username: 'race-admin', password: SIGNIN_PASSWORD } : { username: USERS.admin.username, password: PASSWORD };
     let setupFailed = false;
     if (noAccounts) {
         setupFailed = !await setupDuringBookings(file, baseUrl, item.Id, bookings, workers);
-        const db = new DatabaseSync(file, { timeout: 5000 });
+        const db = openAppDb(file);
         addAccounts(db, efDate());
         db.close();
     }
-    console.log(`${file}: journal mode ${mode}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`
+    console.log(`${file}: ${POSTGRES ? 'PostgreSQL' : `journal mode ${mode}`}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`
         + (signinCount ? `, ${signinCount} + 10 sign-ins` : ''));
     const deliveries = await receiver(file);
     // The first bookings of a fresh app are slow; without these, the app would still be starting while the workers write. They are
@@ -387,12 +384,12 @@ async function race(dir, baseUrl) {
         method: 'POST', headers: { 'X-Api-Key': API_KEY, 'Content-Type': 'application/json' }, body: '{"quantity":1}',
     }).then(r => r.text());
     // and their webhooks, before the first round counts
-    const warm = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const warm = openAppDb(file, { readOnly: true });
     const warmed = warm.prepare(`SELECT count(*) AS n FROM Notifications WHERE Name = 'item.consumed'`).get().n;
     warm.close();
     for (const end = performance.now() + WAIT_MS; performance.now() < end && deliveries.got.filter(r => r.path === '/hook').length < warmed;) await sleep(100);
     let failed = setupFailed;
-    if (mode !== 'wal') { console.log('FAIL the database is not in WAL mode'); failed = true; }
+    if (!POSTGRES && mode !== 'wal') { console.log('FAIL the database is not in WAL mode'); failed = true; }
     // A round in which one side happens to finish before the other starts proves nothing, but is no error either: on a
     // busy runner that can happen. The run fails when the sides never really took turns.
     let mostTurns = 0, mostSaves = 0, mostScanSaves = 0, mostKitSaves = 0;
@@ -417,7 +414,8 @@ async function race(dir, baseUrl) {
     if (mostKitSaves < 10) { console.log(`FAIL the second process hardly saved during the kits (at most ${mostKitSaves} saves in a round)`); failed = true; }
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
     if (!historyComplete(file)) failed = true;
-    for (let n = 1; n <= 3; n++) if (!await restoreUnderLoad(file, baseUrl, admin, n)) failed = true;
+    // With PostgreSQL no backup is restored in the browser (contract/lib/postgres-differs.mjs)
+    if (!POSTGRES) for (let n = 1; n <= 3; n++) if (!await restoreUnderLoad(file, baseUrl, admin, n)) failed = true;
     deliveries.close();
     if (repeatedRequests()) console.log(`the computer stood still: ${repeatedRequests()} requests or saves refused as too late were sent again`);
     if (process.env.APP_LOG && codes.length) {

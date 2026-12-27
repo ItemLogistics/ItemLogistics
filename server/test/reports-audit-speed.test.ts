@@ -144,10 +144,9 @@ test('300,000 entries: a page costs a few reads of 20,000 with each filter, also
                 const sql = walkSql({ index, where }, direction, { from: true, to: true, place: true });
                 if (POSTGRES) {
                     const { steps, looked } = readsOf(db, sql, [{ from: '2025-02-01 00:00:00', to: '2025-06-01 00:00:00', at: direction === 'older' ? '2025-06-01 00:00:00' : '2025-02-01 00:00:00', id: 1n }]);
-                    // Of a few rows it first notes where they are, a step without an index (Bitmap Heap Scan)
-                    const found = steps.filter((step) => step['Index Name'] !== undefined);
-                    assert.deepEqual(found.map((step) => step['Index Name']), [index], sql);
-                    assert.match(found[0]!['Index Cond']!, /"At" >= .*"At" <= /, sql);
+                    // Of a few rows it first notes where they are, a step without an index (Bitmap Heap Scan), or compares them with those of another index
+                    const found = steps.find((step) => step['Index Name'] === index);
+                    assert.match(found?.['Index Cond'] ?? '', /"At" >= .*"At" <= /, `${index} in ${JSON.stringify(steps)}: ${sql}`);
                     assert.ok(looked <= LOOKED, `looked at ${looked} rows: ${sql}`);
                     continue;
                 }

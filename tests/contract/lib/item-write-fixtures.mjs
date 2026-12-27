@@ -3,8 +3,7 @@
 // ids far above those of the seeds, so no other record depends on them and they depend on no other row. Like the
 // rows every other write leaves, they stay.
 import { FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, USERS } from './fixtures.mjs';
-import { dbFile } from './db-rows.mjs';
-import { inWrite } from './report-fixtures.mjs';
+import { dbFile, inWrite } from './app-db.mjs';
 
 const CONSUMABLE = 0, REUSABLE = 1, KIT = 2, ITEM_NUMBER = 1;
 const counter = start => names => Object.fromEntries(names.map(name => [name, start++]));

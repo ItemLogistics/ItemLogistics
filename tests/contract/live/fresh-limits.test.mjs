@@ -6,8 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { dbFile, openAppDb } from '../lib/app-db.mjs';
 import { USERS } from '../lib/fixtures.mjs';
 import { signIn } from '../lib/identities.mjs';
 
@@ -68,7 +67,7 @@ test('the Reports page with a query at the request-line limit and a cookie near 
 });
 
 test('the Reports page with its module off: signed in an empty 404 in every spelling, for its files and HEAD too; not signed in the sign-in redirect', async () => {
-    const db = new DatabaseSync(join(data, 'inventory-dev.db'), { timeout: 5000 });
+    const db = openAppDb(dbFile(data));
     const ask = async (target, method) => {
         const res = await get(target, { method, headers: signedIn() });
         return `${res.status} ${res.headers['content-type'] ?? ''} ${res.body.length}`;

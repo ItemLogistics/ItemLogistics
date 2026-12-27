@@ -303,6 +303,12 @@ what Staff and a Viewer get. The rules of the client one by one are in `tests/sc
   webhook waits seconds; set it to 1000 to see the real times. How long one send may take is set apart from it
   (`ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS`, default 30000 here), as a computer that stands still for a second would
   otherwise have it sent twice.
+- With `DB=postgres` (#50) the app of `app.sh` has a PostgreSQL database of its own for each port instead of the file, in the
+  PostgreSQL that `tests/postgres/run.sh <command>` started for the run. `fresh` makes a new, empty one. A file `inventory-dev.db`
+  in the data folder is read into it at the next start and is called `inventory-dev.db.loaded` from then on, so a seed can stay a
+  SQLite file. A test looks into the database with `openAppDb` of `tests/contract/lib/app-db.mjs`, whichever it is.
+  `app.sh command <worktree> <port> audit check` runs a command of the server on it, and `copy`, `move` and `remove` take the
+  database along with the folder.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
   with the same dead proxy, which only loopback and the made-up names the tests map to `127.0.0.1` (`*.test`,
   `*.example`) bypass. So Chromium's own background requests (check-in, time, sign-in state) go nowhere, and Firefox

@@ -16,9 +16,9 @@
 // with "none" or that is not in the list must not have added anything. A route with "rows" or "event" that no case sends is a
 // fault, unless TOLD_ELSEWHERE names the test that proves it.
 import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { shownAs } from '../../../server/src/audit/setting-values.ts';
 import { TABLES } from '../../../server/src/audit/tables.ts';
+import { POSTGRES, openAppDb } from './app-db.mjs';
 import { loadRoutes, matchCase, routeIndex } from './cases.mjs';
 import { DATA_USERS } from './data-fixtures.mjs';
 import { diffRows, keyHash } from './db-rows.mjs';
@@ -47,7 +47,7 @@ const LINKS = { ClientId: ['Clients', 'Client'], InstalledInClientMachineId: ['C
 const SHEETS = 'SafetyDataSheets';
 
 const query = (file, sql, ...values) => {
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const db = openAppDb(file, { readOnly: true });
     try {
         return db.prepare(sql).all(...values);
     } finally {
@@ -235,9 +235,10 @@ export class AuditCover {
 
     // routesWrong(others): the routes whose cases never added what audit-routes.json says, or that no case sends. others: the cases
     // another run sends (phase L, the direct run); a route that has one of those is left to that run. Such a run, which sends a
-    // part of the cases, gives none and is asked only about the routes it sent.
+    // part of the cases, gives none and is asked only about the routes it sent. With PostgreSQL no backup is restored: look has seen that
+    // no case added an entry.
     routesWrong(others) {
-        const left = new Set([...Object.keys(TOLD_ELSEWHERE), ...(others ?? []).map(c => this.#routeOf(c))]);
+        const left = new Set([...Object.keys(TOLD_ELSEWHERE), ...(POSTGRES ? [RESTORE] : []), ...(others ?? []).map(c => this.#routeOf(c))]);
         return (others ? Object.keys(AUDIT_ROUTES) : [...this.#seen.keys()]).filter(route => !left.has(route)).flatMap(route => {
             const has = AUDIT_ROUTES[route], seen = this.#seen.get(route);
             if ((has !== 'rows' && has !== 'event') || seen?.[has === 'rows' ? 'rows' : 'events']) return [];

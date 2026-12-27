@@ -5,13 +5,12 @@
 //
 // The switch is the AppSettings row module.<key>.enabled. The app reads it from the database on every request (no
 // cache: SettingsService and AppSettingRepository go to the database each time), so the harness writes the row
-// directly through node:sqlite while the server runs: "false" turns any module off, whatever its default. Afterwards
+// directly (lib/app-db.mjs) while the server runs: "false" turns any module off, whatever its default. Afterwards
 // the row gets back the value it had, or is removed if there was none, so that CHECK_WRITES=1 finds the table as the
 // seed left it. The Settings page's ToggleModule would write a new UpdatedAt (and for a module that is off by default
 // it stores no value at all instead of "false"), which the write check would count as a change.
-import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { counterOf, dbFile, inWrite, setCounter } from './app-db.mjs';
 import { expand } from './cases.mjs';
 import { SEED_TIME } from './fixtures.mjs';
 
@@ -59,23 +58,8 @@ export function offPlan(areas, modules = readModules()) {
     return [...single, ...all.filter(({ runs }) => runs.length > 0)];
 }
 
-const open = dataDir => new DatabaseSync(join(dataDir, 'inventory-dev.db'), { timeout: 5000 });
-
 // inTransaction(dataDir, work): runs work(db) in one write transaction, so that it writes all or nothing.
-function inTransaction(dataDir, work) {
-    const db = open(dataDir);
-    try {
-        db.prepare('BEGIN IMMEDIATE').run();
-        const result = work(db);
-        db.prepare('COMMIT').run();
-        return result;
-    } catch (error) {
-        if (db.isTransaction) db.prepare('ROLLBACK').run();
-        throw error;
-    } finally {
-        db.close();
-    }
-}
+const inTransaction = (dataDir, work) => inWrite(dbFile(dataDir), work);
 
 // putSettings(dataDir, values): writes each { key: value } into AppSettings (an existing row gets the value, a missing
 // one is added with the seed's time) and returns a function that puts the rows back as they were: the old value, or no
@@ -84,7 +68,7 @@ function inTransaction(dataDir, work) {
 export function putSettings(dataDir, values) {
     const before = new Map();
     const sequence = inTransaction(dataDir, db => {
-        const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'AppSettings'").get()?.seq;
+        const seq = counterOf(db, 'AppSettings');
         for (const [key, value] of Object.entries(values)) {
             const row = db.prepare('SELECT Value FROM AppSettings WHERE Key = ?').get(key);
             before.set(key, row);
@@ -100,8 +84,7 @@ export function putSettings(dataDir, values) {
                 else db.prepare('DELETE FROM AppSettings WHERE Key = ?').run(key);
             }
             if (sequence !== undefined && [...before.values()].some(row => !row))
-                db.prepare("UPDATE sqlite_sequence SET seq = max(?, (SELECT coalesce(max(Id), 0) FROM AppSettings)) WHERE name = 'AppSettings'")
-                    .run(sequence);
+                setCounter(db, 'AppSettings', Math.max(sequence, db.prepare('SELECT coalesce(max(Id), 0) AS id FROM AppSettings').get().id));
         });
     };
 }
@@ -131,7 +114,7 @@ export function ntfyOn(dataDir, { server, topic, token }) {
 // away again, as the seed has none and the cards can only replace them.
 // After the write areas that set one up (their setUp).
 export const noMail = dataDir => inTransaction(dataDir, db =>
-    db.prepare("DELETE FROM AppSettings WHERE Key LIKE 'email.%' OR (Key LIKE 'module.email.%' AND Key <> 'module.email.enabled')").run());
+    db.prepare("DELETE FROM AppSettings WHERE substr(Key, 1, 6) = 'email.' OR (substr(Key, 1, 13) = 'module.email.' AND Key <> 'module.email.enabled')").run());
 
 // pointHook(dataDir, id, url): points the webhook endpoint id at url and returns a function that puts its address back.
 // For a seeded endpoint that is off: a delivery to it would reach the receiver and show.
