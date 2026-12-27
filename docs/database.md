@@ -46,6 +46,8 @@ This is for a PostgreSQL on the same computer as ItemLogistics. For another comp
 ItemLogistics was tried with PostgreSQL 15, 16 and 17. An older version is refused. Debian 12 has version 15, Ubuntu 24.04 has 16
 and Debian 13 has 17, so the package of the distribution is enough.
 
+On a new server the [installer can do steps 4 to 6](install.md#install-with-postgresql).
+
 **1. Install PostgreSQL** while the server still has internet. After that, neither PostgreSQL nor ItemLogistics needs it.
 
 ```bash
@@ -149,8 +151,9 @@ ITEMLOGISTICS_DATABASE=postgres://itemlogistics@db.example:5432/itemlogistics
 ITEMLOGISTICS_DATABASE_PASSWORD=<password>
 ```
 
-Each line is `NAME=value`. The password never goes into the address; such an address is refused. Then go on with
-[step 5](#set-up-postgresql).
+Each line is `NAME=value`. The password never goes into the address; such an address is refused. A password with other signs than letters and
+digits is written in double quotes, with a `\` before each `\`, `"`, `$` and `` ` ``: for `"a$b\` the line is
+`ITEMLOGISTICS_DATABASE_PASSWORD="\"a\$b\\"`. Then go on with [step 5](#set-up-postgresql).
 
 ### TLS
 
@@ -182,6 +185,8 @@ printf '[Service]\nIPAddressAllow=192.168.20.7\n' | sudo tee /etc/systemd/system
 sudo systemctl daemon-reload
 ```
 
+- The installer knows these rules: with `--postgres`, and when you change the networks later, it stops before it changes anything if the
+  database is outside them, and shows the commands above.
 - `database check` is not bound by these rules. It can say that all is well while the app does not reach the database.
 - A name in the address needs a name server the app can reach. A line in `/etc/hosts` does as well, for example `192.168.20.7 db.example`.
 
@@ -345,25 +350,7 @@ sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /v
 sudo systemctl start itemlogistics
 ```
 
-### Move to another server
-
-[The way with SQLite](install.md#move-to-another-server) uses the backup in the browser, which PostgreSQL does not have. In place of its steps 1 and 2:
-
-1. Stop the old server for good: `sudo systemctl disable --now itemlogistics`. Two servers never work with one database: the second one
-   waits for a minute and then ends.
-2. **Make both backups now, after the stop.** In those of last night, everything entered since is missing. On the database server:
-   `sudo /etc/cron.daily/itemlogistics-dump` ([the script](#backup-and-restore)). On the old server of ItemLogistics:
-   `sudo sh /opt/itemlogistics/current/system/autobackup.sh`. Copy the new files to where you need them.
-3. Prepare the new server:
-   - When the database moves along, do steps 1 to 4 of [Set up PostgreSQL](#set-up-postgresql). Then
-     [restore the database](#restore-the-database) from the new backup, steps 2 and 3.
-   - When the database stays on a computer of its own, only [install the app](#set-up-postgresql) (step 2) and stop it. On the database server,
-     put the address of the new server into the line in `pg_hba.conf` and into the firewall, and run `sudo systemctl reload postgresql`.
-     Then write [`database.env`](#postgresql-on-another-computer) on the new server, with the certificate authority and the rule for a closed
-     network where you had them, and check it with `sudo itemlogistics-server database check`.
-4. Restore [the data folder](#restore-the-data-folder) from the new archive. This also starts the app.
-5. Set up both daily backups again, as neither moves along: [the script](#backup-and-restore) on the database server, if that one is new, and the
-   [nightly backup](operation.md#nightly-backup-on-the-server) on the server of ItemLogistics. Then steps 3 and 4 of the way with SQLite.
+The move to another server is in [install.md](install.md#with-postgresql).
 
 ## Updates and the copy before them
 
@@ -493,4 +480,5 @@ The commands print them. For the app itself, `sudo journalctl -u itemlogistics -
 | `the data is still in` | An address is set, but the data was not moved. [Move it](#move-from-sqlite-to-postgresql), or take the address out. |
 | `the data was moved to` | `database.env` is missing or names another database. |
 | `the data of this server was in` | The database is empty or another one. Correct the address, or put the data back. |
+| `the rules for a server without internet keep the app from its database` | The installer says it. Add the [rule for the database](#without-internet). |
 | `another ItemLogistics server uses` | Two servers have the same address. Only one may run. |

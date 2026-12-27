@@ -12,6 +12,11 @@ case ${1:-} in
   migrate | notify | https | audit | database) ;;
   *) echo "usage: itemlogistics-server migrate|notify|https|audit|database ..." >&2; exit 2 ;;
 esac
+# In an argument systemd puts the value of a variable in place of $NAME, such as the password; two dollar signs are one to it
+for word do
+  shift
+  set -- "$@" "$(printf '%s\n' "$word" | sed 's/\$/$$/g')"
+done
 exec systemd-run --quiet --collect --wait --pipe --uid=itemlogistics --gid=itemlogistics \
   -p EnvironmentFile=-/etc/itemlogistics/database.env -p Environment=ITEMLOGISTICS_DATA=/var/lib/itemlogistics \
   -p UMask=0027 \

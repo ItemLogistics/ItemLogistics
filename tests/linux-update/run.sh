@@ -12,7 +12,8 @@
 # ${TMPDIR:-/tmp}/il-ctest-results), the full output of each beside it. Exits 1 when a scenario failed.
 #
 # Every container is named il-ctest-<distro>-<scenario>; only those are removed. The image il-ctest-<distro> is built once
-# with network (apt, the README's packages and systemd); REBUILD=1 builds it again. PREFIX=<name> replaces
+# with network (apt, the README's packages and systemd), il-ctest-<distro>-postgres for the scenarios pg-* with the PostgreSQL of the
+# distribution as well; REBUILD=1 builds it again. PREFIX=<name> replaces
 # il-ctest, for a run beside another one. SOAK_MINUTES=60 keeps the server of the scenario service busy for an hour (default 1) before its memory is read. The containers run with --network none.
 # systemd runs as PID 1 with CAP_SYS_ADMIN and CAP_SYS_PTRACE added (no --privileged, private cgroup namespace): the
 # entry remounts the container's own cgroup folder writable, which systemd needs; CAP_SYS_PTRACE is what root has on a
@@ -27,7 +28,8 @@ repo=$(cd "$here/../.." && pwd -P)
 ALL="install reinstall apply broken migrate-refuses rollback next next-broken kill power-cut resume-fails ca https https-question internet-question install-refuses sessions-carry
 notify-rollback notify-power-cut notify-airgap
 lookups-airgap lookups-dns-hang lookups-airgap-named n1-pages n1-pages-setup pages-airgap n1-reset-hosts
-n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut web-cert web-units"
+n1-stock admin-reset service web-inbox web-upload web-stopped web-off web-left web-broken web-kill web-cut web-cert web-units
+pg-install pg-update pg-next pg-away pg-move pg-guide pg-server pg-remote pg-cert"
 PREFIX=${PREFIX:-il-ctest}
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
@@ -44,7 +46,7 @@ scenarios=${scenarios:-$ALL}
 n1= later=
 for s in $scenarios; do
   case " $(echo $ALL) " in *" $s "*) ;; *) fail "unknown scenario: $s" ;; esac
-  case $s in n1-*) n1=1 ;; next*) later=1 ;; esac
+  case $s in n1-*) n1=1 ;; next* | pg-next) later=1 ;; esac
 done
 command -v "$DOCKER" >/dev/null 2>&1 || fail "docker is missing"
 
@@ -67,7 +69,7 @@ fi
 PKGS=$(cd "$PKGS" && pwd -P)
 [ -f "$PKGS/versions.env" ] || fail "$PKGS has no versions.env: build it with packages.sh"
 [ -z "$n1" ] || [ -d "$PKGS/n1" ] || fail "$PKGS has no n1/ for the n1-* scenarios: build it with N1=1 packages.sh"
-[ -z "$later" ] || [ -d "$PKGS/next-broken" ] || fail "$PKGS has no next/ and next-broken/ for the next* scenarios: build it with packages.sh"
+[ -z "$later" ] || [ -d "$PKGS/next-broken" ] || fail "$PKGS has no next/ and next-broken/ for next* and pg-next: build it with packages.sh"
 
 image() {
   case $1 in
@@ -77,6 +79,8 @@ image() {
     ubuntu2604) echo "ubuntu:26.04|libatomic1 curl iproute2 python3" ;;
   esac
 }
+# The scenarios with PostgreSQL have an image of their own, with the one of the distribution
+variant() { case $2 in pg-*) echo "$1-postgres" ;; *) echo "$1" ;; esac; }
 built=
 build_image() {
   name=$PREFIX-$1
@@ -84,7 +88,8 @@ build_image() {
   case " $built " in *" $1 "*) return 0 ;; esac
   built="$built $1"
   if [ -z "${REBUILD:-}" ] && "$DOCKER" image inspect "$name" >/dev/null 2>&1; then return 0; fi
-  spec=$(image "$1")
+  spec=$(image "${1%-postgres}")
+  case $1 in *-postgres) spec="$spec postgresql cron sudo" ;; esac
   echo "[ctest] building $name from ${spec%%|*} (network for apt only)" >&2
   "$DOCKER" build -q -t "$name" --build-arg BASE="${spec%%|*}" --build-arg PACKAGES="${spec#*|}" "$here" >/dev/null
 }
@@ -105,7 +110,9 @@ start() {
     "$img" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
   booted "$c"
   "$DOCKER" exec "$c" mkdir -p /root/ctest
-  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh lookups-airgap.sh pages.sh stock.sh next.sh service.sh web.sh web-cert.sh refuses.sh receiver.py; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh lookups-airgap.sh pages.sh stock.sh next.sh service.sh web.sh web-cert.sh refuses.sh postgres.sh postgres-move.sh postgres-remote.sh postgres.py receiver.py; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  "$DOCKER" exec "$c" mkdir -p /root/ctest/docs
+  for f in database.md install.md; do "$DOCKER" cp "$repo/docs/$f" "$c:/root/ctest/docs/$f"; done
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).
 booted() {
@@ -143,7 +150,7 @@ cut_at() {
 # One scenario in a fresh container; prints its output and returns its result.
 scenario() {
   d=$1 s=$2 c=$PREFIX-$1-$2
-  start "$c" "$PREFIX-$d"
+  start "$c" "$PREFIX-$(variant "$1" "$2")"
   rc=0
   case $s in
     https) "$DOCKER" exec --privileged "$c" sh /root/ctest/scenarios.sh shut-5050 || return 1 ;;
@@ -160,6 +167,7 @@ scenario() {
         cut_at "$c" web-cut "$step" || rc=1
       done
       return $rc ;;
+    pg-away) cut_at "$c" pg-away "work with PostgreSQL"; return ;;
   esac
   in_box "$c" "$s"
 }
@@ -168,7 +176,7 @@ summary=$results/summary.txt
 failed=0
 for d in $distros; do
   for s in $scenarios; do
-    build_image "$d"
+    build_image "$(variant "$d" "$s")"
     log=$results/$d-$s.log
     echo "[ctest] $d $s" >&2
     # In a subshell, so that a container which does not boot (fail in booted) ends only this scenario.

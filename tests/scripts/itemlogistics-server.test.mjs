@@ -1,6 +1,5 @@
 // Tests for linux/system/itemlogistics-server with stand-ins for id and systemd-run: how a command of the server is started (#50). What
-// systemd does itself is not tested here: that it reads database.env and hands on input, output and exit code. tests/linux-update has no
-// scenario for it yet.
+// systemd does itself is tested in a container: that it reads database.env and hands on input, output and exit code (tests/linux-update/postgres.sh).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -37,6 +36,11 @@ test('a command runs as the service user, with the address and the password read
     }
     // The certificate tool takes the same away
     assert.ok(readFileSync(repo('server/src/update/service.ts'), 'utf8').includes(`= '${settings}';`));
+});
+
+test('no value of a variable gets into an argument: systemd takes two dollar signs for one', () => {
+    const { given } = run(['database', 'use', '--db', '/a $ITEMLOGISTICS_DATABASE_PASSWORD/$$ %n "x" \\n']);
+    assert.deepEqual(given.slice(-3), ['use', '--db', '/a $$ITEMLOGISTICS_DATABASE_PASSWORD/$$$$ %n "x" \\n']);
 });
 
 test('only root starts one, and never the server itself or a part of it', () => {

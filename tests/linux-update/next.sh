@@ -7,9 +7,14 @@ NEXT_PKG=$(pkg next "${V3:-none}")
 STOPS_PKG=$(pkg next-broken "${V3:-none}")
 LATER=v9999_ctest
 
-had() { sql "SELECT group_concat(Id, ' ') FROM (SELECT Id FROM SchemaMigrations ORDER BY Id);"; }
+had() { sql "SELECT group_concat(Id, ' ') FROM (SELECT Id FROM SchemaMigrations ORDER BY Id) AS m;"; }
 # How many of the two columns there are: "1 1" on the tables of the later release, "0 0" on those of v1
 later_columns() {
+  if [ -n "$pg" ]; then
+    psql_to -d itemlogistics -c "SELECT count(*) FILTER (WHERE table_name = 'InventoryItems' AND column_name = 'CtestWeight') || ' '
+      || count(*) FILTER (WHERE table_name = 'Users' AND column_name = 'CtestLanguage') FROM information_schema.columns;"
+    return
+  fi
   sql "SELECT (SELECT count(*) FROM pragma_table_info('InventoryItems') WHERE name = 'CtestWeight') || ' '
     || (SELECT count(*) FROM pragma_table_info('Users') WHERE name = 'CtestLanguage');"
 }
@@ -18,7 +23,10 @@ own_copies() { find "$DATA/backups" -name "*-migrate-to-$LATER*.db" 2>/dev/null 
 app_said() { journalctl -u itemlogistics --no-pager -o cat ${1:+--since "$1"}; }
 # history <name>: the audit history of the database has no fault, by the release that runs
 history() {
-  if out=$(cd / && runuser -u itemlogistics -- "$OPT/current/node/node" "$OPT/current/node/server.mjs" audit check --db "$DATA/inventory.db" 2>&1); then
+  if [ -n "$pg" ]; then out=$($IL audit check 2>&1)
+  else out=$(cd / && runuser -u itemlogistics -- "$OPT/current/node/node" "$OPT/current/node/server.mjs" audit check --db "$DATA/inventory.db" 2>&1); fi
+  # shellcheck disable=SC2181 # of the one of the two that ran
+  if [ $? = 0 ]; then
     ok "$1: the audit history has no fault"
   else bad "$1: the audit history: $out"; fi
 }
@@ -51,7 +59,7 @@ works() {
 lend() { sent /api/inventory/checkout "{\"itemId\":$drill,\"checkedOutBy\":\"$1\",\"quantity\":$2}"; }
 loan() { sql "SELECT Id FROM CheckoutRecords WHERE CheckedOutBy = '$1';"; }
 take_back() { sent /api/inventory/checkin "{\"recordId\":$(loan "$1")}"; }
-open_loans() { sql "SELECT group_concat(CheckedOutBy, ' ') FROM (SELECT CheckedOutBy FROM CheckoutRecords WHERE InventoryItemId = $drill AND CheckedInAt IS NULL ORDER BY Id);"; }
+open_loans() { sql "SELECT group_concat(CheckedOutBy, ' ') FROM (SELECT CheckedOutBy FROM CheckoutRecords WHERE InventoryItemId = $drill AND CheckedInAt IS NULL ORDER BY Id) AS l;"; }
 # v1 with its first admin and an item of which two pieces are lent
 v1_with_a_loan() {
   [ -f "$NEXT_PKG" ] && [ -f "$STOPS_PKG" ] || { bad "no packages of the later release: build them with packages.sh"; return; }

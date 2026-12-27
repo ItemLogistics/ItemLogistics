@@ -38,7 +38,7 @@ esac`,
 function moved(name, root) {
     let asked = 0;
     const text = readFileSync(repo(`linux/system/${name}`), 'utf8')
-        .replace(/\/etc\/systemd\/system|\/usr\/local\/bin|\/var\/lib\/itemlogistics|\/root\b/g, (path) => root + path)
+        .replace(/\/etc\/systemd\/system|\/etc\/itemlogistics|\/usr\/local\/bin|\/var\/lib\/itemlogistics|\/root\b/g, (path) => root + path)
         .replace(/\$\{?EUID\b\}?/g, () => { asked += 1; return '$TEST_EUID'; });
     assert.equal(asked, 1, `${name} asks once who runs it`);
     const commands = text.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
@@ -203,6 +203,69 @@ test('a night: the archive holds the data, belongs to the user, and only the new
     const db = new DatabaseSync(t.at('restored/itemlogistics/inventory.db'));
     assert.deepEqual(db.prepare('SELECT name FROM things').all().map((row) => row.name), ['drill']);
     db.close();
+}));
+
+/** A night with this database.env: what the script says, and the names in the archive that is left. */
+function nightWith(t, text) {
+    mkdirSync(t.at('etc/itemlogistics'), { recursive: true });
+    writeFileSync(t.at('etc/itemlogistics/database.env'), text);
+    const { status, stdout, stderr } = t.run(WORKER, { BACKUP_HOME: t.at('home/ada') });
+    const [archive] = t.backups('home/ada');
+    const file = archive && t.at(`home/ada/backups/autobackups/${archive}`);
+    const names = file ? spawnSync(REAL_TAR, ['-tzf', file], { encoding: 'utf8' }).stdout.trim().split('\n').sort() : [];
+    return { status, stdout, stderr, names, file };
+}
+const ADDRESS = 'ITEMLOGISTICS_DATABASE=postgres://a@db.example/b\n', NOT_IN_IT = /NOT in it: it is in the PostgreSQL database that \/etc\/itemlogistics\/database\.env names/;
+const placeNote = (t, place) => writeFileSync(t.at('var/lib/itemlogistics/database-place.json'), `${JSON.stringify({ place, at: '2026-12-27T10:00:00.000Z' }, null, 2)}\n`);
+
+test('with PostgreSQL the archive has the files, not the old database, and says where the data is', () => withBackup((t) => {
+    const data = 'var/lib/itemlogistics';
+    writeFileSync(t.at(`${data}/https.pfx`), 'key');
+    for (const name of ['inventory.db', 'inventory.db-wal', 'inventory.db-shm', 'inventory.db.bak']) writeFileSync(t.at(`${data}/${name}`), 'no database');
+    placeNote(t, 'PostgreSQL b on db.example:5432');
+    for (const address of ['postgres://a@db.example/b', '"postgres:///a?host=/run/postgresql"']) {
+        const { status, stdout, stderr, names } = nightWith(t, `# ours\nITEMLOGISTICS_DATABASE=\nITEMLOGISTICS_DATABASE=${address}\nITEMLOGISTICS_DATABASE_PASSWORD=hunter2\n`);
+        assert.deepEqual([status, stderr], [0, '']);
+        assert.match(stdout, NOT_IN_IT);
+        assert.doesNotMatch(stdout, /db\.example|hunter2/);
+        assert.deepEqual(names, ['itemlogistics/', 'itemlogistics/database-place.json', 'itemlogistics/https.pfx', 'itemlogistics/inventory.db.bak']);
+    }
+    // Without an address the file is the database, and this one is none: the backup fails
+    for (const text of ['ITEMLOGISTICS_DATABASE_COPY=off\n', '#ITEMLOGISTICS_DATABASE=postgres:///a\n', 'ITEMLOGISTICS_DATABASE=postgres:///a\nITEMLOGISTICS_DATABASE=\n']) {
+        const { status, stdout, stderr } = nightWith(t, text);
+        assert.deepEqual([status, stdout], [1, ''], text);
+        assert.match(stderr, /Could not take a snapshot of .*inventory\.db/);
+    }
+}));
+
+test('an address alone does not say that the data was moved: until the move the database is in the archive', () => withBackup((t) => {
+    filled(t, 'home/ada');
+    const live = t.at('var/lib/itemlogistics/inventory.db');
+    const change = (sql) => { const db = new DatabaseSync(live); db.exec(sql); db.close(); };
+    const things = (file) => {
+        rmSync(t.at('restored'), { recursive: true, force: true });
+        mkdirSync(t.at('restored'));
+        execFileSync(REAL_TAR, ['xzf', file, '-C', t.at('restored')]);
+        const db = new DatabaseSync(t.at('restored/itemlogistics/inventory.db'));
+        try { return db.prepare('SELECT name FROM things').all().map((row) => row.name); } finally { db.close(); }
+    };
+    // No table for the mark, no mark, a move that was stopped before it counted, each without a note and with the one of the file
+    for (const sql of ['', 'CREATE TABLE NodeState (Key TEXT PRIMARY KEY, Value TEXT)', "INSERT INTO NodeState VALUES ('database.moving', '{}')"]) {
+        change(sql);
+        const { status, stdout, file } = nightWith(t, ADDRESS);
+        assert.equal(status, 0);
+        assert.match(stdout, /^inventory\.db is in it: .* nothing shows that the data was moved there/m);
+        assert.doesNotMatch(stdout, NOT_IN_IT);
+        assert.deepEqual(things(file), ['drill']);
+        assert.equal(t.backups('home/ada').length, 1);
+        placeNote(t, '/var/lib/itemlogistics/inventory.db');
+    }
+    // Moved, and the app not started since
+    change("UPDATE NodeState SET Key = 'database.moved-to'");
+    const { status, stdout, names } = nightWith(t, ADDRESS);
+    assert.equal(status, 0);
+    assert.match(stdout, NOT_IN_IT);
+    assert.deepEqual(names, ['itemlogistics/', 'itemlogistics/database-place.json', 'itemlogistics/local-api.key']);
 }));
 
 test('the folder of the archives may be a link to another disk', () => withBackup((t) => {

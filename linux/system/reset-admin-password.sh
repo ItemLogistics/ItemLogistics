@@ -29,7 +29,7 @@ set -euo pipefail
 set -f   # no file patterns: the words of the unit's settings are split, never expanded
 
 UNIT=${1:-itemlogistics}
-fail() { echo "reset-admin-password: $*" >&2; exit 1; }
+fail() { printf 'reset-admin-password: %s\n' "$*" >&2; exit 1; }
 
 command -v curl >/dev/null 2>&1 || fail "curl is missing (sudo apt install curl)."
 

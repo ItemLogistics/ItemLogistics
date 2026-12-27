@@ -121,11 +121,14 @@ https_renewal() {
   expect "the app was not restarted, no certificate made, https.pfx and the settings are as before" "$(https_state)" "$before"
   check "no failure recorded" sh -c "! grep -q 'renewal failed' $UPD/status.json"
   check "  ... and the certificate is noted as not in use" grep -q "not in use: HTTPS uses Let's Encrypt" "$UPD/status.json"
-  https_leaves_no_process "a process" ''
-  has "  ... with the answer of the program" "$out" 'nothing to renew: HTTPS is off in the settings'
-  https_leaves_no_process "a process that SIGTERM does not end" "trap '' TERM;"
-  has "  ... which is a failed renewal" "$out" 'failed: the HTTPS settings cannot be read'
-  check "  ... that status warns about" grep -q 'renewal failed' "$UPD/status.json"
+  # The program in its place writes into the data folder, which the unit cannot with PostgreSQL
+  if [ -z "$pg" ]; then
+    https_leaves_no_process "a process" ''
+    has "  ... with the answer of the program" "$out" 'nothing to renew: HTTPS is off in the settings'
+    https_leaves_no_process "a process that SIGTERM does not end" "trap '' TERM;"
+    has "  ... which is a failed renewal" "$out" 'failed: the HTTPS settings cannot be read'
+    check "  ... that status warns about" grep -q 'renewal failed' "$UPD/status.json"
+  fi
   expect "nothing else has changed" "$(https_state)" "$before"
   https_choose enabled true
 

@@ -68,8 +68,12 @@ updater() { readlink "$OPT/updater"; }
 main_pid() { systemctl show -p MainPID --value itemlogistics; }
 state_open() { [ -e "$UPD/state/state.json" ]; }
 
-# SQL on the live database as the service user (WAL mode; the app may run).
-sql() { runuser -u itemlogistics -- sqlite3 -cmd '.timeout 15000' "$DATA/inventory.db" "$@"; }
+# SQL on the live database as the service user (WAL mode; the app may run). With $pg set the same in the words of PostgreSQL (postgres.sh).
+pg=
+sql() {
+  if [ -z "$pg" ]; then runuser -u itemlogistics -- sqlite3 -cmd '.timeout 15000' "$DATA/inventory.db" "$@"
+  else printf '%s\n' "$1" | python3 "$PGTOOL" sql | psql_to -d itemlogistics -f -; fi
+}
 # A row in the app's own settings table, and reading it back.
 mark() {
   sql "DELETE FROM AppSettings WHERE Key = 'ctest.$1'; INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('ctest.$1', '$2', '2026-12-18T00:00:00Z');"

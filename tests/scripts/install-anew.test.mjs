@@ -147,6 +147,8 @@ if (installer > 1) process.kill(installer, 'SIGTERM');
     ok(t.run(app, ['--no-airgap']));
     assert.match(t.calls(), /^checked 700 inventory\.db,inventory\.db-wal migrate,--check,--db$/m);
     assert.deepEqual([readFileSync(file), readFileSync(`${file}-wal`)], [bytes, wal]);
+    // Whoever copied it there, such as root with sudo cp: the app must be able to write it
+    for (const end of ['', '-wal']) assert.match(t.calls(), new RegExp(`^chown -h itemlogistics:itemlogistics \\S*/inventory\\.db${end}$`, 'm'));
     assert.deepEqual(readdirSync(t.at('var/lib')), ['itemlogistics', 'itemlogistics-update'], 'no copy is left');
     // Once a release is installed, its start checks the database
     t.clearCalls();

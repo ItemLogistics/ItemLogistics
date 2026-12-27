@@ -8,6 +8,32 @@ set -euo pipefail
 
 DATA_DIR=/var/lib/itemlogistics
 SNAPSHOT_SERVICE=itemlogistics
+DATABASE_ENV=/etc/itemlogistics/database.env
+
+# --- A PostgreSQL database is not in the archive ----------------------------------------------------------------
+# With an address in database.env the data is on a server of its own, which backs it up itself (docs/database.md). An inventory.db that
+# is still in the data folder is then that of the day of the move: it stays out, or somebody would take it for the backup. But the address
+# is written before the move, which can also be refused, and until then the file is the only data. So it stays out only when the app last
+# had its data in PostgreSQL (database-place.json) or when the file has the mark of the move (server/src/db/moved.ts).
+postgres=false address='' old='' kept=false
+if [[ -e $DATABASE_ENV ]] && ! address=$(sed -n 's/^[[:space:]]*ITEMLOGISTICS_DATABASE[[:space:]]*=[[:space:]]*//p' "$DATABASE_ENV" | tail -n 1); then
+  echo "$DATABASE_ENV cannot be read, so nobody knows where the data is." >&2
+  exit 1
+fi
+# Of several lines the last one counts, as for the app
+case $address in '' | [[:space:]]* | '""'* | "''"*) ;; *) postgres=true ;; esac
+if [[ $postgres == true ]] && grep -qs '"place": *"PostgreSQL ' "$DATA_DIR/database-place.json"; then old=$(basename "$DATA_DIR")/inventory.db; fi
+
+# Whether the copy $1 of a database has the mark of a move
+is_moved() {
+  local count sql="SELECT count(*) FROM NodeState WHERE Key = 'database.moved-to'"
+  if command -v python3 >/dev/null 2>&1 && python3 -c 'import sqlite3' 2>/dev/null; then
+    count=$(python3 -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchone()[0])' "$1" "$sql" 2>/dev/null)
+  else
+    count=$(sqlite3 "$1" "$sql" 2>/dev/null)
+  fi
+  [[ $count == 1 ]]
+}
 
 # --- The archive: a SQLite database goes in as a snapshot -------------------------------------------------------
 # A plain copy of a database that the app is writing can miss or tear what is still in its -wal file. So each *.db is
@@ -48,12 +74,17 @@ archive_data() {
   shift 2
   local dbs=() args=() snapshots=() skip
   skip="$(basename "$DATA_DIR")/backups"
-  mapfile -t dbs < <(cd "$base" && find "$@" -path "$skip" -prune -o -type f -name '*.db' -print | sort)
+  args=(--anchored --no-wildcards --exclude="$skip")
+  if [[ -n $old ]]; then
+    args+=(--exclude="$old" --exclude="$old-wal" --exclude="$old-shm" --exclude="$old-journal")
+  fi
+  mapfile -t dbs < <(cd "$base" && find "$@" -path "$skip" -prune -o -type f -name '*.db' ! -path "$old" -print | sort)
   if [[ ${#dbs[@]} -gt 0 ]] && ! { command -v sqlite3 || { command -v python3 && python3 -c 'import sqlite3'; }; } >/dev/null 2>&1; then
     echo "Neither python3 with sqlite3 nor the sqlite3 command is installed: $SNAPSHOT_SERVICE is stopped for the copy." >&2
     systemctl is-active --quiet "$SNAPSHOT_SERVICE" && was_active=true
+    [[ $postgres == true && -z $old && -e $DATA_DIR/inventory.db ]] && kept=true
     if [[ $was_active == true ]]; then systemctl stop "$SNAPSHOT_SERVICE" || return 1; fi
-    (umask 077 && tar czf "$archive" --anchored --no-wildcards --exclude="$skip" -C "$base" "$@") || status=1
+    (umask 077 && tar czf "$archive" "${args[@]}" -C "$base" "$@") || status=1
     if [[ $was_active == true ]] && ! systemctl start "$SNAPSHOT_SERVICE"; then
       echo "$SNAPSHOT_SERVICE did not start again after the copy." >&2
       status=1
@@ -61,7 +92,6 @@ archive_data() {
     return $status
   fi
   stage="$(mktemp -d "$(dirname "$archive")/.snapshot.XXXXXX")" || return 1
-  args=(--anchored --no-wildcards --exclude="$skip")
   for db in "${dbs[@]}"; do
     mkdir -p "$stage/.sqlite-snapshot/$(dirname "$db")"
     if ! sqlite_snapshot "$base/$db" "$stage/.sqlite-snapshot/$db"; then
@@ -69,10 +99,14 @@ archive_data() {
       status=1
       break
     fi
+    args+=(--exclude="$db" --exclude="$db-wal" --exclude="$db-shm" --exclude="$db-journal")
+    if [[ $postgres == true && $base/$db == "$DATA_DIR/inventory.db" ]]; then
+      if is_moved "$stage/.sqlite-snapshot/$db"; then continue; fi
+      kept=true
+    fi
     : > "$stage/.sqlite-snapshot/$db-wal"
     chown --reference="$base/$db" "$stage/.sqlite-snapshot/$db" "$stage/.sqlite-snapshot/$db-wal"
     chmod --reference="$base/$db" "$stage/.sqlite-snapshot/$db" "$stage/.sqlite-snapshot/$db-wal"
-    args+=(--exclude="$db" --exclude="$db-wal" --exclude="$db-shm" --exclude="$db-journal")
     snapshots+=(".sqlite-snapshot/$db" ".sqlite-snapshot/$db-wal")
   done
   args+=(-C "$base" "$@")
@@ -126,3 +160,8 @@ find "$folder/" -maxdepth 1 -xtype f -name 'itemlogistics-autobackup-*.tar.gz' !
 
 chown -R "$owner" "$home/backups" 2>/dev/null || true
 echo "Nightly backup created: $archive"
+if [[ $kept == true ]]; then
+  echo "inventory.db is in it: $DATABASE_ENV names a PostgreSQL database, but nothing shows that the data was moved there (docs/database.md)."
+elif [[ $postgres == true ]]; then
+  echo "The data itself is NOT in it: it is in the PostgreSQL database that $DATABASE_ENV names. Back that up on its server (docs/database.md)."
+fi

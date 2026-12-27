@@ -13,6 +13,7 @@ refuses_install() {
   has "  ... and says that nothing was changed" "$out" '^install\.sh: nothing was changed\.$'
   expect "  ... which is so: files, times, owners, the bytes of the database" "$([ "$(everything)" = "$before" ] && echo same)" same
 }
+setup_after_copy() { mark written yes && [ "$(marker written)" = yes ] && setup_admin; }
 s_install_refuses() {
   check "install v1" install_v1
   check "healthy" wait_health 10
@@ -82,8 +83,12 @@ s_install_refuses() {
   systemctl disable --now itemlogistics >/dev/null 2>&1
   rm -rf "$OPT"
 
+  # Copied by root, as sudo cp leaves it
   take "$good"
-  check "a good database: install.sh" sh /root/v1/app/system/install.sh --lan "$LAN"
+  : >"$DATA/inventory.db-wal"
+  chown root:root "$DATA/inventory.db" "$DATA/inventory.db-wal"
+  check "a good database of root's: install.sh" sh /root/v1/app/system/install.sh --lan "$LAN"
   check "healthy" wait_health 10
-  expect "  ... with its row" "$(marker row)" kept
+  expect "  ... with its row, and the service user's" "$(marker row) $(stat -c %U:%G "$DATA/inventory.db")" 'kept itemlogistics:itemlogistics'
+  check "  ... which the app can write" setup_after_copy
 }

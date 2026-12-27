@@ -122,6 +122,9 @@ sudo sh itemlogistics-<version>/app/system/install.sh --lan "192.168.10.0/24 10.
 
 The choice is kept when `install.sh` runs again; [Change the networks later](#change-the-networks-later) says how to change it.
 
+**The database.** By itself the app keeps its data in a file of SQLite, and nothing has to be set up. With `--postgres "<address>"` a first
+install takes a PostgreSQL that is there already: [Install with PostgreSQL](#install-with-postgresql).
+
 **HTTPS.** On a first install at a terminal, `install.sh` asks at the end whether to set up HTTPS with a local
 certificate authority. It works without internet. `N` or Enter leaves it for later:
 [https-local-ca.md](https-local-ca.md).
@@ -140,6 +143,22 @@ curl -s http://127.0.0.1:5050/health   # prints Healthy
 
 Running `install.sh` again with the same package changes nothing and restarts nothing; with an installed version,
 `sudo sh /opt/itemlogistics/current/system/install.sh` puts back a changed unit or link.
+
+### Install with PostgreSQL
+
+This is only for a server that has no ItemLogistics yet. Install PostgreSQL and make the account and the database, steps 1 and 3
+of [database.md](database.md#set-up-postgresql). Then give the installer the address:
+
+```bash
+sudo sh itemlogistics-<version>/app/system/install.sh --postgres "postgres:///itemlogistics?host=/run/postgresql"
+```
+
+The installer writes `/etc/itemlogistics/database.env`, checks the database as `sudo itemlogistics-server database check` does, and only
+then starts the app. If the check fails, it says why, takes the file away again and does not start the app. Put it right and run the same
+line again. Its question about HTTPS can be answered with `y` here. PostgreSQL itself is not installed or changed by it.
+
+When the address names a computer, also `localhost`, the installer asks for the password and does not show it. In a script, `--postgres-password-file <file>`
+names a file with the password in its first line; delete it afterwards.
 
 ### Change the networks later
 
@@ -226,8 +245,7 @@ A forgotten password, also the admin's: [Passwords](operation.md#passwords).
 
 ## Move to another server
 
-With PostgreSQL there is no backup in the browser: [database.md](database.md#move-to-another-server) says what to do in place
-of steps 1 and 2. The new server gets no admin of its own there: the accounts come with the database.
+With PostgreSQL there is no backup in the browser: [other steps](#with-postgresql) take the place of steps 1 and 2.
 
 1. **Install** ItemLogistics on the new server, in the same version as on the old one or a newer one, and create the first admin
    ([above](#install-on-debian-or-ubuntu)).
@@ -240,6 +258,27 @@ of steps 1 and 2. The new server gets no admin of its own there: the accounts co
    ([Configuration](operation.md#configuration)) and the [nightly backup](operation.md#nightly-backup-on-the-server).
    When the name of the server changes, change Public Base URL under Settings > General as well.
 5. **Stop the old server** once all is well: `sudo systemctl disable --now itemlogistics`. Then remove it there, as below.
+
+### With PostgreSQL
+
+The new server gets no admin of its own: the accounts come with the database. In place of steps 1 and 2 above:
+
+1. Stop the old server for good: `sudo systemctl disable --now itemlogistics`. Two servers never work with one database: the second one
+   waits for a minute and then ends.
+2. **Make both backups now, after the stop.** In those of last night, everything entered since is missing. On the database server:
+   `sudo /etc/cron.daily/itemlogistics-dump` ([the script](database.md#backup-and-restore)). On the old server of ItemLogistics:
+   `sudo sh /opt/itemlogistics/current/system/autobackup.sh`. Copy the new files to where you need them.
+3. Prepare the new server:
+   - When the database moves along, do steps 1 to 4 of [Set up PostgreSQL](database.md#set-up-postgresql). Then
+     [restore the database](database.md#restore-the-database) from the new backup, steps 2 and 3.
+   - When the database stays on a computer of its own, only [install the app](database.md#set-up-postgresql) (step 2) and stop it. On the database server,
+     put the address of the new server into the line in `pg_hba.conf` and into the firewall, and run `sudo systemctl reload postgresql`.
+     Then write [`database.env`](database.md#postgresql-on-another-computer) on the new server, with the certificate authority and the rule for a closed
+     network where you had them, and check it with `sudo itemlogistics-server database check`.
+4. Restore [the data folder](database.md#restore-the-data-folder) from the new archive. This also starts the app.
+5. Set up both daily backups again, as neither moves along: [the script](database.md#backup-and-restore) on the database server, if that one is new, and the
+   [nightly backup](operation.md#nightly-backup-on-the-server) on the server of ItemLogistics.
+6. Then HTTPS and what is set at the server: steps 3 and 4 of [the list for SQLite](#move-to-another-server).
 
 ## Remove it
 
