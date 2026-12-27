@@ -25,6 +25,10 @@ const STANDINGS: Readonly<Record<Standing, readonly [Tone, string]>> = {
 /** What became of a checkout. */
 export const standing = (ctx: PageContext, state: Standing): Html => mark(...STANDINGS[state], standingText(ctx.texts, state), '');
 
+/** Below where a part is: the client gives it back. */
+export const expectedBack = (ctx: PageContext): Html => html`
+                            <div class="small">${mark('info', 'arrow-return-left', ctx.texts.t('Expected back'), '')}</div>`;
+
 /** Below the name of an item: the serial number of the piece the row is about (#10), nothing without one. */
 export const serialLine = (serial: string | null): Html | string => (serial === null ? '' : html`
                             <div class="text-muted small fw-normal text-break">S/N ${serial}</div>`);

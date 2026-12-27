@@ -58,13 +58,13 @@ test('an answer that comes after the edit window was opened for another item cha
 // none at all (null)
 const MB = 1024 * 1024;
 const importing = { send: (page, form) => form.submit(), to: '/api/inventory/import', script: 'inventory-import.js', size: 2 * MB };
-async function sendForm(answer, { send, to, values, script, size } = importing) {
+async function sendForm(answer, { send, to, values, script, size, refusal } = importing) {
     const button = { disabled: false, focus() {} }, held = new Set(), during = [], shown = new Set(['d-none']), went = [], sent = [];
     const alert = { textContent: '', classList: { add: name => shown.add(name) }, set className(names) { shown.clear(); names.split(' ').forEach(n => shown.add(n)); } };
     let submitted = null;
     const form = { closest: () => win, querySelector: () => button, elements: { csvFile: { files: [{ size }] } }, addEventListener: (name, work) => { submitted = work; },
         submit: async () => { submitted({ preventDefault() {} }); await new Promise(done => setImmediate(done)); } };
-    const page = load(['site.js', 'inventory-list.js', ...(script ? [script] : [])], values, { importForm: form, 'import-alert': alert });
+    const page = load(['site.js', 'inventory-list.js', ...(script ? [script] : [])], values, { importForm: form, 'import-alert': alert, 'inv-refused': refusal });
     page.FormData = class { constructor(form) { this.form = form; } };
     page.location.assign = to => went.push(to);
     const links = [], later = [];
@@ -107,19 +107,22 @@ test('the import window: an answer leads to the list with the result, anything e
 });
 
 test('the delete window: gone or refused with a reason it leads to the list, which shows it, anything else is shown in the window', async () => {
+    let taken = 0;    // the reason of a deletion before, above the list
     const deleting = {
-        to: '/api/inventory/delete', values: { deleteItemId: '7' },
+        refusal: { remove() { taken++; } }, to: '/api/inventory/delete', values: { deleteItemId: '7' },
         send: (page, form, alert) => page.sendFromWindow(form, alert, page.deleteItem),
     };
     const answer = (status, text = '', type = 'text/plain; charset=utf-8') => answered(status, text, type);
     assert.deepEqual((await sendForm(answer(200, '', null), deleting)).went, ['/Inventory']);
-    assert.deepEqual((await sendForm(answer(400, 'Kit & Co is out.'), deleting)).went, ['/Inventory?importResult=error%3AKit%20%26%20Co%20is%20out.']);
+    assert.equal(taken, 1, 'gone: "back" does not show it');
+    assert.deepEqual((await sendForm(answer(400, 'Kit & Co is out.'), deleting)).went, ['/Inventory?importResult=refused%3AKit%20%26%20Co%20is%20out.']);
     for (const [given, message] of [[answer(400, '{"error":"The request is not valid."}', 'application/json'), /not valid/], [answer(503, '{"error":"Busy."}', 'application/json'), /Busy/],
         [answer(401, '', null), /signed out/], [null, /No answer from the server/]]) {
         const shown = await sendForm(given, deleting);
         assert.deepEqual([shown.went, shown.waiting], [[], false]);
         assert.match(shown.message, message);
     }
+    assert.equal(taken, 1, 'not gone: it stays');
 });
 
 // Every element of the page is there once, with a value and a button's `disabled`
@@ -136,6 +139,7 @@ for (const [name, script, save, button, to] of [
     test(`${name} is sent once, however often it is called, and again only after a refusal`, async () => {
         const page = load(['site.js', ...ITEM_WINDOW], {});
         const byId = keepElements(page), sent = [], left = [];
+        byId('editItemModal').classList.contains = name => name === 'show';
         page.initSkuScanner = () => {};
         page.document.querySelector = () => ({ value: 'Consumable' });
         page.navigator = { onLine: true };

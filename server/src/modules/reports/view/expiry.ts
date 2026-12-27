@@ -41,7 +41,7 @@ function* expiringItems(ctx: PageContext, rows: readonly ExpiryRow[]): Generator
     yield* tableSheet([...columns(ctx), [t('Expires')], [t('Days Left')]], rows.values().map((row) => html`
                         <tr class="${row.days <= 30 ? 'il-paper-warn' : ''}">${about(ctx, row)}
                             <td class="small">${shortDate(ctx.texts, row.expiry)}</td>
-                            <td>${mark(row.days <= 7 ? 'bad' : row.days <= 30 ? 'warn' : null, 'clock-history', tn(row.days, '{0} day', '{0} days'))}</td>
+                            <td>${mark(row.days <= 7 ? 'bad' : row.days <= 30 ? 'warn' : null, 'clock-history', row.days === 0 ? t('today') : tn(row.days, '{0} day', '{0} days'))}</td>
                         </tr>`), { rows: 'rexpiring-tbody', foot: pager(ctx, PAGERS.expiring) });
 }
 

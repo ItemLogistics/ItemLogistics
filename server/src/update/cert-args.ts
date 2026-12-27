@@ -81,3 +81,5 @@ export const day = (date: Date): string => date.toISOString().replace('T', ' ').
 export const DAY = 86_400_000;
 /** Whole days from now to end, rounded down. */
 export const daysLeft = (now: Date, end: Date): number => Math.floor((end.getTime() - now.getTime()) / DAY);
+/** Such a number in words, for an end that is still to come. */
+export const daysText = (days: number): string => (days === 0 ? 'less than a day' : `${days} ${days === 1 ? 'day' : 'days'}`);

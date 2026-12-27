@@ -52,6 +52,15 @@ test('the certificate of the own authority: what is served, the one for the devi
     for (const part of ['eigene Zertifizierungsstelle des Servers', `(noch ${left} Tage)`, 'Zertifikat für die Geräte', 'Den Fingerabdruck auf dem Gerät mit dem hier vergleichen']) assert.ok(german.includes(part), part);
 });
 
+test('the last days of a certificate: one day, less than a day, and expired', async (t) => {
+    for (const [lang, ...wanted] of [['en', '(1 day left)', '(less than a day left)', '(expired)'], ['de', '(noch 1 Tag)', '(noch weniger als ein Tag)', '(abgelaufen)']] as const)
+        for (const [i, before] of [DAY + 1000, 1000, -1000].entries()) {
+            const ending = Object.defineProperty(x509(leaf.cert), 'validToDate', { value: new Date(NOW + before) });
+            const text = textOf(await page(t, local({ https: { mode: 'manual', chain: () => [ending] } }), { lang }));
+            assert.ok(text.includes(wanted[i]!), wanted[i]);
+        }
+});
+
 test('no key and no path of the server is on the page', async (t) => {
     const html = await page(t, local(), {}, 'certificates', (file) => writeFileSync(join(folderOf(file), 'https.pfx'), pkcs12({ key: leaf.key, cert: leaf.cert, chain: [root.cert] })));
     assert.ok(!/PRIVATE|https\.pfx|inventory\.db/.test(html));

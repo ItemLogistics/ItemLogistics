@@ -270,6 +270,14 @@ test('renew-if-due: not due at 61 days, renews at 59 (shifted clock), records a 
     s.err.length = 0;
     await s.cert(['status'], { now: late });
     assert.doesNotMatch(s.err.join('\n'), /renewal failed/);
+
+    // One that ended two days ago is no number of days any more
+    const over = new Date(leafIn(readFileSync(dataFile(s, 'https.pfx'))).validToDate.getTime() + 2 * DAY);
+    s.out.length = 0;
+    await s.cert(['status'], { now: over });
+    assert.match(s.out.join('\n'), /^served: .*, valid to \d{4}-\d\d-\d\d \(ended\)$/m);
+    assert.equal(await s.cert(['renew-if-due'], { now: over }), 0, s.err.join('\n'));
+    assert.match(s.out.join('\n'), /the served certificate has ended; renewing/);
 });
 
 test('renew-if-due near the CA\'s end: renews once up to it, then no more restarts, a warning to roll over', async () => {

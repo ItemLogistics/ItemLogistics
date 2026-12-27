@@ -9,7 +9,7 @@ import type { PageTexts } from '../../../pages/texts.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { spanMs } from '../../../lib/zone.ts';
 import { JOB_LINES, type JobLines } from '../query.ts';
-import { mark, nothingYet, serialLine, standing } from './marks.ts';
+import { expectedBack, mark, nothingYet, serialLine, standing } from './marks.ts';
 
 function linesText({ t }: PageTexts, lines: JobLines): string {
     switch (lines) {
@@ -91,7 +91,7 @@ function checkoutRow(ctx: PageContext, c: JobCheckout): Html {
                             <td>${utcTime(c.checkedOutAt, 'datetime-short')}</td>
                             <td>${c.endedAt === null ? html`<span>-</span>` : utcTime(c.endedAt, 'datetime-short')}</td>
                             <td>${c.endedAt === null ? texts.t('{0} so far', duration) : duration}</td>
-                            <td>${standing(ctx, c.standing)}</td>
+                            <td>${standing(ctx, c.standing)}${c.expectedBack ? expectedBack(ctx) : ''}</td>
                         </tr>`;
 }
 

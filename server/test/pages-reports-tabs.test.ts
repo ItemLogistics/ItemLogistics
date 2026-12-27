@@ -10,6 +10,7 @@ import type { CheckoutState, LabelKind } from '../src/modules/reports/query.ts';
 import { activityTab } from '../src/modules/reports/view/activity.ts';
 import { barcodesTab, type BarcodeData } from '../src/modules/reports/view/barcodes.ts';
 import { checkoutsTab } from '../src/modules/reports/view/checkouts.ts';
+import { expiryTab } from '../src/modules/reports/view/expiry.ts';
 import { inventoryTab } from '../src/modules/reports/view/inventory.ts';
 import { jobsTab } from '../src/modules/reports/view/jobs.ts';
 import { kitsTab } from '../src/modules/reports/view/kits.ts';
@@ -106,9 +107,21 @@ test('an overdue checkout says so on the screen only, and what became of a check
         assert.ok(all.includes(`<span class="il-st${tone}"><i class="bi bi-${icon}" aria-hidden="true"></i>${word}</span>`), word);
 });
 
+test('Jobs: a part that is expected back says so below its state, as the list of checkouts does (#11)', () => {
+    const row = (expectedBack: boolean): JobCheckout => ({ who: 'PC', inMachine: true, quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Installed', expectedBack, client: 'Acme', serial: null });
+    const jobs = (back: boolean): string => text(jobsTab(context({ user: {} }), NO_JOB_FILTER, [{ jobNumber: 'J-1', lastActivityAt: TIME, consumables: [], reusables: [{ itemName: 'RAM', checkouts: [row(back)] }] }]));
+    assert.deepEqual([jobs(true), jobs(false)].map((page) => [page.includes('Installed</span>'), page.includes('Expected back</span>')]), [[true, true], [true, false]]);
+});
+
+test('Expiry: what expires today says so, and a single day is one day', () => {
+    const says = (lang: string): (string | undefined)[] => [0, 1, 2].map((days) => text(expiryTab(context({ user: {}, lang }), { expired: [], expiring: [{ item: item({}), expiry: '2026-05-01', days }] }))
+        .match(/bi-clock-history" aria-hidden="true"><\/i>([^<]*)<\/span>/)?.[1]);
+    assert.deepEqual([says('en'), says('de')], [['today', '1 day', '2 days'], ['heute', '1 Tag', '2 Tage']]);
+});
+
 test('the serial number of a piece is below the name of its item, in the jobs below who had it; without one the row is as ever (#10)', () => {
     const ctx = context({ user: {}, lang: 'de' }), line = ' <div class="text-muted small fw-normal text-break">S/N F&amp;1</div>';
-    const checkout = (serial: string | null): JobCheckout => ({ who: 'Sam', inMachine: false, quantity: 1, checkedOutAt: TIME, endedAt: TIME, duration: 1n, standing: 'Returned', client: 'Acme', serial });
+    const checkout = (serial: string | null): JobCheckout => ({ who: 'Sam', inMachine: false, quantity: 1, checkedOutAt: TIME, endedAt: TIME, duration: 1n, standing: 'Returned', expectedBack: false, client: 'Acme', serial });
     const jobs = (serial: string | null): string => text(jobsTab(ctx, NO_JOB_FILTER, [{ jobNumber: 'J-1', lastActivityAt: TIME, consumables: [], reusables: [{ itemName: 'Drill', checkouts: [checkout(serial)] }] }]));
     for (const [page, at] of [[(serial: string | null) => checkouts(ctx, 'Out', [{ ...checkoutRow(1), kitName: 'Set', serial }]), 'Drill'],
         [(serial: string | null) => checkouts(ctx, 'All', [{ ...checkoutRow(1), serial }]), 'Drill'], [jobs, 'Acme</div>'],

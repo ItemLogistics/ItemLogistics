@@ -2,7 +2,7 @@
 // under 90 days, the server certificate under 30 days (the one the app serves, else the last issued), a failed
 // renewal, and a server clock before the CA's start or behind the last time the tool ran (an air-gapped server without
 // a time source can drift or be set back).
-const DAY = 86_400_000;
+import { daysLeft, daysText } from './cert-args.ts';
 
 export interface Validity {
     readonly notBefore: Date;
@@ -26,7 +26,6 @@ export interface WarningInput {
 }
 
 const date = (d: Date): string => d.toISOString().slice(0, 10);
-const daysLeft = (now: Date, end: Date): number => Math.floor((end.getTime() - now.getTime()) / DAY);
 
 /** What a warning is about, for the app, which has its own texts. Kept for good: the app may be of another age than the updater. */
 export const WARNING_CODES = ['clock', 'ca-ended', 'ca-due', 'ca-soon', 'leaf-ended', 'leaf-soon', 'renew-failed'] as const;
@@ -51,15 +50,15 @@ export function certWarnings({ now, ca, leaf, leafName, leafAction, lastSeen, re
     if (ca) {
         const caLeft = daysLeft(now, ca.notAfter);
         if (caLeft < 0) warn('ca-ended', `the CA ended on ${date(ca.notAfter)}: every certificate it issued is refused; a new CA is needed`);
-        else if (caLeft < 90) warn('ca-due', `the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): make the CA change now`);
-        else if (caLeft < 730) warn('ca-soon', `the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): plan the CA change`);
+        else if (caLeft < 90) warn('ca-due', `the CA ends on ${date(ca.notAfter)} (in ${daysText(caLeft)}): make the CA change now`);
+        else if (caLeft < 730) warn('ca-soon', `the CA ends on ${date(ca.notAfter)} (in ${daysText(caLeft)}): plan the CA change`);
     }
     if (leaf) {
         const name = leafName ?? 'the last issued server certificate';
         const action = leafAction ?? 'issue a new one';
         const left = daysLeft(now, leaf.notAfter);
         if (left < 0) warn('leaf-ended', `${name} ended on ${date(leaf.notAfter)}: ${action}`);
-        else if (left < 30) warn('leaf-soon', `${name} ends on ${date(leaf.notAfter)} (in ${left} days): ${action}`);
+        else if (left < 30) warn('leaf-soon', `${name} ends on ${date(leaf.notAfter)} (in ${daysText(left)}): ${action}`);
     }
     if (renewFailed) warn('renew-failed', `the renewal failed on ${renewFailed.at}: ${renewFailed.message}`);
     return out;

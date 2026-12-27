@@ -34,8 +34,11 @@ const alarm = (text: string): Html => html`
                 <div>${text}</div>
             </div>`;
 
-const until = ({ ctx: { texts }, now }: View, { validToDate }: X509Certificate): string =>
-    texts.t('{0} ({1} days left)', shortDate(texts, validToDate.toISOString().slice(0, 10)), Math.max(0, Math.floor((validToDate.getTime() - now) / DAY)));
+function until({ ctx: { texts }, now }: View, { validToDate }: X509Certificate): string {
+    const day = shortDate(texts, validToDate.toISOString().slice(0, 10)), left = Math.floor((validToDate.getTime() - now) / DAY);
+    if (left < 0) return texts.t('{0} (expired)', day);
+    return left === 0 ? texts.t('{0} (less than a day left)', day) : texts.tn(left, '{1} ({0} day left)', '{1} ({0} days left)', day);
+}
 
 function servedSheet(v: View, cert: X509Certificate, automatic: boolean): Html {
     const { t } = v.ctx.texts;

@@ -53,7 +53,7 @@ const kits = db('select i.Id id, i.Name name, exists(select 1 from KitCheckouts 
 for (const k of kits) {
   await page.goto('/Inventory'); await page.evaluate(id => confirmDelete({ dataset: { itemId: id, itemName: 'x' } }), k.id); await page.waitForTimeout(500);
   await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]);
-  const gone = !db('select 1 from InventoryItems where Id=?', k.id).length, why = page.url().includes('importResult=error') ? await page.locator('.alert-danger').first().innerText() : '';
+  const gone = !db('select 1 from InventoryItems where Id=?', k.id).length, why = await page.locator('#inv-refused').isVisible() ? await page.locator('#inv-refused').innerText() : '';
   ok(k.out ? !gone && !!why : gone, k.name + (k.out ? ': is out, delete refused with a reason' : ': is in, deleted'), why);
 }
 // the Terminal warns for maintenance that is overdue, due within 14 days, or away, and not for the others

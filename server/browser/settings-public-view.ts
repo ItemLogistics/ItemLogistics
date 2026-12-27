@@ -4,7 +4,7 @@
 if (document.getElementById('pubview-tbody')) pgInit('pubview-pg', 'pubview-tbody', 50);
 
 async function copyEmbedCode(button: HTMLElement): Promise<void> {
-    await navigator.clipboard.writeText((document.getElementById('embed-code') as HTMLInputElement).value);
+    if (!await copyText(document.getElementById('embed-code')!)) return;
     const show = (icon: string, text: string) => { button.innerHTML = `<i class="bi bi-${icon}" aria-hidden="true"></i>${text}`; };
     show('check', t('Copied'));
     setTimeout(() => show('clipboard', ''), 2000);

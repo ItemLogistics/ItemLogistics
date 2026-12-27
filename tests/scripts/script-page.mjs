@@ -10,7 +10,7 @@ export const ITEM_WINDOW = ['client-pick.js', 'kept-client.js', 'item-level.js',
 
 // Loads scripts by their names under /js/ into an empty page. Every element exists and has the given value; elements: those given whole.
 export function load(scripts, values = {}, elements = {}) {
-    const element = id => elements[id] ?? ({ value: values[id] ?? '', defaultValue: values[id] ?? '', dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {},
+    const element = id => elements[id] ?? ({ value: values[id] ?? '', defaultValue: values[id] ?? '', dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {},
         setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [] });
     const page = { console, performance, setTimeout, clearTimeout, URL, location: { search: '' }, APP_LOCALE: 'en', t: text => text, tn: (n, one, many) => many };
     page.window = page;

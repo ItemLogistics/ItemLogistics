@@ -33,6 +33,8 @@ const sent = async (click) => {
 };
 const nothing = async click => { let n = 0; const count = r => { if (r.method() !== 'GET') n++; }; page.on('request', count); await click(); await settled(page); page.off('request', count); return n === 0; };
 const said = () => asked.splice(0).join(' | ');
+// A change of a row that did not work: refused by the server, whose reason is said, and without an answer; what is said each time
+const REFUSALS = [[json({ error: 'Not <now>.' }, 409), 'Not <now>.'], [{ status: 500, body: '' }, 'Something went wrong (500).'], [null, 'No answer from the server. It may have been saved. Check before trying again.']];
 const time = (at, how) => page.evaluate(([at, how]) => fmtUtc(at, how), [at, how]);
 const ODD = 'A <b>&"\'', LATE = '2026-03-04T05:06:07Z';
 
@@ -181,11 +183,11 @@ ok(await copy() === 'Copied', 'api: copied without the consent of the browser');
 typed = '0'; await sent(rotate); same(await reveal(), ['Key rotated', 'The old key stopped working immediately.'], 'api: with 0 hours the old key ends at once'); said();
 await page.evaluate(() => { for (const [of, name, value] of [[navigator, 'clipboard', undefined], [window, 'isSecureContext', false]]) Object.defineProperty(of, name, { value }); }); await copy(); same(await page.evaluate(() => window.commands.length), 2, 'api: and on a page without a clipboard');
 const turn = on => page.click(`button[onclick="setApiKeyEnabled(${scale},${on})"]`), state = () => db('select Enabled from ApiKeys where Id=?', scale)[0]?.Enabled;
-for (const answer of [{ status: 500, body: '' }, null]) { await once(`**/api/apikeys/${scale}/enabled`, answer); await sent(() => turn(false)); same([state(), (await cells('ak-tbody'))[0][4].startsWith('Active')], [1, true], 'api: a key that could not be paused stays active'); }
-same([await sent(() => turn(false)), state(), (await cells('ak-tbody'))[0][4]], [['POST', `/api/apikeys/${scale}/enabled`, true, { enabled: false }], 0, 'Disabled'], 'api: a key is paused');
+for (const [answer, why] of REFUSALS) { await once(`**/api/apikeys/${scale}/enabled`, answer); await sent(() => turn(false)); same([state(), (await cells('ak-tbody'))[0][4].startsWith('Active'), await text('#ak-error')], [1, true, why], 'api: a key that could not be paused stays active, and it says why'); }
+same([await sent(() => turn(false)), state(), (await cells('ak-tbody'))[0][4]], [['POST', `/api/apikeys/${scale}/enabled`, true, { enabled: false }], 0, 'Disabled'], 'api: a key is paused'); ok(!await shown('#ak-error'), 'api: and the message of before is gone');
 same([(await sent(() => turn(true)))[3], state()], [{ enabled: true }, 1], 'api: and works again');
 const drop = () => page.click(`button[onclick="deleteApiKey(${scale})"]`); accept = false; ok(await nothing(drop) && state() === 1, 'api: Cancel does not delete'); same(said(), 'Delete this key? Anything using it will stop working.', 'api: deleting asks first');
-accept = true; for (const answer of [{ status: 500, body: '' }, null]) { await once(`**/api/apikeys/${scale}/delete`, answer); await sent(drop); same([state(), (await cells('ak-tbody')).length], [1, 1], 'api: a key that could not be deleted stays'); }
+accept = true; for (const [answer, why] of REFUSALS) { await once(`**/api/apikeys/${scale}/delete`, answer); await sent(drop); same([state(), (await cells('ak-tbody')).length, await text('#ak-error')], [1, 1, why], 'api: a key that could not be deleted stays, and it says why'); }
 same([(await sent(drop)).slice(0, 3), state(), await shown('#ak-empty')], [['POST', `/api/apikeys/${scale}/delete`, true], undefined, true], 'api: deleted, and the list is empty'); said();
 
 // ── Webhooks ──
@@ -199,10 +201,11 @@ ok(await nothing(addHook), 'webhooks: without an address nothing is sent'); same
 await page.fill('#wh-url', ` ${TAKER}/hook `); const ticks = page.locator('.wh-event'), all = await ticks.count(); for (let i = 0; i < all; i++) await ticks.nth(i).uncheck();
 ok(await nothing(addHook), 'webhooks: without an event nothing is sent'); same(await hookSaid(), 'Pick at least one event.', 'webhooks: Pick at least one event.');
 await ticks.nth(0).check(); await ticks.nth(2).check(); await page.fill('#wh-secret', ' s3cret ');
-for (const [answer, why] of [[json({ error: 'x' }, 400), 'Add failed.'], [null, 'Network error.']]) { await once(HOOKS, answer); await sent(addHook); same([await hookSaid(), await page.inputValue('#wh-secret')], [why, ' s3cret '], `webhooks: refused, ${why}`); }
+for (const [answer, why] of [[json({ error: 'No <b>.' }, 400), 'No <b>.'], [{ status: 503, body: '' }, 'Add failed.'], [null, 'Network error.']]) { await once(HOOKS, answer); await sent(addHook); same([await hookSaid(), await page.inputValue('#wh-secret')], [why, ' s3cret '], `webhooks: refused, ${why}`); }
 same(await sent(addHook), ['POST', '/api/webhooks', true, { url: `${TAKER}/hook`, secret: 's3cret', events: 'item.checkout,item.lost' }], 'webhooks: one is sent with its events');
 same([await hookSaid(), await page.inputValue('#wh-url'), await page.inputValue('#wh-secret'), (await cells('wh-tbody'))[0].slice(1, 4)], ['', '', '', ['item.checkout, item.lost', '', 'never']], 'webhooks: it is in the list, and the form is empty');
-await page.fill('#wh-url', 'not an address'); await sent(addHook); same(await hookSaid(), 'Add failed.', 'webhooks: an address the server refuses');
+await page.fill('#wh-url', 'not an address'); await sent(addHook); same(await hookSaid(), 'A valid absolute URL is required.', 'webhooks: an address the server refuses, with its reason');
+await page.fill('#wh-url', 'ftp://example.test/x'); await sent(addHook); same(await hookSaid(), 'The URL must start with http:// or https://.', 'webhooks: and one that is no web address');
 await page.fill('#wh-url', 'http://127.0.0.1:9/two'); same((await sent(addHook))[3].secret, null, 'webhooks: without a secret'); same((await cells('wh-tbody')).map(r => r[2]), ['', 'no'], 'webhooks: that one is not signed');
 const { Id: hookId } = db("select Id from WebhookEndpoints where Url like '%/hook'")[0], test = () => page.click(`button[onclick="testWebhook(${hookId})"]`), left = () => db('select count(*) n from WebhookEndpoints')[0].n; said();
 for (const [answer, why] of [[json({ ok: true, status: 204, error: null }), 'Sent: HTTP 204'], [json({ ok: false, status: 0, error: 'No <b>' }), 'Failed: No <b>'], [json({ ok: false, status: 500, error: null }), 'Failed: HTTP 500'], [{ status: 502, body: 'no' }, 'Network error.'], [null, 'Network error.']]) {
@@ -210,7 +213,7 @@ for (const [answer, why] of [[json({ ok: true, status: 204, error: null }), 'Sen
 }
 same((await sent(test)).slice(0, 3), ['POST', `/api/webhooks/${hookId}/test`, true], 'webhooks: a test that is really sent'); same([said(), (await cells('wh-tbody'))[0][3]], ['Sent: HTTP 202', '202'], 'webhooks: it says what came back, and so does the list');
 const dropHook = () => page.click(`button[onclick="deleteWebhook(${hookId})"]`); accept = false; ok(await nothing(dropHook) && left() === 2, 'webhooks: Cancel does not delete'); same(said(), 'Delete this endpoint?', 'webhooks: deleting asks first'); accept = true;
-for (const answer of [{ status: 500, body: '' }, null]) { await once(`**/api/webhooks/${hookId}/delete`, answer); await sent(dropHook); same([left(), (await cells('wh-tbody')).length], [2, 2], 'webhooks: one that could not be deleted stays'); }
+for (const [answer, why] of REFUSALS) { await once(`**/api/webhooks/${hookId}/delete`, answer); await sent(dropHook); same([left(), (await cells('wh-tbody')).length, await text('#wh-error')], [2, 2, why], 'webhooks: one that could not be deleted stays, and it says why'); }
 same([(await sent(dropHook)).slice(0, 3), left(), (await cells('wh-tbody'))[0][0].startsWith('http://127.0.0.1:9/two')], [['POST', `/api/webhooks/${hookId}/delete`, true], 1, true], 'webhooks: deleted, the other one stays'); said();
 
 // ── Safety data sheets ──
@@ -222,7 +225,7 @@ same(await page.evaluate(() => { const a = document.querySelectorAll('#sds-table
 const item = db('select Id from InventoryItems order by Id limit 1')[0].Id; for (const name of ['One', 'Two']) db("insert into SafetyDataSheets(InventoryItemId,Source,ChemicalName,FetchedAt) values(?,'pubchem',?,'2026-03-04 00:00:00')", item, name);
 await page.goto('/Settings?tab=modules&section=sds'); await settled(page); const sheets = () => db('select ChemicalName n from SafetyDataSheets').map(r => r.n).join(), { Id: sheetId } = db("select Id from SafetyDataSheets where ChemicalName='One'")[0], dropSheet = () => page.click(`button[onclick="deleteSds(${sheetId})"]`);
 accept = false; ok(await nothing(dropSheet) && sheets() === 'One,Two', 'sds: Cancel does not delete'); same(said(), 'Remove this safety data sheet?', 'sds: deleting asks first'); accept = true;
-for (const answer of [{ status: 500, body: '' }, null]) { await once(`**/api/sds/${sheetId}/delete`, answer); await sent(dropSheet); same([sheets(), (await cells('sds-table-tbody')).length], ['One,Two', 2], 'sds: one that could not be deleted stays'); }
+for (const [answer, why] of REFUSALS) { await once(`**/api/sds/${sheetId}/delete`, answer); await sent(dropSheet); same([sheets(), (await cells('sds-table-tbody')).length, await text('#sds-table-error')], ['One,Two', 2, why], 'sds: one that could not be deleted stays, and it says why'); }
 same([(await sent(dropSheet)).slice(0, 3), sheets(), (await cells('sds-table-tbody')).length], [['POST', `/api/sds/${sheetId}/delete`, true], 'Two', 1], 'sds: deleted, the other one stays');
 
 // ── The valuation: its sums stay while the list is empty, and go when it did not load ──

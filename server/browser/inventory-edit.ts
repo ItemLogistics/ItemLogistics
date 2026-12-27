@@ -158,9 +158,12 @@ function updateLocationRequired(prefix: 'edit' | 'add') {
 // The small form for a new category under the choice of one. It is set up when the window is opened for the first time
 const CATEGORY_COLORS = '0d6efd 198754 dc3545 ffc107 fd7e14 6f42c1 d63384 0dcaf0 20c997 6c757d 212529'.split(' ').map(code => '#' + code);
 
+let _emptyNewCategory: (() => void) | null = null;
+
+// What was typed for the item before stays with it
 function setupNewCategory() {
+    if (_emptyNewCategory) { _emptyNewCategory(); return; }
     const colors = editField('new-cat-swatches'), name = editField('new-cat-name'), color = editField('new-cat-color'), save = editField<HTMLButtonElement>('new-cat-save');
-    if (colors.childElementCount > 0) return;
     colors.innerHTML = ['', ...CATEGORY_COLORS].map(code => `<button type="button" class="swatch-btn" data-color="${code}" title="${code || esc(t('None'))}"
         style="width:28px;height:28px;border-radius:4px;border:2px solid;background:${code || '#f8f9fa'}"></button>`).join('');
     // The chosen one has a black frame, and the one without a colour always one, or nobody would see it. null: none is chosen
@@ -178,16 +181,23 @@ function setupNewCategory() {
         const typed = name.value.trim();
         refuse(typed ? '' : t('Name is required.'));
         if (!typed) return;
+        const opening = _editOpening, item = editField('name').value.trim();
         save.disabled = true;
         try {
             const made = await (await apiSend('/api/inventory/categories', { name: typed, color: color.value })).json() as { id: number; name: string };
-            editField<HTMLSelectElement>('category').add(new Option(made.name, String(made.id), true, true));
+            const category = editField<HTMLSelectElement>('category'), id = String(made.id), isLate = opening !== _editOpening;
+            // The next item can have it, but it was not chosen for that one
+            if (![...category.options].some(option => option.value === id)) category.add(new Option(made.name, id));
+            if (isLate) return;
+            category.value = id;
             updateLocationRequired('edit');
             close();
         } catch (reason) {
-            refuse(typeof reason === 'string' ? reason : t('Failed to create category.'));
-        } finally { save.disabled = false; }
+            const message = typeof reason === 'string' ? reason : t('Failed to create category.');
+            if (isEditShown(opening)) refuse(message); else editRefused(opening, item, message);
+        } finally { if (opening === _editOpening) save.disabled = false; }
     };
+    _emptyNewCategory = () => { save.disabled = false; close(); };
     choose(null);
     colors.addEventListener('click', e => { const button = (e.target as Element).closest('button'); if (button) choose(button.dataset.color!); });
     editField('new-cat-btn').addEventListener('click', () => { if (!editField('new-cat-form').classList.toggle('d-none')) name.focus(); });
@@ -205,6 +215,7 @@ function showSavedItem(opening: number, id: number) {
         itemView.changed(id);
         if (id === _currentItemId) refreshModal();
     }
+    window.inventoryList?.noRefusal();
     if (isOther || itemView.inPanel) showToast(t('Changes saved.'), 'success');
     if (isOther) return;
     setEditReady(false);
@@ -260,9 +271,11 @@ async function saveEditItem() {
     }
 }
 
-// The reason is shown in the window it belongs to; if that one was opened again, in a note with the item's name.
+// The reason is shown in the window it belongs to; if that one was closed or opened again, in a note with the item's name.
+const isEditShown = (opening: number) => opening === _editOpening && document.getElementById('editItemModal')!.classList.contains('show');
+
 function editRefused(opening: number, name: string, message: string) {
-    if (opening === _editOpening) showEditAlert(message, 'danger');
+    if (isEditShown(opening)) showEditAlert(message, 'danger');
     else showToast(`${name}: ${message}`, 'danger');
 }
 

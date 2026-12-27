@@ -24,7 +24,7 @@ test('a date says when it is over or soon will be, and is only shown when that i
     const page = view(), at = days => { const d = new Date(); d.setDate(d.getDate() + days); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
     const says = days => page.formatExpiry(at(days)).match(/<\/i>([^<]*)<\/span>/)?.[1] ?? null;
     assert.deepEqual([-400, -1, 0, 1, 30, 31].map(days => page.daysLeft(at(days))), [-400, -1, 0, 1, 30, 31]);
-    assert.deepEqual([-1, 0, 1, 30, 31].map(says), ['Expired', 'Expires in 0 days', 'Expires in 1 day', 'Expires in 30 days', null]);
+    assert.deepEqual([-1, 0, 1, 30, 31].map(says), ['Expired', 'Expires today', 'Expires in 1 day', 'Expires in 30 days', null]);
     assert.ok(page.formatExpiry(at(-1)).includes('il-st-bad') && page.formatExpiry(at(1)).includes('il-st-warn') && !page.formatExpiry(at(31)).includes('<'));
     assert.deepEqual([page.daysLeft('soon'), page.formatExpiry('<soon>')], [NaN, '&lt;soon&gt;']);
 });
@@ -36,6 +36,7 @@ test('who has an item: from four on the first three and a button, what is lost w
     may(true, true); page.buildActiveCheckouts([rec(1, 0), rec(2, 1), rec(3, 2)]);
     for (const text of ['<b>P&lt;1&gt;</b>', '>today<', '>1 day ago<', '>2 days ago<', 'handleMarkLost(3)', 'handleCheckIn(3, false)', 'id="ci-notes-3"']) assert.ok(list.innerHTML.includes(text), text);
     assert.deepEqual([count(list, 'il-out d-none'), count(list, 'showAllOut')], [0, 0]);
+    page.buildActiveCheckouts([rec(9, -0.01)]); assert.ok(list.innerHTML.includes('>today<') && !list.innerHTML.includes('ago<'), 'the clock of the server is ahead');
     page.buildActiveCheckouts([1, 2, 3, 4, 5].map(id => rec(id, 0))); assert.deepEqual([count(list, 'il-out d-none'), count(list, 'Show all 5')], [2, 1]);
     page.buildLostCheckouts([rec(7, 9, { quantity: 4, checkedInAt: '2026-01-02', notes: 'gone' }), rec(8, 9)]);
     for (const text of ['>lost day 2026-01-02<', '>gone<', 'handleWriteOff(7, 4)', 'handleMarkFound(8)', 'id="found-notes-8"']) assert.ok(lost.innerHTML.includes(text), text);

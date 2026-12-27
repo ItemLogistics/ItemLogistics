@@ -117,6 +117,19 @@ window.apiSend = function (url, body) {
     return apiFetch(url, { method: 'POST', headers, body: JSON.stringify(body) }).then(throwIfFailed);
 };
 
+// Changes a row of a list in the Settings and loads the list again. When it is refused the reason stands above the list, which shows what
+// the server has now; without an answer the rows stay as they are.
+window.changeRow = async (url, alert, load, body) => {
+    const json = body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    let isAnswered = false;
+    const why: unknown = await apiFetch(url, { method: 'POST', ...json }).then((answer) => { isAnswered = true; return throwIfFailed(answer); }).then(() => null, (refused) => refused);
+    if (isAnswered) await load();
+    if (why === null) return;
+    fillAlert(alert, why);
+    alert.classList.remove('d-none');
+    alert.scrollIntoView({ block: 'nearest' });
+};
+
 // Puts a message into an alert. A signed-out user also gets the way back in, in a new tab if the page keeps something.
 window.fillAlert = function (el, msg) {
     el.textContent = msg as string;
@@ -339,6 +352,20 @@ window.maintenanceWarning = (item) => {
     }
     document.addEventListener('DOMContentLoaded', showKept);
 }());
+
+// Copies the text of a field or an element, and says whether that worked. Plain http has no clipboard, and the browser may refuse it: then
+// the text is selected and copied by the old command, or by hand.
+window.copyText = async (from) => {
+    const field = from instanceof HTMLInputElement ? from : null;
+    try {
+        await navigator.clipboard.writeText(field ? field.value : from.textContent!);
+        return true;
+    } catch { /* selected below */ }
+    if (field) { field.focus(); field.select(); } else getSelection()!.selectAllChildren(from);
+    if (document.execCommand('copy')) return true;
+    showToast(t('The browser did not copy the text. It is selected and can be copied with the keyboard.'), 'warning');
+    return false;
+};
 
 // ── Dark mode and the camera button ──────────────────────────────────────────
 // The choice is kept on the device; theme.js sets it before the next page is drawn. The button shows what a click changes to.

@@ -57,7 +57,7 @@ function stepNumber(e: Event) {
 // Saved or not: what is in a kit, its cost and its maintenance are changed at once in the edit window
 function setupBesideList() {
     document.getElementById('editItemModal')?.addEventListener('hidden.bs.modal', () => {
-        itemView.changed(_editItemId);
+        window.inventoryList?.read(_editItemId!);
         if (_editItemId === _currentItemId) refreshModal();
     });
 }
@@ -319,7 +319,7 @@ const noteField = (id: string) => `<input type="text" id="${id}" class="form-con
 const sayRecord = (c: CheckoutRecord, when: string): OutRow => ({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes, serial: serialText(c) });
 
 function activeRow(c: CheckoutRecord) {
-    const days = Math.floor((Date.now() - Date.parse(c.checkedOutAt)) / 86400000), when = days === 0 ? t('today') : tn(days, '{0} day ago', '{0} days ago');
+    const days = Math.floor((Date.now() - Date.parse(c.checkedOutAt)) / 86400000), when = days <= 0 ? t('today') : tn(days, '{0} day ago', '{0} days ago');
     const lost = _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleMarkLost(${c.id})">${t('Mark Lost')}</button>` : '';
     // Of several pieces in a machine it is asked first how many come out: that question has a note of its own
     const back = _canBook ? `${c.installed && c.quantity > 1 ? '' : noteField('ci-notes-' + c.id)}
@@ -388,7 +388,8 @@ function formatExpiry(date: string) {
     if (Number.isNaN(left)) return esc(date);
     const day = esc(new Date(date + 'T00:00:00').toLocaleDateString(APP_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }));
     if (left > 30) return day;
-    const [look, icon, says] = left < 0 ? ['bad', 'calendar-x', t('Expired')] : ['warn', 'clock-history', tn(left, 'Expires in {0} day', 'Expires in {0} days')];
+    const [look, icon, says] = left < 0 ? ['bad', 'calendar-x', t('Expired')]
+        : ['warn', 'clock-history', left === 0 ? t('Expires today') : tn(left, 'Expires in {0} day', 'Expires in {0} days')];
     return `<span class="il-st il-st-${look}"><i class="bi bi-${icon}"></i>${says}</span> <span class="text-muted">${day}</span>`;
 }
 

@@ -40,9 +40,7 @@ async function loadSdsTable(): Promise<void> {
 }
 
 async function deleteSds(id: number): Promise<void> {
-    if (!confirm(t('Remove this safety data sheet?'))) return;
-    const answer = await fetch(`/api/sds/${id}/delete`, { method: 'POST' }).catch(() => null);
-    if (answer?.ok) await loadSdsTable();
+    if (confirm(t('Remove this safety data sheet?'))) await changeRow(`/api/sds/${id}/delete`, sheetPart('error'), loadSdsTable);
 }
 
 void loadSdsTable();

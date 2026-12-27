@@ -191,6 +191,9 @@ test('?item= and ?open= name the item beside the list or wide, ?importResult= sh
         const shown = (await page(`/Inventory?importResult=${encodeURIComponent(result)}`)).match(/<div class="alert alert-(\w+) alert-dismissible fade show">\s*(.*?)\s*<button/s)!;
         assert.deepEqual(shown.slice(1), [colour, text], result);
     }
+    // Why an item was not deleted is marked for the script that takes it away
+    const kept = await Promise.all(['refused:Two', 'error:Two'].map((result) => page(`/Inventory?importResult=${result}`)));
+    assert.deepEqual(kept.map((text) => /<div id="inv-refused">\s*<div class="alert alert-danger[^>]*>\s*Two/.test(text)), [true, false]);
     assert.ok(!(await page('/Inventory?importResult=%20')).includes('alert-dismissible fade show'));
 });
 

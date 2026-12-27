@@ -266,6 +266,7 @@ test('the warnings by their thresholds', () => {
     assert.match(at('2036-01-02T00:00:00Z')[0]!, /^ca-ended: the CA ended on 2036-01-01/);
     assert.match(at('2030-01-01T00:00:00Z', '2030-01-30T00:00:00Z')[0]!, /^leaf-soon: .*in 29 days\): issue a new one/);
     assert.deepEqual(at('2030-01-01T00:00:00Z', '2030-01-31T00:00:00Z'), []);
+    for (const [end, left] of [['2030-01-02T00:00:00Z', '1 day'], ['2030-01-01T09:00:00Z', 'less than a day']] as const) assert.ok(at('2030-01-01T00:00:00Z', end)[0]!.includes(`(in ${left}): issue`), left);
     assert.match(at('2030-02-01T00:00:00Z', '2030-01-31T00:00:00Z')[0]!, /^leaf-ended: the last issued server certificate ended on/);
     assert.match(at('2025-12-31T00:00:00Z')[0]!, /^clock: .*before the CA's start/);
     assert.match(at('2030-01-01T00:00:00Z', undefined, '2030-01-01T02:00:00Z')[0]!, /^clock: .*behind the last time the certificate tool ran/);
