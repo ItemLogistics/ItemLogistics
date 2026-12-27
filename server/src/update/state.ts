@@ -16,7 +16,7 @@
 import { rm } from 'node:fs/promises';
 import { copiesFolder, databaseForWords, SQLITE, type Database } from './database.ts';
 import { errno, readSmall, syncDir, writeAtomic } from './files.ts';
-import type { Layout } from './paths.ts';
+import { DOCS, type Layout } from './paths.ts';
 import { isVersion } from './rules.ts';
 import { UpdateRefused } from './verify.ts';
 
@@ -60,7 +60,7 @@ export class StateInvalid extends UpdateRefused {
             + 'trusted, so nothing was changed and the app does not start. By hand: read the newest run log in '
             + `${l.state}; point ${l.current} at the release that ran before it; if the new release had started, put `
             + `the run's backup set in ${l.backups} back: ${restoreByHand(l, '<set>', database)}; then remove ${l.stateFile} and `
-            + 'start the app (docs/updating.md, "After a power cut").', { code: 'open' });
+            + `start the app (docs/updating.md, "When resume fails", at ${DOCS}).`, { code: 'open' });
         this.why = why;
     }
 }

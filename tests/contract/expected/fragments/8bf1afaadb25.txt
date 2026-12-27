@@ -263,7 +263,7 @@
 "Webhooks & Integrations"
 </b>
 <small>
-"Send signed JSON to external URLs when inventory events happen."
+"Send JSON to external URLs when inventory events happen, signed if a shared secret is set."
 </small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">

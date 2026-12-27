@@ -52,7 +52,7 @@ window.showNoMatch = function (list, none, clear) {
 };
 
 // ── Requests to our own server ───────────────────────────────────────────────
-// Changing requests carry the page's antiforgery token (#65 step 5): only to this site's own origin, so it never leaves
+// Changing requests carry the page's antiforgery token: only to this site's own origin, so it never leaves
 // for another host or scheme; never to /api/v1 (API key) or /api/local (local secret); never over the caller's own header.
 (function () {
     var send = window.fetch;
@@ -100,7 +100,7 @@ function throwIfFailed(r: Response): Response | Promise<Response> {
     if (r.status === 403) throw t('You do not have permission to do that.');
     return r.text().then(function (text) {
         text = (text || '').trim();
-        if (r.status === 400 && !text) throw t('This page is out of date. Reload it and try again.'); // the token check (#65 step 5)
+        if (r.status === 400 && !text) throw t('This page is out of date. Reload it and try again.'); // the token check
         if (text.charAt(0) === '{') try { text = (JSON.parse(text) as { error?: string }).error || text; } catch { /* shown as it is */ }
         throw text && text.charAt(0) !== '<' ? text : t('Something went wrong ({0}).', r.status); // an error page is no message
     });

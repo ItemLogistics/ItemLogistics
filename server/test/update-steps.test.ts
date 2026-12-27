@@ -289,7 +289,7 @@ test('systemd time spans', () => {
     assert.equal(parseTimespan('5 parsecs'), null);
 });
 
-test('staging copies and checks the package; the tree check wants VERSION, COMMIT and every file install.sh needs', async () => {
+test('staging copies and checks the package; the tree check wants VERSION, COMMIT and the files of REQUIRED_FILES', async () => {
     const { l } = makeRoot(dir);
     const built = writeSignedPackage(join(dir, 'stick'), NEW, key);
     const { manifest } = checkSigned(readFileSync(built.sigPath, 'utf8'), keys);

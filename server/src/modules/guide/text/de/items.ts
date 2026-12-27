@@ -12,7 +12,7 @@ ${g.table(['Art', 'Wofür', 'Schaltflächen'], [
     [g.w('Reusable'), 'Dinge, die ausgeliehen werden und zurückkommen, etwa Laptops, Werkzeuge und Schlüssel', html`${g.w('Check Out')}, ${g.w('Check In')}, ${g.w('Mark Lost')}`],
     [g.w('Consumable'), 'Material, das verbraucht wird, etwa Batterien, Kabelbinder und Putzmittel', html`${g.w('Consume stock')}, ${g.w('Refill')}`],
 ])}
-<p>Bei einem Mehrwegartikel steht unter ${g.w('Available')}, was gerade ausgeliehen werden kann. Stücke, die ausgeliehen, ${g.see('check-places', 'in Prüfung')}, verloren oder ${g.see('maintenance', 'in Wartung')} sind, zählen nicht mit. Ein Verbrauchsartikel hat nur eine Zahl, ${g.w('In Stock')}.</p>
+<p>Bei einem Mehrwegartikel steht unter ${g.w('Available')}, was gerade ausgeliehen werden kann. Stücke, die ausgeliehen, ${g.see('check-places', 'in Prüfung')}, verloren, ${g.see('maintenance', 'in Wartung')} oder ${g.see('installed-parts', 'in ein Gerät eingebaut')} sind, zählen nicht mit. Ein Verbrauchsartikel hat nur eine Zahl, ${g.w('In Stock')}.</p>
 <p>Die dritte Art ist das ${g.w('Kit')}. Es fasst mehrere Artikel zusammen, die dann in einem Schritt ausgeliehen werden. Es steht zur Wahl, solange das Modul ${g.w('Kits & Bundles')} eingeschaltet ist, siehe ${g.see('kits')}.</p>
 
 ${g.part('changing-type', 'Die Artikelart ändern')}
@@ -22,7 +22,7 @@ ${g.steps([
     html`Auf die Schaltfläche unter der Art klicken, zum Beispiel ${g.w('Convert to {0}', 'Verbrauch')}.`,
     html`Die Schaltfläche fragt jetzt ${g.w('Confirm convert to {0}?', 'Verbrauch')} Innerhalb von vier Sekunden noch einmal darauf klicken.`,
 ])}
-<p>Ein Mehrwegartikel lässt sich nur ändern, wenn alle Stücke zurück sind. Keines darf ausgeliehen, in Prüfung, verloren oder in Wartung sein. Vorher auch ${g.see('serial-numbers', 'die Seriennummern entfernen')}. Die Art eines Kits lässt sich nicht ändern.</p>
+<p>Ein Mehrwegartikel lässt sich nur ändern, wenn alle Stücke zurück sind. Keines darf ausgeliehen, in Prüfung, verloren, in Wartung oder in ein Gerät eingebaut sein. Vorher auch ${g.see('serial-numbers', 'die Seriennummern entfernen')}. Die Art eines Kits lässt sich nicht ändern.</p>
 ${g.note('Die Menge bleibt, wie sie ist. Die Änderung steht im Protokoll.')}`,
     },
     'adding-items': {
@@ -58,7 +58,7 @@ ${g.note(html`Viele Artikel auf einmal kommen schneller mit ${g.see('csv', 'eine
         title: 'Artikel bearbeiten',
         body: (g) => html`
 <p>Ein Klick auf einen Artikel in der Liste zeigt alles über ihn. Er öffnet sich neben der Liste. Auf einem kleinen Bildschirm erscheint er anstelle der Liste, und ${g.w('Back to the list')} führt zurück.</p>
-<p>Oben stehen das Bild, die Art, der Lagerort, die Kategorie, die SKU und die Schlagwörter. Darunter stehen die Zahlen, soweit sie zutreffen: ${g.w('Total')}, ${g.w('Available')}, ${g.w('Checked Out')}, ${g.w('In check')}, ${g.w('In maintenance')}, ${g.w('Lost')} und ${g.w('Min Qty')}. Ein Verbrauchsartikel zeigt ${g.w('In Stock')} und ${g.w('Min Qty')}.</p>
+<p>Oben stehen das Bild, die Art, der Lagerort, die Kategorie, die SKU und die Schlagwörter. Darunter stehen die Zahlen, soweit sie zutreffen: ${g.w('Total')}, ${g.w('Available')}, ${g.w('Checked Out')}, ${g.w('In check')}, ${g.w('Installed')}, ${g.w('In maintenance')}, ${g.w('Lost')} und ${g.w('Min Qty')}. Ein Verbrauchsartikel zeigt ${g.w('In Stock')} und ${g.w('Min Qty')}.</p>
 
 ${g.part(null, 'Einen Artikel ändern')}
 <p>Administratoren und Manager können einen Artikel ändern.</p>
@@ -75,10 +75,10 @@ ${g.table(['Reiter', 'Was dort steht'], [
     [g.w('Maintenance'), html`Der ${g.see('maintenance', 'Wartungsplan')} eines Mehrwegartikels, mit der eigenen Schaltfläche ${g.w('Save Schedule')}`],
 ])}
 <p>Die letzten drei Reiter gehören zu Modulen und sind nur da, solange das Modul eingeschaltet ist.</p>
-<p>Die Menge eines Mehrwegartikels kann nicht kleiner werden als das, was ausgeliehen, in Prüfung, verloren und in Wartung ist. Bucht jemand den Artikel, während er bearbeitet wird, zeigt die App die neue Menge. Dann die Menge prüfen und noch einmal speichern.</p>
+<p>Die Menge eines Mehrwegartikels kann nicht kleiner werden als das, was ausgeliehen, in Prüfung, verloren, in Wartung und in ein Gerät eingebaut ist. Bucht jemand den Artikel, während er bearbeitet wird, zeigt die App die neue Menge. Dann die Menge prüfen und noch einmal speichern.</p>
 
 ${g.part(null, 'Einen Artikel löschen')}
-<p>Administratoren und Manager löschen einen Artikel auf der Seite ${g.w('Inventory')}: ihn öffnen, oben auf den Papierkorb klicken und mit ${g.w('Delete')} bestätigen. Das geht nicht, solange Stücke ausgeliehen oder in Prüfung sind. Ein Kit darf nicht ausgeliehen sein.</p>
+<p>Administratoren und Manager löschen einen Artikel auf der Seite ${g.w('Inventory')}: ihn öffnen, oben auf den Papierkorb klicken und mit ${g.w('Delete')} bestätigen. Das geht nicht, solange Stücke ausgeliehen, in Prüfung oder in ein Gerät eingebaut sind. Ein Kit darf nicht ausgeliehen sein.</p>
 ${g.warn('Das Löschen lässt sich nicht rückgängig machen. Auch der Ausleihverlauf des Artikels wird gelöscht.')}`,
     },
     'expiry-dates': {

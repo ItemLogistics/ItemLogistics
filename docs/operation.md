@@ -53,6 +53,7 @@ Then `sudo systemctl restart itemlogistics`.
 | `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Only single addresses: with a range such as `10.0.0.0/24` or a name, the app does not start and names the entry in the journal. |
 | `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Other folders for the translation files and for the scripts and style sheets of the pages. A relative path is from the folder of `server.mjs`. Default: `node/texts` and `wwwroot` of the package. The texts of single modules are part of `server.mjs`; a translation file that holds one of them, too, stops the start. |
 | `ITEMLOGISTICS_LOG_DIR` | Root folder for the log file. Default `/var/log`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
+| `PROFESSIONAL_SERVICES_HOSTED` | `true` when a provider runs the server for somebody else. Off by default. Only the first Admin, the one with the oldest account, can then switch Email Delivery on or off, change the mail server, the Public Base URL and More addresses, and install updates or have the server's own CA issue a certificate in the browser (Settings > Certificates). Other Admins cannot change that account, and its entries are not in the activity log. The other settings stay open to every Admin, also HTTPS under Settings > Network. |
 | `Https__AcmeDirectory` | The address (https) of another certificate authority that works like Let's Encrypt. Default: Let's Encrypt. |
 | `http_proxy`, `https_proxy`, `no_proxy` | The proxy for what the app itself asks for: lookups, webhooks, ntfy, Let's Encrypt. |
 
@@ -381,14 +382,15 @@ sudo sh itemlogistics-<version>/app/system/install.sh
 ```
 
 The first two lines need the [nightly backup](#nightly-backup-on-the-server) to be set up. Without it, use
-[Download Backup](#backup-in-the-browser) in the browser instead; that file holds only the database.
+[Download Backup](#backup-in-the-browser) in the browser instead; that file holds only the database. With PostgreSQL neither of
+the two saves the database: back it up on its server with `pg_dump` ([how](database.md#backup-and-restore)).
 
 `install.sh` puts the new version beside the old one in `/opt/itemlogistics/releases/`, points `current` at it and
 restarts the app with the refreshed unit (the data folder and drop-ins stay). It waits until the app is ready (up to
 15 minutes; setting up the database may take 10 of them), then up to two minutes for `Healthy`; if either fails, it
 puts `current`, `updater`, the units and the air-gap drop-in back and starts the old version. It refuses an older
-package, an open update and a running `itemlogistics-update`. It does not restore data; by hand, as in [Restore an
-archive](#restore-an-archive):
+package, an open update and a running `itemlogistics-update`. It does not restore data.
+That is done by hand, with SQLite as in [Restore an archive](#restore-an-archive):
 
 ```bash
 sudo systemctl stop itemlogistics
@@ -397,6 +399,10 @@ sudo tar -xzf ~/backups/before-update/itemlogistics-autobackup-<date>.tar.gz -C 
 # here the migrate line of Restore an archive
 sudo systemctl start itemlogistics
 ```
+
+With PostgreSQL run only the first two lines, then read the `pg_dump` backup from step 2 of [Restore the database](database.md#restore-the-database)
+on. Without such a backup, the copy the app made before it changed the tables may be there: steps 2 and 3 of
+[Put a copy back](database.md#put-a-copy-back).
 
 Old versions stay in `/opt/itemlogistics/releases/` until `sudo itemlogistics-update prune`. HTTPS with a local CA: `install.sh --https-local` or `itemlogistics-cert`,
 [https-local-ca.md](https-local-ca.md).

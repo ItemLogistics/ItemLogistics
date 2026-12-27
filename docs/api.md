@@ -11,7 +11,9 @@ like a password. The API covers consumables only.
 | `GET /api/v1/consumables/{id}` | one consumable |
 | `GET /api/v1/consumables/by-sku/{sku}` | one consumable by SKU |
 | `POST /api/v1/consumables/{id}/consume` | record usage, body `{"quantity": 2, "notes": "..."}` |
-| `POST /api/v1/consumables/{id}/restock` | add stock |
+| `POST /api/v1/consumables/{id}/restock` | add stock, with the same body |
+
+`quantity` is a whole number from 1. `notes` can be left out and may have up to 500 characters.
 
 Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409), or `DATABASE_BUSY` (503: nothing was booked, try again).
 `RESULT_UNKNOWN` (503, only with PostgreSQL) says that the connection to the database broke while saving: check the stock before the
@@ -23,7 +25,7 @@ only while the module is on.
 
 Only pieces of reusable items can have a serial number, so the API neither shows nor takes any. The webhooks do: the
 events of a checkout, a return, a loss, a find and a write-off have `serialNumber` when they are about one numbered
-piece. Without it they are the same as before. Entering or removing a serial number sends `item.updated` only when the
+piece. Other events do not have the field. Entering or removing a serial number sends `item.updated` only when the
 quantity changes with it.
 
 ## Parts in machines
@@ -32,7 +34,7 @@ A part that is installed in a machine is reported as `item.checkout`, and as `it
 the stock of a receiver stays right. `checkedOutBy` is then the machine, for example `Laptop T14 (S/N 5CG123)`, and
 `installedIn` has the same text. It is the name the machine had when the part was installed, also in the later events of that
 part, so they still belong together after the machine got another name or number. A part that goes from one machine into another sends both. `item.lost`, `item.found`
-and `item.writtenoff` have `installedIn` too when they are about a part in a machine. Without it they are about a loan, as before.
+and `item.writtenoff` have `installedIn` too when they are about a part in a machine. Without it they are about a loan.
 A part that is taken out and put into check has `inCheck` with the name of the check place, like any other return.
 
 This is about reusable items. A consumable that is installed is used up: it sends `item.consumed`, without `installedIn` and with

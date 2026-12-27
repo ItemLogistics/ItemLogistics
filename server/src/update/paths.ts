@@ -15,6 +15,9 @@ export const WEB_UNIT = 'itemlogistics-update.service';
 /** The app's service user, which owns the data folder. */
 export const SERVICE_USER = 'itemlogistics';
 
+/** Where the documents are that a message names: they are not on the server. */
+export const DOCS = 'https://github.com/ItemLogistics/ItemLogistics';
+
 export interface Layout {
     readonly root: string;
     /** The user whose processes count as the updater or install.sh (lock.ts). */

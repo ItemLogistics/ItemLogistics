@@ -4,6 +4,6 @@ Die erste Version von ItemLogistics, einem Inventar für kleine Teams auf einem 
 - Scannen mit der Kamera oder einem Scanner, Etiketten drucken, CSV importieren und exportieren, Berichte und Inventur.
 - Rollen, eine Seite für ein gemeinsames Tablet und Module wie Kits, Wartung und Auftragsnummern, die sich einschalten lassen.
 - Die Daten liegen in SQLite; PostgreSQL ist eine Möglichkeit.
-- Spätere Updates kommen als signierte Datei und werden im Browser oder vom USB-Stick installiert.
+- Spätere Updates kommen als Paket mit einer Signaturdatei und werden im Browser oder vom USB-Stick installiert.
 
 Alles Weitere steht im Handbuch.

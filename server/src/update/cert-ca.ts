@@ -21,7 +21,7 @@ import { switchIn } from './cert-switch.ts';
 import { portOf } from './cert-use.ts';
 import { newPassphrase, terminalPrompt } from './cert-tty.ts';
 import { errno, lstatOrNull, readSmall, syncDir } from './files.ts';
-import { RENEW_TIMER, type Layout } from './paths.ts';
+import { DOCS, RENEW_TIMER, type Layout } from './paths.ts';
 import { systemctl } from './service.ts';
 
 /** PBKDF2 and MAC count of an exported CA key: the passphrase is all that protects it. */
@@ -42,7 +42,7 @@ async function writeCa(paths: CaPaths, key: KeyObject, der: Buffer, info: CaInfo
     await writeNew(paths.key, key.export({ type: 'pkcs8', format: 'pem' }), 0o600).catch((error: unknown) => {
         if (error instanceof CertRefused) {
             throw new CertRefused('a local CA exists here already (ca.key); init makes one CA only. A new CA comes with '
-                + 'sudo itemlogistics-cert rollover (docs/https-local-ca.md)');
+                + `sudo itemlogistics-cert rollover (docs/https-local-ca.md at ${DOCS})`);
         }
         throw error;
     });

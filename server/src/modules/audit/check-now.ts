@@ -48,12 +48,13 @@ function noteOf({ place, dataDir }: Pick<DbAccess, 'place' | 'dataDir'>): HeadNo
  */
 const isUnreadable = (error: unknown): boolean => !isBusy(error) && (error instanceof PostgresError ? !isAway(error) && !/^5[37]/.test(error.code)
     : (error as { code?: unknown } | null)?.code === 'ERR_SQLITE_ERROR');
-/** What work reads, or this instead when the file cannot be read. */
-function readable<T>(work: () => T, instead: T): T {
+/** What work reads, or this instead when the file cannot be read; failed gets the reason. */
+function readable<T>(work: () => T, instead: T, failed?: (error: unknown) => void): T {
     try {
         return work();
     } catch (error) {
         if (!isUnreadable(error)) throw error;
+        failed?.(error);
         return instead;
     }
 }
@@ -154,11 +155,12 @@ function restoredSince(db: Db, at: string): boolean {
     return restored !== null && Date.parse(restored) > Date.parse(at);
 }
 
-/** The last check of this history; one from other data says nothing about it. */
-export function lastCheck(db: Db, place: Place): Checked | null {
+/** The last check of this history; one from other data says nothing about it. When it cannot be read, the log has the reason, as the screen says. */
+export function lastCheck(db: Db, place: Place, log: Log): Checked | null {
     const later = notAdded.get(placeText(place));
     if (later !== undefined && !restoredSince(db, later.at!)) return later;
-    const row = readable(() => get(db, LAST_OF, THE_SERVER.type, CHECKED), null);
+    const row = readable(() => get(db, LAST_OF, THE_SERVER.type, CHECKED), null,
+        (error) => log('warn', 'the last check of the audit history could not be read', { event: 'audit-check', ...UNREADABLE, error: errorText(error) }));
     if (row === null) return { at: null, values: UNREADABLE };
     if (row === undefined) return null;
     try {

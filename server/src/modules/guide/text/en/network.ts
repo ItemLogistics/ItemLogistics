@@ -95,7 +95,7 @@ ${g.code('sudo systemctl daemon-reload && sudo systemctl restart itemlogistics')
     <li>${g.path('Settings', 'Network')} only shows that the proxy looks after the address and the certificate.</li>
     <li><code>ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS=true</code> sends <code>http://</code> addresses on to <code>https://</code>. Leave it at <code>false</code> if the proxy does that.</li>
 </ul>
-${g.warn(html`Under <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code>, enter only the address of the proxy as this server sees it, for example <code>10.0.0.5</code>. Ranges and names do not count. While it is empty, everybody who reaches the port can pretend to have another address. The wait after failed sign-ins then protects less.`)}`,
+${g.warn(html`Under <code>ITEMLOGISTICS_PROXY_TRUSTED_PROXIES</code>, enter only the address of the proxy as this server sees it, for example <code>10.0.0.5</code>. With a range or a name the app does not start; <code>sudo journalctl -u itemlogistics</code> names the entry. While it is empty, everybody who reaches the port can pretend to have another address. The wait after failed sign-ins then protects less.`)}`,
     },
     certificates: {
         title: 'Certificates for the Devices',

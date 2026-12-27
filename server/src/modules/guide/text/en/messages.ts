@@ -66,7 +66,7 @@ ${g.table(['Field', 'Notes'], [
     <li>While the mail server cannot be reached, emails wait for up to 24 hours. The last line of the section says when the last email was sent, or why it was not.</li>
     <li>Everybody can switch off single emails for themselves, see ${g.see('my-account')}. This does not work for ${g.w('More addresses')}.</li>
 </ul>
-${g.note(html`When a service provider runs the server, only the first Admin can change ${g.w('More addresses')}.`)}`,
+${g.note(html`When a service provider runs the server for somebody else, it can be set so that only the first Admin can change ${g.w('More addresses')}. The provider has to switch this on at the server, see <code>PROFESSIONAL_SERVICES_HOSTED</code> in <code>docs/operation.md</code> at <code>github.com/ItemLogistics/ItemLogistics</code>.`)}`,
     },
     'password-reset': {
         title: 'Email & Password Reset',
@@ -112,6 +112,6 @@ ${g.code(`sudo update-ca-certificates
 sudo systemctl restart itemlogistics`)}`,
 ])}
 <p>If your network has no DNS, enter the address and the name of the mail server in <code>/etc/hosts</code>.</p>
-${g.note(html`When a service provider runs the server, only the first Admin can change the mail server and the ${g.w('Public Base URL')}.`)}`,
+${g.note(html`When a service provider runs the server for somebody else, it can be set so that only the first Admin can change the mail server and the ${g.w('Public Base URL')}. The provider has to switch this on at the server, see <code>PROFESSIONAL_SERVICES_HOSTED</code> in <code>docs/operation.md</code> at <code>github.com/ItemLogistics/ItemLogistics</code>.`)}`,
     },
 };

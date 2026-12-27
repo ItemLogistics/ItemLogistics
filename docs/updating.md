@@ -41,9 +41,11 @@ file it unpacks; a refusal leaves the app untouched and says which check failed.
    start, and the update goes back. It also needs [free space](#free-space-for-an-update).
 
 If the new version does not get healthy, the old version, its units and all of the backup set come back, byte for byte;
-what was entered in between is lost (sign-ins: "Going back by hand" below). Once the app is stopped, Ctrl-C or a dropped
+what was entered in between is lost (sign-ins: "Going back by hand" below). With PostgreSQL the database
+[does not go back](#with-postgresql). Once the app is stopped, Ctrl-C or a dropped
 SSH session does not interrupt the run. After a good update, the new release's updater becomes the one that runs the
-next update (after its self test), and old releases and sets are pruned (three releases, five sets are kept).
+next update (after its self test), and old releases and sets are pruned (the running
+release, the one before it and five sets are kept).
 
 ### Free space for an update
 
@@ -56,7 +58,7 @@ the first start of the new version needs. When a version changes the tables of t
 - With everything on one disk: at least four times the size of `inventory.db` plus 16 MB, the size of the rest of the
   data folder and the size of the release.
 
-If the room is missing, the new version does not start and the update goes back to the old version and its data.
+If the room is missing, the new version does not start and the update goes back to the old version.
 `sudo ls -lh /var/lib/itemlogistics` shows the size of `inventory.db`, `df -h /var/lib/itemlogistics` the free space.
 
 ## From the browser

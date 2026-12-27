@@ -13,7 +13,7 @@ import { certReport, type CertDetails, type CertReport } from './cert-served.ts'
 import { readFailed } from './failed.ts';
 import { lstatOrNull, readSmall, writeAtomic } from './files.ts';
 import type { Log } from './log.ts';
-import type { Layout } from './paths.ts';
+import { DOCS, type Layout } from './paths.ts';
 import { previousRelease } from './prune.ts';
 import { liveHolder } from './lock.ts';
 import { installedRelease, linkedVersion, listReleases } from './release.ts';
@@ -91,7 +91,7 @@ const runningWhileOpen = (l: Layout, open: RunRecord, stays: boolean): string =>
     + `The next start of the app runs resume: it goes back to ${open.from}${stays ? ` with the files of the data folder of ${open.set}; the database stays as it is. `
         : `${open.set ? ` with the data of ${open.set}` : ''} and discards what was entered since. `}`
     + 'Decide now: sudo itemlogistics-update resume goes back at once'
-    + `${open.step === 'start' ? `; to keep ${open.to}: sudo rm ${l.stateFile}` : ''} (docs/updating.md, "After a power cut").`;
+    + `${open.step === 'start' ? `; to keep ${open.to}: sudo rm ${l.stateFile}` : ''} (docs/updating.md, "After a power cut", at ${DOCS}).`;
 
 export async function printStatus(
     l: Layout, log: Log, printable: (text: string) => string, sc?: Systemctl, now = new Date(),

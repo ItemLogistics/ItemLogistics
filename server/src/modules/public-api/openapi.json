@@ -2,7 +2,7 @@
   "openapi": "3.0.4",
   "info": {
     "title": "ItemLogistics API",
-    "description": "Read consumable stock and record usage. Create a key under Settings > Modules > Public API, then send it in the X-Api-Key header (or as a Bearer token). Every error uses the same shape: { \"error\": { \"code\": \"...\", \"message\": \"...\" } }. A key that sends too many requests gets 429 RATE_LIMITED; wait for Retry-After seconds.",
+    "description": "Read consumable stock and record usage. Create a key under Settings > Modules > Public API, then send it in the X-Api-Key header (or as a Bearer token). The errors of the operations have the shape { \"error\": { \"code\": \"...\", \"message\": \"...\" } }. A request that does not get that far can be answered without a body, for example 404 for an id that is no valid number or 400 for a lowStock that is neither true nor false, so look at the status first. A key that sends too many requests gets 429 RATE_LIMITED; wait for Retry-After seconds.",
     "version": "v1"
   },
   "paths": {
@@ -45,6 +45,14 @@
           "429": {
             "description": "Too Many Requests",
             "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "500": {
+            "description": "Internal Server Error. INTERNAL_ERROR: the log of the server has the details.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "503": {
+            "description": "Service Unavailable. DATABASE_BUSY: the database could not answer, try again.",
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
           }
         }
@@ -89,6 +97,14 @@
             "description": "Too Many Requests",
             "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "500": {
+            "description": "Internal Server Error. INTERNAL_ERROR: the log of the server has the details.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "503": {
+            "description": "Service Unavailable. DATABASE_BUSY: the database could not answer, try again.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
           }
         }
       }
@@ -128,6 +144,14 @@
           "429": {
             "description": "Too Many Requests",
             "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "500": {
+            "description": "Internal Server Error. INTERNAL_ERROR: the log of the server has the details.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "503": {
+            "description": "Service Unavailable. DATABASE_BUSY: the database could not answer, try again.",
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
           }
         }
@@ -183,6 +207,14 @@
             "description": "Too Many Requests",
             "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "500": {
+            "description": "Internal Server Error. INTERNAL_ERROR: the log of the server has the details.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "503": {
+            "description": "Service Unavailable. DATABASE_BUSY: nothing was booked, try again. RESULT_UNKNOWN: the connection to the database broke while saving, check the stock before you send the booking again.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
           }
         }
       }
@@ -236,6 +268,14 @@
           "429": {
             "description": "Too Many Requests",
             "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "500": {
+            "description": "Internal Server Error. INTERNAL_ERROR: the log of the server has the details.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "503": {
+            "description": "Service Unavailable. DATABASE_BUSY: nothing was booked, try again. RESULT_UNKNOWN: the connection to the database broke while saving, check the stock before you send the booking again.",
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
           }
         }
@@ -343,10 +383,12 @@
         "properties": {
           "quantity": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "minimum": 1
           },
           "notes": {
             "type": "string",
+            "maxLength": 500,
             "nullable": true
           }
         },
@@ -357,10 +399,12 @@
         "properties": {
           "quantity": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "minimum": 1
           },
           "notes": {
             "type": "string",
+            "maxLength": 500,
             "nullable": true
           }
         },

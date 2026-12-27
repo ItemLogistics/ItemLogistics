@@ -9,7 +9,8 @@ Guides for the person at the server: [install.md](install.md), [updating.md](upd
 
 - One Linux server with systemd (Debian or Ubuntu, x86-64). The clients are browsers only, nothing is installed on them.
 - The server may stand in a network without internet. An update is two files, which can come on a USB stick.
-- Only genuine, newer releases are installed. An update that fails puts the old release and its data back by itself.
+- Only genuine, newer releases are installed. An update that fails puts the old release and its data back by itself,
+  with PostgreSQL only the release (section 5).
 - The app runs as the user `itemlogistics` and can never change its own code. A program that runs as root does that,
   and it trusts nothing the app tells it.
 
@@ -65,8 +66,9 @@ the check, such as "check 2 of 6".
 3. **Product and platform.**
 4. **Version:** newer than the installed one, and the installed one is at least `minFromVersion`.
 5. **Size and SHA-256** of the copy that is then unpacked. Only root can write this copy.
-6. **The unpacked release:** every file `install.sh` needs is there (`REQUIRED_FILES`), Node can be run, and `VERSION` and
-   `COMMIT` are those of the manifest. An installed updater goes by its own list. So a file on the list of a release may
+6. **The unpacked release:** the files without which a release cannot run, be updated or be gone back from are there
+   (`REQUIRED_FILES`), Node can be run, and `VERSION` and `COMMIT` are those of the manifest. `install.sh` checks the rest
+   of what it needs itself. An installed updater goes by its own list. So a file on the list of a release may
    leave the package only when `minFromVersion` is newer than that release (`tests/fixtures/old-updaters.json`).
 
 ### 3.3 Versions
@@ -163,7 +165,7 @@ of the backup set.
 6. **Start** the app and check it: `/health` answers and the process belongs to the new release. The app brings its
    database up to date before it answers.
 7. **Finish:** the step `healthy` is written first. If the new updater passes its own test, `updater` moves to it. Old
-   releases, sets and logs go: three releases, five sets and twenty logs stay.
+   releases, sets and logs go: the running release and the one before it, five sets and twenty logs stay.
 8. **Go back** when a step after the stop fails: `current` and the units as before; if the new release had been started,
    the data of the set as well; then the old release starts. The failed version is refused until `apply --reinstall`.
 

@@ -32,11 +32,11 @@ check_address() {
   esac
   if [ "$address" = "$postgres" ]; then return 0; fi
   [ -z "$installed" ] || refuse "ItemLogistics is installed already, and --postgres is for a first install.
-  To move the data to PostgreSQL, see docs/database.md"
+  To move the data to PostgreSQL, see docs/database.md at $DOCS"
   [ ! -e "$ENV_FILE" ] || refuse "$ENV_FILE is there already and says something else: correct it there and leave out --postgres,
   or remove the file"
   [ ! -s "$DATA/inventory.db" ] || refuse "there is a SQLite database already, $DATA/inventory.db. To keep its data, install without --postgres
-  and then move it (docs/database.md); else put the file aside first"
+  and then move it (docs/database.md at $DOCS); else put the file aside first"
   if [ -n "$password_file" ]; then
     { [ -f "$password_file" ] && password=$(head -n 1 "$password_file" 2>/dev/null | tr -d '\r') && [ -n "$password" ]; } \
       || refuse "$password_file has no password in its first line"
@@ -85,7 +85,7 @@ check_sqlite() {
       ;;
   esac
   [ -z "$why" ] || refuse "$DATA/inventory.db cannot be used by $version: $why.
-  To install $version with an empty database, see 'Installing anew' in docs/install.md."
+  To install $version with an empty database, see 'Installing anew' in docs/install.md at $DOCS"
   rm -rf "$looked"
   looked=
   trap - HUP INT TERM
@@ -193,5 +193,5 @@ use_postgres() {
     [ -z "$host" ] || [ -n "$password" ] || again="$again, with the password at a terminal or with --postgres-password-file if it needs one"
   fi
   fail "the app was not started, as it cannot work with the database: $why.
-  $again; docs/database.md has a list of messages."
+  $again; docs/database.md at $DOCS has a list of messages."
 }
