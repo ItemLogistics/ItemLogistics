@@ -91,10 +91,13 @@ test('the units of an update from the browser: fixed commands, no limit that end
     const update = 'ExecStart=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs';
     const service = settings(repo('linux/system/itemlogistics-update.service'));
     assert.deepEqual(service.filter((line) => /Exec|Environment|User=|Restart/.test(line)), [
+        // Which request it was started for: one that comes while the unit is still ending is another, and stays
+        "[Service] ExecStartPre=-/bin/sh -c '/usr/bin/stat -c \"%%i %%z\" /var/lib/itemlogistics-update/inbox/request >/tmp/request 2>/dev/null || :'",
         `[Service] ${update} run`,
         // systemd leaves out the rest after one that fails, so the one for an updater that does not start comes first
         // What rm leaves there, such as a folder, ends the watching
-        "[Service] ExecStopPost=-/bin/sh -c '/usr/bin/rm -f /var/lib/itemlogistics-update/inbox/request "
+        "[Service] ExecStopPost=-/bin/sh -c 'r=/var/lib/itemlogistics-update/inbox/request; { [ -f /tmp/request ] "
+            + '&& [ "$$(/usr/bin/stat -c "%%i %%z" $$r 2>/dev/null)" != "$$(cat /tmp/request)" ]; } || /usr/bin/rm -f $$r '
             + "|| /usr/bin/systemctl stop --no-block itemlogistics-update.path'",
         `[Service] ${update.replace('ExecStart', 'ExecStopPost')} ended`,
     ]);
