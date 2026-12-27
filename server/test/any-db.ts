@@ -6,6 +6,7 @@
 // - execute runs several statements, and failing makes a write to a table fail; BEGIN IMMEDIATE takes the lock of the one writer
 // - a row with an Id of its own that a test puts in counts as it does with SQLite: the next Id is behind it
 // - commandFor(place) names the database to a command, workTime is the clock of a timing test
+// - serverEnv(place) are the settings of a server on it; emptyPlace(t) has nothing in it, so that its first start sets it up
 // - onlySqlite(why) are the options of a test about what only a SQLite file has
 //
 // What is for SQLite alone stands in sqlite-only.json with its reason. Files that are not ready for PostgreSQL yet stand in not-yet.json with
@@ -42,12 +43,7 @@ const folders = new Map<string, string>(), addresses = new Map<string, string>()
 export function testPlace(t: { after(fn: () => void): void }, options: { wal?: boolean } = {}): Place {
     // Before the database: at the end of the test the programs in endsFirst end first
     const folder = tempFolder(t);
-    if (POSTGRES) {
-        const { place, address } = ourDatabase(t);
-        folders.set(placeText(place), folder);
-        addresses.set(placeText(place), address);
-        return place;
-    }
+    if (POSTGRES) return known(ourDatabase(t), folder);
     const file = join(folder, 'inventory.db');
     currentDb(file, false);
     if (options.wal ?? true) {
@@ -56,6 +52,18 @@ export function testPlace(t: { after(fn: () => void): void }, options: { wal?: b
         db.close();
     }
     return { kind: 'sqlite', file };
+}
+
+const known = ({ place, address }: { place: Place; address: string }, folder: string): Place => {
+    folders.set(placeText(place), folder);
+    addresses.set(placeText(place), address);
+    return place;
+};
+
+/** A place with nothing in it, not even a data folder, for a server or a command that begins there. */
+export function emptyPlace(t: { after(fn: () => void): void }): Place {
+    const folder = join(tempFolder(t), 'new', 'data');
+    return POSTGRES ? known(ourDatabase(t, 'template0'), folder) : { kind: 'sqlite', file: join(folder, 'inventory.db') };
 }
 
 /** A connection of the test itself, with the rules of the server's: it waits for a lock, and there are no foreign keys. */
@@ -190,18 +198,22 @@ export function commandFor(at: At): { readonly args: string[]; readonly env: Rec
     return { args: [], env: { [DATABASE]: address } };
 }
 
+/** The settings that name this database and its data folder to a server. */
+export const serverEnv = (at: At): Record<string, string> => ({ ITEMLOGISTICS_DATA: folderOf(at), ...commandFor(at).env });
+
 /** What a timing test reads before and after, in ms. With SQLite the processor time counts, so other programs do not; PostgreSQL works in another process, so there it is the clock. */
 export function workTime(): number {
     const { user, system } = process.cpuUsage();
     return POSTGRES ? performance.now() : (user + system) / 1000;
 }
 
-/** For a thread or a process of a test: what it opens at this place from now on goes to the database of the test, whose data folder this is. */
-export function joinPlace(at: At, folder: string): void {
+/** For a thread or a process of a test: what it opens at this place from now on goes to the database of the test, whose data folder this is. The function it gives ends its connections. */
+export function joinPlace(at: At, folder: string): () => void {
     const place = placeAt(at);
-    if (place.kind === 'sqlite') return;
+    if (place.kind === 'sqlite') return () => {};
     folders.set(placeText(place), folder);
-    connectTo(place, null);
+    const server = connectTo(place, null);
+    return () => server.close();
 }
 
 /** The path of the SQLite file. A test that needs it says something about SQLite: any-db.mjs --left lists these places. */

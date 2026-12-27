@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { GET_HANDLERS, POST_HANDLERS } from '../src/modules/settings/handlers.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { Brakes } from '../src/signin/brake.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { accessTo } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addSession, ALEX, clock, KIM, NOW, SAM, signinDb } from './signin-helpers.ts';
 import { justSent, longer, rows, setting, sql } from './step7-helpers.ts';
@@ -32,7 +32,7 @@ function setUp(t: TestContext) {
     addSession(file, { Id: sessionId(OF_ALEX), UserId: ALEX.id });
     const sessions = createSessionStore(file, { now: () => NOW });
     const app = createApp(KEY, texts, (level, msg, fields = {}) => void lines.push(JSON.stringify([level, msg, fields])), {
-        assets, sessions, db: longer(dbAccess(file)), now: time.now,
+        assets, sessions, db: longer(accessTo(file)), now: time.now,
         signin: {
             brakes: new Brakes((level, msg) => void lines.push(`${level} ${msg}`), { now: time.now }),
             hash: async (p) => (hashed.push(p), meanwhile.run(), `h:${p}`), verify: async (stored, p) => (hashed.push(p), stored === `h:${p}`), dummy: async (p) => (hashed.push(p), false),

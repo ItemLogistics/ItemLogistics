@@ -2,6 +2,7 @@
 // (cert-helpers.ts): the switch into the app with `server.mjs https use-local` as the service user, the TLS probe, the
 // way back when the new certificate is not served or a step fails, the refusals before anything stops, and the renewal
 // by the clock (also near the CA's end); by the app's HTTPS settings: cert-renew-settings.test.ts.
+// Runs on both databases: inventory.db is the file that is missing with SQLite; PostgreSQL has no table in its place
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
@@ -13,7 +14,8 @@ import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { pemBody } from '../src/update/cert-store.ts';
 import { writeData } from '../src/update/cert-switch.ts';
-import { certServer, DAY, NOW, settingsOf, type CertServer } from './cert-helpers.ts';
+import { alter, POSTGRES } from './any-db.ts';
+import { certServer, DAY, NOW, ranAs, settingsOf, type CertServer } from './cert-helpers.ts';
 import { issue } from './tls-helpers.ts';
 import { workFolder } from './update-helpers.ts';
 
@@ -47,9 +49,9 @@ test('use switches the last issued certificate in: files, settings as the servic
     assert.equal(readFileSync(dataFile(s, 'https.pfx.prev'), 'utf8'), 'the old pfx');
     assert.deepEqual(readFileSync(dataFile(s, 'ca.crt')), readFileSync(join(s.l.ca, 'ca.crt')));
     assert.equal((lstatSync(dataFile(s, 'https.pfx')).mode & 0o777).toString(8), '600');
-    assert.deepEqual(settingsOf(dataFile(s, 'inventory.db')),
+    assert.deepEqual(settingsOf(s.place),
         { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(s.httpsPort) }, 'the password is gone');
-    assert.equal(readFileSync(join(s.root, 'runuser-users'), 'utf8'), 'itemlogistics\n');
+    assert.equal(ranAs(s), 'itemlogistics\n');
     assert.deepEqual(s.calls.filter((c) => /^(stop|start)/.test(c)), ['stop itemlogistics', 'start itemlogistics']);
     const leaf = new X509Certificate(pemBody(readFileSync(join(issued, 'server.crt'), 'utf8')));
     assert.match(s.out.join('\n'), new RegExp(`the app serves the local CA's certificate ${serial} on port ${s.httpsPort}`));
@@ -83,7 +85,7 @@ test('a certificate that is not served puts the old .pfx, ca.crt and settings ba
     const s = await ready();
     writeFileSync(dataFile(s, 'https.pfx'), 'the old pfx', { mode: 0o600 });
     writeFileSync(dataFile(s, 'ca.crt'), 'the old ca');
-    const before = settingsOf(dataFile(s, 'inventory.db'));
+    const before = settingsOf(s.place);
     // The app comes up with another certificate than the new one (a wrong password, a cached one, ...).
     s.servePfx = readFileSync(join(s.l.ca, 'issued', serialOf(s), 'https.pfx'));
     assert.equal(await s.cert(['issue', '--dns', 'inventar']), 0);
@@ -95,7 +97,7 @@ test('a certificate that is not served puts the old .pfx, ca.crt and settings ba
     assert.match(err, /The earlier certificate and settings are back and the app is healthy/);
     assert.equal(readFileSync(dataFile(s, 'https.pfx'), 'utf8'), 'the old pfx');
     assert.equal(readFileSync(dataFile(s, 'ca.crt'), 'utf8'), 'the old ca');
-    assert.deepEqual(settingsOf(dataFile(s, 'inventory.db')), before);
+    assert.deepEqual(settingsOf(s.place), before);
     assert.equal(s.active, true, 'the app runs again');
 
     // A start that fails: the same way back, with no ca.crt and no https.pfx where there were none.
@@ -104,7 +106,7 @@ test('a certificate that is not served puts the old .pfx, ca.crt and settings ba
     assert.equal(await t.cert(['use', '--port', String(t.httpsPort)]), 1);
     assert.match(t.err.join('\n'), /systemctl start itemlogistics failed/);
     assert.ok(!existsSync(dataFile(t, 'https.pfx')) && !existsSync(dataFile(t, 'ca.crt')));
-    assert.deepEqual(settingsOf(dataFile(t, 'inventory.db')), { 'https.cert.password': 'old secret', 'https.enabled': 'false' });
+    assert.deepEqual(settingsOf(t.place), { 'https.cert.password': 'old secret', 'https.enabled': 'false' });
     assert.match(t.err.join('\n'), /The way back did not finish: systemctl start itemlogistics failed/);
 });
 
@@ -171,8 +173,9 @@ test('writeData removes its temporary file when the write fails', { skip: proces
 test('a use-local reply that cannot be read: files back, the app left stopped, the way back reported unfinished', async () => {
     const s = await ready();
     writeFileSync(dataFile(s, 'https.pfx'), 'the old pfx', { mode: 0o600 });
-    // A server.mjs that changes nothing but answers garbage with exit 0.
-    writeFileSync(join(s.l.current, 'node', 'server.mjs'), 'console.log("garbage");\n');
+    // A server.mjs that answers use-local with garbage and exit 0, and changes nothing. With PostgreSQL it is asked for the settings before the stop.
+    const server = join(s.l.current, 'node', 'server.mjs');
+    writeFileSync(server, `if (process.argv.includes('use-local')) console.log('garbage');\nelse {\n${readFileSync(server, 'utf8')}}\n`);
     s.calls.length = 0;
     assert.equal(await s.cert(['use', '--port', String(s.httpsPort)]), 1);
     assert.deepEqual(s.calls.filter((c) => /^(stop|start)/.test(c)), ['stop itemlogistics', 'stop itemlogistics']);
@@ -202,9 +205,10 @@ test('refused before the app stops: a linked https.pfx, no database, proxy mode,
     assert.equal(await s.cert(['use']), 1);
     assert.match(s.err.join('\n'), /runs behind a reverse proxy \(ITEMLOGISTICS_PROXY_ENABLED=True/);
     s.environment = '';
-    rmSync(dataFile(s, 'inventory.db'));
+    if (POSTGRES) alter(s.place, 'ALTER TABLE "AppSettings" RENAME TO "Gone"');
+    else rmSync(dataFile(s, 'inventory.db'));
     assert.equal(await s.cert(['use']), 1);
-    assert.match(s.err.join('\n'), /inventory\.db is missing: start the app once first/);
+    assert.match(s.err.join('\n'), POSTGRES ? /has no AppSettings table: start the app once first/ : /inventory\.db is missing: start the app once first/);
     assert.equal(await s.cert(['use', '--port', '80']), 1);
     assert.match(s.err.join('\n'), /--port "80": a port from 1 to 65535 other than 80 and 5050/);
     assert.equal(await s.cert(['use', 'f'.repeat(32)]), 1);

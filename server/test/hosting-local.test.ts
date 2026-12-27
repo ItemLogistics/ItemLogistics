@@ -14,9 +14,8 @@ import { checkVisitor, visitorHeaders } from '../src/front/visitor.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { makeLocalKey, networkAddress, registerLocalStatus } from '../src/hosting/local-status.ts';
 import { registerRestart } from '../src/hosting/restart.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
-import { folderOf } from './any-db.ts';
+import { accessTo, folderOf } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { call, cookieOf, parts, signIn, type LogLine } from './front-call-helpers.ts';
 import { newKey } from './helpers.ts';
@@ -72,7 +71,7 @@ test('the status without a database is 503, and nothing says who asks: an error,
     const { file, secret } = served(t);
     const bare = new Hono();
     bare.onError((_error, c) => c.body(null, 500));
-    registerLocalStatus(bare, dbAccess(file), HOST, () => Promise.resolve('192.0.2.1'));
+    registerLocalStatus(bare, accessTo(file), HOST, () => Promise.resolve('192.0.2.1'));
     assert.equal((await bare.request('/api/local/status', { headers: { 'X-Local-Secret': secret } })).status, 500);
 });
 

@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { userGuidePage, withoutLang } from '../src/modules/guide/page.ts';
 import { CHAPTERS } from '../src/modules/guide/sections.ts';
 import { en, LEAD } from '../src/modules/guide/text/index.ts';
@@ -14,6 +13,7 @@ import { MODULES } from '../src/modules/registry.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import type { Assets } from '../src/pages/assets.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
+import { accessTo } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { allOn, assets, context, fingerprintLib, shell, texts, type ContextOptions, type FingerprintRecord } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -120,7 +120,7 @@ function request(path: string, values: { lang?: string; roles?: string | null; s
 }
 
 test('GET /UserGuide: the page for every role with the token\'s headers, as recorded for a viewer', async (t) => {
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(signinDb(t)), host: { ...NO_HOST, app: { ...NO_HOST.app, version: '7.8.9' } } });
+    const app = createApp(KEY, texts, () => {}, { assets, db: accessTo(signinDb(t)), host: { ...NO_HOST, app: { ...NO_HOST.app, version: '7.8.9' } } });
     const res = await app.request(request('/UserGuide', { lang: 'de' }));
     assert.equal(res.status, 200);
     const recorded = headers['user-guide|viewer|de']!;
@@ -140,7 +140,7 @@ test('GET /UserGuide: the page for every role with the token\'s headers, as reco
 
 test('GET /UserGuide: 403 without roles, 503 without the database, 500 without a shell context, each with no page', async (t) => {
     const lines: string[] = [];
-    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: dbAccess(signinDb(t)) });
+    const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets, db: accessTo(signinDb(t)) });
     assert.equal((await app.request(request('/UserGuide', { roles: null }))).status, 403);
     const none = createApp(KEY, texts, () => {}, { assets });
     assert.equal((await none.request(request('/UserGuide'))).status, 503);
@@ -159,7 +159,7 @@ test('GET /UserGuide: a failure after the context is read shows the error page i
         return assets.asset(path);
     } };
     const app = createApp(KEY, texts, (level, msg, fields = {}) => lines.push(`${level} ${msg} ${String(fields['method'])} ${String(fields['path'])}`),
-        { assets: failing, db: dbAccess(signinDb(t)) });
+        { assets: failing, db: accessTo(signinDb(t)) });
     const res = await app.request(request('/UserGuide', { lang: 'de' }));
     assert.equal(res.status, 500);
     assert.deepEqual([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-frame-options')],

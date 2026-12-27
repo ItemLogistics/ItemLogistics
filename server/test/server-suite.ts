@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { fileOf, folderOf, openDb, type At } from './any-db.ts';
+import { commandFor, emptyPlace, folderOf, openDb, serverEnv, type At } from './any-db.ts';
 import { exitWithin, freePort, newKey, PATIENT_MS, start, type Running } from './helpers.ts';
 import { addEndpoint, deliveries, notify, receiver, until } from './notify-helpers.ts';
 import { STATIC_TYPES } from '../src/front/static.ts';
@@ -43,13 +43,14 @@ export function serverTests(entry: string, texts: string): void {
         return made;
     };
     /** A database of the sign-in tests whose folder is removed after the test's servers have stopped. */
-    const database = (t: TestContext): At => signinDb({ after: (remove) => void end(t).folders.push(remove) });
-    /** The server on the folder of the database file, or on a new one, and its address. */
+    const removed = (t: TestContext) => ({ after: (remove: () => void) => void end(t).folders.push(remove) });
+    const database = (t: TestContext): At => signinDb(removed(t));
+    /** The server on this database, or on one it sets up itself, and its address. */
     const run = async (t: TestContext, options: { file?: At; env?: Record<string, string> } = {}): Promise<{ server: Running; base: string }> => {
-        const data = options.file === undefined ? folder(t) : folderOf(options.file);
+        const at = options.file ?? emptyPlace(removed(t));
         const port = await freePort();
         const server = start(entry, { env: {
-            ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_LOG_DIR: join(data, 'logs'), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...options.env,
+            ...serverEnv(at), ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_LOG_DIR: join(folderOf(at), 'logs'), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...options.env,
         } });
         end(t).servers.push(server);
         return { server, base: `http://127.0.0.1:${port}` };
@@ -158,7 +159,7 @@ export function serverTests(entry: string, texts: string): void {
         addSession(file, { Id: 'ended-long-ago', UserId: 1, EndedAt: Date.now() - 2 * DAY });
         addSession(file, { Id: 'live', UserId: 1, ExpiresAt: Date.now() + DAY });
         const db = openDb(file);
-        db.prepare("INSERT INTO LookupCache VALUES ('pubchem', 'expired', 1, 'miss', NULL, '2020-01-01 00:00:00', '2020-01-02 00:00:00')").run();
+        db.prepare("INSERT INTO LookupCache (Service, Query, Version, Outcome, Result, FetchedAt, ExpiresAt) VALUES ('pubchem', 'expired', 1, 'miss', NULL, '2020-01-01 00:00:00', '2020-01-02 00:00:00')").run();
         db.close();
         const { server } = await run(t, { file, env: { ITEMLOGISTICS_NODE_CLEANUP_MS: '50' } });
         await server.ready;
@@ -204,7 +205,7 @@ export function serverTests(entry: string, texts: string): void {
         const r = await receiver(t);
         addEndpoint(file, `${r.base}/hook`);
         notify(file, 'event', 'item.checkout', {}, Date.now());
-        const migrate = start(entry, { args: ['migrate', '--db', fileOf(file)], env: { ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_NODE_NOTIFY_MS: '20' } });
+        const migrate = start(entry, { args: ['migrate', ...commandFor(file).args], env: { ...serverEnv(file), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_NODE_NOTIFY_MS: '20' } });
         end(t).servers.push(migrate);
         assert.equal((await exitWithin(migrate, 60_000)).code, 0, migrate.stdout() + migrate.stderr());
         assert.deepEqual([r.got.length, deliveries(file).length], [0, 0]);

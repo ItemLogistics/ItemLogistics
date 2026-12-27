@@ -1,12 +1,14 @@
 // A request from the browser for a certificate with other names, once the app is stopped (update/cert-request.ts, web-run.ts,
 // cert-switch.ts): a process that is left, a switch that fails, what the journal gets, a run that is killed, and what stays
 // in issued/. What is asked for: cert-request.test.ts.
+// Runs on both databases: inventory.db is left out of the files that are compared
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEPT } from '../src/update/cert-request.ts';
 import { newAnswer, writeAnswer, type Answer } from '../src/update/web-files.ts';
+import { POSTGRES } from './any-db.ts';
 import { DAY, NOW, settingsOf } from './cert-helpers.ts';
 import { answer, failing, newId, snapshot, webState } from './update-web.ts';
 import {
@@ -18,13 +20,15 @@ test('a process of the service user that is left after the stop: nothing in the 
     const s = await ready();
     const data = () => snapshot(s.l.data).filter((f) => !/inventory\.db/.test(String((f as unknown[])[0])));
     const before = data(), last = caState(s).lastIssued;
-    rmSync(join(s.root, 'runuser-users'));
+    rmSync(join(s.root, 'runuser-users'), { force: true });
     const uid = process.getuid!();
     mkdirSync(join(s.l.proc, '77'), { recursive: true });
     writeFileSync(join(s.l.proc, '77/status'), `Name:\tleft\nState:\tS (sleeping)\nUid:\t${uid}\t${uid}\t${uid}\t${uid}\n`);
     const said = await ask(s, [[SHOP], []]);
     assert.deepEqual([said.result, said.code, said.stopped, s.active], ['refused', 'process', true, true], said.message!);
     assert.deepEqual([data(), existsSync(join(s.root, 'runuser-users'))], [before, false]);
+    // With PostgreSQL the switch would be a call of the same stand-in as the question before the stop
+    if (POSTGRES) assert.equal(readFileSync(join(s.root, 'systemd-run-args'), 'utf8').split('\n').at(-4), 'status');
     assert.equal(caState(s).lastIssued, last);
     assert.equal(webState(s.l).failures, 1);
 });
@@ -34,7 +38,7 @@ test('a switch that fails goes back: the last issued certificate stays the one b
     const pfx = readFileSync(inData(s, 'https.pfx')), last = caState(s).lastIssued;
     const isBack = () => {
         assert.deepEqual([readFileSync(inData(s, 'https.pfx')), caState(s).lastIssued], [pfx, last]);
-        assert.deepEqual(settingsOf(inData(s, 'inventory.db')), { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(s.httpsPort) });
+        assert.deepEqual(settingsOf(s.place), { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(s.httpsPort) });
     };
     // The app keeps its old certificate
     s.servePfx = pfx;

@@ -1,6 +1,7 @@
 // Who the visitor is (src/front/visitor.ts, #65 step 12): the language, the sign-in, the roles, the answers of a
 // refusal, and the headers the app gets. The expected values are those the .NET server gave (its recorded front door,
 // and a probe of ToTitleCase and of the request localization of .NET 11).
+// Runs on both databases: a SQLite file that is not in WAL mode is locked for readers too, and PostgreSQL has its own lock for that
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ConnectError } from '../src/db/postgres/errors.ts';
@@ -11,7 +12,7 @@ import {
 import { AWAY } from '../src/lib/db-access.ts';
 import { decodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { ROLES } from '../src/signin/rules.ts';
-import { execute } from './any-db.ts';
+import { execute, POSTGRES } from './any-db.ts';
 import { call, cookieOf, NOBODY, OTHER_METHOD, parts, route, seen, signedInAs, signIn, TABLES, UNKNOWN, type CallOptions } from './front-call-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { ALEX, holdLock, KIM, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
@@ -164,13 +165,15 @@ test('a locked database: 503 where a sign-in is needed, the sign-in and its cook
     const before = sessions(file);
     const p = parts(file);
     const holder = open(file);
-    execute(holder, 'BEGIN EXCLUSIVE');
+    // With PostgreSQL no writer holds a read up, but whoever takes a table alone does
+    if (holder.postgres === undefined) execute(holder, 'BEGIN EXCLUSIVE');
+    else holder.postgres.own('BEGIN; LOCK TABLE "Sessions"').run();
     try {
-        const asker = call({ match: route('GET /Account'), headers: cookieOf(token), language: 'de' });
+        const asker = call({ match: route('GET /Account'), headers: { ...cookieOf(token), 'Accept-Language': 'de' }, language: 'de' });
         const answer = (await checkVisitor(asker, p))!;
         assert.deepEqual([answer.status, Object.fromEntries(answer.headers)],
             [503, { 'retry-after': '5', 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' }]);
-        assert.equal(await answer.text(), 'Anmelden ist gerade nicht möglich. In einer Minute noch einmal versuchen.');
+        assert.equal(await answer.text(), POSTGRES ? 'Die Daten werden gerade verwendet. Bitte erneut versuchen.' : 'Anmelden ist gerade nicht möglich. In einer Minute noch einmal versuchen.');
         assert.deepEqual([asker.user, asker.signInUnknown], [null, true]);
         assert.deepEqual(p.lines.map((l) => [l.level, l.fields['event']]), [['warn', 'sign-in-not-checked']]);
         assert.ok(!JSON.stringify(p.lines).includes(token));

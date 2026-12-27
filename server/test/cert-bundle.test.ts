@@ -10,7 +10,8 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync,
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
-import { forServiceUser, makeDatabase, runuserStub, settingsOf, systemdRunStub } from './cert-helpers.ts';
+import { layout } from '../src/update/paths.ts';
+import { appDatabase, forServiceUser, runuserStub, settingsOf, systemdRunStub } from './cert-helpers.ts';
 import { freePort } from './helpers.ts';
 import { newKey, workFolder } from './update-helpers.ts';
 
@@ -123,10 +124,10 @@ test('the bundle switches a certificate in (runuser, server.mjs https use-local)
     writeFileSync(join(release, 'node/node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(release, 'node/server.mjs'), `await import(${JSON.stringify(mainTs)});\n`);
     symlinkSync('releases/1.9.0', join(root, 'opt/itemlogistics/current'));
-    makeDatabase(join(data, 'inventory.db'), { 'https.enabled': 'false' });
     writeFileSync(join(root, 'usr/sbin/runuser'), runuserStub(), { mode: 0o755 });
     writeFileSync(join(root, 'usr/bin/systemd-run'), systemdRunStub(), { mode: 0o755 });
     symlinkSync('/usr/bin/env', join(root, 'usr/bin/env'));
+    const place = appDatabase(layout(root), { 'https.enabled': 'false' });
     forServiceUser(data);
     const port = await freePort();
     const app = join(root, 'app.mjs');
@@ -167,7 +168,7 @@ esac
         const used = cert(root, ['use', '--port', String(port)], T0);
         assert.equal(used.status, 0, `${used.stdout}${used.stderr}`);
         assert.match(used.stdout, new RegExp(`the app serves the local CA's certificate [0-9a-f]{32} on port ${port}`));
-        assert.deepEqual(settingsOf(join(data, 'inventory.db')), { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(port) });
+        assert.deepEqual(settingsOf(place), { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(port) });
         const served = () => new X509Certificate(readPkcs12(readFileSync(join(data, 'https.pfx')), '', { withKey: false }).certs[0]!.der);
         const first = served();
         const at = (days: number) => new Date(first.validToDate.getTime() - days * 86_400_000 - 3_600_000).toISOString();

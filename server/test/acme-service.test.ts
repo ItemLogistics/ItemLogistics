@@ -18,7 +18,8 @@ import { LETS_ENCRYPT, openAcme, type Acme, type AcmeOptions } from '../src/host
 import { openListeners } from '../src/hosting/listen.ts';
 import { HTTPS_OFF, type HttpsSettings } from '../src/hosting/settings.ts';
 import type { Log } from '../src/signin/store.ts';
-import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
+import { accessTo, POSTGRES } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { DOMAIN, fakeAcme, type FakeAcme } from './fake-acme.ts';
 import type { LogLine } from './front-helpers.ts';
@@ -406,8 +407,8 @@ test('a new certificate is in the audit history, by the server; without a databa
     const file = signinDb(t), NOT_TOLD = "Let's Encrypt: the new certificate is not in the audit history";
     setting(file, 'module.audit.enabled', 'true');
     const lock = async (): Promise<() => Promise<void>> => (await holdLock(file)).release;
-    const impatient: DbAccess = { ...dbAccess(file), write: (who, body, o) => dbAccess(file).write(who, body, { ...o, deadlineMs: 20 }) };
-    for (const [access, locked, warnings] of [[dbAccess(file), false, []], [null, false, [`${NOT_TOLD}: there is no database`]], [impatient, true, [`${NOT_TOLD}: database is locked`]]] as const) {
+    const impatient: DbAccess = { ...accessTo(file), write: (who, body, o) => accessTo(file).write(who, body, { ...o, deadlineMs: 20 }) };
+    for (const [access, locked, warnings] of [[accessTo(file), false, []], [null, false, [`${NOT_TOLD}: there is no database`]], [impatient, true, [`${NOT_TOLD}: ${POSTGRES ? 'canceling statement due to lock timeout' : 'database is locked'}`]]] as const) {
         const { ca, said, check, port } = await setup(t, { issued: certificateIssued(access) });
         const release = locked ? await lock() : null;
         assert.equal(await check(), DAY);

@@ -1,8 +1,9 @@
 // `start` as a process (front/start.ts): from an empty folder to an answered request, the ports and settings that end
 // it, the environment of the programs it starts, and the first thing it does with the database.
+// Runs on both databases: the -wal file is looked at with SQLite, and what is no database is a file there
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
@@ -12,7 +13,7 @@ import { DATABASE, PASSWORD, readPlace } from '../src/db/place.ts';
 import { runMigrate } from '../src/front/migrate.ts';
 import { CSRF_COOKIE, FIELD_NAME, mask } from '../src/signin/csrf.ts';
 import type { Log } from '../src/signin/store.ts';
-import { fileOf } from './any-db.ts';
+import { alter, commandFor, emptyPlace, fileOf, folderOf, openDb, POSTGRES, serverEnv, tablesOf } from './any-db.ts';
 import { endsFirst, MAIN, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
 import { exitWithin, freePort, runs, start, START_MS, type Running } from './helpers.ts';
@@ -32,9 +33,8 @@ const fakeEntry = (entry: string): Record<string, string> => ({ FRONT_ENTRY: ent
 const errors = (running: Running): string[] => running.lines().filter((l) => l['level'] === 'error').map((l) => String(l['msg']));
 
 test('from an empty folder: sets up the database, opens the port on IPv4 and IPv6, answers, and stops', async (t) => {
-    const data = join(tempFolder(t), 'new', 'data');
-    const port = await freePort();
-    const running = run(t, { ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port), NODE_NO_WARNINGS: '1', NODE_EXTRA: 'a-secret' });
+    const place = emptyPlace(t), port = await freePort();
+    const running = run(t, { ...serverEnv(place), ITEMLOGISTICS_PROXY_PORT: String(port), NODE_NO_WARNINGS: '1', NODE_EXTRA: 'a-secret' });
     assert.equal((await running.ready).port, port);
     assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
     // Some containers have no IPv6
@@ -42,13 +42,12 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
         assert.equal(await (await fetch(`http://[::1]:${port}/health?node=1`)).text(), 'Healthy');
     // The app behind the front, with its files
     assert.match(await (await fetch(`http://127.0.0.1:${port}/i18n/de.js`)).text(), /Abbrechen/);
-    assert.equal(rows(join(data, 'inventory.db'), 'SELECT count(*) AS n FROM Users')[0]!['n'], 0);
+    assert.equal(rows(place, 'SELECT count(*) AS n FROM Users')[0]!['n'], 0);
     // The -wal file stays while the server runs, also when every connection with work has closed, and is gone after the stop
-    const wal = join(data, 'inventory.db-wal');
-    const { ino } = statSync(wal);
-    rows(join(data, 'inventory.db'), 'SELECT count(*) AS n FROM Users');
+    const wal = join(folderOf(place), 'inventory.db-wal'), inode = (): number | undefined => (POSTGRES ? undefined : statSync(wal).ino), ino = inode();
+    rows(place, 'SELECT count(*) AS n FROM Users');
     assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
-    assert.equal(statSync(wal).ino, ino);
+    assert.equal(inode(), ino);
     const said = running.lines().filter((l) => l['names'] !== undefined);
     assert.deepEqual(said.map((l) => l['level']), ['warn']);
     // Others may be set around the tests: by the test runner, in a container by the Node image
@@ -67,10 +66,9 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
 });
 
 test('the server counts the sign-ins its brake refuses, and writes their number into the audit history as it stops', async (t) => {
-    const data = tempFolder(t), db = join(data, 'inventory.db'), port = await freePort();
-    copyFileSync(fileOf(signinDb(t)), db);
+    const db = signinDb(t), port = await freePort();
     setting(db, 'module.audit.enabled', 'true');
-    const running = run(t, { ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port) }, MAIN);
+    const running = run(t, { ...serverEnv(db), ITEMLOGISTICS_PROXY_PORT: String(port) }, MAIN);
     await running.ready;
     const raw = randomBytes(32), statuses: number[] = [];
     for (let i = 0; i < 7; i++) {
@@ -91,7 +89,7 @@ test('a port in use ends the start with 1 and one line that names it', async (t)
     await new Promise<void>((resolve) => holder.listen(0, resolve));
     t.after(() => void holder.close());
     const { port } = holder.address() as AddressInfo;
-    const running = run(t, { ITEMLOGISTICS_DATA: tempFolder(t), ITEMLOGISTICS_PROXY_PORT: String(port) });
+    const running = run(t, { ...serverEnv(emptyPlace(t)), ITEMLOGISTICS_PROXY_PORT: String(port) });
     assert.deepEqual(await exitWithin(running, START_MS), { code: 1, signal: null });
     const said = running.lines().filter((l) => l['level'] === 'error');
     assert.deepEqual(said.map((l) => [l['msg'], l['error']]), [['cannot listen', `port ${port} is taken by another program`]]);
@@ -100,24 +98,34 @@ test('a port in use ends the start with 1 and one line that names it', async (t)
 });
 
 test('without the data folder it ends with 2 and names the setting', async (t) => {
-    const running = run(t, {}, MAIN);
+    const running = run(t, commandFor(emptyPlace(t)).env, MAIN);
     assert.deepEqual(await exitWithin(running, START_MS), { code: 2, signal: null });
     assert.match(running.lines().filter((l) => l['level'] === 'error').map((l) => String(l['error'])).join(), /^ITEMLOGISTICS_DATA is not set/);
 });
 
 test('a wrong setting or folder of translations ends it with 2 before the database is touched', async (t) => {
-    const data = join(tempFolder(t), 'data');
+    const place = emptyPlace(t), data = folderOf(place);
     for (const env of [{ ITEMLOGISTICS_PROXY_PORT: '70000' }, { ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: '10.0.0.0/8' }, { ITEMLOGISTICS_NODE_TEXTS: join(data, 'none') }] as Record<string, string>[]) {
-        const running = run(t, { ITEMLOGISTICS_DATA: data, ...env }, MAIN);
+        const running = run(t, { ...serverEnv(place), ...env }, MAIN);
         assert.deepEqual(await exitWithin(running, START_MS), { code: 2, signal: null });
         assert.equal(errors(running).length, 1, running.stdout());
     }
+    if (POSTGRES) {
+        const db = openDb(place);
+        t.after(() => db.close());
+        assert.deepEqual(tablesOf(db), []);
+    } else assert.ok(!existsSync(data));
 });
 
 test('a database that cannot be brought up to date ends it with 1 and the reason', async (t) => {
-    const data = tempFolder(t);
-    writeFileSync(join(data, 'inventory.db'), 'this is no database, only a text that is long enough to be read as one'.repeat(20));
-    const running = run(t, { ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(await freePort()) });
+    const place = emptyPlace(t);
+    // With PostgreSQL one that has tables of another program
+    if (POSTGRES) alter(place, '', 'CREATE TABLE "Users" ("name" text)');
+    else {
+        mkdirSync(folderOf(place), { recursive: true });
+        writeFileSync(fileOf(place), 'this is no database, only a text that is long enough to be read as one'.repeat(20));
+    }
+    const running = run(t, { ...serverEnv(place), ITEMLOGISTICS_PROXY_PORT: String(await freePort()) });
     assert.deepEqual(await exitWithin(running, START_MS), { code: 1, signal: null });
     assert.match(errors(running).at(-1)!, /^the database could not be set up, so the server does not start: ./);
     assert.ok(!running.stdout().includes('"event":"ready"'));
@@ -158,7 +166,7 @@ test('migrate: its lines keep their level, it gets no socket of systemd, and it 
 
 test('a second process of the same server does not take the port over', async (t) => {
     const port = String(await freePort());
-    const env = { ITEMLOGISTICS_DATA: tempFolder(t), ITEMLOGISTICS_PROXY_PORT: port };
+    const env = { ...serverEnv(emptyPlace(t)), ITEMLOGISTICS_PROXY_PORT: port };
     const first = run(t, env);
     await first.ready;
     assert.equal((await exitWithin(run(t, env), START_MS)).code, 1);
@@ -167,7 +175,7 @@ test('a second process of the same server does not take the port over', async (t
 
 test('the proxy settings reach the front, and SIGINT ends the server as SIGTERM does', async (t) => {
     const port = String(await freePort());
-    const running = run(t, { ITEMLOGISTICS_DATA: tempFolder(t), ITEMLOGISTICS_PROXY_PORT: port,
+    const running = run(t, { ...serverEnv(emptyPlace(t)), ITEMLOGISTICS_PROXY_PORT: port,
         ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS: 'true', ITEMLOGISTICS_PROXY_TRUSTED_PROXIES: '10.0.0.1,10.0.0.2' });
     await running.ready;
     assert.deepEqual(await (await fetch(`http://127.0.0.1:${port}/proxy`)).json(), { enabled: true, redirectToTls: true, trusted: ['10.0.0.1', '10.0.0.2'] });
@@ -181,7 +189,7 @@ test('no program it starts gets a NODE_ variable', async (t) => {
     const entry = join(folder, 'names.mjs');
     writeFileSync(entry, `console.log(JSON.stringify({ level: 'info', msg: 'seen', left: Object.keys(process.env).filter((n) => /^NODE_/i.test(n)).join(), kept: process.env.KEPT }));
         process.exit(3);`);
-    const running = run(t, { ...fakeEntry(entry), ITEMLOGISTICS_DATA: join(folder, 'data'), KEPT: 'yes',
+    const running = run(t, { ...fakeEntry(entry), ...serverEnv(emptyPlace(t)), KEPT: 'yes',
         NODE_OPTIONS: '--no-deprecation', NODE_TLS_REJECT_UNAUTHORIZED: '1', NODE_EXTRA: 'x' });
     assert.deepEqual(await exitWithin(running, START_MS), { code: 1, signal: null });
     const seen = running.lines().filter((l) => l['msg'] === 'seen');
@@ -193,7 +201,7 @@ test('a signal while it still starts ends it with 0, and migrate with it', async
     const entry = join(folder, 'waits.mjs');
     writeFileSync(entry, "console.log(JSON.stringify({ level: 'info', msg: 'migrate runs', child: process.pid })); setInterval(() => {}, 1000);");
     for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-        const running = run(t, { ...fakeEntry(entry), ITEMLOGISTICS_DATA: join(folder, 'data') });
+        const running = run(t, { ...fakeEntry(entry), ...serverEnv(emptyPlace(t)) });
         const child = (): number | undefined => running.stdout().endsWith('\n') ? running.lines().find((l) => l['msg'] === 'migrate runs')?.['child'] as number | undefined : undefined;
         await until(() => child() !== undefined, START_MS);
         const pid = child();

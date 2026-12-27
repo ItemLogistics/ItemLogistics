@@ -16,7 +16,7 @@ import { slotEntries } from '../src/update/keys.ts';
 import { layout } from '../src/update/paths.ts';
 import { TRUSTED_KEYS } from '../src/update/trusted-keys.ts';
 import { requestText } from '../src/update/web-files.ts';
-import { fileOf } from './any-db.ts';
+import { serverEnv } from './any-db.ts';
 import { endsFirst, tempFolder } from './db-helpers.ts';
 import { exitWithin, freePort, start } from './helpers.ts';
 import { ALEX, signinDb } from './signin-helpers.ts';
@@ -196,11 +196,12 @@ test('the bundle lists its signing keys and trusts no others; only a test build 
     copyWebroot(join(release, 'wwwroot'));
     const app = async (file: string) => {
         copyFileSync(file, s.entry);
-        const data = tempFolder(t), db = join(data, 'inventory.db'), port = await freePort();
-        copyFileSync(fileOf(signinDb(t)), db);
+        // The bundle for PostgreSQL is in bundle.smoke.ts
+        writeFileSync(join(dirname(s.entry), 'postgres.mjs'), `await import(${JSON.stringify(new URL('../src/postgres/worker.ts', import.meta.url).href)});\n`);
+        const db = signinDb(t), port = await freePort();
         const token = createSessionStore(db).start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })!;
         const running = endsFirst(t, start(s.entry, { env: {
-            ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_LOG_DIR: tempFolder(t), IL_ROOT: s.root,
+            ...serverEnv(db), ITEMLOGISTICS_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_LOG_DIR: tempFolder(t), IL_ROOT: s.root,
         } }));
         await running.ready;
         return {

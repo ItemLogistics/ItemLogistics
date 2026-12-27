@@ -50,7 +50,7 @@ test('import of PEM files: checked, switched in with --ca, never overwritten by 
     assert.match(s.out.join('\n'), /only watched here, never renewed: import a new one before .*; ca\.crt is now the company root ItemLogistics local CA Firma Root/);
     assert.equal(served(s).fingerprint256, new X509Certificate(leaf.cert).fingerprint256);
     assert.deepEqual(readFileSync(join(s.l.data, 'ca.crt')), company.cert);
-    assert.deepEqual(settingsOf(join(s.l.data, 'inventory.db')),
+    assert.deepEqual(settingsOf(s.place),
         { 'https.enabled': 'true', 'https.mode': 'manual', 'https.port': String(s.httpsPort) });
 
     // Days before its end: renew-if-due leaves it alone, status warns to import a new one.
@@ -213,7 +213,7 @@ test('a backup set keeps the certificate files of ca/ and the data folder; a res
     s.active = false;
     await restoreData(s.l, set);
     assert.deepEqual(files.map(read), before);
-    assert.deepEqual(settingsOf(join(s.l.data, 'inventory.db'))['https.port'], String(s.httpsPort));
+    assert.deepEqual(settingsOf(s.place)['https.port'], String(s.httpsPort));
     // As before the change: CA 1 issues, CA 2 waits and can be activated again.
     s.out.length = 0;
     assert.equal(await s.cert(['status']), 0);

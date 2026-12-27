@@ -5,7 +5,7 @@ import { execFile, spawnSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { once } from 'node:events';
-import { copyFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { connect, createServer, type AddressInfo } from 'node:net';
@@ -19,7 +19,7 @@ import { openListeners, type Listeners } from '../src/hosting/listen.ts';
 import { redirectToHttps } from '../src/hosting/redirects.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { pem, serialOf } from '../src/tls/x509.ts';
-import { fileOf } from './any-db.ts';
+import { folderOf, serverEnv, type At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { KEY, openSteps, raw } from './front-helpers.ts';
 import { freePort, START_MS } from './helpers.ts';
@@ -224,7 +224,7 @@ const NAMESPACE = ['-rn', 'sh', '-c', 'ip link set lo up && exec "$@"', 'sh'];
 const NO_NETWORK = 'needs user and network namespaces (unshare -rn) with ip, or a CI container';
 const START: readonly [string, string[]] | null = spawnSync('unshare', [...NAMESPACE, 'true'], { stdio: 'ignore' }).status === 0
     ? ['unshare', [...NAMESPACE, process.execPath, CHILD]] : process.env['CI'] && process.getuid?.() === 0 ? [process.execPath, [CHILD]] : null;
-const setTo = (db: string, settings: Record<string, string>): void => {
+const setTo = (db: At, settings: Record<string, string>): void => {
     for (const [key, value] of Object.entries(settings))
         write(db, ['DELETE FROM AppSettings WHERE Key = ?', key], ['INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)', key, value, '2026-01-01 00:00:00']);
 };
@@ -235,12 +235,11 @@ test('start: HTTPS by the settings of the database; without a usable certificate
     // What the audit history says of the certificate, after each run
     let audited: string[][] = [];
     const run = async (settings: Record<string, string>, env: Record<string, string> = {}) => {
-        const data = tempFolder(t), db = join(data, 'inventory.db');
-        copyFileSync(fileOf(signinDb(t)), db);
+        const db = signinDb(t);
         setTo(db, { 'https.enabled': 'true', ...settings });
-        writeFileSync(join(data, 'https.pfx'), OLD_FILES.rc2);
+        writeFileSync(join(folderOf(db), 'https.pfx'), OLD_FILES.rc2);
         const { stdout } = await promisify(execFile)(program, args, {
-            env: { ...process.env, ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...env }, timeout: START_MS,
+            env: { ...process.env, ...serverEnv(db), ITEMLOGISTICS_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...env }, timeout: START_MS,
         });
         assert.ok(!stdout.includes(OLD_PASSWORD) && !stdout.includes('Another-Test-Only'), stdout);
         audited = rows(db, "SELECT Data FROM AuditValues WHERE EntryId IN (SELECT Id FROM AuditEntries WHERE Action = 'CertificateChanged')")
@@ -268,14 +267,13 @@ test('start: HTTPS by the settings of the database; without a usable certificate
 test('start: the certificate for the devices over the ports 80, 5050 and 443 with the own authority, not with Let\'s Encrypt, and again after the way back', async (t) => {
     if (START === null) return t.skip(NO_NETWORK);
     const [program, args] = START;
-    const data = tempFolder(t), db = join(data, 'inventory.db');
-    copyFileSync(fileOf(signinDb(t)), db);
+    const db = signinDb(t), data = folderOf(db);
     writeFileSync(join(data, 'https.pfx'), pkcs12({ key: first.key, cert: first.cert, chain: [ca.cert] }));
     writeFileSync(join(data, 'ca.crt'), ca.cert);
     const run = async (settings: Record<string, string>, env: Record<string, string> = {}): Promise<string[]> => {
         setTo(db, settings);
         const { stdout } = await promisify(execFile)(program, args, {
-            env: { ...process.env, ITEMLOGISTICS_DATA: data, ITEMLOGISTICS_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', CA_FILES: '1', ...env }, timeout: START_MS,
+            env: { ...process.env, ...serverEnv(db), ITEMLOGISTICS_LOG_DIR: tempFolder(t), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', CA_FILES: '1', ...env }, timeout: START_MS,
         });
         return (JSON.parse(stdout) as { files: string[] }).files;
     };

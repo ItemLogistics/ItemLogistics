@@ -11,7 +11,6 @@ import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { efDate } from '../src/db/db.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { NO_ZONES, timeZones, type TimeZones } from '../src/lib/time-zones.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { HashTurns, NoTurn } from '../src/signin/hash-turns.ts';
@@ -19,7 +18,7 @@ import type { SignInParts } from '../src/signin/pages/login.ts';
 import { createFirst } from '../src/signin/pages/setup.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
-import { execute, fileOf, type At } from './any-db.ts';
+import { accessTo, execute, folderOf, type At } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
 import { endsFirst } from './db-helpers.ts';
 import { rows, type LogLine } from './notify-helpers.ts';
@@ -46,7 +45,7 @@ function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> 
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const hashes: string[] = [];
     const app = createApp(KEY, texts, log, {
-        assets, db: options.db === false ? null : dbAccess(file), sessions: options.db === false ? null : createSessionStore(file, { now: () => NOW }),
+        assets, db: options.db === false ? null : accessTo(file), sessions: options.db === false ? null : createSessionStore(file, { now: () => NOW }),
         now: () => NOW, zones: options.zones ?? ZONES, signin: { hash: async (pw) => (hashes.push(pw), hashPassword(pw)), ...signin },
     });
     return { file, app, lines, hashes };
@@ -183,7 +182,7 @@ test('the hash runs in the turns of the sign-in page with no lock held; no turn 
     const free: boolean[] = [];
     const s = setUp(t, { hash: async (pw) => {
         // a write lock taken now is not blocked by the setup
-        const db = dbAccess(s.file);
+        const db = accessTo(s.file);
         free.push(await db.write(SERVER, () => true, { deadlineMs: 50 }));
         return `fast:${pw}`;
     } });
@@ -219,7 +218,7 @@ test('the write adds no account once Users holds one, whatever the page read bef
     assert.equal(users(file).some((u) => u['Username'] === 'late'), false);
 });
 
-test('two processes send the form at the same moment, 50 times on one file each: exactly one admin, both answers 302 to /', async (t) => {
+test('two processes send the form at the same moment, 50 times on one database each: exactly one admin, both answers 302 to /', async (t) => {
     const child = fileURLToPath(new URL('signin-setup-child.ts', import.meta.url));
     const start = (name: string) => {
         const proc = spawn(process.execPath, [child, name], { stdio: ['pipe', 'pipe', 'inherit'] });
@@ -237,16 +236,23 @@ test('two processes send the form at the same moment, 50 times on one file each:
     };
     const [one, two] = [start('first-one'), start('first-two')];
     for (let round = 0; round < 50; round++) {
-        const file = freshDb(t);
-        assert.deepEqual(await Promise.all([one.say(`open ${fileOf(file)}`), two.say(`open ${fileOf(file)}`)]), ['ready', 'ready']);
-        const answers = (await Promise.all([one.say('go'), two.say('go')])).map((a) => JSON.parse(a) as {
-            status: number; location: string | null; cookies: string[]; body: string; });
-        assert.deepEqual(answers.map((a) => [a.status, a.location, a.body]), [[302, '/', ''], [302, '/', '']], `round ${round}`);
-        assert.deepEqual(answers.map((a) => a.cookies.length).sort(), [0, 1], `round ${round}: one sign-in`);
-        assert.deepEqual(counts(file), { users: 1, logs: 1, sessions: 1, zones: 1 }, `round ${round}`);
-        const [user] = users(file);
-        const winner = answers.findIndex((a) => a.cookies.length === 1) === 0 ? 'first-one' : 'first-two';
-        assert.equal(user!['Username'], winner, `round ${round}: the account of the answer with the sign-in`);
+        // The database goes with its round: 50 of PostgreSQL at once are half a gigabyte, in the memory all tests share in the CI
+        const ends: (() => void)[] = [];
+        try {
+            const file = freshDb({ after: (end) => void ends.push(end) });
+            assert.deepEqual(await Promise.all([one, two].map((process) => process.say(`open ${JSON.stringify([file, folderOf(file)])}`))), ['ready', 'ready']);
+            const answers = (await Promise.all([one.say('go'), two.say('go')])).map((a) => JSON.parse(a) as {
+                status: number; location: string | null; cookies: string[]; body: string; });
+            assert.deepEqual(answers.map((a) => [a.status, a.location, a.body]), [[302, '/', ''], [302, '/', '']], `round ${round}`);
+            assert.deepEqual(answers.map((a) => a.cookies.length).sort(), [0, 1], `round ${round}: one sign-in`);
+            assert.deepEqual(counts(file), { users: 1, logs: 1, sessions: 1, zones: 1 }, `round ${round}`);
+            const [user] = users(file);
+            const winner = answers.findIndex((a) => a.cookies.length === 1) === 0 ? 'first-one' : 'first-two';
+            assert.equal(user!['Username'], winner, `round ${round}: the account of the answer with the sign-in`);
+            assert.deepEqual(await Promise.all([one.say('leave'), two.say('leave')]), ['left', 'left']);
+        } finally {
+            for (const end of ends) end();
+        }
     }
     one.end();
     two.end();
