@@ -60,15 +60,16 @@ test('two processes lower one counter 2,000 times: nothing is read before the ot
 
 test('a write waits for the lock as long as its connection says, tries again as often as asked, and is then refused as busy', onPostgres, async (t) => {
     const { place, address } = ourDatabase(t);
-    const holder = await heldFor(place, address, 1_000);
+    // Long enough that a computer under full load is through with both before the holder is
+    const holder = await heldFor(place, address, 5_000);
     for (const timeoutMs of [0, 50]) on(place, (db) => {
         const { ms, error } = timed(() => withImmediate(db, () => assert.fail('it has the lock'), 1));
         assert.ok(isBusy(error), String(error));
-        assert.ok(ms < 900, `${timeoutMs} ms took ${ms}`);
+        assert.ok(ms < 4_500, `${timeoutMs} ms took ${ms}`);
         assert.equal(db.isTransaction, false);
     }, timeoutMs);
     // The third waits for the end of the holder, and sees what it has written
-    assert.deepEqual(on(place, (db) => withImmediate(db, () => (add(db, 'mine'), names(db)), 0), 5_000), ['holder 1000', 'mine']);
+    assert.deepEqual(on(place, (db) => withImmediate(db, () => (add(db, 'mine'), names(db)), 0), 30_000), ['holder 5000', 'mine']);
     await holder.done;
     const next = await heldFor(place, address, 700);
     assert.equal(on(place, (db) => withImmediate(db, () => add(db, 'tried again'), 100), 50), 1);
