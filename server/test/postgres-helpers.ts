@@ -48,16 +48,16 @@ export function headNames(): Set<string> {
     return names;
 }
 
-/** A statement of the source; later: a pull request of #50 still changes it, or it is for SQLite only. */
-export interface SourceText { readonly place: string; readonly sql: string; readonly later: boolean }
+/** A statement of the source; other: it is for SQLite only, or about one database by itself. */
+export interface SourceText { readonly place: string; readonly sql: string; readonly other: boolean }
 interface Place { readonly file: string; readonly line: number; readonly sql: string }
 
 /** Every statement of the server, a part that only a running server knows as "open". */
 export async function sourceTexts(): Promise<SourceText[]> {
     const scripts = join(root, 'tests/scripts');
     const { readSqlTexts } = await import(join(scripts, 'sql-texts.mjs')) as { readSqlTexts(root: string): { statements: Place[] } };
-    const { notYet } = await import(join(scripts, 'sql-both.mjs')) as { notYet(place: Place): boolean };
-    return readSqlTexts(root).statements.map((s) => ({ place: `${s.file}:${s.line}`, later: notYet(s),
+    const { notForBoth } = await import(join(scripts, 'sql-both.mjs')) as { notForBoth(place: Place): boolean };
+    return readSqlTexts(root).statements.map((s) => ({ place: `${s.file}:${s.line}`, other: notForBoth(s),
         sql: s.sql.replace(/"⟨[^⟩]*⟩"|⟨[^⟩]*⟩/g, '"open"') }));
 }
 

@@ -247,9 +247,11 @@ export function indexState(at: At): { parts: string[]; queue: number; items: num
     const db = openDb(at, { readOnly: true, timeoutMs: 10_000 });
     try {
         const count = (table: string): number => Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()!['n']);
+        // An index of SQLite can be counted without its content, which a test may have damaged
+        const rows = (index: string): number => count(db.postgres === undefined ? `${index}_docsize` : index);
         return {
             parts: db.prepare('SELECT Part FROM SearchState ORDER BY Part').all().map((r) => String(r['Part'])),
-            queue: count('SearchQueue'), items: count('SearchItems_docsize'), checkouts: count('SearchCheckouts_docsize'), log: count('SearchLog_docsize'),
+            queue: count('SearchQueue'), items: rows('SearchItems'), checkouts: rows('SearchCheckouts'), log: rows('SearchLog'),
         };
     } finally {
         db.close();

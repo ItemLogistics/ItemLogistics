@@ -3,17 +3,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SERVER } from '../src/audit/who.ts';
-import { all } from '../src/db/db.ts';
-import { fileOf } from '../src/db/place.ts';
-import { dbAccess, holdWrites, releaseWrites } from '../src/lib/db-access.ts';
+import { all, run } from '../src/db/db.ts';
+import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { findItems, nearest } from '../src/modules/search/find.ts';
 import { fold, isLong, wordsOf } from '../src/modules/search/fold.ts';
 import { searchItems } from '../src/stock/list.ts';
-import { execute } from './any-db.ts';
 import { indexState } from './db-helpers.ts';
-import { fill, LATER, mass, PLACES, ready, searchDb } from './search-helpers.ts';
+import { accessTo, fill, LATER, mass, PLACES, ready, searchDb, searchPlace } from './search-helpers.ts';
 import { addItem, CONSUMABLE } from './stock-read-helpers.ts';
-import { sql, stepApp, stepDb } from './step7-helpers.ts';
+import { sql, stepApp } from './step7-helpers.ts';
 
 test('folding: case, umlauts, accents, compatible characters; the words of a query', () => {
     for (const [text, want] of [['Überkabel', 'uberkabel'], ['ÉCLAIR à la', 'eclair a la'], ['5 m²', '5 m2'], ['Straße', 'strasse'], ['STRASSE', 'strasse'], ['Łódź', 'lodz'], ['Øre Æ', 'ore ae'],
@@ -61,19 +59,19 @@ test('several words in any order and in different places, parts of words, short 
 });
 
 test('the best first: the order of the desk field for the whole text, then for the words, then a hit in the name', async (t) => {
-    const file = stepDb(t, 'kits');
+    const file = searchPlace(t, 'kits');
     for (const [id, Name, SKU, Description] of [[1, 'Netzkabel rot', 'N-1', null], [2, 'Kabel rot', 'N-2', null], [3, 'Rotes Kabel', 'N-3', null], [4, 'Zange', 'kabel rot', null], [5, 'Hammer', 'N-5', 'Kabel in Rot'], [6, 'Kabel rot lang', 'N-6', null]] as const)
         addItem(file, id, CONSUMABLE, { Name, SKU, Description });
     const { call } = stepApp(file);
     const ids = async (query: string): Promise<number[]> => (await (await call(`/api/inventory/search?${query}`)).json() as { id: number }[]).map((r) => r.id);
-    await dbAccess(file).write(SERVER, () => undefined);
+    await accessTo(file).write(SERVER, () => undefined);
     assert.deepEqual(await ids('q=Kabel%20rot&limit=50'), [4, 2, 6, 3, 1, 5]);
     assert.deepEqual(await ids('q=rot%20kabel&limit=2'), (await ids('q=rot%20kabel&limit=50')).slice(0, 2));
     assert.deepEqual((await ids('q=kabel%20rot')).toSorted(), [1, 2, 4, 6], 'without a limit as ever: the text as a whole');
     // A word that comes twice is twice in the text that is compared with the SKU
     addItem(file, 20, CONSUMABLE, { Name: 'A', SKU: '10' });
     addItem(file, 21, CONSUMABLE, { Name: 'B', SKU: '10 10' });
-    await dbAccess(file).write(SERVER, () => undefined);
+    await accessTo(file).write(SERVER, () => undefined);
     assert.deepEqual([await ids('q=10%20%2010&limit=9'), await ids('q=10&limit=9')], [[21, 20], [20, 21]]);
 });
 
@@ -88,6 +86,42 @@ test('among equally good hits the place of the word counts: the name and a numbe
     await write("INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (61, 'xquark d', 1, 'x', 0)");
     await write("INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, Notes) VALUES (60, 'x', 1, 'x', 0, 'xquark e')");
     assert.deepEqual(best('quark'), [63, 62, 64, 61, 60]);
+    // The same for what a word finds only by the places around the item: its own words count as ever
+    await write("INSERT INTO Locations (Id, Name) VALUES (20, 'Kellerregal')");
+    await write("INSERT INTO Locations (Id, Name, ParentId) VALUES (21, 'Schachtel', 20)");
+    await write("UPDATE InventoryItems SET Location = 'Schachtel' WHERE Id IN (60, 61, 63)");
+    assert.deepEqual(best('kellerregal quark'), [63, 61, 60]);
+    assert.deepEqual(best('quark kellerregal', 2), [63, 61]);
+    // The sign that stands between the columns where they are weighed, in a text of an item: it is no other column
+    await write('UPDATE InventoryItems SET Description = ? WHERE Id = 64', `a${'\x1fxquark'.repeat(12)}`);
+    assert.deepEqual(best('quark'), [63, 62, 64, 61, 60]);
+});
+
+test('a table of searches: the same items in the same order with every database, whatever is typed', async (t) => {
+    const { best, write } = await searchDb(t, 'sds');
+    for (const [id, name, parent] of [[30, 'Halle West', null], [31, 'Regal 9', 30], [32, 'Kiste 100 %', 31]] as const) await write('INSERT INTO Locations (Id, Name, ParentId) VALUES (?, ?, ?)', id, name, parent);
+    for (const [id, name, sku, location, description] of [
+        [100, 'Kabel rot', 'K-1', null, null], [101, 'Netzkabel rot', 'NK-1', 'Regal 9', null], [102, 'Rotes Kabel 5 m²', 'K-20', 'Kiste 100 %', null], [103, 'Trommel', 'K_1', null, 'für Kabel in rot, blau und grün'],
+        [104, 'Schraube M4 x 20', '036000291452', 'Kiste 100 %', 'verzinkt'], [105, 'Schraube M4x20', '0036000291452', 'Halle West', 'Edelstahl'], [106, 'Übergangsstück', 'C%D', null, '100 % dicht'],
+        [107, 'Handschuh "Größe L"', "O'NEIL", 'Regal 9', null], [108, 'Müller\\Pfad', 'a_b', null, 'Straße'], [109, 'kabel rot', 'Z-9', null, null], [110, 'Kabel', 'Z-8', null, 'rot'], [111, 'Öl 5W-40', 'OEL', 'Halle West', 'für Rotkabel'],
+    ] as const) await write(`INSERT INTO InventoryItems (Id, Name, SKU, Location, Description, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType)
+        VALUES (?, ?, ?, ?, ?, 1, 0, 0, 0, 0, 'x', 'x', 1, 0)`, id, name, sku, location, description);
+    const searches: Record<string, readonly number[]> = {
+        'kabel': [110, 100, 109, 102, 101, 1, 111, 103], 'rot kabel': [100, 109, 102, 101, 110, 111, 103], 'kabel rot': [100, 109, 102, 101, 110, 111, 103],
+        'KABEL  ROT': [100, 109, 102, 101, 110, 111, 103], 'rotes': [102], 'rot': [102, 100, 109, 101, 110, 111, 103], 'ro': [102, 100, 109, 101, 103, 107, 110, 111, 11, 8],
+        'k': [102, 100, 103, 110, 109, 101, 2, 106, 1, 13, 111, 104], 'k-': [100, 102, 101], 'k-1': [100, 101], 'K_1': [103], '_': [108, 103], '%': [106, 102, 104], '100 %': [106, 102, 104],
+        'c%d': [106], 'a_b': [108], 'schraube': [104, 105], 'm4': [104, 105], 'm4 x': [104, 105], 'm4x20': [105], 'schraube 20 verzinkt': [104], '036000291452': [104, 105],
+        '0036000291452': [105, 104], 'schraube 0036000291452': [105, 104], '036000291453': [], 'übergang': [106], 'ubergang': [106], 'ÜBERGANGSSTÜCK': [106], 'größe': [107], 'grosse': [107],
+        'strasse straße': [108], 'müller\\pfad': [108], '\\': [108], '"': [107], '"größe l"': [107], 'o\'neil': [107], '\'': [107], 'halle': [111, 105, 107, 101, 102, 104],
+        'halle schraube': [105, 104], 'west regal': [107, 101, 102, 104], 'kiste 5': [102, 104], 'regal 9 rot': [101, 102], 'halle west kabel m2': [102], 'öl': [111], 'ol 5w': [111],
+        'kabeel': [1, 100, 101, 102, 103, 109, 110, 111], 'schruabe': [104, 105], 'netzkable rot': [101], 'handschuhe': [107], 'ubergangstueck': [106], 'schraubbe m5': [],
+        'zebra': [2, 1, 10, 11, 13, 3, 4, 5, 6, 7, 12, 8, 9], 'zebra e': [2, 10, 11, 1, 13, 3, 4, 5, 6, 7, 12, 8, 9], 'ebra zeb': [2, 1, 10, 11, 13, 3, 4, 5, 6, 7, 12, 8, 9], '64-17': [9],
+        'x': [104, 105, 4], '😀': [], 'kabel kabel kabel ': [110, 100, 109, 101, 102, 1, 111, 103], 'rot blau gruen': [103], 'NEAR(rot kabel)': [], 'a b c d e': [106, 105, 8],
+        'i t e m 1': [10, 12, 13, 11, 14, 15, 103, 9, 102, 104], 'k a b e l r o t s u m 1 2 3 4 5 6 7 8 9 0 - x y z w v g h i j': [],
+    };
+    const answers = Object.fromEntries(Object.keys(searches).map((query) => [query, best(query)]));
+    assert.deepEqual(answers, searches);
+    assert.ok(Object.keys(searches).length >= 40);
 });
 
 test('each switch: on finds what is only there, off does not; at once, without a new index', async (t) => {
@@ -125,7 +159,7 @@ test('a word that is a product code finds both of its forms, the one that was as
 });
 
 test('similar words: only when nothing is found, only for words with letters, only while the switch is on', async (t) => {
-    const { best, set, db } = await searchDb(t), { call } = stepApp(fileOf(db.place));
+    const { best, set, db } = await searchDb(t), { call } = stepApp(db.place);
     for (const word of ['zebranmae', 'zebrname', 'zebrannames', 'uberkabbel', 'Überkbel']) assert.equal(best(word)[0], 1, word);
     assert.deepEqual(best('zebraname'), [1]);
     for (const word of ['zbrame', 'zebrasku-3', '64-17-6', 'nme', 'xylophon']) assert.deepEqual(best(word), [], word);
@@ -144,14 +178,31 @@ test('similar words: a text of a length nobody types finds none, and only the be
     const wrong = Array.from('zebraname', (_, i) => `${'zebraname'.slice(0, i)}x${'zebraname'.slice(i + 1)}`);
     assert.deepEqual([best(wrong.slice(0, 6).join(' ')), best(wrong.join(' '))], [[1], []]);
     // The longest a request can carry, on more items with more text than are looked at: this took half a minute without a limit
-    await write("UPDATE InventoryItems SET Description = 'zebra ' || Id || replace(hex(zeroblob(4000)), '00', ' zebraname')");
+    await write("UPDATE InventoryItems SET Description = 'zebra ' || Id || ?", ' zebraname'.repeat(4000));
     const began = performance.now();
     assert.deepEqual(best('zebranamx'.repeat(900)), []);
     assert.ok(performance.now() - began < 10_000);
-    await write("UPDATE InventoryItems SET Description = replace(hex(zeroblob(1000)), '00', 'abc ') || 'xylophon' WHERE Id = 3");
+    await write('UPDATE InventoryItems SET Description = ? WHERE Id = 3', `${'abc '.repeat(1000)}xylophon`);
     assert.deepEqual([best('xylophon'), best('xylofphon')], [[3], []], 'far behind: exactly only');
     await write("UPDATE InventoryItems SET Description = 'abc xylophon' WHERE Id = 3");
     assert.deepEqual(best('xylofphon'), [3]);
+});
+
+test('similar words: the 300 items with the most parts of the word in common are looked at, those with as many by Id', async (t) => {
+    const { best, write, file } = await searchDb(t);
+    /** Items with this name and the Ids from one to another */
+    const add = (from: number, to: number, name: string): Promise<unknown> => write(`INSERT INTO InventoryItems (Id, Name, SKU, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType)
+        WITH RECURSIVE "n" ("i") AS (SELECT ${from} UNION ALL SELECT "i" + 1 FROM "n" WHERE "i" < ${to}) SELECT "i", '${name}', 'T-' || "i", 1, 0, 0, 0, 0, 'x', 'x', 1, 0 FROM "n"`);
+    // The parts of schruabe: sch chr hru rua uab abe. The first 400 have one of them and are not similar, the three behind them have two, two and three, each with one mistake
+    await add(1000, 1399, 'sch');
+    await add(5000, 5001, 'Schraube');
+    await add(5002, 5002, 'Schruobe');
+    await ready(file);
+    assert.deepEqual(best('schruabe'), [5002, 5000, 5001]);
+    // 298 with four, not similar either: beside them there is room for two
+    await add(2000, 2297, 'hru - - rua - - uab - - abe');
+    await ready(file);
+    assert.deepEqual(best('schruabe'), [5002, 5000]);
 });
 
 test('the distance of a word to the nearest part of a text', () => {
@@ -291,15 +342,15 @@ test('a site hosted for others keeps the entries of the first admin to itself', 
 });
 
 test('a new switch or a new module: made in the background, with the search of before until then', async (t) => {
-    const file = stepDb(t, 'jobs');
+    const file = searchPlace(t, 'jobs');
     fill(file);
     mass(file, 100, 899);
-    const { call } = stepApp(file), db = dbAccess(file);
+    const { call } = stepApp(file), db = accessTo(file);
     const ids = async (q: string): Promise<number> => (await (await call(`/api/inventory/search?q=${q}&limit=50`)).json() as unknown[]).length;
     await db.write(SERVER, () => undefined);
     assert.ok(indexState(file).queue > 0);
     assert.deepEqual([await ids('Teil%20100'), await ids('Mass%20100')], [0, 1], 'the search of before');
-    await db.write(SERVER, (d) => void execute(d, "UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
+    await db.write(SERVER, (d) => run(d, "UPDATE InventoryItems SET Name = 'Changed meanwhile' WHERE Id = 899"));
     await ready(file);
     assert.deepEqual([await ids('Teil%20100'), await ids('meanwhile%20chang'), await ids('teil%20899')], [1, 1, 0]);
     assert.equal(indexState(file).items, 815);
