@@ -6,8 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { request } from 'node:http';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { dbFile, openAppDb } from '../lib/app-db.mjs';
 import { USERS } from '../lib/fixtures.mjs';
 import { sendWithToken, signIn } from '../lib/identities.mjs';
 
@@ -30,7 +29,7 @@ function send(method, path, headers, body) {
 
 let db, sql, item, quantity;
 test.before(() => {
-    db = new DatabaseSync(join(data, 'inventory-dev.db'), { timeout: 5000 });
+    db = openAppDb(dbFile(data));
     sql = (text, ...values) => db.prepare(text).all(...values);
     sql("DELETE FROM AppSettings WHERE Key = 'module.api.enabled'");
     sql("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.api.enabled', 'true', '2026-01-01 00:00:00')");

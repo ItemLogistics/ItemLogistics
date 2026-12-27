@@ -17,10 +17,11 @@
 // parts (#11): 10 people install the same piece in one machine at the same time, 10 more another piece in one of two machines, each
 //   of them as it lay on the shelf, and two machines go into each other. Wanted: one is answered 200 each time, the others 400
 //   with the reason; one open record of each piece, one of the two machines is in the other, and one push and one webhook for each 200.
-// restore: a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
+// restore (SQLite only): a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
 //   (the server holds its own writes back, server/src/restore/run.ts). Every checkout carries a note of its own. Wanted: each one answered 200 is in <db>.bak or in the live file, none answered otherwise is in either,
 //   those answered before the restore began are all in <db>.bak, and the counters of both files match their open records.
-import { DatabaseSync } from 'node:sqlite';
+import { dirname } from 'node:path';
+import { appAt, openAppDb } from '../contract/lib/app-db.mjs';
 import { afToken, send } from '../contract/lib/http.mjs';
 import { signIn } from '../contract/lib/identities.mjs';
 import { LIMIT_MS, WAIT_MS, again, clock } from './standstill.mjs';
@@ -33,7 +34,7 @@ export const DRILL = 'Shared drill race', PIECE = 'Shared piece race', SERIAL = 
 const CATEGORIES = ['Race one', 'Race two'], TAG = 'race';
 const START = 100_000, AT_ONCE = 10, SAVES = 30, CHANGES = 10, LISTS = 40, SCAN_SAVES = 20, PACE_MS = 15;
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-export const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+export const open = file => openAppDb(file, { readOnly: true });
 export const slowest = list => Math.max(0, ...list.map(r => r.ms)).toFixed(0);
 
 // The reusable item, added by race.mjs seed
@@ -48,7 +49,7 @@ export function seedDrill(db, now, userId) {
     for (const name of CATEGORIES) db.prepare('INSERT INTO Categories (Name, LocationRequired) VALUES (?, 0)').run(name);
     db.prepare('INSERT INTO Tags (Name) VALUES (?)').run(TAG);
     // Parts go into machines only while their module is on (#11)
-    db.prepare("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.enabled', 'true', ?)").run(now);
+    db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.machines.enabled', 'true', ?) ON CONFLICT (Key) DO UPDATE SET Value = 'true'").run(now);
 }
 
 // A signed-in browser: post(path, { json | form | files }) with the antiforgery token of its sign-in
@@ -72,7 +73,7 @@ const checkOut = (visitor, itemId, notes) =>
 
 // The second process: books with the server's functions, body(change), on a connection of its own; answers like the page
 export function secondProcess(file) {
-    const access = dbAccess(file), text = (sentence, ...values) => sentence.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
+    const access = dbAccess(appAt(file), null, dirname(file)), text = (sentence, ...values) => sentence.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
     const save = async body => {
         try {
             await bookStock(access, { id: null, username: 'race', origin: 'server' }, text, Date.now, body, { request: null });
@@ -108,7 +109,7 @@ async function editing(visitor, itemId, first, more) {
 
 // The item's counters as an update without the lock writes them: read, something else happens, written back
 export async function saveUnsafe(file, itemId, shown) {
-    const db = new DatabaseSync(file, { timeout: 5000 });
+    const db = openAppDb(file);
     try {
         const was = db.prepare('SELECT Quantity, CheckedOutCount AS out, LostCount AS lost FROM InventoryItems WHERE Id = ?').get(itemId);
         await sleep(5);
@@ -302,7 +303,7 @@ export async function pieceRound(file, baseUrl, admin, n, got) {
 }
 
 export async function partRound(file, baseUrl, admin, n, got) {
-    const seen = got.length, problems = [], db = new DatabaseSync(file, { timeout: 5000 }), now = new Date().toISOString().replace('T', ' ').replace('Z', '');
+    const seen = got.length, problems = [], db = openAppDb(file), now = new Date().toISOString().replace('T', ' ').replace('Z', '');
     // New ones in every round, so that nothing has to come out again
     const machine = name => {
         const itemId = Number(db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,

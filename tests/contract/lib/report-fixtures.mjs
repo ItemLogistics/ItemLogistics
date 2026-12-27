@@ -14,7 +14,7 @@
 // borrower), Q-81 (a kit of used items only, of which nothing or less than nothing was used), Q-82 (a checkout and a use
 // of an item that is gone, as an old release could leave them), Q-90 (still out), Q-95 (one
 // piece lost, two written off) and the hostile Q-66.
-import { DatabaseSync } from 'node:sqlite';
+import { counterOf, inWrite, setCounter } from './app-db.mjs';
 import { dbFile, diffRows, readRows } from './db-rows.mjs';
 import { HOSTILE } from './data-fixtures.mjs';
 import { USERS } from './fixtures.mjs';
@@ -263,24 +263,8 @@ export function jobClash(own, seeded = []) {
 
 const mark = (db, table) => ({
     top: db.prepare(`SELECT coalesce(max(Id), 0) AS id FROM ${table}`).get().id,
-    seq: db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(table)?.seq,
+    seq: counterOf(db, table),
 });
-
-// inWrite(file, work): work(db) in one write transaction, without foreign keys, as a row of an item that is gone needs.
-export function inWrite(file, work) {
-    const db = new DatabaseSync(file, { timeout: 5000, enableForeignKeyConstraints: false });
-    try {
-        db.prepare('BEGIN IMMEDIATE').run();
-        const result = work(db);
-        db.prepare('COMMIT').run();
-        return result;
-    } catch (error) {
-        if (db.isTransaction) db.prepare('ROLLBACK').run();
-        throw error;
-    } finally {
-        db.close();
-    }
-}
 
 // addRows(db, rows): adds the rows of reportRows (or more of the same form) and returns the marks to remove them by.
 export function addRows(db, rows) {
@@ -315,8 +299,7 @@ export function setUpReports({ dataDir }, { more = {}, restore = () => {} } = {}
         inWrite(file, db => {
             for (const table of [...TABLES].reverse()) {
                 db.prepare(`DELETE FROM ${table} WHERE Id > ?`).run(marks[table].top);
-                if (marks[table].seq !== undefined) db.prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?').run(marks[table].seq, table);
-                else db.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(table);
+                setCounter(db, table, marks[table].seq);
             }
             setPump(db, pump);
             restore(db);

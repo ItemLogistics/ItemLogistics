@@ -16,7 +16,7 @@ module alone on, too) is checked on the server alone, without records: `server/t
 The module part takes about 12 of the run's seconds, 5 of them with every module off.
 
 The switch is the row `module.<key>.enabled` of `AppSettings`. The app reads it from the database on every request (no
-cache in `SettingsService` or `AppSettingRepository`), so the harness writes the row directly through `node:sqlite`
+cache in `SettingsService` or `AppSettingRepository`), so the harness writes the row directly (`lib/app-db.mjs`)
 while the server runs: `"false"` turns any module off, whatever its default. Afterwards the row gets back its value,
 or is removed if there was none (the seed writes all but that of the audit history, which is on without one), so `CHECK_WRITES=1` needs no exception. The Settings page's
 `ToggleModule` is not used: it writes a new `UpdatedAt`, and for a module that is off by default it stores no value

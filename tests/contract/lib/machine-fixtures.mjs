@@ -2,9 +2,8 @@
 // out or installed already. Added when the area starts and left there, with ids far above those of the seeds and of
 // lib/unit-fixtures.mjs, whose way this is.
 import { SEED_TIME as T, SEED_TIME_LATER as T2 } from './fixtures.mjs';
-import { dbFile } from './db-rows.mjs';
+import { dbFile, inWrite } from './app-db.mjs';
 import { adder } from './item-write-fixtures.mjs';
-import { inWrite } from './report-fixtures.mjs';
 
 const CONSUMABLE = 0, REUSABLE = 1, KIT = 2, FIRST = 70001;
 const counter = names => Object.fromEntries(names.map((name, i) => [name, FIRST + i]));

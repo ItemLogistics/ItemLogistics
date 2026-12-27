@@ -21,7 +21,7 @@
 // frame (`setting` of hostile-frame and hostile-dashboard), so the other dashboards share the frame of phase A. The
 // dates of UTC_TIMES are fixed, so the pages write them the same every run: the cases with times (lib/writes.mjs) keep
 // them unmasked, one per format of the dates the pages write.
-import { DatabaseSync } from 'node:sqlite';
+import { counterOf, inWrite, setCounter } from './app-db.mjs';
 import { dbFile, diffRows, readRows } from './db-rows.mjs';
 import { USERS } from './fixtures.mjs';
 
@@ -94,7 +94,7 @@ function addRows(db, now) {
     checkout(drill, ago(3 * DAY + HOUR));
     checkout(drill, ago(10 * DAY + HOUR));
     checkout(drill, ago(5 * DAY), { ClientId: client });
-    const gone = Number(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'InventoryItems'").get().seq) + 1000;
+    const gone = counterOf(db, 'InventoryItems') + 1000;
     checkout(gone, ago(2 * DAY));
     const [lostReturned, lost, midnight, lastLogin] = UTC_TIMES;
     checkout(lantern, '2025-02-20 08:00:00', { IsLost: 1, CheckedInAt: lostReturned });
@@ -157,21 +157,21 @@ function addRows(db, now) {
     }
 }
 
-// markTables(db): per table, its highest Id and its sqlite_sequence counter (undefined when it has none yet).
+// markTables(db): per table, its highest Id and the counter of its Ids (undefined when it has none yet).
 export const markTables = (db, tables = TABLES) => Object.fromEntries(tables.map(t => [t, {
     top: db.prepare(`SELECT coalesce(max(Id), 0) AS id FROM ${t}`).get().id,
-    seq: db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(t)?.seq,
+    seq: counterOf(db, t),
 }]));
 
-// removeRows(db, marks): deletes the rows above the marks (and the sessions of the users above them) and puts each
+// removeRows(db, marks): deletes the rows above the marks (and the sessions of the users and the checks of the records above them) and puts each
 // counter back: to its value, or away when the table had none, as the inserts made one.
 export function removeRows(db, marks) {
     db.prepare('DELETE FROM Sessions WHERE UserId > ?').run(marks.Users.top);
+    db.prepare('DELETE FROM CheckRecords WHERE CheckoutRecordId > ?').run(marks.CheckoutRecords.top);
     for (const t of ['KitComponents', 'CheckoutRecords', 'KitCheckouts', 'MaintenanceVisits', 'MaintenanceSchedules', 'ActivityLogs', 'InventoryItems', 'Locations', 'Clients',
         'Categories', 'Users']) {
         db.prepare(`DELETE FROM ${t} WHERE Id > ?`).run(marks[t].top);
-        if (marks[t].seq !== undefined) db.prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?').run(marks[t].seq, t);
-        else db.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(t);
+        setCounter(db, t, marks[t].seq);
     }
 }
 
@@ -180,32 +180,13 @@ export function removeRows(db, marks) {
 export function setUpPagesData({ dataDir }) {
     const file = dbFile(dataDir);
     const before = readRows(file);
-    const open = () => new DatabaseSync(file, { timeout: 5000 });
-    const db = open();
-    let marks;
-    try {
-        db.prepare('BEGIN IMMEDIATE').run();
-        marks = markTables(db);
+    const marks = inWrite(file, db => {
+        const top = markTables(db);
         addRows(db, new Date());
-        db.prepare('COMMIT').run();
-    } catch (error) {
-        if (db.isTransaction) db.prepare('ROLLBACK').run();
-        throw error;
-    } finally {
-        db.close();
-    }
+        return top;
+    });
     return function tearDown() {
-        const db = open();
-        try {
-            db.prepare('BEGIN IMMEDIATE').run();
-            removeRows(db, marks);
-            db.prepare('COMMIT').run();
-        } catch (error) {
-            if (db.isTransaction) db.prepare('ROLLBACK').run();
-            throw error;
-        } finally {
-            db.close();
-        }
+        inWrite(file, db => removeRows(db, marks));
         const after = readRows(file);
         const left = diffRows(before, after);
         const counters = Object.keys({ ...before.sequence, ...after.sequence })

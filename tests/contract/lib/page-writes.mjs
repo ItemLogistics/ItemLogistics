@@ -10,7 +10,7 @@ import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Jar, send } from './http.mjs';
 import { signIn } from './identities.mjs';
-import { dbFile } from './db-rows.mjs';
+import { POSTGRES, dbFile, openAppDb } from './app-db.mjs';
 import { PASSWORD } from './fixtures.mjs';
 
 export const signedIn = async (baseUrl, jar) => (await send(baseUrl, { path: '/Account', jar })).status === 200;
@@ -24,7 +24,7 @@ const HOUR = 3_600_000;
 // /Inventory. Fails unless the user has exactly one live sign-in and the server renewed it.
 export async function renewSignIn(baseUrl, dataDir, jar, username) {
     const live = 'FROM Sessions WHERE EndedAt IS NULL AND UserId = (SELECT Id FROM Users WHERE Username = ?)';
-    const open = () => new DatabaseSync(dbFile(dataDir), { timeout: 5000 });
+    const open = () => openAppDb(dbFile(dataDir));
     let db = open();
     try {
         const { changes } = db.prepare(`UPDATE Sessions SET RenewedAt = RenewedAt - ? WHERE Id IN (SELECT Id ${live})`)
@@ -116,19 +116,23 @@ export const PAGE_CHECKS = {
 
 // backupOf(dataDir, change): a backup of the live database as the page of a restore sends it, the plain body, made in
 // a throwaway file with VACUUM INTO (the database opened read-only, the server keeps running), then changed by
-// change(db) so that the restore has something to bring back. The file is removed again.
+// change(db) so that the restore has something to bring back. The file is removed again. With PostgreSQL there is no backup of the live
+// database, and a restore is refused: the page is sent a SQLite file without the app's tables then.
 export function backupOf(dataDir, change) {
     const file = join(dataDir, 'contract-restore.db');
     rmSync(file, { force: true });
-    const live = new DatabaseSync(dbFile(dataDir), { readOnly: true, timeout: 5000 });
-    try {
-        live.prepare('VACUUM INTO ?').run(file);
-    } finally {
-        live.close();
+    if (!POSTGRES) {
+        const live = openAppDb(dbFile(dataDir), { readOnly: true });
+        try {
+            live.prepare('VACUUM INTO ?').run(file);
+        } finally {
+            live.close();
+        }
     }
     const copy = new DatabaseSync(file);
     try {
-        change(copy);
+        if (POSTGRES) copy.exec('CREATE TABLE "Other" ("Id" INTEGER PRIMARY KEY)');
+        else change(copy);
     } finally {
         copy.close();
     }

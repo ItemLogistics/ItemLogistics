@@ -14,6 +14,7 @@ CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed 
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server; what needs one is in live/)
 tests/contract/run-fresh.sh       # only the fresh run, on a database without an account
+DB=postgres PORT=7192 tests/contract/run.sh   # the same against a server with PostgreSQL (postgres.md)
 tests/contract/hosting.sh         # only phase H, the front door records (see "The front door"); record rewrites them
 ```
 
@@ -35,6 +36,8 @@ proxy stops, against an app without one), each with starts and a database of its
 (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between the
 answer (`+ actual`) and the record (`- expected`). CI runs it in the job "Contract and shared database"
 (`.forgejo/workflows/e2e.yml`) on port 7153.
+
+The records count for PostgreSQL too: [postgres.md](postgres.md).
 
 ## Identities and languages
 
@@ -226,20 +229,8 @@ job runs with `CHECK_WRITES=1`.
 
 ## The audit history
 
-The audit history is on, as it is by default, and every run proves that no route writes past it (#236): for each allowed
-write (phases B and L and the direct run) it compares the rows it changed with the entries it added (`lib/audit-cover.mjs`,
-tested in `audit-cover.test.mjs`): every changed row of a table that `server/src/audit/tables.ts` records needs an entry with
-the table, the key, each changed column with its old and new value, and whoever sent the request. A value that must not be
-stored (a secret, an unknown setting, what follows the host in an address, a note with a client's name) must only be said to
-have changed. The only changes that need no entry, and the few values that are not compared, are listed at the top of the
-file. At the end of each of these phases `server.mjs audit check` must find no fault. Of the restore only its own entry is
-looked at, as the backup takes the place of all other rows.
-
-`audit-routes.json` says of each route that changes data or hands it out what the history has of it: `rows`, `event`, or
-`none: ` with the reason. `server/test/audit-routes.test.ts` fails for a new route or handler until it is in the list, and
-this run fails when the list is wrong: when no case of a route with `rows` or `event` is sent or adds that, when a route with
-`event` adds a changed row, or one with `none` anything. A route with `rows` may add events too. The routes this run cannot
-bring as far as an entry are named in `TOLD_ELSEWHERE` (`lib/audit-cover.mjs`), each with the test that proves it.
+Every allowed write must be in the audit history with all it changed, and its chain must have no fault after each phase that
+writes (#236): [audit-history.md](audit-history.md).
 
 ## Phase B: the allowed writes
 

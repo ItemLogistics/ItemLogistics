@@ -4,7 +4,8 @@
 #
 # The contract test and the shared database test run in a second job beside it, "Contract and shared database". It has
 # to be green for a merge as well. Each job builds the bundle itself; their ports do not overlap (7160-7165 here, 7153
-# to 7156 there).
+# to 7156 there). A third job, "Contract on PostgreSQL", runs the same tests with the same records against the server on
+# PostgreSQL (#50), beside the others, so that they take no longer.
 
 name: Browser tests
 
@@ -148,5 +149,71 @@ jobs:
         uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
           name: contract-logs
+          path: contract-logs/
+          retention-days: 7
+
+  contract-postgres:
+    name: Contract on PostgreSQL
+    runs-on: ubuntu-latest
+    # Measured beside the job above: about a third longer, as every look into the database goes over a socket
+    timeout-minutes: 30
+    container:
+      image: node:26.15.0-trixie
+      # The databases are in memory (tests/postgres/run.sh)
+      options: --tmpfs /tmp:exec,size=2g
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # openssl as in the job above. PostgreSQL without a cluster of Debian's own: the run makes one for itself
+      - name: Tools
+        run: |
+          mkdir -p /etc/postgresql-common
+          echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends postgresql-17 python3 util-linux procps curl openssl >/dev/null
+          nproc; free -m | head -2
+
+      # The bundle, the file that ships; server/.npmrc turns install scripts off
+      - name: Node server bundle
+        working-directory: server
+        run: |
+          npm ci --no-audit
+          npm run build
+
+      # The same three as above, side by side, each app with a database of its own in one PostgreSQL. The few records that are
+      # others there are in tests/contract/lib/postgres-differs.mjs, each with its reason. No row may name one that is gone.
+      - name: Contract and shared database on PostgreSQL
+        env:
+          DB: postgres
+        run: |
+          export HOME=/root
+          cat >"$HOME/three.sh" <<'END'
+          out=$(mktemp -d)
+          run() { name=$1; shift; "$@" >"$out/$name" 2>&1 && echo 0 >"$out/$name.rc" || echo $? >"$out/$name.rc"; }
+          run contract env PORT=7153 CHECK_WRITES=1 HOSTING=0 tests/contract/run.sh &
+          run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1; exit $rc' &
+          run shared-db env PORT=7154 SIGNINS=10 tests/shared-db/run.sh &
+          wait
+          bad=0
+          for name in contract hosting shared-db; do
+            echo "== $name: exit code $(cat "$out/$name.rc")"; cat "$out/$name"
+            [ "$(cat "$out/$name.rc")" = 0 ] || bad=1
+          done
+          for name in contract hosting shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
+          exit $bad
+          END
+          tests/postgres/run.sh bash "$HOME/three.sh"
+
+      # Only the app logs: never .data/<port>/, which holds keys. Copied as in the jobs above
+      - name: Collect the logs
+        if: failure()
+        run: mkdir contract-logs && cp tests/e2e/.data/log-* contract-logs/ || true
+
+      - name: Keep the logs
+        if: failure()
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        with:
+          name: contract-postgres-logs
           path: contract-logs/
           retention-days: 7

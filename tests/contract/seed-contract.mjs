@@ -21,10 +21,10 @@
 // lib/seed-page-writes.mjs, of the notification writes, lib/notify-fixtures.mjs, and of #65 step 7c,
 // lib/api-fixtures.mjs), to a database that has the base
 // seed and nothing else: after phase A, with the server stopped too, so that phase A answers as if they did not exist.
-import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { dbFile, openAppDb, setCounter } from './lib/app-db.mjs';
 import { API_KEY, FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, TRAY_SECRET, USERS } from './lib/fixtures.mjs';
 import { W } from './lib/write-fixtures.mjs';
 import { seedBrakeUsers, seedPageWrites } from './lib/seed-page-writes.mjs';
@@ -37,7 +37,7 @@ if (!dir || (mode && mode !== 'writes')) {
     console.error('usage: node seed-contract.mjs <data dir> [writes]');
     process.exit(2);
 }
-const db = new DatabaseSync(join(dir, 'inventory-dev.db'), { timeout: 5000 });
+const db = openAppDb(dbFile(dir));
 const one = (sql, ...a) => db.prepare(sql).get(...a);
 const run = sql => db.prepare(sql).run();
 const add = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(',')}) VALUES (${Object.keys(row).map(() => '?').join(',')})`)
@@ -180,7 +180,7 @@ function seedWrites() {
     if (db.prepare(`DELETE FROM Users WHERE Username IN (${WRONG_USERS.map(() => '?').join(',')})`).run(...WRONG_USERS).changes !== 2
         || one('SELECT max(Id) AS id FROM Users').id !== 4)
         throw new Error('Users: c-wrong-en and c-wrong-de were not the last users of the base seed');
-    run("UPDATE sqlite_sequence SET seq = 4 WHERE name = 'Users'");
+    setCounter(db, 'Users', 4);
     // Every row must get the id lib/write-fixtures.mjs gives it.
     const at = (want, table, row) => {
         const got = Number(add(table, row));

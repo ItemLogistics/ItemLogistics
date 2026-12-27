@@ -205,6 +205,7 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0    # only on Ubunt
 ```bash
 CHECK_WRITES=1 tests/contract/run.sh        # every route against its recorded answers
 tests/shared-db/run.sh                      # many bookings at once
+DB=postgres PORT=7192 tests/contract/run.sh # both also against a PostgreSQL that is started for the run
 ```
 
 The browser tests run in Chromium. `npx` downloads it here and installs the system packages it needs with `apt`, for which it asks

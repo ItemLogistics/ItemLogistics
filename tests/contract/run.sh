@@ -42,6 +42,10 @@
 # "Intended changes"), and phase B runs also when phase A failed, so one run shows every intended change; record is
 # refused then, as expected/ holds today's answers only, and so is CONTRACT_STEP without CONTRACT_TARGET=next. When
 # phase A failed, the CHECK_WRITES compare is skipped (a failed case may have stopped halfway) and the run says so.
+# DB=postgres (#50): the same run, with the same expected/, against an app with PostgreSQL. It starts one for the run (tests/postgres/run.sh)
+# unless TEST_POSTGRES names one. lib/postgres-differs.mjs has the few records that are others there, each with its reason. Nothing is
+# recorded with it. Beside a run with SQLite it needs a PORT of its own.
+# After each phase that writes, no row may name one that is not there (lib/app-db.mjs links).
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
@@ -49,19 +53,23 @@ root=$(cd "$H/../.." && pwd)
 port=${PORT:-7190}
 mode=${1:-test}
 case $mode in test | record) ;; *) echo "usage: [PORT=7190] [CHECK_WRITES=1] [CONTRACT_TARGET=next] [UPSTREAM_PORT=...] run.sh [record]" >&2; exit 2 ;; esac
+[ "$mode" = test ] || [ "${DB:-sqlite}" = sqlite ] || { echo "run.sh record records with SQLite only" >&2; exit 2; }
+[ "${DB:-}" != postgres ] || [ -n "${TEST_POSTGRES:-}" ] || exec "$root/tests/postgres/run.sh" "$0" "$@"
 target=${CONTRACT_TARGET:-today}
 case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record records today's server only" >&2; exit 2; } ;;
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
-# check_history <data dir>: the chain of the history a phase left there has no fault
-check_history() {
-  "${ITEMLOGISTICS_NODE_EXE:-node}" "$root/server/dist/server.mjs" audit check --db "$1/inventory-dev.db" || { echo "run.sh: the audit history of $1 has a fault" >&2; failed=1; }
+# check_data <name>: the chain of the history a phase left in .data/<name> has no fault and ends as noted beside it, and no row there names one that is gone
+check_data() {
+  "$E/app.sh" command "$root" "$1" audit check | tee "$E/.data/audit-$port" || { echo "run.sh: the audit history of $1 has a fault" >&2; failed=1; }
+  grep -q '"found": true' "$E/.data/audit-$port" || { echo "run.sh: no note of the last entry of $1" >&2; failed=1; }
+  node "$H/lib/app-db.mjs" links "$E/.data/$1" || failed=1
 }
 failed=0 phase_a=0
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
-copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.data/$port-phase-b"
+upstream="$E/.data/$port-upstream"
 
-trap '"$E/app.sh" stop "$port"; rm -rf "$copy" "$upstream"' EXIT
+trap '"$E/app.sh" stop "$port"; "$E/app.sh" remove "$port-phase-l"; rm -rf "$upstream"' EXIT
 trap 'exit 130' INT TERM
 
 node "$H/wait-for-day.mjs"
@@ -87,7 +95,7 @@ if [ -n "${CHECK_WRITES:-}" ]; then
 fi
 "$E/app.sh" stop "$port"
 node "$H/seed-contract.mjs" "$DATA_DIR" writes
-rm -rf "$copy" && cp -a "$DATA_DIR" "$copy"
+"$E/app.sh" copy "$port" "$port-phase-l"
 cp "$E/.data/log-$port" "$E/.data/log-$port-phase-a"
 "$E/app.sh" start "$root" "$port"
 if [ "$mode" = record ]; then
@@ -96,9 +104,11 @@ else
   node --test --test-reporter=spec "$H/live/writes.test.mjs" || failed=$?
 fi
 "$E/app.sh" stop "$port"
-rm -rf "$phase_b" "$upstream" && mv "$DATA_DIR" "$phase_b" && mv "$copy" "$DATA_DIR"
+rm -rf "$upstream"
+"$E/app.sh" move "$port" "$port-phase-b"
+"$E/app.sh" move "$port-phase-l" "$port"
 cp "$E/.data/log-$port" "$E/.data/log-$port-phase-b"
-check_history "$phase_b"
+check_data "$port-phase-b"
 node "$H/lib/upstream.mjs" ca "$upstream"
 [ -s "$upstream/ca.pem" ] && [ -s "$upstream/host.pem" ] && [ -s "$upstream/host.key" ] \
   || { echo "run.sh: no test CA in $upstream (lib/upstream.mjs ca)" >&2; exit 1; }
@@ -111,7 +121,7 @@ else
   CONTRACT_AREAS=lookups-online node --test --test-reporter=spec "$H/live/writes.test.mjs" || failed=$?
 fi
 "$E/app.sh" stop "$port"
-check_history "$DATA_DIR"
+check_data "$port"
 if [ "$mode" = test ]; then
   cp "$E/.data/log-$port" "$E/.data/log-$port-phase-l"
   PORT=$port "$H/run-fresh.sh" || failed=$?

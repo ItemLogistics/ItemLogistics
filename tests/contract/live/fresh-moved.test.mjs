@@ -9,8 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { dbFile, openAppDb } from '../lib/app-db.mjs';
 import { USERS } from '../lib/fixtures.mjs';
 import { signIn } from '../lib/identities.mjs';
 
@@ -22,7 +21,7 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const jars = {};
 test.before(async () => {
     // The viewer: the admin's row (so its password) under another name and role
-    const db = new DatabaseSync(join(data, 'inventory-dev.db'), { timeout: 5000 });
+    const db = openAppDb(dbFile(data));
     try {
         const { Id: _, ...admin } = db.prepare('SELECT * FROM Users WHERE Username = ?').get(USERS.admin.username);
         const viewer = { ...admin, Username: USERS.viewer.username, Email: null, Role: USERS.viewer.role };

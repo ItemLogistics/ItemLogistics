@@ -6,10 +6,11 @@
 // Expiry dates: two are fixed, years away in both directions; those near today are relative to the day of the run, and
 // the page's dates for them are masked as any date (lib/mask.mjs).
 import { HOSTILE } from './data-fixtures.mjs';
+import { counterOf, inWrite, setCounter } from './app-db.mjs';
 import { dbFile, diffRows, readRows } from './db-rows.mjs';
 import { SEED_TIME as T, SEED_TIME_LATER as T2 } from './fixtures.mjs';
 import { adder } from './item-write-fixtures.mjs';
-import { addDays, inWrite, siteToday } from './report-fixtures.mjs';
+import { addDays, siteToday } from './report-fixtures.mjs';
 
 const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 const FIRST = 20001;
@@ -57,7 +58,7 @@ export function addInventory(db, today) {
     // What ?state= asks for (#199): out since today, overdue, in check, all of it in check
     const checkout = (InventoryItemId, CheckedOutAt, inCheck = false) => {
         add('CheckoutRecords', { InventoryItemId, CheckedOutBy: 'I Borrower', Quantity: 1, CheckedOutAt, IsLost: 0 });
-        if (inCheck) db.exec('INSERT INTO CheckRecords (CheckoutRecordId) SELECT max(Id) FROM CheckoutRecords');
+        if (inCheck) db.prepare('INSERT INTO CheckRecords (CheckoutRecordId) SELECT max(Id) FROM CheckoutRecords').run();
     };
     checkout(out, `${today} 00:00:00`);
     checkout(out, T, true);
@@ -96,7 +97,7 @@ export function setUpInventory({ dataDir }) {
     inWrite(file, db => {
         for (const table of TABLES) marks[table] = {
             top: db.prepare(`SELECT coalesce(max(Id), 0) AS id FROM ${table}`).get().id,
-            seq: db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(table)?.seq,
+            seq: counterOf(db, table),
         };
         addInventory(db, siteToday());
     });
@@ -106,8 +107,7 @@ export function setUpInventory({ dataDir }) {
             db.prepare('DELETE FROM CheckRecords WHERE CheckoutRecordId > ?').run(marks.CheckoutRecords.top);
             for (const table of [...TABLES].reverse()) {
                 db.prepare(`DELETE FROM ${table} WHERE Id > ?`).run(marks[table].top);
-                if (marks[table].seq === undefined) db.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(table);
-                else db.prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?').run(marks[table].seq, table);
+                setCounter(db, table, marks[table].seq);
             }
         });
         const now = readRows(file), left = diffRows(was, now);

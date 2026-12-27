@@ -17,6 +17,7 @@ import { phaseUpstream } from '../lib/upstream.mjs';
 import { startReceiver } from '../lib/receiver.mjs';
 import { contractTarget, intendedChanges } from '../lib/changes.mjs';
 import { assetsOutside, partDiff } from '../lib/fingerprint.mjs';
+import { unusedOf, wanted } from '../lib/postgres-differs.mjs';
 import { AuditCover } from '../lib/audit-cover.mjs';
 
 const { BASE_URL: baseUrl, DATA_DIR: dataDir } = process.env;
@@ -57,9 +58,10 @@ for (const { area, cases, setUp } of areas) {
             await t.test(key, async () => {
                 const { untold = [], ...got } = await runWrite(who, c, options);
                 assert.ok(key in expected, `${key} is not recorded yet: tests/contract/run.sh record`);
-                if (changes) changes.answer(file, key, expected[key], got);
-                else assert.deepEqual(got, expected[key], `${key} differs from expected/${file}.json${got.answer.fingerprint
-                    ? `\n${partDiff(expected[key]?.answer.fingerprint, got.answer.fingerprint)}` : ''}`);
+                const want = wanted(file, key, expected[key], dataDir);
+                if (changes) changes.answer(file, key, want, got);
+                else assert.deepEqual(got, want, `${key} differs from expected/${file}.json${got.answer.fingerprint
+                    ? `\n${partDiff(want?.answer.fingerprint, got.answer.fingerprint)}` : ''}`);
                 outcome.set(c.name, 'passed');
                 assert.deepEqual(untold, [], `${key} is not all in the audit history`);
             });
@@ -81,5 +83,7 @@ test('the audit history has of each route what audit-routes.json says', () => {
 
 // The pages of phase B link the asset versions phase A records (expected/assets.json), and no other
 test('asset versions (expected/assets.json)', () => assert.deepEqual(assetsOutside(readExpected('assets')), []));
+
+test('every difference of PostgreSQL was needed (lib/postgres-differs.mjs)', () => assert.deepEqual(unusedOf(areas.map(({ area }) => writesArea(area))), []));
 
 if (changes) test('intended changes (CONTRACT_TARGET=next)', t => changes.report(t));
