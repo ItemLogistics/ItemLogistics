@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { publishDraft } from '../../.forgejo/scripts/publish-release.mjs';
-import { closingWords, main, textProblems } from '../../tools/publish-release.mjs';
+import { closingWords, main, onePerLine, textProblems } from '../../tools/publish-release.mjs';
 import { assetName } from '../../server/src/update/rules.ts';
 import { isReal, place, REAL } from '../../tools/release-sites.mjs';
 import {
@@ -362,4 +362,12 @@ test('a text for both sites: full addresses, no bare numbers, no names of accoun
     for (const text of good) assert.deepEqual(textProblems(text), [], text);
     const bad = ['', 'as in #12', '(#12)', 'o/r#12', 'GH-12', '[a](docs/x.md)', '![a](/x.png)', '[a](#there)', '[a](http://example.com)', '[a]: x.md', '<img src="x.png">', 'thanks to @somebody'];
     for (const text of bad) assert.equal(textProblems(text).length, 1, text);
+});
+
+test('a paragraph of the release page is one line, as both sites show its line ends as breaks', () => {
+    const same = ['', 'a\n\nb', '### a\nb', '- a\n- b\n  - c\n1. d\n2) e', '```text\na\nb\n```\nc', '~~~\n```\na\n~~~', '| a |\n|---|\n| b |', 'a  \nb', 'a\\\nb', 'a\n\n---\n\nb', '> a\n> b'];
+    for (const text of same) assert.equal(onePerLine(text), text, text);
+    const joined = [['a\nb\nc\n\nd\ne', 'a b c\n\nd e'], ['- a\n  b\n- c\n  d', '- a b\n- c d'], ['[a](https://a.example) ·\n[b](https://b.example)', '[a](https://a.example) · [b](https://b.example)'],
+        ['a\n**b** c\n```\nd\ne\n```\nf\ng', 'a **b** c\n```\nd\ne\n```\nf g'], ['a\n- b\nc', 'a\n- b c']];
+    for (const [text, page] of joined) assert.equal(onePerLine(text), page);
 });

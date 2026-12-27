@@ -91,7 +91,27 @@ export function closingWords(log) {
 }
 
 /** The text of the release page: docs/releases/<version>.md, then checksum, key and the other site. */
-const pageText = (release, other) => `${release.text.trim()}
+/**
+ * The text with each paragraph on one line. Both sites show a line end within a paragraph of a release as a new line, unlike in a file, so
+ * a wrapped text would break in the middle of its sentences. Code, tables, headings and a break that is meant (two spaces or a \\) stay.
+ */
+export function onePerLine(markdown) {
+    const alone = /^\s*(#{1,6} |\||>|<|([-*_] *){3,}$)/, item = /^\s*([-*+]|\d+[.)]) /;
+    const lines = [];
+    let code = null, open = false;
+    for (const line of markdown.split('\n')) {
+        const fence = /^\s*(```|~~~)/.exec(line)?.[1];
+        const inCode = code !== null || fence !== undefined;
+        if (fence !== undefined && (code === null || code === fence)) code = code === null ? fence : null;
+        const plain = !inCode && line.trim() !== '' && !alone.test(line);
+        if (open && plain && !item.test(line)) lines[lines.length - 1] += ` ${line.trimStart()}`;
+        else lines.push(line);
+        open = plain && !/( {2}|\\)$/.test(line);
+    }
+    return lines.join('\n');
+}
+
+const pageText = (release, other) => `${onePerLine(release.text.trim())}
 
 ---
 

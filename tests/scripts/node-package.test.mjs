@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareVersions } from '../../server/src/update/rules.ts';
-import { EXECUTABLE, REQUIRED_FILES } from '../../server/src/update/staging.ts';
+import { REQUIRED_FILES } from '../../server/src/update/staging.ts';
 import { checkVersions } from '../../server/src/update/verify.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -176,7 +176,4 @@ test('a package has every file the installed updaters that may take it ask for',
         assert.deepEqual(executable.filter((file) => files.get(file) !== true), [], `${release}: not executable`);
     }
     assert.deepEqual(REQUIRED_FILES.filter((file) => !files.has(file)), [], 'the updater of this release');
-    // 1.0.0 is not out yet, so its entry follows staging.ts; from its tag on the entry stays as it is and this goes.
-    const first = updaters.find((u) => u.release === '1.0.0');
-    assert.deepEqual([first.required, first.executable], [REQUIRED_FILES, EXECUTABLE]);
 });
