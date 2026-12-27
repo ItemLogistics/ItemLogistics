@@ -32,9 +32,11 @@ must be on the database server.
 | When the database server is down | there is none | nobody can work |
 | Servers for one database | one | one as well |
 
-PostgreSQL does not make the app faster. Every question to the database is a trip to another program, or over the network.
-
-<!-- The measured times of both databases go here, as a table. -->
+PostgreSQL does not make the app faster. Every question to the database is a trip to another program, or over the network. A check-out took about
+5 ms with SQLite, 8 ms with PostgreSQL on the same computer and 56 ms with one on another computer, 0.5 ms away in each direction; the dashboard
+0.11, 0.14 and 0.17 seconds, the largest report 1.6, 2.1 and 2.4, an import of 5,000 items 1.5, 1.7 and 2.1. This was a site with 5,000 items and
+50,000 checkouts on a PC with a Ryzen 7 5700X3D, all data in memory. So nobody notices which database it is, as long as the database server is
+near: a check-out asks 44 times, so with one 10 ms away it takes about a second.
 
 All pages and reports are the same with both. You can start with SQLite and [move later](#move-from-sqlite-to-postgresql).
 
@@ -219,7 +221,8 @@ Nobody can work during the move, so choose a quiet time. Before you begin, downl
    ```
 
    The command copies everything, compares every value and checks the audit history on both sides. Only then does it count. The last
-   line must have `"event":"moved"`. With many bookings this takes minutes.
+   line must have `"event":"moved"`. On the PC [above](#which-one) a file of 237 MB, with 350,000 entries in the history, took 33 seconds,
+   and 47 with the database on the other computer. A larger file takes longer in proportion, and so does a slower computer.
 6. Start the app, and look at a few items and open checkouts:
 
    ```bash
@@ -363,8 +366,8 @@ So make a backup with `pg_dump` before each update. Besides, the app makes a cop
 - It is a SQLite file, `/var/lib/itemlogistics/backups/<time>-migrate-to-<name>.db`. The newest three are kept.
 - It needs free space in the data folder: twice the size of the database plus 16 MB. Without it, the new version does not start, and the update goes
   back.
-- Copy and change together may take 10 minutes. For a very large database with a backup of its own, the copy can be switched off, with a
-  line in `/etc/itemlogistics/database.env`:
+- Copy and change together may take 10 minutes. With the 237 MB of [the move](#move-from-sqlite-to-postgresql) they took 12 seconds, 23 with the
+  other computer. So from about 2 GB on a slow server may need too long: make a backup with `pg_dump`, and switch the copy off in `/etc/itemlogistics/database.env`:
 
   ```ini
   ITEMLOGISTICS_DATABASE_COPY=off

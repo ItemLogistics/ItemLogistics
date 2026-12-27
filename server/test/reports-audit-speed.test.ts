@@ -37,12 +37,12 @@ async function priceOf(seed: Seed, query: Partial<HistoryQuery>, plain: (db: Db)
 
 /**
  * What in the plan of a query reads more rows than it gives, which are counted: a walk through the history that compares on its way, or
- * one that sorts before its LIMIT. A search that is worth something names in brackets what it looks for; n and CONSTANT ROW are the own few rows of a query.
+ * one that sorts before its LIMIT. A search that is worth something names in brackets what it looks for; n and CONSTANT ROW are the own few rows of a query, json_each its list of numbers.
  */
 function wholeReads(db: Db, sql: string): string[] {
     const compares = /\bWHERE\b/.test(sql), stops = / LIMIT (\d+|\?)$/.test(sql);
     return db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((row) => String(row['detail']))
-        .filter((step) => (/^(SCAN|SEARCH) (?!(n|CONSTANT ROW)$)[^(]*$/.test(step) && (compares || !stops)) || (/TEMP B-TREE/.test(step) && stops));
+        .filter((step) => (/^(SCAN|SEARCH) (?!(n|CONSTANT ROW)$|json_each )[^(]*$/.test(step) && (compares || !stops)) || (/TEMP B-TREE/.test(step) && stops));
 }
 
 /** What PostgreSQL did for one step of a query; one that ran more than once has the mean of its rows. */

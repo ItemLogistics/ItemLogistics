@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { all, run, type Db } from '../src/db/db.ts';
-import { deleteSetting, setSwitch, setting, setValue, switchOn } from '../src/lib/settings.ts';
-import { openDb, testPlace } from './any-db.ts';
+import { deleteSetting, setSwitch, setting, settingsTogether, setValue, switchOn } from '../src/lib/settings.ts';
+import { onPrepare, openDb, POSTGRES, testPlace } from './any-db.ts';
 
 function current(t: { after(fn: () => void): void }): Db {
     const db = openDb(testPlace(t));
@@ -69,4 +69,32 @@ test('setValue with null keeps the row with a NULL value; deleteSetting takes th
     assert.equal(setting(db, key), undefined);
     deleteSetting(db, key); // nothing there: nothing happens
     assert.equal(rows(db, 'public.view.enabled').length, 1);
+});
+
+test('settingsTogether: the same answers with one statement on PostgreSQL, and what the connection writes counts at once', (t) => {
+    const db = current(t);
+    for (const [key, value] of [['a', 'one'], ['b', null], ['c', '']] as const) setValue(db, key, value);
+    const read = (): unknown[] => ['a', 'b', 'c', 'none'].map((key) => setting(db, key)), apart = read();
+    assert.deepEqual(apart, ['one', null, '', undefined]);
+    let statements = 0;
+    const end = onPrepare(() => void statements++);
+    try {
+        settingsTogether(db);
+        assert.deepEqual([read(), read()], [apart, apart]);
+    } finally { end(); }
+    assert.equal(statements, POSTGRES ? 1 : 8);
+    settingsTogether(db);
+    read();
+    setValue(db, 'a', 'two');
+    assert.equal(setting(db, 'a'), 'two');
+    settingsTogether(db);
+    read();
+    deleteSetting(db, 'a');
+    assert.equal(setting(db, 'a'), undefined);
+    // Another reading on the same connection begins anew
+    settingsTogether(db);
+    read();
+    run(db, "UPDATE AppSettings SET Value = 'three' WHERE Key = 'c'");
+    settingsTogether(db);
+    assert.equal(setting(db, 'c'), 'three');
 });

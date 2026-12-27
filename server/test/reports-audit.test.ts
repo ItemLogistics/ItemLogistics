@@ -14,7 +14,7 @@ import { kits } from '../src/modules/kits/module.ts';
 import { CHECKOUT_STATES, JOB_LINES, REPORT_VIEWS } from '../src/modules/reports/query.ts';
 import { STORED_TEXTS } from '../src/modules/texts/stored.ts';
 import { dayRange } from '../src/lib/zone.ts';
-import { accessTo, execute, triggersOff } from './any-db.ts';
+import { accessTo, execute, onPrepare, triggersOff } from './any-db.ts';
 import { about, add, ALEX, changed, CLI, ids, KEY, MINUTE, NO_QUERY, NOBODY, page, queryOf, read, report, SAM, T0, take, within } from './audit-report-helpers.ts';
 import { reportDb, reusable, type Seed } from './report-helpers.ts';
 
@@ -124,6 +124,15 @@ test('no entry twice and none missing while others write', async (t) => {
         add(seed, ALEX, T0 + (i + 1_000) * MINUTE, about('InventoryItem', 1));
     }
     assert.deepEqual(found, before);
+});
+
+test('a page asks once which transactions are long, not for each entry', async (t) => {
+    const seed = reportDb(t), asked: string[] = [];
+    for (let i = 0; i < 30; i++) add(seed, ALEX, T0 + i * MINUTE, about('InventoryItem', 1), about('InventoryItem', 2));
+    const end = onPrepare((sql) => void (/\bAudit(Entries|Values)\b/.test(sql) && asked.push(sql)));
+    try { assert.equal((await read(seed)).rows.length, 60); } finally { end(); }
+    // The entries, which transactions are long, and the values
+    assert.equal(asked.length, 3, asked.join('\n'));
 });
 
 test('more than ten entries of one transaction are one row that leads to them; those of one item stay apart', async (t) => {

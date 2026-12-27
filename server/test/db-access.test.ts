@@ -9,8 +9,9 @@ import { createApp } from '../src/app.ts';
 import { SERVER, type Who } from '../src/audit/who.ts';
 import { run, scalar, type Db } from '../src/db/db.ts';
 import { holdWrites, releaseWrites, stepDbAccess } from '../src/lib/db-access.ts';
+import { setting as settingOf } from '../src/lib/settings.ts';
 import { isBusy, openSessionStore } from '../src/signin/store.ts';
-import { accessTo, emptyPlace, folderOf, POSTGRES, type At } from './any-db.ts';
+import { accessTo, emptyPlace, folderOf, onPrepare, POSTGRES, type At } from './any-db.ts';
 import { tempFolder } from './db-helpers.ts';
 import { newKey, timed } from './helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -65,6 +66,20 @@ test('a write names who makes it: a function is asked after the change, in the s
     assert.deepEqual(seen, [true, 'b']);
     await assert.rejects(db.write(() => { throw new Error('nobody'); }, (d) => run(d, "UPDATE AppSettings SET Value = 'c' WHERE Key = 'a'")), /nobody/);
     assert.equal(db.read((d) => scalar(d, "SELECT Value FROM AppSettings WHERE Key = 'a'")), 'b');
+});
+
+test('with PostgreSQL a reading connection asks for all settings with one statement, for a page as for a report', async (t) => {
+    const file = signinDb(t), db = accessTo(file), asked: string[] = [];
+    await db.write(SERVER, addSetting);
+    const look = (d: Db): unknown[] => ['a', 'none', 'a', 'other'].map((key) => settingOf(d, key)), found = ['b', undefined, 'b', undefined];
+    const end = onPrepare((sql) => void (/\bAppSettings\b/.test(sql) && asked.push(sql)));
+    try {
+        for (const read of [async () => db.read(look), () => db.readPaged(async (d) => look(d))]) {
+            asked.length = 0;
+            assert.deepEqual(await read(), found);
+            assert.equal(asked.length, POSTGRES ? 1 : 4, asked.join('\n'));
+        }
+    } finally { end(); }
 });
 
 test('a read opens the file read-only: it makes no missing file and writes nothing', async (t) => {

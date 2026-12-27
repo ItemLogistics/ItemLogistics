@@ -8,9 +8,10 @@
 //   or an account, it does not count.
 // - The entries of one transaction have numbers one after the other, all from Batch on. Of more than FOLD of them (an import, a
 //   category that was deleted) the page shows one row, and the walk goes on behind them.
-import { get, int, type Db, type Row } from '../../db/db.ts';
+import { all, get, int, type Db, type Row } from '../../db/db.ts';
 import { turn } from '../../lib/event-loop.ts';
 import { efBound, type DayRange } from '../../lib/zone.ts';
+import { idsIn } from '../../stock/in-list.ts';
 import { ORIGINS, type Origin } from '../../audit/who.ts';
 import { kindOf, type Kind } from './kinds.ts';
 
@@ -162,6 +163,17 @@ export function batchOf(db: Db, batch: number): { readonly first: number; readon
     return { first, last };
 }
 
+/**
+ * The transactions of these entries that can have more than FOLD of their own, asked for with one statement: those with the entry that comes FOLD behind the
+ * first. The keep time (audit/cut.ts) can have taken that one away from the transaction the history begins with, so this one is among them then.
+ */
+function foldedIn(db: Db, entries: readonly EntryHead[]): ReadonlySet<number> {
+    const ids = [...new Set(entries.flatMap((entry) => (entry.taken ? [] : [entry.batch + FOLD])))];
+    return new Set(ids.length === 0 ? [] : all(db, `SELECT "Batch" FROM "AuditEntries" WHERE "Id" IN ${idsIn()} AND "Batch" = "Id" - ${FOLD} AND "TakenFrom" IS NULL
+        UNION ALL SELECT "Batch" FROM "AuditEntries" WHERE "Id" = (SELECT min("Id") FROM "AuditEntries" WHERE "Id" > 0) AND "Batch" < "Id" - ${FOLD} AND "TakenFrom" IS NULL -- any order`,
+        JSON.stringify(ids)).map((row) => Number(row['Batch'])));
+}
+
 /** Which entry of a transaction says best what was done: the import itself, then the category or location that was changed, not each of its items. */
 function spokesman(db: Db, { first, last }: { readonly first: number; readonly last: number }): EntryHead {
     const ends = (db.prepare(`SELECT ${COLUMNS} FROM "AuditEntries" WHERE "Id" BETWEEN :first AND :low OR "Id" BETWEEN :high AND :last ORDER BY "Id"`)
@@ -190,13 +202,13 @@ async function walk(db: Db, filter: HistoryFilter, start: Place | null, directio
     let place = start, looked = 0, skipped: { readonly first: number; readonly last: number } | null = null;
     for (;;) {
         signal?.throwIfAborted();
-        const entries = chunk(db, sources, filter.range, place, direction);
+        const entries = chunk(db, sources, filter.range, place, direction), folded = foldedIn(db, folds ? entries.filter((entry) => matches(entry, filter)) : []);
         for (const entry of entries) {
             if (skipped !== null && entry.id >= skipped.first && entry.id <= skipped.last) continue;
             if (!matches(entry, filter)) continue;
             const last = found.at(-1);
             if (found.length === size) return { found, next: { id: older ? last!.low : last!.high, further: false } };
-            const batch = folds && !entry.taken ? batchOf(db, entry.batch) : null;
+            const batch = !entry.taken && folded.has(entry.batch) ? batchOf(db, entry.batch) : null;
             if (batch === null || batch.last - batch.first < FOLD) {
                 found.push({ entry, entries: null, low: entry.id, high: entry.id });
                 continue;

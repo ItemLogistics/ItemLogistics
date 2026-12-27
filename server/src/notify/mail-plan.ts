@@ -12,6 +12,7 @@ import { MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../db/notify-data.ts';
 import { get, int, readTogether, run, scalar, type Db } from '../db/db.ts';
 import { openDb } from '../db/open.ts';
 import { dbAccess } from '../lib/db-access.ts';
+import { settingsTogether } from '../lib/settings.ts';
 import { isOn } from '../modules/registry.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
@@ -20,7 +21,7 @@ import { readReported, reportedText, settle, walk, type Line, type MailRow, type
 import { mailEvents, mailRecipients, summaryMode, type MailRecipient } from './mail-options.ts';
 import { currentSlot, localTime, summaryData, summaryStep } from './mail-summary.ts';
 import { eventsMail, MAX_LINES, type Rendered } from './mail-text.ts';
-import { canSend, footerOf, insertMail, mailTexts, summaryPeople, writeSummary, zoneOf } from './mail-write.ts';
+import { canSend, footerOf, insertMails, mailTexts, summaryPeople, writeSummary, zoneOf, type NewMail } from './mail-write.ts';
 import { ERROR_LOG_S, MAX_PAYLOAD_CHARS, ms, since, TOO_OLD_S } from './rules.ts';
 import { LOCK_TRY_MS, LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
 
@@ -75,13 +76,15 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
     async function look<T>(body: (db: Db) => T | Promise<T>): Promise<T> {
         const db = openDb(ctx.place, { readOnly: true, timeoutMs: LOCK_TRY_MS });
         try {
+            settingsTogether(db);
             readTogether(db);
             return await body(db);
         } finally {
             db.close();
         }
     }
-    const write = (body: (db: Db) => void): Promise<void> => access.write(SERVER, (db) => stopped ? undefined : body(db), { deadlineMs: LOCK_WAIT_MS });
+    // The plan changes no setting
+    const write = (body: (db: Db) => void): Promise<void> => access.write(SERVER, (db) => stopped ? undefined : (settingsTogether(db), body(db)), { deadlineMs: LOCK_WAIT_MS });
 
     async function step(work: () => Promise<void>): Promise<void> {
         try {
@@ -133,6 +136,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
             // mails to the same addresses already
             const anchor = rows.findLast((row) => row.Kind === 'notice')!.Id;
             const footer = footerOf(db);
+            const mails: NewMail[] = [], told = new Set<number>();
             const made = new Map<string, { readonly shown: readonly Line[]; readonly mail: Rendered }>();
             for (const to of people) {
                 const kind = `${to.user !== null} ${[...to.off].sort().join()}`;
@@ -143,11 +147,12 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
                     made.set(kind, mine);
                 }
                 if (mine.shown.length === 0) continue;
-                insertMail(db, anchor, `events:${anchor}${mine.shown.some((line) => line.item !== null) ? ':low' : ''}`, to, mine.mail, now, ctx.second);
-                // Asked again here, as the restock of a kit reconcile has no quantity in its event, so walk() cannot see it
-                for (const line of mine.shown)
-                    if (line.item !== null && newlyLow.get(line.item) === line && stillLow(line.item)) reported.set(line.item, anchor);
+                mails.push({ group: `events:${anchor}${mine.shown.some((line) => line.item !== null) ? ':low' : ''}`, to, mail: mine.mail });
+                for (const line of mine.shown) if (line.item !== null && newlyLow.get(line.item) === line) told.add(line.item);
             }
+            insertMails(db, anchor, mails, now, ctx.second);
+            // Asked again here, as the restock of a kit reconcile has no quantity in its event, so walk() cannot see it
+            for (const item of told) if (stillLow(item)) reported.set(item, anchor);
         }
         const text = reportedText(reported);
         if (text !== (stored ?? '{}')) setFact(db, MAIL_LOW_STOCK, text);

@@ -4,7 +4,8 @@
 // every 500 ms, and 100 addresses with 20 tries each. Every answer within 12 s, the second address within 1 s, the
 // flood beyond 64 waiting refused at once, the session checks unhurt. And the forgot page (#65 step 8i) with its brake
 // full, under 500 requests a second with new inputs for 10 s: the event loop and the session checks unhurt. The first two
-// run again when a time was missed (measured), as a machine that stands still misses it once.
+// run again when a time was missed (measured), as a machine that stands still misses it once. The last one is measured against plain
+// work of the same computer in the same seconds: a slow or busy one, on which that holds the event loop longer too, gets as much more time.
 import assert from 'node:assert/strict';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
@@ -17,6 +18,7 @@ import { accessTo } from './any-db.ts';
 import { measured } from './helpers.ts';
 import { setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
+import { plainReads } from './plain-reads.ts';
 import { signinDb } from './signin-helpers.ts';
 
 const KEY = 'login-load-'.padEnd(43, 'k');
@@ -101,6 +103,13 @@ test('100 addresses with 20 failing tries each: every answer within 12 s', (t) =
     assert.ok(answers.some((a) => a.status === 400));
 }));
 
+const median = (list: number[]): number => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
+
+/** What a request of the plain work does: about as long as one of the forgot page, with as many reads. */
+const LIST = Array.from({ length: 4_500 }, (_, i) => ({ id: i, name: `Name ${i}`, at: '2026-01-01 00:00:00' })), READS = 4;
+/** The delay that gives the event loop at most on a fast computer that does nothing else (p99, ms). */
+const PLAIN_MS = 8;
+
 test('the forgot page with its brake full, 500 requests a second with new inputs for 10 s: the event loop and the session checks unhurt', async (t) => {
     const brakes = new Brakes(() => {}, { sweepEvery: false });
     const forgotMap = brakes.map('forgot');
@@ -111,32 +120,57 @@ test('the forgot page with its brake full, 500 requests a second with new inputs
     const { file, check, forgot } = setUp(t, brakes);
     for (const [k, v] of [['module.email.enabled', 'true'], ['module.email.smtpHost', '127.0.0.1'], ['module.email.smtpPort', '9'],
         ['module.email.smtpSecurity', 'none'], ['module.email.fromAddress', 'a@b.test']] as const) setting(file, k, v);
-    const delay = monitorEventLoopDelay({ resolution: 5 });
-    delay.enable();
-    const answers: (Promise<Response> | Response)[] = [];
-    const checks: number[] = [];
+    const PARTS = 10, PART = 500, delays: number[] = [], plain: number[] = [], times: number[] = [];
+    const checks: number[] = [], look = plainReads(file);
     // one request every 2 ms, as they would arrive, and a session check every 50 ms. At most one request a turn: a
     // loop that falls behind (a slow or shared runner) sends fewer a second and takes longer, never several in one
     // turn, so the delay measured is that of one request's step and not the generator's
-    const started = performance.now();
-    let nextCheck = 0;
-    while (answers.length < 5_000) {
-        if (performance.now() - started >= answers.length * 2) answers.push(forgot(`new-input-${answers.length}`));
-        if (performance.now() - started >= nextCheck) {
-            checks.push(await check());
-            nextCheck += 50;
+    let seconds = 0;
+    for (let part = 0; part < PARTS; part++) {
+        const answers: (Promise<Response> | Response)[] = [];
+        const delay = monitorEventLoopDelay({ resolution: 5 });
+        delay.enable();
+        const started = performance.now();
+        let nextCheck = 0;
+        while (answers.length < PART) {
+            if (performance.now() - started >= answers.length * 2) answers.push(forgot(`new-input-${part}-${answers.length}`));
+            if (performance.now() - started >= nextCheck) {
+                checks.push(await check());
+                nextCheck += 50;
+            }
+            await sleep(1);
         }
-        await sleep(1);
+        const took = performance.now() - started;
+        seconds += took / 1_000;
+        // To the last answer, so that nothing of the page is left for the plain work after it
+        const statuses = await Promise.all(answers.map(async (a) => (await a).status));
+        delay.disable();
+        delays.push(delay.percentile(99) / 1e6);
+        assert.ok(statuses.every((s) => s === 200), 'each the confirmation');
+        const beside = monitorEventLoopDelay({ resolution: 5 });
+        beside.enable();
+        const from = performance.now();
+        for (let n = 0; n < PART / 4;) {
+            if (performance.now() - from >= n * 2) {
+                for (let i = 0; i < READS; i++) assert.ok(look.read('SELECT "Key", "Value" FROM "AppSettings"') >= 5);
+                assert.equal((JSON.parse(JSON.stringify(LIST)) as object[]).length, LIST.length);
+                n++;
+            }
+            await sleep(1);
+        }
+        const each = (performance.now() - from) / Math.ceil(PART / 4);
+        beside.disable();
+        plain.push(beside.percentile(99) / 1e6);
+        times.push(took / PART / each);
     }
-    const seconds = (performance.now() - started) / 1_000;
-    const statuses = await Promise.all(answers.map(async (a) => (await a).status));
-    delay.disable();
-    assert.ok(statuses.every((s) => s === 200), 'each the confirmation');
+    look.close();
     assert.ok(forgotMap.size <= MAX_KEYS);
-    const p99 = delay.percentile(99) / 1e6;
-    t.diagnostic(`${Math.round(5_000 / seconds)} forgot requests a second over ${seconds.toFixed(1)} s, event-loop delay p99 ${p99.toFixed(1)} ms`);
-    // 7 to 10 ms on a fast machine, up to 22 ms on a busy CI runner; a password hash on the loop would hold it for 50 ms.
+    const p99 = median(delays), plain99 = median(plain), slower = Math.max(1, plain99 / PLAIN_MS);
+    t.diagnostic(`${Math.round(PARTS * PART / seconds)} forgot requests a second over ${seconds.toFixed(1)} s, event-loop delay p99 ${p99.toFixed(1)} ms (${delays.map(Math.round).join(', ')}), of the plain work ${plain99.toFixed(1)} ms (${plain.map(Math.round).join(', ')}); a request takes ${median(times).toFixed(2)} times as long as one of it`);
+    // 7 to 10 ms on a fast machine; a password hash on the loop would hold it for 50 ms.
     // A scan of all keys per request is what signin-brake.test.ts catches
-    assert.ok(p99 < 40, `event-loop delay p99 ${p99} ms`);
-    assert.ok(p95(checks) < 50, `session checks p95 ${p95(checks)} ms`);
+    assert.ok(p99 < 40 * slower, `event-loop delay p99 ${p99} ms, with plain work ${plain99} ms`);
+    assert.ok(p95(checks) < 50 * slower, `session checks p95 ${p95(checks)} ms`);
+    // 0.4 to 1.1 times, however busy the computer is; 3 ms more for each statement make it 5 times
+    assert.ok(median(times) < 2, `a request takes ${median(times)} times as long as one of the plain work`);
 });

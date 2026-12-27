@@ -79,14 +79,15 @@ const MANY_ROWS = 500, MANY_VALUES = 30_000;
 /**
  * Adds rows to a table, in their order, with a value for each of the columns. With PostgreSQL many go in one statement, as each has its
  * way through the network; with SQLite one statement runs for each. table is written out where this is called (tests/scripts/stock-writes.mjs).
+ * more: what stands behind the values, such as ON CONFLICT DO NOTHING.
  */
-export function insertMany(db: Db, table: string, columns: readonly string[], rows: readonly (readonly Value[])[]): void {
+export function insertMany(db: Db, table: string, columns: readonly string[], rows: readonly (readonly Value[])[], more = ''): void {
     if (rows.length === 0) return;
     // SQLite would take a value that is missing for NULL
     if (rows.some((row) => row.length !== columns.length)) throw new Error(`A row for ${table} has not ${columns.length} values`);
     const into = `INSERT INTO ${ident(table)} (${columns.map(ident).join(', ')}) VALUES `;
     if (db.postgres === undefined || rows.length === 1) {
-        const add = statement(db, `${into}(${columns.map(() => '?').join(', ')})`);
+        const add = statement(db, `${into}(${columns.map(() => '?').join(', ')}) ${more}`);
         for (const row of rows) add.run(...row);
         return;
     }
@@ -94,7 +95,7 @@ export function insertMany(db: Db, table: string, columns: readonly string[], ro
     for (let from = 0; from < rows.length; from += most) {
         const part = rows.slice(from, from + most);
         let n = 0;
-        db.postgres.own(into + part.map((row) => `(${row.map(() => `$${++n}`).join(', ')})`).join(', ')).run(...part.flat());
+        db.postgres.own(into + part.map((row) => `(${row.map(() => `$${++n}`).join(', ')})`).join(', ') + ` ${more}`).run(...part.flat());
     }
 }
 

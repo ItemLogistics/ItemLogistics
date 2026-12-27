@@ -10,6 +10,7 @@ import { lookForUpdate } from '../src/audit/updated.ts';
 import { SERVER } from '../src/audit/who.ts';
 import { readNote } from '../src/db/audit-head-file.ts';
 import { efDate } from '../src/db/db.ts';
+import { historyEntries, NO_FILTER } from '../src/modules/audit/read.ts';
 import { openParts } from '../src/start-parts.ts';
 import { accessTo, execute, failing, onlySqlite, openDb, type At } from './any-db.ts';
 import { actions, check, inOne, lines, recording, said, sound, SWITCH, tamper } from './audit-restore-helpers.ts';
@@ -76,6 +77,25 @@ test('stopped between two steps, the history has no fault, and the next day goes
     await s.cut();
     assert.deepEqual([s.ids()[0], s.cuts().length], [STEP + 3, 2]);
     await sound(s.live, 3);
+});
+
+test('what is left of a large transaction stays one row of the report, after a step and before an entry that was changed', async (t) => {
+    const large = (count: number) => {
+        const s = aged(t, []);
+        inOne(s.live, (db) => append(db, ALEX, new Date(OLD), Array.from({ length: count }, (_, i) => item(i + 1))));
+        return s;
+    };
+    const shown = async (s: ReturnType<typeof aged>) => (await s.access.readPaged((db) => historyEntries(db, NO_FILTER))).rows.map(({ entry, entries }) => [entry.action, entries]);
+    const s = large(STEP + 1_000);
+    let asked = 0;
+    await s.cut(NOW, () => ++asked > 1);
+    assert.equal(s.ids()[0], STEP + 1);
+    assert.deepEqual(await shown(s), [[SHORTENED, null], ['Updated', 1_000]]);
+    const stopped = large(300);
+    tamper(stopped.live, "UPDATE AuditEntries SET Username = 'x' WHERE Id = 101");
+    await stopped.cut();
+    assert.equal(stopped.ids()[0], 101);
+    assert.deepEqual(await shown(stopped), [[SHORTENED, null], ['Updated', 200]]);
 });
 
 test('after each step comes a pause as long as the step, in which bookings go on', async (t) => {

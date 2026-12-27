@@ -228,7 +228,7 @@ export function onPrepare(seen: (sql: string) => void): () => void {
     const all = POSTGRES ? Object.getPrototypeOf(new Postgres(NOWHERE, null).open()) as Db : DatabaseSync.prototype as Db;
     const real = all.prepare, { own } = all as PostgresDb;
     if (POSTGRES) (all as PostgresDb).own = function (this: PostgresDb, text) {
-        if (text.startsWith('BEGIN; SELECT pg_advisory_xact_lock')) seen('BEGIN IMMEDIATE'); else if (text === 'COMMIT') seen(text);
+        if (text.startsWith('BEGIN; SELECT pg_advisory_xact_lock')) seen('BEGIN IMMEDIATE'); else if (text === 'COMMIT' || text.startsWith('INSERT INTO "')) seen(text);
         return own.call(this, text);
     };
     all.prepare = function (this: Db, sql: string, ...rest: []) {
