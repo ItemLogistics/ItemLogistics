@@ -89,8 +89,8 @@ export interface Sender {
     tick(): void;
     /** One run of retention now (retention.ts, at most 20 batches); the rows deleted, or -1 when the database was busy. */
     cleanUp(): number;
-    /** Stops claiming and writes the results that came, at once; sends in flight are not waited for. */
-    stop(): void;
+    /** Stops claiming and writes the results that came, at once; sends in flight are not waited for. until: tries it up to this moment (performance.now()). */
+    stop(until?: number): void;
     /** Resolves when no send is in flight and no claim after a send is due (tests). */
     idle(): Promise<void>;
 }
@@ -125,8 +125,8 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     // milliseconds each, many times a second. What it writes (results, claims, drops) is at worst lost with a power cut
     // with what followed it, and sent again with the same Key. The tick (it fans out, the Keys) and stop() keep FULL.
     let wal: boolean | undefined;
-    const using = <T>(body: (db: Db) => T, timeoutMs = LOCK_TRY_MS, flush = true): T => {
-        const db = openDb(place, { timeoutMs });
+    const using = <T>(body: (db: Db) => T, timeoutMs = LOCK_TRY_MS, flush = true, until?: number): T => {
+        const db = openDb(place, { timeoutMs, ...(until && { until }) });
         try {
             if (!flush) wal = walNormal(db, wal);
             return body(db);
@@ -445,13 +445,13 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
                 throw error;
             }
         },
-        stop: () => {
+        stop: (until) => {
             if (stopped) return;
             stopped = true;
             for (const timer of [...timers, ...held.values()]) clearTimeout(timer);
             held.clear();
             try {
-                using((db) => writeResults(db), LOCK_WAIT_MS);
+                using((db) => writeResults(db), until === undefined ? LOCK_WAIT_MS : Math.max(1, Math.floor(until - performance.now())), true, until);
             } catch (error) {
                 if (!isBusy(error)) log('error', 'notify-error', { event: 'notify-error', error: errorText(error) });
             }

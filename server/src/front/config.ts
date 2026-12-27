@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { isIPv4, isIPv6 } from 'node:net';
 import { join, resolve } from 'node:path';
 import { ConfigError } from '../config.ts';
+import { DATABASE, PASSWORD, PlaceError, readPlace, type Place } from '../db/place.ts';
 import type { AppInfo } from '../lib/app-info.ts';
 import { tryParseInt } from '../lib/dotnet-number.ts';
 import { webrootFolder } from '../pages/assets.ts';
@@ -15,8 +16,10 @@ type Env = Readonly<Record<string, string | undefined>>;
 export interface FrontConfig {
     /** The data folder: the database, keys, certificates */
     readonly dataDir: string;
-    /** The database file in it */
-    readonly database: string;
+    /** Where the data is: the database file in it, or PostgreSQL */
+    readonly database: Place;
+    /** The database file in it, also when the data is in PostgreSQL */
+    readonly file: string;
     readonly development: boolean;
     readonly proxy: ProxySettings;
     /** The folder of the static files and of the pages' scripts */
@@ -71,6 +74,15 @@ function trustedProxies(env: Env): string[] {
     return entries.map((entry) => singleAddress(entry)!);
 }
 
+/** Where the data is (db/place.ts); an address that cannot be used ends the start and never falls back to the file. */
+function placeOf(env: Env, file: string): Place {
+    try {
+        return readPlace(env, file);
+    } catch (error) {
+        throw error instanceof PlaceError ? new ConfigError(error.message) : error;
+    }
+}
+
 /** What a file of the package beside the server's folder says, or "" (a development tree has none). */
 function packaged(serverFolder: string, name: string): string {
     try {
@@ -109,9 +121,10 @@ export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${pr
         redirectToTls: isTrue(env['ITEMLOGISTICS_PROXY_REDIRECT_TO_TLS']),
         trusted: trustedProxies(env),
     };
+    const file = join(dataDir, development ? 'inventory-dev.db' : 'inventory.db');
     return {
-        dataDir, development, proxy,
-        database: join(dataDir, development ? 'inventory-dev.db' : 'inventory.db'),
+        dataDir, development, proxy, file,
+        database: placeOf(env, file),
         webroot: webrootFolder(env, serverFolder),
         commit: packaged(serverFolder, 'COMMIT'),
         info: {
@@ -132,4 +145,16 @@ export function cleanEnvironment(env: Record<string, string | undefined>): strin
     const names = Object.keys(env).filter((name) => /^NODE_/i.test(name)).sort();
     for (const name of names) delete env[name];
     return names;
+}
+
+/** The address of the database and its password, as the environment has them. */
+export type DatabaseVariables = Partial<Record<typeof DATABASE | typeof PASSWORD, string>>;
+/** Takes both out of the environment, so that no program started later gets them: only `migrate` is given them (migrate.ts). */
+export function takeDatabase(env: Record<string, string | undefined>): DatabaseVariables {
+    const taken: DatabaseVariables = {};
+    for (const name of [DATABASE, PASSWORD] as const) {
+        if (env[name]) taken[name] = env[name];
+        delete env[name];
+    }
+    return taken;
 }

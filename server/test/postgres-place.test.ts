@@ -1,12 +1,18 @@
-// Where the data is (#50): every form of the address, and that neither it nor the password comes back in an error. These need no PostgreSQL.
+// Where the data is (#50): every form of the address, that neither it nor the password comes back in an error, and which database the start
+// takes after the note of where the data was (db/place-note.ts). Only the last test needs PostgreSQL.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { inspect } from 'node:util';
 import type { Db } from '../src/db/db.ts';
-import { DATABASE, PASSWORD, PlaceError, placeText, readPlace, takePassword, type PostgresPlace } from '../src/db/place.ts';
+import { PLACE_NOTE, refusedPlace, savePlaceNote } from '../src/db/place-note.ts';
+import { DATABASE, PASSWORD, PlaceError, placeText, readPlace, takePassword, type Place, type PostgresPlace } from '../src/db/place.ts';
+import { currentDb, tempFolder } from './db-helpers.ts';
+import { sql } from './notify-helpers.ts';
+import { onPostgres, ourDatabase } from './postgres-helpers.ts';
 
 const of = (address: string | undefined): ReturnType<typeof readPlace> => readPlace({ [DATABASE]: address }, '/data/inventory.db');
 
@@ -75,4 +81,45 @@ test('only the thread loads the package pg, and a connection to a SQLite file is
     assert.equal(db.isTransaction, false);
     assert.equal(db.location(), null);
     db.close();
+});
+
+/** Data folders with a note and a file, each as a case says. */
+function noted(t: TestContext): (file: 'missing' | 'nothing' | 'tables' | 'account' | 'damaged', note?: Place | 'same' | 'broken') => { place: Place; file: string; dataDir: string } {
+    return (content, note) => {
+        const dataDir = tempFolder(t), file = join(dataDir, 'inventory.db'), place: Place = { kind: 'sqlite', file };
+        if (content === 'nothing') new DatabaseSync(file).exec('CREATE TABLE "Other" ("Id" INTEGER)');
+        if (content === 'damaged') writeFileSync(file, 'no database at all, and long enough to be looked at '.repeat(100));
+        if (content === 'tables' || content === 'account') currentDb(file, false);
+        if (content === 'account') sql(file, ACCOUNT);
+        if (note === 'broken') writeFileSync(join(dataDir, PLACE_NOTE), '{');
+        else if (note !== undefined) savePlaceNote(dataDir, note === 'same' ? place : note, new Date('2026-12-27T10:00:00Z'));
+        return { place, file, dataDir };
+    };
+}
+const ACCOUNT = "INSERT INTO Users (Username, PasswordHash, Role, IsActive, CreatedAt) VALUES ('first', 'x', 0, 1, '2026-01-01 00:00:00')";
+const ELSEWHERE = of('postgres://app@db.example/stock');
+
+test('the start with a file: the one of the note only when it is there and has tables, another one only with an account', (t) => {
+    const at = noted(t), why = (...args: Parameters<typeof at>): string | null => { const { place, file, dataDir } = at(...args); return refusedPlace(place, file, dataDir); };
+    for (const content of ['missing', 'nothing', 'tables', 'account'] as const) assert.equal(why(content), null, `no note, ${content}`);
+    for (const content of ['tables', 'account'] as const) assert.equal(why(content, 'same'), null, `the same, ${content}`);
+    assert.equal(why('damaged', 'same'), null, 'migrate says what is wrong with it');
+    for (const content of ['missing', 'nothing'] as const) assert.match(why(content, 'same')!, /^the data of this server was in .*inventory\.db on 2026-12-27T10:00:00\.000Z: check /, `the same, ${content}`);
+    for (const content of ['missing', 'nothing', 'tables'] as const) {
+        assert.match(why(content, ELSEWHERE)!, /^the data of this server was in PostgreSQL stock on db\.example:5432 on /, `another, ${content}`);
+        assert.match(why(content, 'broken')!, /cannot be read, and .* has no account/, `a note nobody can read, ${content}`);
+    }
+    for (const note of [ELSEWHERE, 'broken'] as const) assert.equal(why('account', note), null, 'an account');
+});
+
+test('the start with PostgreSQL: tables are enough only for the one of the note, and without a note the file must have no account', onPostgres, (t) => {
+    const { place } = ourDatabase(t), at = noted(t);
+    const why = (...args: Parameters<typeof at>): string | null => { const { file, dataDir } = at(...args); return refusedPlace(place, file, dataDir); };
+    assert.deepEqual([why('missing', place), why('account', place), why('missing'), why('tables')], [null, null, null, null], 'tables without an account');
+    assert.match(why('account')!, /^the data is in .*inventory\.db; moving it to PostgreSQL is not possible in this version$/);
+    assert.match(why('account', 'same')!, /^the data of this server was in .*inventory\.db on /);
+    assert.match(why('missing', ELSEWHERE)!, /^the data of this server was in PostgreSQL stock on /);
+    assert.match(why('missing', 'broken')!, /cannot be read/);
+    sql(place, ACCOUNT);
+    assert.deepEqual([why('account'), why('account', 'same'), why('missing', ELSEWHERE), why('missing', 'broken')], [null, null, null, null], 'with an account');
 });

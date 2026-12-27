@@ -9,17 +9,17 @@
 //     cookie .AspNetCore.Cookies is not read any more;
 //   - a route for signed-in visitors without a sign-in: 401 under /api, else to the sign-in page and back; without the
 //     role: 403 under /api, else to the sign-in page;
-//   - when the sign-in cannot be checked (the database is locked), 503 where one is needed, and nobody is signed out.
+//   - when the sign-in cannot be checked (the database is locked or away), 503 where one is needed, and nobody is signed out.
 import { randomBytes } from 'node:crypto';
 import { decodeQueryPart, unescapeDataString } from '../lib/aspnet-query.ts';
-import type { DbAccess } from '../lib/db-access.ts';
+import { notNow, type DbAccess } from '../lib/db-access.ts';
 import { equalsIgnoreCase, escapeDataString, lowerChar, upperChar } from '../lib/dotnet-case.ts';
 import { setting } from '../lib/settings.ts';
 import { urlEncode } from '../lib/url-encode.ts';
 import { efTicks, isZone, processZone } from '../lib/zone.ts';
 import { errorText } from '../log.ts';
 import { CULTURE_COOKIE } from '../modules/texts/routes.ts';
-import { DEFAULT_LANGUAGE, LANGUAGES } from '../modules/texts/catalog.ts';
+import { DEFAULT_LANGUAGE, LANGUAGES, type Texts } from '../modules/texts/catalog.ts';
 import { encodeShell, SHELL_HEADER, SHELL_VERSION, type ShellContext } from '../pages/context.ts';
 import { parseCookies, sessionValue } from '../signin/cookies.ts';
 import { ZONE_SETTING } from '../signin/pages/setup.ts';
@@ -107,10 +107,25 @@ export const chooseLanguage: Step = (call) => {
     return null;
 };
 
+// ---- The database is away ----
+
+/**
+ * 503 with a sentence, in the language of the request and the form its address answers in: for PostgreSQL (#50) wherever no page of the app
+ * can say it. No cookie is touched, so nobody is signed out.
+ */
+export function notNowAnswer(texts: Texts, path: string, requested: Headers, text: string): Response {
+    const plain = decodedPath(path), said = texts.translator(requestLanguage(plain, requested))(text);
+    const headers = { 'Retry-After': '5', 'Cache-Control': 'no-store' };
+    if (!isBelow(plain, '/api')) return new Response(said, { status: 503, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
+    const error = isBelow(plain, '/api/v1') ? { code: 'DATABASE_BUSY', message: said } : said;
+    return new Response(JSON.stringify({ error }), { status: 503, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
+}
+
 // ---- The sign-in and the roles ----
 
 /** 503 where the sign-in counts but could not be checked: no cookie is touched, so the visitor is still signed in a minute later. */
 export function signInNotChecked(call: FrontCall, parts: FrontParts): Response {
+    if (call.away !== undefined) return notNowAnswer(parts.texts, call.path, call.request.headers, call.away);
     const t = parts.texts.translator(call.language);
     return new Response(t('Signing in is not possible just now. Try again in a minute.'), {
         status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
@@ -139,6 +154,7 @@ function checkSignIn(call: FrontCall, parts: FrontParts): void {
         else call.user = parts.sessions.check(token);
     } catch (error) {
         call.signInUnknown = true;
+        call.away = notNow(error) ?? undefined;
         parts.log(isBusy(error) ? 'warn' : 'error', 'the sign-in could not be checked', { event: 'sign-in-not-checked', error: errorText(error) });
     }
 }

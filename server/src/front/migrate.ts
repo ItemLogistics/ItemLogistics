@@ -1,12 +1,16 @@
 // The migrate command as `start` runs it before anything opens the database (#65 step 12, PR 12b-1): a
 // process of its own, so that a crash in SQLite is one clear line and the event loop stays free for a signal.
 //   node --disable-sigusr1 <server file> migrate --db <file>
+//   node --disable-sigusr1 --use-system-ca <server file> migrate      PostgreSQL (#50): its environment has the address and the password, and no
+//                                                                     other program of the server gets them
 // Its JSON lines go to this server's log at their level (migrate-cli.ts).
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { placeAt, type At } from '../db/place.ts';
 import type { Level } from '../log.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
+import type { DatabaseVariables } from './config.ts';
 
 const LEVELS: ReadonlySet<string> = new Set(['debug', 'info', 'warn', 'error']);
 type Value = string | number | boolean | null;
@@ -33,7 +37,9 @@ function relay(line: string, log: Log): string | null {
 export interface MigrateOptions {
     /** The server file, main.ts or server.mjs */
     readonly entry: string;
-    readonly db: string;
+    readonly db: At;
+    /** For PostgreSQL: what the environment of the server had about it (config.ts takeDatabase) */
+    readonly variables?: DatabaseVariables;
     readonly log: Log;
     readonly timeoutMs?: number;
     /** Ends the command: the server is stopped while it still starts */
@@ -41,10 +47,13 @@ export interface MigrateOptions {
 }
 
 /** Brings the database up to date; null, or the reason why it is not ready. */
-export function runMigrate({ entry, db, log, timeoutMs = 10 * 60_000, signal }: MigrateOptions): Promise<string | null> {
-    const { NOTIFY_SOCKET: _socket, ...env } = process.env;
+export function runMigrate({ entry, db, variables, log, timeoutMs = 10 * 60_000, signal }: MigrateOptions): Promise<string | null> {
+    const { NOTIFY_SOCKET: _socket, ...env } = process.env, place = placeAt(db);
+    // The CAs of this computer count for a connection to PostgreSQL as they do in the server
+    const flags = ['--disable-sigusr1', ...(place.kind === 'postgres' ? process.execArgv.filter((flag) => flag === '--use-system-ca') : [])];
+    const command = [...flags, entry, 'migrate', ...(place.kind === 'sqlite' ? ['--db', place.file] : [])];
     return new Promise((resolve) => {
-        const child = spawn(process.execPath, ['--disable-sigusr1', entry, 'migrate', '--db', db], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(process.execPath, command, { env: place.kind === 'sqlite' ? env : { ...env, ...variables }, stdio: ['ignore', 'pipe', 'pipe'] });
         let reason: string | null = null;
         let late = false;
         createInterface({ input: child.stdout }).on('line', (line) => void (reason = relay(line, log) ?? reason));

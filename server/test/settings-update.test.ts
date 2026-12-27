@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import vm from 'node:vm';
-import { DATABASE } from '../src/db/place.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
@@ -65,20 +64,11 @@ test('App Info: every step is there and hidden until the script shows the one th
     assert.match(page, /id="update-say" role="status"/, 'what happens is read out');
 });
 
-test('App Info: with PostgreSQL the page says before the update that the data is not in the backup and does not go back', async (t) => {
-    const before = process.env[DATABASE];
-    t.after(() => { if (before === undefined) delete process.env[DATABASE]; else process.env[DATABASE] = before; });
-    const { ask } = settingsApp(t, { host: hostOf('ready') });
-    const about = async (address: string, lang: string): Promise<string> => {
-        process.env[DATABASE] = address;
-        const page = await (await ask('?tab=info', { shell: { https: true }, lang })).text();
-        assert.ok(!page.includes('geheim'), 'nothing of the address');
-        return page.slice(page.indexOf('id="update-about"'), page.indexOf('id="update-sending"'));
-    };
-    const address = 'postgres://geheim@db.example/inventar';
-    assert.match(await about(address, 'en'), /A backup is taken first, but the data in the PostgreSQL database is not in it\..* but the data does not go back: .*under backups\./);
-    assert.match(await about(address, 'de'), /aber ohne die Daten der PostgreSQL-Datenbank\..*die Daten aber nicht: .*unter backups\./);
-    for (const none of ['', ' ']) assert.match(await about(none, 'en'), /A backup is taken first\. If the new version does not start, the old one comes back by itself\.</);
+// With PostgreSQL: postgres-settings.test.ts
+test('App Info: before the update the page says that a backup is taken and comes back', async (t) => {
+    const page = await (await settingsApp(t, { host: hostOf('ready') }).ask('?tab=info', { shell: { https: true } })).text();
+    assert.match(page, /A backup is taken first\. If the new version does not start, the old one comes back by itself\.</);
+    assert.ok(!page.includes('PostgreSQL'));
 });
 
 test('App Info: over plain HTTP from another computer the way at the server instead of the form', async (t) => {

@@ -19,6 +19,7 @@
 // as NULL.
 import type { Context, Hono } from 'hono';
 import { whoIs, whoOf, type Who } from '../../audit/who.ts';
+import { savePlaceNote } from '../../db/place-note.ts';
 import { efDate, get, int, run, scalar, type Db } from '../../db/db.ts';
 import { empty } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -27,6 +28,7 @@ import type { TimeZones } from '../../lib/time-zones.ts';
 import { pageContext, requestShell, type PageContext, type PageDeps } from '../../pages/context.ts';
 import { markPage } from '../../pages/error-page.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
+import { errorText } from '../../log.ts';
 import { pageResponse } from '../../pages/html.ts';
 import { sessionCookie } from '../cookies.ts';
 import { mask, requestRaw } from '../csrf.ts';
@@ -170,6 +172,10 @@ export function registerSetupPage(app: Hono, deps: PageDeps, sessions: SessionSt
             return notNow();
         }
         if (token === null) return home(c);
+        // From now on no start takes another, empty database for this one
+        try { savePlaceNote(db.dataDir, db.place); } catch (error) {
+            log('warn', 'where the data is could not be noted; the next start does it', { event: 'place-note', error: errorText(error) });
+        }
         c.header('Set-Cookie', sessionCookie(token, false, shell.https, sessions.now()), { append: true });
         return empty(c, 302, { Location: '/' });
     });

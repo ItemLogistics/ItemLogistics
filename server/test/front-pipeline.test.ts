@@ -7,10 +7,11 @@ import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
+import { Lost } from '../src/db/postgres/errors.ts';
 import { reachable } from '../src/front/health.ts';
 import { withSafeHeaders, type Step, type Steps } from '../src/front/pipeline.ts';
 import { frontSteps } from '../src/front/steps.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
+import { AWAY, dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { createSessionStore, type SignedIn } from '../src/signin/store.ts';
 import type { At } from './any-db.ts';
@@ -242,6 +243,15 @@ test('/Error: a page for every method but OPTIONS, with status 200 and the frame
     const admin = await fetch(`${base}/Error`, { headers: { 'x-who': 'admin' } });
     assert.deepEqual(['x-frame-options', 'cache-control', 'pragma'].map((n) => admin.headers.get(n)), ['SAMEORIGIN', 'no-cache, no-store', 'no-cache']);
     await admin.text();
+});
+
+test('PostgreSQL goes in the middle of a request: 503 with that sentence in the form of its address, and one line', async (t) => {
+    const { base, lines } = await serveFront(t, openSteps({ firstRun: () => { throw new Lost('LOST', 'the connection broke'); } }), echo);
+    for (const [path, type, body] of [['/Inventory?q=x', 'text/plain', AWAY], ['/api/vendors', 'application/json', JSON.stringify({ error: AWAY })], ['/api/v1/consumables', 'application/json', JSON.stringify({ error: { code: 'DATABASE_BUSY', message: AWAY } })]] as const) {
+        const answer = await fetch(base + path);
+        assert.deepEqual([answer.status, answer.headers.get('content-type'), answer.headers.get('retry-after'), answer.headers.getSetCookie(), await answer.text()], [503, `${type}; charset=utf-8`, '5', [], body]);
+    }
+    assert.deepEqual(lines.map((l) => [l.level, l['path']]), [['error', '/Inventory'], ['error', '/api/vendors'], ['error', '/api/v1/consumables']]);
 });
 
 test('an error in a step is an empty 500 and one line without the query or a stack', async (t) => {

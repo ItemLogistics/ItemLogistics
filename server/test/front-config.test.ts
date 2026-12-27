@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { ConfigError } from '../src/config.ts';
 import { requestAddress } from '../src/front/addresses.ts';
 import { cleanEnvironment, frontConfig, singleAddress } from '../src/front/config.ts';
+import { placeText } from '../src/db/place.ts';
 import { tempFolder } from './db-helpers.ts';
 
 const read = (env: Record<string, string>) => frontConfig({ ITEMLOGISTICS_DATA: '/data/x', ...env }, '/nowhere/node');
@@ -15,7 +16,7 @@ const read = (env: Record<string, string>) => frontConfig({ ITEMLOGISTICS_DATA: 
 test('with the data folder alone: port 5050, no proxy', () => {
     const c = read({});
     assert.equal(c.dataDir, '/data/x');
-    assert.equal(c.database, '/data/x/inventory.db');
+    assert.equal(placeText(c.database), '/data/x/inventory.db');
     assert.equal(c.development, false);
     assert.deepEqual(c.proxy, { enabled: false, redirectToTls: false, trusted: [] });
     assert.equal(c.commit, '');
@@ -24,11 +25,22 @@ test('with the data folder alone: port 5050, no proxy', () => {
     });
 });
 
+test('the database: an address of PostgreSQL, else the file; a wrong one ends the start and never falls back to the file', () => {
+    const at = (address: string) => read({ ITEMLOGISTICS_DATABASE: address });
+    for (const none of ['', '  ']) assert.equal(placeText(at(none).database), '/data/x/inventory.db');
+    const set = at('postgres://store@db.example/stock');
+    assert.deepEqual([placeText(set.database), set.file, set.dataDir], ['PostgreSQL stock on db.example:5432', '/data/x/inventory.db', '/data/x']);
+    assert.equal(placeText(at('postgres:///stock?host=/run/postgresql').database), 'PostgreSQL stock on /run/postgresql:5432');
+    for (const wrong of ['x', '/data/other.db', 'mysql://db/stock', 'postgres://db.example', 'postgres://store:MARKER@db.example/stock', 'postgres://store@db.example/stock?password=MARKER',
+        'postgres://store@db.example/stock?sslmode=off', 'postgres://store@db.example:0/stock', 'postgres://store@db.example/stock?tls=maybe', 'postgres:///stock?host=/run/postgresql&tls=verify'])
+        assert.throws(() => at(wrong), (error) => error instanceof ConfigError && error.message.startsWith('ITEMLOGISTICS_DATABASE ') && !error.message.includes('MARKER'), wrong);
+});
+
 test('the data folder and Development', () => {
     for (const env of [{}, { ITEMLOGISTICS_DATA: '' }, { ITEMLOGISTICS_DATA: '  ' }] as Record<string, string>[])
         assert.throws(() => frontConfig(env, '/nowhere/node'), (error) => error instanceof ConfigError && /^ITEMLOGISTICS_DATA is not set/.test(error.message));
     const dev = read({ ITEMLOGISTICS_ENVIRONMENT: 'Development' });
-    assert.deepEqual([dev.database, dev.info.httpPort, dev.development], ['/data/x/inventory-dev.db', 5051, true]);
+    assert.deepEqual([dev.file, dev.info.httpPort, dev.development], ['/data/x/inventory-dev.db', 5051, true]);
 });
 
 test('the proxy: a port turns it on, a value that does not parse is passed over, and no other name counts', () => {

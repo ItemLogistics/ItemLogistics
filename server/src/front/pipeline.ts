@@ -11,7 +11,7 @@
 import type { HttpBindings } from '@hono/node-server';
 import { KEY_HEADER } from '../app.ts';
 import type { AppInfo } from '../lib/app-info.ts';
-import type { DbAccess } from '../lib/db-access.ts';
+import { notNow, type DbAccess } from '../lib/db-access.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { ERROR_PATH } from '../pages/error-page.ts';
@@ -21,6 +21,7 @@ import { clientHeaders, isInternal, type ProxySettings, type RequestAddress, typ
 import { checkHead } from './limits.ts';
 import { readTarget, type Match, type Matcher } from './match.ts';
 import { notFoundMatch } from './not-found.ts';
+import { notNowAnswer } from './visitor.ts';
 
 /** The front as the listeners call it (hosting/listen.ts). */
 export type Front = (request: Request, env: HttpBindings) => Response | Promise<Response>;
@@ -44,6 +45,8 @@ export interface FrontCall {
     user: SignedIn | null;
     /** The sign-in could not be checked because the database is locked: 503 where one is needed, and nobody is signed out */
     signInUnknown: boolean;
+    /** The sentence for it when PostgreSQL holds it up or is away (lib/db-access.ts notNow) */
+    away?: string | undefined;
     /** What a step read of the body, for the app to read again; null: nothing was read */
     body: Uint8Array<ArrayBuffer> | null;
 }
@@ -194,16 +197,16 @@ async function answer(request: Request, env: HttpBindings, parts: FrontParts, st
     return callApp(call, match.path, request.method === 'HEAD' ? 'HEAD' : 'GET', parts, steps);
 }
 
-/** The front over the steps (steps.ts; the tests set their own). An error inside it is an empty 500 and one log line. */
+/** The front over the steps (steps.ts; the tests set their own). An error inside it is one log line and an empty 500, or 503 with a sentence while PostgreSQL is away. */
 export function createFront(parts: FrontParts, steps: Steps): Front {
     return async (request, env) => {
         try {
             return withSafeHeaders(await answer(request, env, parts, steps));
         } catch (error) {
-            const fields = { method: request.method, path: (env.incoming.url ?? '').split('?', 1)[0]!, error: errorText(error) };
+            const path = (env.incoming.url ?? '').split('?', 1)[0]!, fields = { method: request.method, path, error: errorText(error) }, away = notNow(error);
             if (request.signal.aborted) parts.log('debug', 'request aborted in the front', fields);
             else parts.log('error', 'request failed in the front', fields);
-            return withSafeHeaders(new Response(null, { status: 500 }));
+            return withSafeHeaders(away === null ? new Response(null, { status: 500 }) : notNowAnswer(parts.texts, path, request.headers, away));
         }
     };
 }

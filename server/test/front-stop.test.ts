@@ -6,8 +6,10 @@ import { copyFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { crash, stopServer, type Running as Stopping } from '../src/front/stop.ts';
+import { crash, endWithoutDatabase, stopServer, type Running as Stopping } from '../src/front/stop.ts';
+import { openListeners } from '../src/hosting/listen.ts';
 import type { Log } from '../src/signin/store.ts';
 import { fileOf } from './any-db.ts';
 import { endsFirst, tempFolder } from './db-helpers.ts';
@@ -61,6 +63,34 @@ test('a stop that hangs ends after 5 s with 1', (t) => {
     t.mock.timers.tick(4_999);
     assert.deepEqual(codes, []);
     t.mock.timers.tick(1);
+    assert.deepEqual(codes, [1]);
+});
+
+test('the database is away: its connections are cut, only the results are tried, open requests get a moment, and it ends with 1, after 5 s at the latest', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const steps: string[] = [], codes: number[] = [], events: unknown[] = [];
+    let release = (): void => {};
+    const listeners: Stopping['listeners'] = { closeIdleConnections: () => void steps.push('idle'), close: () => new Promise((resolve) => { steps.push('close'); release = resolve; }), closeAllConnections: () => void steps.push('cut all') };
+    const ends = endWithoutDatabase({ listeners, parts: { lost: (until) => void steps.push(`lost ${until > performance.now()}`) } }, { cut: (forGood) => void steps.push(`cut ${forGood}`) },
+        (_level, _msg, fields = {}) => void events.push(fields['event']), (code) => void codes.push(code));
+    assert.deepEqual(steps, ['cut false', 'lost true', 'cut true', 'close', 'idle']);
+    t.mock.timers.tick(500);
+    assert.deepEqual([steps.at(-1), codes], ['cut all', []]);
+    t.mock.timers.tick(4_500);
+    assert.deepEqual(codes, [1], 'it hangs');
+    release();
+    await ends;
+    assert.deepEqual([codes, events], [[1, 1], ['database-lost', undefined]]);
+});
+
+test('the database is away: a request that is still open gets its answer on the real ports, and only then it ends', async (t) => {
+    let came = 0;
+    const listeners = await openListeners(async () => { came++; await pause(200); return new Response('not now', { status: 503 }); }, { httpPort: 0, addresses: ['127.0.0.1'] }, () => {});
+    t.after(() => listeners.closeAllConnections());
+    const codes: number[] = [], open = Array.from({ length: 5 }, async () => { const res = await fetch(`http://127.0.0.1:${listeners.httpPort}/`); return [res.status, await res.text()]; });
+    await until(() => came === 5);
+    await endWithoutDatabase({ listeners, parts: { lost() {} } }, { cut() {} }, () => {}, (code) => void codes.push(code));
+    assert.deepEqual(await Promise.all(open), Array(5).fill([503, 'not now']));
     assert.deepEqual(codes, [1]);
 });
 

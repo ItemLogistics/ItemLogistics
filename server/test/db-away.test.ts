@@ -18,13 +18,13 @@ import { addConsumable, addKey, stepApp, stepDb } from './public-api-helpers.ts'
 import { settingsApp } from './settings-helpers.ts';
 import { answer, JSON_TYPE } from './step7-helpers.ts';
 
-const LATER = 'The data is in use right now. Try again.';
+const LATER = 'The data is in use right now. Try again.', AWAY = 'The database cannot be reached just now. Try again in a minute.';
 const CHECK = 'The connection to the database broke while saving. Check whether the change was saved before repeating it.';
 const lost = new Lost('LOST', 'the connection broke'), notKnown = new NotKnown('LOST', 'the connection broke');
 const none = new ConnectError('ECONNREFUSED', 'nothing answers there'), busy = new PostgresError('BUSY', 'no connection was free');
 
 test('which errors are answered as "not now"', () => {
-    assert.deepEqual([lost, none, busy, new PostgresError('55P03', 'lock timeout'), notKnown].map(notNow), [LATER, LATER, LATER, LATER, CHECK]);
+    assert.deepEqual([lost, none, busy, new PostgresError('55P03', 'lock timeout'), notKnown].map(notNow), [AWAY, AWAY, LATER, LATER, CHECK]);
     // Neither a fault of a statement nor anything of SQLite, whose routes say it themselves
     assert.deepEqual([new PostgresError('23505', 'twice'), Object.assign(new Error('database is locked'), { errcode: 5 }), new Error('x'), undefined].map(notNow), [null, null, null, null]);
 });
@@ -37,7 +37,7 @@ test('a page gets the error page and any other route the sentence, in the langua
     const headers = { [KEY_HEADER]: key, 'X-Internal-Culture': 'de' };
     const [page, short] = [await app.request('/page', { headers }), await app.request('/api/x', { method: 'POST', headers })];
     assert.deepEqual([page.status, (await page.text()).includes(texts.translator('de')('Something went wrong'))], [503, true]);
-    assert.deepEqual(await answer(short), [503, JSON_TYPE, '{"error":"Die Daten werden gerade verwendet. Bitte erneut versuchen."}']);
+    assert.deepEqual(await answer(short), [503, JSON_TYPE, '{"error":"Die Datenbank ist gerade nicht erreichbar. In einer Minute noch einmal versuchen."}']);
     error = notKnown;
     assert.deepEqual(await answer(await app.request('/api/x', { method: 'POST', headers })),
         [503, JSON_TYPE, '{"error":"Die Verbindung zur Datenbank ist beim Speichern abgebrochen. Vor einem neuen Versuch prüfen, ob die Änderung gespeichert wurde."}']);
@@ -57,7 +57,7 @@ test('a page of a signed-in visitor, whose frame needs the database too: the err
         assert.ok(text.includes(texts.translator('de')('Something went wrong')) && text.includes('<code>TRACE-9</code>') && !text.includes('id="app-wrapper"'), path);
         assert.deepEqual(lines.splice(0), [['error', 'request failed', 'TRACE-9']]);
     }
-    assert.deepEqual(await answer(await app.request('/api/x', { headers: { [KEY_HEADER]: key } })), [503, JSON_TYPE, `{"error":"${LATER}"}`]);
+    assert.deepEqual(await answer(await app.request('/api/x', { headers: { [KEY_HEADER]: key } })), [503, JSON_TYPE, `{"error":"${AWAY}"}`]);
 });
 
 test('a change of the settings that is saved, and then the database is gone: never the sentence to try again', async (t) => {
@@ -78,7 +78,7 @@ test('the Public API: DATABASE_BUSY only when nothing was booked, another code w
         const [status, , body] = await answer(await call(`/api/v1/consumables/${item}/consume`, { method: 'POST', body: { quantity: 1 }, headers: { 'X-Api-Key': key } }));
         return [status, (JSON.parse(body) as { error: unknown }).error];
     };
-    const nothing = { code: 'DATABASE_BUSY', message: 'The data is in use right now. Nothing was booked. Try again.' }, later = { code: 'DATABASE_BUSY', message: LATER };
+    const nothing = { code: 'DATABASE_BUSY', message: 'The data is in use right now. Nothing was booked. Try again.' }, later = { code: 'DATABASE_BUSY', message: AWAY };
     assert.deepEqual([await said(busy), await said(lost), await said(none), await said(notKnown)], [[503, nothing], [503, later], [503, later], [503, { code: 'RESULT_UNKNOWN', message: CHECK }]]);
     assert.deepEqual(await said(none, 'read'), [503, later], 'the key could not be looked up');
 });

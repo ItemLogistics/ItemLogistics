@@ -62,6 +62,7 @@ test('the unit holds these settings and no others, in this order', () => {
         '[Service] StateDirectoryMode=0750',
         '[Service] UMask=0027',
         '[Service] Environment=ITEMLOGISTICS_DATA=/var/lib/itemlogistics',
+        '[Service] EnvironmentFile=-/etc/itemlogistics/database.env',
         '[Service] Environment=ITEMLOGISTICS_LOG_DIR=/var/lib/itemlogistics/logs',
         '[Service] Environment=UV_THREADPOOL_SIZE=8',
         '[Service] AmbientCapabilities=CAP_NET_BIND_SERVICE',

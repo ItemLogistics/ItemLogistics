@@ -2,6 +2,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { clearTimeout as clearLimit, setTimeout as setLimit } from 'node:timers';
 import { portsToTry } from './ports.ts';
@@ -154,6 +155,15 @@ const given = new Set<number>();
 const opens = (port: number): Promise<boolean> => new Promise((resolve) => {
     const probe = createServer().once('error', () => resolve(false)).listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
 });
+
+/** Whether the process still runs; one that ended may stay as a zombie where nothing collects it (a CI container). */
+export function runs(pid: number): boolean {
+    try {
+        return !/^State:\s*[ZX]/m.test(readFileSync(`/proc/${pid}/status`, 'utf8'));
+    } catch {
+        return false;
+    }
+}
 
 // A port that nothing listens on now, never the same one twice. The system does not hand it out for port 0 either (ports.ts), so
 // it is still free when a slow start comes to open it.
