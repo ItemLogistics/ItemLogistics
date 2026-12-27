@@ -31,7 +31,7 @@ export default [
     // Not a date: saved without one
     cost('cost-date-garbage', A.item.costGarbage, { unitCost: 2.5, purchaseDate: 'next week' }),
     cost('cost-text-number', A.item.costText, { unitCost: '2.50' }),
-    // No such item: 404 "Item not found." (#65 decision 31; the C# server failed on the foreign key, a 500)
+    // No such item: 404 "Item not found." (#65; the C# server failed on the foreign key, a 500)
     cost('cost-post-missing-item', 999, { unitCost: 1 }),
     {
         name: 'item-delete-with-cost', path: '/api/inventory/delete', json: { id: A.item.deleteWithCost }, identity: 'admin',

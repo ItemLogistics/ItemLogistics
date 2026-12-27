@@ -1,4 +1,4 @@
-// The sign-in page under a flood of failing tries (#65 step 8h, brief 11.4 "Hash turns"), with hashes that only wait
+// The sign-in page under a flood of failing tries (#65 step 8h), with hashes that only wait
 // 50 ms (the time of one PBKDF2 on a server, without its CPU), the account's and the dummy one of an unknown name
 // alike, so the test loads no core: one address with 3,000 tries over 600 names beside a second address that signs in
 // every 500 ms, and 100 addresses with 20 tries each. Every answer within 12 s, the second address within 1 s, the

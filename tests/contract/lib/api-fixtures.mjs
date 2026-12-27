@@ -17,7 +17,7 @@ const counter = start => names => Object.fromEntries(names.map(name => [name, st
 const lastOf = (...lists) => Math.max(...lists.flatMap(l => Object.values(l)));
 export const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 
-// The names of ordering and matching (#65 D11): case, umlauts, ß, dotless and dotted i, the Kelvin sign U+212A, digits
+// The names of ordering and matching (#65): case, umlauts, ß, dotless and dotted i, the Kelvin sign U+212A, digits
 // and punctuation. Items in one location, so one q lists them all; vendors with one mail domain, so one search does.
 export const NAMES = ['apple', 'Apple', 'Äpfel', 'Zebra', 'zebra-2', 'straße', 'STRASSE', 'ılık', 'İzmir', 'Kelvin',
     '10 bolts', '9 bolts', '(spare)', '_tmp'];

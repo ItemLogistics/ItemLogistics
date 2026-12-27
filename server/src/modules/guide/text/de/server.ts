@@ -13,13 +13,13 @@ ${g.part(null, 'Was der Server braucht')}
 <ul>
     <li>Debian 12, Debian 13 oder Ubuntu 24.04, 64 Bit (x86-64), mit systemd.</li>
     <li>Internet nur für Schritt 1. Danach läuft alles in einem geschlossenen Netz.</li>
-    <li>Das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und die zugehörige <code>.sha256</code>-Datei, zum Beispiel auf einem USB-Stick.</li>
+    <li>Das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und die zugehörige <code>.sha256</code>-Datei, zum Beispiel auf einem USB-Stick. Beide liegen unter <code>github.com/ItemLogistics/ItemLogistics/releases</code>.</li>
 </ul>
 
 ${g.part(null, 'Installieren')}
 ${g.steps([
     html`Vier Programme installieren, solange der Server noch Internet hat:
-${g.code('sudo apt install libatomic1 curl iproute2 python3')}`,
+${g.code('sudo apt update && sudo apt install libatomic1 curl iproute2 python3')}`,
     html`Beide Dateien in einen Ordner auf dem Server kopieren. Nicht nach <code>/tmp</code>, denn dort lassen sich Programme oft nicht starten. Dann in diesem Ordner das Paket prüfen. Für <code>&lt;version&gt;</code> immer die Version aus dem Dateinamen einsetzen:
 ${g.code('sha256sum -c itemlogistics-<version>-linux-x64.tar.gz.sha256')}
 Nur weitermachen, wenn die Antwort mit OK endet.`,
@@ -48,7 +48,7 @@ sudo systemctl restart itemlogistics    # neu starten`)}
     updates: {
         title: 'Updates',
         body: (g) => html`
-<p>${g.path('Settings', 'App Info')} zeigt die installierte Version. ItemLogistics sucht nicht von selbst nach neuen Versionen, also ab und zu nach einem neuen Paket fragen.</p>
+<p>${g.path('Settings', 'App Info')} zeigt die installierte Version. ItemLogistics sucht nicht von selbst nach neuen Versionen. Also ab und zu unter <code>github.com/ItemLogistics/ItemLogistics/releases</code> nachsehen.</p>
 <p>Ein Update braucht zwei Dateien und kein Internet: das Paket <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> und seine Signaturdatei mit der Endung <code>.sig.json</code>. Ein Administrator spielt es im Browser ein, oder es wird am Server installiert.</p>
 
 ${g.part(null, 'Im Browser einspielen')}
@@ -60,7 +60,7 @@ ${g.steps([
     html`Auf ${g.w('Install update')} klicken und bestätigen. Die Seite kann offen bleiben. Dort steht, wann der Server neu startet und wie das Update ausgegangen ist.`,
 ])}
 <p>Sagt die Seite, dass der Server noch nicht begonnen hat, den angezeigten Befehl am Server ausführen. Beginnt er zehn Minuten lang nicht, wird die Anfrage zurückgenommen und nichts ist geändert.</p>
-<p>${g.w('Last update')} behält das Ergebnis. Fehlt das Formular, nennt die Seite den Grund oder den Befehl für den Server. Das erste Update von einer älteren Version ohne dieses Formular wird am Server installiert. Danach den Dienst einmal neu starten: ${g.path('Settings', 'Network')}, ${g.w('Restart Service')}.</p>
+<p>${g.w('Last update')} behält das Ergebnis. Fehlt das Formular, nennt die Seite den Grund oder den Befehl für den Server.</p>
 
 ${g.part(null, 'Am Server installieren')}
 ${g.steps([
@@ -99,7 +99,7 @@ ${g.steps([
     html`Das Paket prüfen, in einen neuen Ordner entpacken und dessen <code>install.sh</code> starten, wie unter ${g.see('installation')}.`,
 ])}
 <p>Startet die neue Version nicht richtig, kommt das alte Programm zurück, aber <strong>nicht die alten Daten</strong>. Dann die Sicherung wiederherstellen, bevor jemand weiterarbeitet, siehe ${g.see('database')}.</p>
-<p>Mehr über Updates, auch über den nötigen freien Speicherplatz, steht in <code>docs/updating.md</code> (auf Englisch). Diese Datei liegt auf der Projektseite, von der das Paket stammt, nicht auf dem Server.</p>`,
+<p>Mehr über Updates, auch über den nötigen freien Speicherplatz, steht in <code>docs/updating.md</code> (auf Englisch). Diese Datei liegt nicht auf dem Server, sondern unter <code>github.com/ItemLogistics/ItemLogistics</code>.</p>`,
     },
     database: {
         title: 'Datenbank sichern und wiederherstellen',
@@ -118,7 +118,7 @@ ${g.part(null, 'Jede Nacht sichern')}
 <p>Der Server kann alle Daten jede Nacht um 02:00 von selbst sichern. Das einmal auf dem Server einschalten:</p>
 ${g.code('sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh')}
 <p>Die Sicherung ist eine <code>.tar.gz</code>-Datei im Ordner <code>~/backups/autobackups</code> des Benutzers, der den Befehl ausgeführt hat. Nur die neueste bleibt erhalten, also die Datei regelmäßig auf einen anderen Computer kopieren.</p>
-<p>Die Seite ${g.path('Settings', 'Database')} kann diese Datei nicht wiederherstellen. Die Befehle dafür stehen in <code>docs/operation.md</code> (auf Englisch), auf der Projektseite, von der das Paket stammt, nicht auf dem Server. Eine Kopie dieser Anleitung bei den Sicherungen aufbewahren.</p>
+<p>Die Seite ${g.path('Settings', 'Database')} kann diese Datei nicht wiederherstellen. Die Befehle dafür stehen in <code>docs/operation.md</code> (auf Englisch). Diese Datei liegt nicht auf dem Server, sondern unter <code>github.com/ItemLogistics/ItemLogistics</code>. Eine Kopie dieser Anleitung bei den Sicherungen aufbewahren.</p>
 
 ${g.part(null, 'Eine Sicherung wiederherstellen')}
 ${g.warn('Das Wiederherstellen ersetzt alle Daten. Alles, was seit der Sicherung eingegeben wurde, fehlt dann.')}

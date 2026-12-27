@@ -1,7 +1,7 @@
 // The rules of a sign-in kept in the database (#65 step 5, table Sessions): how long it lasts, when it is
 // renewed, when it no longer counts, and the values derived from its token. Pure functions, no database: the session
 // store (store.ts), the updater's carry of sessions over a data rollback (update/sessions-carry.ts) and the tests use
-// them. The lifetimes are those of the C# SignInRules (unchanged, owner decision 14 of step 5).
+// them. The lifetimes: README.md, "Sign-in".
 //
 // A token is 32 random bytes in base64url (43 characters). The database never holds it: the row's Id is the lower-case
 // hex SHA-256 of the token's text, and the CSRF token is derived from it, so a backup or a downloaded database holds
@@ -21,7 +21,7 @@ export const RENEW_STAY_MS = HOUR;
 export const STAY_COOKIE_MS = 400 * DAY;
 /** An expired row is kept this long past its expiry. */
 export const KEEP_ROWS_MS = 31 * DAY;
-/** Live sign-ins per account; a new one beyond it ends the least recently renewed (owner decision 15). */
+/** Live sign-ins per account; a new one beyond it ends the least recently renewed. */
 export const MAX_LIVE_PER_USER = 100;
 
 /** UserRole of the C# domain, by its stored number. */

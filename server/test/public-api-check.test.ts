@@ -1,5 +1,5 @@
 // The key check of the Public API in Node (src/modules/public-api/check.ts, #65 step 7h): the order (key, disabled,
-// rate, module; decision 8), how the key is read, and the touch of LastUsedAt (at most once a minute, only once the
+// rate, module), how the key is read, and the touch of LastUsedAt (at most once a minute, only once the
 // module check passed, never failing the request); the two stock changes run it before anything else.
 import assert from 'node:assert/strict';
 import test from 'node:test';

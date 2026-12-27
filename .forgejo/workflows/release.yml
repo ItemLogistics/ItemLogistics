@@ -1,5 +1,5 @@
-# Builds the Linux server package for a release tag and attaches it to a draft Forgejo release (phase P0 of
-# docs/offline-updates.md). Linux only: Debian or Ubuntu with systemd, x86-64.
+# Builds the Linux server package for a release tag and attaches it to a draft Forgejo release
+# (docs/update-signing.md). Linux only: Debian or Ubuntu with systemd, x86-64.
 #
 #   sh tools/tag-release.sh <version>  makes the signed tag v<version> for the newest master commit, locally
 #   git push origin v<version>         starts this workflow; nothing is published before a tag is pushed
@@ -64,7 +64,7 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "commit=${commit}" >> "$GITHUB_OUTPUT"
 
-      # Fails until the owner has created the signing key and committed its public part (docs/update-signing.md):
+      # Fails while the public part of the signing key is not in the code (docs/update-signing.md):
       # a release whose updater trusts no key could never take a signed update.
       - name: The updater trusts a real signing key
         run: node .forgejo/scripts/check-trusted-keys.mjs

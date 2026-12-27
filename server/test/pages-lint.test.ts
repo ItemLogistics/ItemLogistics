@@ -1,4 +1,4 @@
-// The rules every page template keeps (#65 step 8, brief 5.6), read from the source of server/src/pages and of the
+// The rules every page template keeps (#65), read from the source of server/src/pages and of the
 // modules' views (modules/*/view.ts, since step 8g; every file of modules/*/view/, since step 9; every file of
 // modules/settings/, since step 11, and of modules/guide/, the text of the user guide, and the parts of that page in the folders of the modules, tab.ts and panel.ts), and raw() from
 // all of server/src:

@@ -1,18 +1,18 @@
-# The air-gap scenario of the notification queue (#65 step 6e, design section 11.4; docs/linux-tests.md), sourced by
+# The air-gap scenario of the notification queue (#65; docs/linux-tests.md), sourced by
 # scenarios.sh after notify.sh, whose helpers it uses. It sets no loopback guard: it tries the air-gap drop-in itself,
 # with ntfy.sh named to an address on the container's dummy interface, which the drop-in is proved to block first.
 # shellcheck shell=sh
 
-# How much the checkout p95 with the ntfy.sh topic set may exceed the p95 with ntfy off (design 11.4), in ms. The run
+# How much the checkout p95 with the ntfy.sh topic set may exceed the p95 with ntfy off, in ms: a send must not slow down the counter. The run
 # counts only if the same comparison between two mixed halves (odd set blocks with even off blocks against the rest)
-# is within it too: that is the noise at the same size (docs/linux-tests.md, "Last run").
+# is within it too: that is the noise at the same size (docs/linux-tests.md, "Limits").
 P95_MS=5
 # Timed checkouts per block, and blocks per condition (100 with the topic set, 100 with ntfy off, alternating): 1000
 # each, as 200 gave a p95 that moved by up to 9 ms between halves of one condition.
 BLOCK=10 BLOCKS=100
 # The slowest a checkout may be while an ntfy send is in flight, in ms: one that waited for the send (a lock held over
-# it until the 10 s time limit) takes seconds; the slowest of all timed checkouts in the runs of docs/linux-tests.md
-# took 390 ms, most runs stayed under 150 ms.
+# it until the 10 s time limit) takes seconds. Without that, the slowest checkouts measured took 390 ms, most runs
+# stayed under 150 ms.
 FLIGHT_MAX_MS=1000
 
 # p95 <file of ms values>, p50, the largest.

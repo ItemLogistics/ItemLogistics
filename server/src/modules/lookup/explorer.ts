@@ -1,6 +1,6 @@
-// The stored product data (#65 step 7f, brief 9.2), the explorer of the inventory page:
+// The stored product data (#65), the explorer of the inventory page:
 //   - the list: every ProductMetadata row by Barcode, then Source, with the number of items linked to it;
-//   - refresh: only the row's own source asked again (decision 51; .NET asked all three and kept the match), past the
+//   - refresh: only the row's own source asked again (.NET asked all three and kept the match), past the
 //     cache, as the one probe of a service that is down; the row updated with what it found, the saved answer of that
 //     source and barcode deleted (found) or saved again (miss);
 //   - delete: in one BEGIN IMMEDIATE the items unlinked (SelectedMetadataId NULL, IsMetadataMatched 0, UpdatedAt as

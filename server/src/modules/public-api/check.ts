@@ -1,5 +1,5 @@
-// The key check of every /api/v1 route (#65 step 7h, 11.3): the reads and, since step 10a, the two stock POSTs (v1.ts). The
-// checks, in this order (decision 8; .NET checked the module first):
+// The key check of every /api/v1 route (#65), the reads and the two stock POSTs (v1.ts). The checks, in this
+// order (.NET checked the module first):
 //   1. no key: 401 MISSING_API_KEY; an unknown key, or a previous key past its grace: 401 INVALID_API_KEY
 //   2. a disabled key: 403 API_KEY_DISABLED
 //   3. over the key's rate (rate.ts): 429 RATE_LIMITED with Retry-After

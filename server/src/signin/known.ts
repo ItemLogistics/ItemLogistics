@@ -1,4 +1,4 @@
-// The known-browser cookie (#65 step 8h, decision 29): a browser that signed in to an account keeps its own count of
+// The known-browser cookie (#65): a browser that signed in to an account keeps its own count of
 // failed sign-ins for that account, apart from its network address, so others behind the same address (an office
 // NAT, a proxy) cannot make the account's own browsers wait. It is no sign-in and proves nothing but that this browser
 // once signed in as the account; it only picks the counter (brake.ts).

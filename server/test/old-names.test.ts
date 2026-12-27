@@ -16,7 +16,6 @@ const read = (path: string): string => readFileSync(join(ROOT, path), 'latin1');
  */
 const KEPT: readonly [reason: string, names: RegExp, files: readonly string[]][] = [
     ['the licence notice and the credit', /Jake Cozart\b|\bJTCozart\/inventory-store\b/g, ['LICENSE', 'NOTICES.md', 'README.md', 'docs/releases/1.0.0.md']],
-    ['the folder of a development run, to be moved', /\binventorystore-dev\b/g, ['docs/development.md']],
     ['this list and its examples', /inventory[ _-]?store|cozart/gi, ['server/test/old-names.test.ts']],
     ['a browser that comes from an older release has a cache of that name, which has to go', /'inventory-store-1\.0-older'/g, ['tests/scripts/pwa.test.mjs']],
 ];

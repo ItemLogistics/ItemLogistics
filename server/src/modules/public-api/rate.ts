@@ -1,4 +1,4 @@
-// The rate limit of the Public API (#65 step 7h, decision 9): a token bucket per API key, in Node's memory. A key may
+// The rate limit of the Public API (#65): a token bucket per API key, in Node's memory. A key may
 // send 600 requests at once and then 20 a second; one more gets 429 RATE_LIMITED with Retry-After, the seconds until
 // the bucket holds a token again. Only valid, enabled keys are counted (check.ts counts after the key and before the
 // module). A restart forgets every bucket. No client address is used: none is known here, and behind a proxy

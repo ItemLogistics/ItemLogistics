@@ -1,5 +1,5 @@
 // The routes of the safety data sheets (#65 step 7g), answered as the .NET handlers answered them (Program.cs before
-// 7g; the answers are recorded in tests/contract/expected), with the changes of brief 10:
+// 7g; the answers are recorded in tests/contract/expected), but for what each handler says below:
 //   GET /api/sds/item/{itemId:int}     any signed-in visitor: the item's sheets, by Source
 //   POST /api/sds/lookup?itemId=&name= Admin, Manager: PubChem's sheet for a name, attached to the item (itemId > 0)
 //                                      or only shown (a preview, for an item not made yet)
@@ -144,7 +144,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
             return ok(c, { success: false, error: t('No exact chemical match for "{0}".', name), suggestions: fetched.suggestions });
         }
         const { sheet } = fetched;
-        // When PubChem was asked: a saved sheet keeps its date, so the sheet shows how old its data is (D14)
+        // When PubChem was asked: a saved sheet keeps its date, so the sheet shows how old its data is
         const fetchedAt = cached !== undefined ? saved.cached!.fetchedAt : efDate(written);
         const entries: CacheEntry[] = fetched.complete ? [{ service: 'pubchem', query: key, outcome: 'found', result: {
             cid: sheet.cid, casNumber: sheet.casNumber, signalWord: sheet.signalWord, pictograms: sheet.pictograms,
@@ -178,7 +178,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        // The saved PubChem answer for its name goes with it (D14), so the next lookup of the name asks PubChem again
+        // The saved PubChem answer for its name goes with it, so the next lookup of the name asks PubChem again
         await db!.write(whoOf(c), (d) => {
             const sheet = get(d, 'SELECT ChemicalName FROM SafetyDataSheets WHERE Id = ?', int(id));
             run(d, 'DELETE FROM SafetyDataSheets WHERE Id = ?', int(id));

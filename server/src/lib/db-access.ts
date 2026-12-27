@@ -89,8 +89,8 @@ export interface DbAccess {
     read<T>(body: (db: Db) => T): T;
     /**
      * Runs body in one read transaction on a read-only connection, so all its reads see one state of the file (WAL:
-     * writers go on meanwhile); body may await between its reads, which keeps a long read from holding the event loop
-     * (#65 step 7e, 18.5). Never one inside another: with PostgreSQL 16 of them run at a time, the next one waits up to 10 s for its turn
+     * writers go on meanwhile); body may await between its reads, which keeps a long read from holding the event loop.
+     * Never one inside another: with PostgreSQL 16 of them run at a time, the next one waits up to 10 s for its turn
      * and then gets the busy error, and an inner one could wait for its outer one.
      */
     readPaged<T>(body: (db: Db) => Promise<T>): Promise<T>;

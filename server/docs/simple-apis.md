@@ -1,7 +1,7 @@
 # The simple APIs
 
 The routes that only read and write the database, or ask a service on the internet: what they are, the rules they share, how
-they behave without internet, over updates and rollbacks, and what was measured. The details of each route are in the header of
+they behave without internet, and what was measured. The details of each route are in the header of
 its file.
 
 ## The routes
@@ -17,12 +17,13 @@ its file.
 
 ## Rules they share
 
-- **The bytes of an answer** are those .NET wrote (`src/lib/answers.ts`, `src/lib/dotnet-json.ts`), with one of its two encoders. The
+- **The bytes of an answer** are part of the contract with the pages and with other programs (`src/lib/answers.ts`,
+  `src/lib/dotnet-json.ts`). There are two encoders, which work like those of .NET. The
   relaxed one writes most answers: `ü`, `<`, `&` and `'` stay as they are, and only control characters, U+007F to U+00A0, other
   spaces and astral characters are escaped. The default one writes the translation files, the webhook and mail bodies and the
   queued sign-in notice.
 - **Bodies** are bound by `src/lib/json-body.ts`; a body that does not bind answers 400
-  `{"error": "The request is not valid."}` in the visitor's language (#80).
+  `{"error": "The request is not valid."}` in the visitor's language.
 - **Dates and numbers** are read and written by `src/lib/date-input.ts`, `decimal.ts` and `dotnet-number.ts`.
 - **Module off**: 404 without a body.
 - **Large sites**: lists and the valuation are read in pages of 1,000 rows and built in slices with the event loop
@@ -43,13 +44,13 @@ its file.
   (the budget ending a call that was in flight 5 s or more), `reset` and `tls` twice in a row within 5 minutes. Down
   lasts 5 minutes; a Refresh may probe it, one at a time. One warn line (`lookup-down`, `lookup-up`) per change of state.
 - Answers: redirects only over https into the service's own domain, at most 5; at most 4 MiB; 429 and 5xx give no data
-  and do not count. `LookupCache` (m0007) keeps misses of the barcode sources 1 day and PubChem's sheets 30 days
+  and do not count. The table `LookupCache` keeps misses of the barcode sources 1 day and PubChem's sheets 30 days
   (misses 1 day); failures are never saved.
 - Logs hold the service, the outcome and the milliseconds only: never a barcode, a chemical name or a URL.
 
 ## Without internet
 
-The container tests of `docs/linux-tests.md` run the air-gap drop-in with the lookup and sds modules on:
+The container tests of [docs/linux-tests.md](../../docs/linux-tests.md) run the air-gap drop-in with the lookup and sds modules on:
 
 | The site has | What a lookup does | Scenario |
 |---|---|---|
@@ -58,24 +59,17 @@ The container tests of `docs/linux-tests.md` run the air-gap drop-in with the lo
 | a resolver that never answers | Every lookup within 10.5 s, also with 15 refreshes every 6 s for a minute; the webhooks to `localhost` arrive within 1 s of their booking meanwhile. With that many calls at once most end as `budget` (waiting for a slot, or in flight under 5 s), which never counts, so few services are marked down and a lookup keeps taking up to 10 s; one lookup at a time times out (`timeout`) and marks a service down after two | `lookups-dns-hang` |
 
 The drop-in drops the packets, so a call is not refused but waits. So on a server without internet: switch both the `lookup` and the `sds` module off,
-or the four lookup services (`docs/updating.md`).
+or the four lookup services ([docs/operation.md](../../docs/operation.md#lookups-without-internet)).
 
 ## API keys and the Public API
 
-`inv_` and 32 random bytes in base64url; only the SHA-256 and the first 8 characters are stored, in every release, so a key made
-or rotated under one release works under the one before. The check, the rate limit, the reads and the stock changes are
+`inv_` and 32 random bytes in base64url; only the SHA-256 and the first 8 characters are stored. The check, the rate limit, the reads and the stock changes are
 described in [server/README.md](../README.md), "Public API".
-
-## Over updates and rollbacks
-
-[docs/updating.md](../../docs/updating.md), "Simple APIs over updates and rollbacks", has the table. `v26.1218.0849-il` ignores the
-switch of each lookup service: before a rollback to it with `--keep-data`, switch the `lookup` and `sds` modules off when a
-service is off.
 
 ## Benchmark (`tests/bench/run.sh`)
 
 `tests/bench/run.sh <baseline worktree>` starts both builds on the same seeded data and fails when an answer differs or a limit
-is missed. The run of 2026-12-20, when these routes came here, on one machine:
+is missed. One run on one machine, as an example:
 
 | Measure | Result | Limit |
 |---|---|---|

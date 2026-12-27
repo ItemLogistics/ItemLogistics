@@ -4,8 +4,7 @@
 // changed. It is written under a .tmp name and renamed once checked, so a copy that a kill or a full disk stops half
 // way never looks like a backup; a later backup removes such leftovers once they are an hour old. The newest three
 // are kept.
-// Not part of the updater's backup sets nor of the nightly backup (both leave backups/ out), nor of the test
-// instance's backup-db.sh (*-before-*).
+// Not part of the updater's backup sets nor of the nightly backup (both leave backups/ out).
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, statfsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { integrityProblem } from './schema.ts';

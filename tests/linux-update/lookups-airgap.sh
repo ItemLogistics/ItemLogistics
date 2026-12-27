@@ -1,5 +1,4 @@
-# The online lookups of #65 step 7 without internet (step 7i; the step 7 brief, sections 9.4, 13 and 18.4;
-# docs/linux-tests.md), sourced by scenarios.sh after notify.sh and n1.sh, whose helpers it uses. All three scenarios
+# The online lookups of #65 step 7 without internet (docs/linux-tests.md), sourced by scenarios.sh after notify.sh and n1.sh, whose helpers it uses. All three scenarios
 # run with the air-gap drop-in and without the loopback guard, so Node's own rules meet what the server has:
 # - lookups-airgap: no route out and no resolver that can be reached, as on an air-gapped site; every lookup answers
 #   within 1 s, each service gets one warn line (lookup-down), and switched off it is not asked. A barcode lookup whose

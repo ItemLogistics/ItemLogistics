@@ -10,7 +10,7 @@
 // any other answer without one 'miss' (4xx too, as Open Food Facts answers an unknown product with 404); no answer is
 // 'failed' with get.ts's reason. A product needs a name that is not blank.
 //
-// Changed on purpose (#65 decision 29): the barcode is sent escaped as Uri.EscapeDataString escapes it (.NET put it in
+// Changed on purpose (#65): the barcode is sent escaped as Uri.EscapeDataString escapes it (.NET put it in
 // as it was, so "../", "?" or "&" changed the path or the query at the source); a barcode longer than 128 characters,
 // or exactly "." or "..", is not sent at all (a dot segment would move the path). An image address is kept only when
 // it is an absolute http or https URL whose host is a DNS name of two labels or more that is no local name, so a

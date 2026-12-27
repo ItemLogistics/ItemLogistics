@@ -1,5 +1,5 @@
 // valuation.mjs <base URL> <data dir> [<base URL> <data dir>]: what GET /api/cost/valuation costs on a large site
-// (#65 step 7e, 18.5). Each database gets items up to 20,000 and 2,000 cost rows (reusables with a purchase date and a
+// (#65). Each database gets items up to 20,000 and 2,000 cost rows (reusables with a purchase date and a
 // useful life, consumables, three categories and none), the cost module on. Then, as c-admin, per server:
 // BENCH_VALUATIONS (default 30) valuations one after the other, after 5 that warm up, while signed-in API calls
 // (GET /api/inventory/status, each one a sign-in check in Node) go one after the other beside them.

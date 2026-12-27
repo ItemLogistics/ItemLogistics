@@ -109,7 +109,7 @@ test('the masks of the reports, the odd spellings and the kept year sit only on 
     assert.equal(writes.flatMap(a => a.cases).filter(c => c.fingerprint?.keepYear === 2025).length, 2, 'the twelve months, once in each language');
 });
 
-// The sign-in brake of #65 step 8 (owner decision O1) holds a pair of address and account after 5 failures in 15
+// The sign-in brake of #65 step 8 holds a pair of address and account after 5 failures in 15
 // minutes; every request of a run comes from one address, and a run takes less than 15 minutes. So no account may get
 // 5 tries outside the area that tests the brake: counted per kind and account are the sign-ins of phase A with the
 // token (refused without it before the sign-in) and those of phase B that fail (not the right password), the forgot

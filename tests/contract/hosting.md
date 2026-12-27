@@ -2,7 +2,7 @@
 
 Part of the [contract test](README.md).
 
-`expected/hosting.json` holds what the server answers before a route's own code runs, or without one (#65 step 12):
+`expected/hosting.json` holds what the server answers before a route's own code runs, or without one:
 paths, methods, static files, sign-in, token, limits, the headers of a proxy, redirects, HTTPS, the first run, and the
 routes only the hosting answers. `hosting.mjs` has
 the cases (with `lib/hosting-proxy-cases.mjs` and `lib/hosting-limit-cases.mjs`), `hosting.sh` starts the app,

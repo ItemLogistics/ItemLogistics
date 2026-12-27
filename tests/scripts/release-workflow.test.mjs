@@ -1,4 +1,4 @@
-// Tests for the release path of phase P0 (docs/offline-updates.md): release.yml runs for release tags only and
+// Tests for the release path (docs/update-signing.md): release.yml runs for release tags only and
 // publishes nothing but a draft; package-linux.sh packs one package, always in the same way; ci.yml publishes it for the test instance;
 // publish-release.mjs against a stand-in for the Forgejo API on 127.0.0.1.
 import test from 'node:test';

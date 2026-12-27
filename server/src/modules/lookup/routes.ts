@@ -1,5 +1,5 @@
 // The routes of the online product lookup (#65 step 7f), answered as the .NET handlers answered them (Program.cs before
-// 7f; the answers are recorded in tests/contract/expected), with the changes of brief 9.2 and 9.5:
+// 7f; the answers are recorded in tests/contract/expected), but for what each handler says below:
 //   POST /api/barcode-lookup?barcode=          any signed-in visitor
 //   GET /api/metadata                          any signed-in visitor
 //   POST /api/metadata/{id:int}/refresh        Admin, Manager
@@ -52,7 +52,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         const barcode = trimNet(query.barcode);
         if (isBlank(barcode)) return ok(c, 'barcode required', 400);
         const answer = await lookUp!(barcode, whoOf(c));
-        // Every source asked failed to connect: said as the refresh says it (#65 step 8e, owner decision O3)
+        // Every source asked failed to connect: said as the refresh says it (#65)
         if (answer === 'offline') return ok(c, { success: false, error: texts.translator(language(c))('Lookup failed: no connection.') });
         return ok(c, answer.map(barcodeJson));
     });
@@ -61,7 +61,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
 
     app.post('/api/metadata/:id/refresh', async (c) => {
         const started = o.lookups?.now() ?? 0; // without the lookups: 503 below
-        // The write gets what is left of 12 s (brief 9.4), so the visitor gets an answer in that time
+        // The write gets what is left of 12 s, so the visitor gets an answer in that time
         const left = () => writeLeft(o.lookups!, started);
         const stop = stopped(c, WRITERS);
         if (stop !== null) return stop;

@@ -1,5 +1,5 @@
-// The reads of the Public API in Node (src/modules/public-api/v1.ts, #65 step 7h): the fixture names of D11 in .NET's
-// order and with its matches (each expected value from a record of tests/contract/expected/writes-reads.json), the
+// The reads of the Public API in Node (src/modules/public-api/v1.ts, #65 step 7h): the names of the fixture (NAMES), which
+// the list gives in .NET's order and the search finds as .NET did (each expected value from a record of tests/contract/expected/writes-reads.json), the
 // filters, the item answer, the by-SKU quirk (the first search match decides), the binding of lowStock before the key,
 // a failing route in the envelope, and a long list that yields to the event loop and waits for its turn.
 import assert from 'node:assert/strict';

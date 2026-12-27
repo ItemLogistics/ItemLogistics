@@ -1,5 +1,5 @@
-// Signs a release for the offline updater, on the maintainer's machine (docs/update-signing.md; the plan's section
-// 3.4). The private key never leaves that machine and is stored encrypted with a passphrase (scrypt, AES-256-GCM).
+// Signs a release for the offline updater, on the maintainer's machine (docs/update-signing.md).
+// The private key never leaves that machine and is stored encrypted with a passphrase (scrypt, AES-256-GCM).
 //
 //   node tools/sign-update.mjs keygen <keyId> --out <file>        a new key, e.g. il-2027-1; prints its public line
 //   node tools/sign-update.mjs pubkey --key <file>                that line again, no passphrase needed

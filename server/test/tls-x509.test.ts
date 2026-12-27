@@ -37,7 +37,7 @@ test('the CA: self-signed P-256, ten years from now, a day back, its name and co
     assert.deepEqual(issuer.ranges.map((r) => `${ipText(r.address)} ${ipText(r.mask)}`),
         ['10.0.0.0 255.0.0.0', '172.16.0.0 255.240.0.0', '192.168.0.0 255.255.0.0', 'fc00:: fe00::']);
     assert.equal(issuer.keyId.length, 20);
-    assert.equal(extensions(makeCa({ critical: false }).cert).get('2.5.29.30')!.critical, false, 'the switch of D11');
+    assert.equal(extensions(makeCa({ critical: false }).cert).get('2.5.29.30')!.critical, false, 'the switch for a CA whose constraints are not critical');
     for (const site of ['', 'Lab ', ' Lab', 'a'.repeat(31), 'Lab/1', 'Läger']) assert.throws(() => makeCa({ site }), NameRefused, site);
     assert.equal(new X509Certificate(makeCa({ site: 'a'.repeat(30) }).cert).subject.length, 3 + 23 + 30 + 11);
 });

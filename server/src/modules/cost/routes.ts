@@ -8,8 +8,8 @@
 // body as the minimal API bound CostInput(decimal UnitCost, string? PurchaseDate, int? UsefulLifeMonths); a body that does
 // not bind answers 400 {"error": "The request is not valid."} (#80, was 400 or 415 without a JSON body).
 // Then a negative unit cost 400 "Unit cost cannot be negative."; the purchase date as parseDateInput reads it (a text
-// it cannot read is no date); then, in one BEGIN IMMEDIATE, the item must exist (else 404 "Item not found.", #65
-// decision 31: EF failed on the foreign key, a 500, and Node has foreign keys off) and the row is inserted, or the
+// it cannot read is no date); then, in one BEGIN IMMEDIATE, the item must exist (else 404 "Item not found.":
+// EF failed on the foreign key, a 500, and Node has foreign keys off) and the row is inserted, or the
 // columns that changed are written, with UpdatedAt, as EF wrote them. The unit cost is stored as EF stores a decimal.
 import type { Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';

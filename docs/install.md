@@ -1,7 +1,7 @@
 # Install ItemLogistics
 
-What the server needs, how to install the released package or one you build yourself, what the installer does, and the
-first run. The short version is in the [README](../README.md#get-started). Running it day by day is in
+What the server needs, how to install the released package or one you build yourself, what the installer does, the
+first run, and how to move or remove it. The short version is in the [README](../README.md#get-started). Running it day by day is in
 [operation.md](operation.md), updating in [updating.md](updating.md).
 
 ## Requirements
@@ -12,7 +12,6 @@ first run. The short version is in the [README](../README.md#get-started). Runni
 - Node.js is **not** needed on the server. It is inside the package.
 - A few packages from the distribution, the same on Debian and Ubuntu. Install them during the first setup, while the
   server still has internet: `libatomic1 curl iproute2 python3`
-- `26.1223.1314-il` and older releases need [more](#releases-with-net).
 
 Installing, updating and going back were tested on Debian 13, Debian 12 and Ubuntu 24.04, in containers with systemd,
 without network after the packages. [linux-tests.md](linux-tests.md) says what was checked and what a container cannot
@@ -29,35 +28,19 @@ app runs.
 internet, `git`, `curl`, `tar`, `gzip`, `sha256sum` and `libatomic1`. Node.js need not be installed: the build downloads
 it. The build machine can be the server itself during its first setup.
 
-### Releases with .NET
-
-`26.1223.1314-il` and older releases also need ICU and OpenSSL 3. Their installer stops without them. These are all packages for
-such a release. Keep them on a server that may [go back to one](updating.md#back-to-a-release-with-net):
-
-| Distribution | Packages |
-|---|---|
-| Debian 13 | `libicu76 libssl3t64 libatomic1 curl iproute2 python3` |
-| Debian 12 | `libicu72 libssl3 libatomic1 curl iproute2 python3` |
-| Ubuntu 24.04 | `libicu74 libssl3t64 libatomic1 curl iproute2 python3` |
-
-They also need a processor with SSE4.2 and POPCNT. In a virtual machine, set the CPU type to `host` or `x86-64-v2`.
-
 ## Install on Debian or Ubuntu
 
-The ready-made package is on the [releases page](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases). The commands
+The ready-made package is on the [releases page](https://github.com/ItemLogistics/ItemLogistics/releases). The commands
 use `sudo`; a Debian server installed with a root password has none, so run them as root without it.
 
 **1. Packages** on the server, while it still has internet:
 
 ```bash
-sudo apt install libatomic1 curl iproute2 python3
+sudo apt update && sudo apt install libatomic1 curl iproute2 python3
 ```
 
-For `26.1223.1314-il` or an older release, install the packages of [this table](#releases-with-net) instead.
-
-**2. Download the package.** Sign in to forgejo.skyfar.de in a browser first; without a sign-in the page says "not
-found". Then open the [releases page](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases) and take these files of
-the newest release:
+**2. Download the package.** Open the [releases page](https://github.com/ItemLogistics/ItemLogistics/releases) and take these
+files of the newest release:
 
 | File | What it is for |
 |---|---|
@@ -65,7 +48,9 @@ the newest release:
 | `itemlogistics-<version>-linux-x64.tar.gz.sha256` | its checksum, for the check in step 3 |
 | `itemlogistics-<version>-linux-x64.tar.gz.sig.json` | its signature; only an [update](updating.md) of an installed server needs it |
 
-`<version>` is the version of the release, for example `26.1223.2006-il`. You can also
+`<version>` is the version of the release, for example `1.0.0`. The archives named "Source code" on that page are not the package:
+nothing can be installed from them, and they cannot be built either. The same files are on the
+[releases page of the project's own server](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases). You can also
 [build the package yourself](#build-the-package-yourself).
 
 **3. Copy to the server** (over the network or on a USB stick): the archive and its `.sha256` file. Then check the
@@ -75,8 +60,9 @@ archive there, in the folder that holds both files:
 sha256sum -c itemlogistics-<version>-linux-x64.tar.gz.sha256
 ```
 
-Go on only if it says `OK`. A first installation has no older version that could check the signature. To be sure that the package is the right one,
-ask the maintainer for the checksum in another way, for example by phone, and compare it.
+Go on only if it says `OK`. A first installation has no older version that could check the signature. To be sure that the package
+is the right one, open the `.sha256` file of the [other page](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases) as well:
+both must show the same checksum.
 
 **4. Install** on the server, in the same folder. Unpack into a new folder, then run the installer of the package:
 
@@ -199,7 +185,7 @@ Once all is well, delete `/var/lib/itemlogistics-old`. It holds the old data wit
 ## Build the package yourself
 
 You need this only to check the build of a release, or to install one you built yourself. On the build machine
-(see [Requirements](#requirements)); `git clone` asks for your sign-in to forgejo.skyfar.de:
+(see [Requirements](#requirements)):
 
 ```bash
 git clone https://forgejo.skyfar.de/SkyfaR/ItemLogistics.git
@@ -235,3 +221,42 @@ Then, under Settings:
 - **Network**: [HTTPS](operation.md#https-and-reverse-proxy).
 
 A forgotten password, also the admin's: [Passwords](operation.md#passwords).
+
+## Move to another server
+
+1. **Install** ItemLogistics on the new server, in the same version as on the old one or a newer one, and create the first admin
+   ([above](#install-on-debian-or-ubuntu)).
+2. **Take the data.** On the old server: Settings > Database > Download Backup. From then on nobody should book there any more.
+   On the new server: Settings > Database > Restore from Backup. Everybody signs in again.
+3. **HTTPS.** The certificate is not in the backup. With the server's own certificate authority, take the authority along, so that
+   the devices need nothing new ([how](https-local-ca.md#moving-a-server-restoring-the-ca)). A certificate of your own is
+   uploaded again under Settings > Network.
+4. **What is set at the server:** the [networks of the clients](#change-the-networks-later), your own drop-ins
+   ([Configuration](operation.md#configuration)) and the [nightly backup](operation.md#nightly-backup-on-the-server).
+   When the name of the server changes, change Public Base URL under Settings > General as well.
+5. **Stop the old server** once all is well: `sudo systemctl disable --now itemlogistics`. Then remove it there, as below.
+
+## Remove it
+
+Keep a backup first if you may need the data again: Settings > Database > Download Backup.
+
+```bash
+sudo systemctl disable --now itemlogistics
+sudo systemctl stop itemlogistics-update.path itemlogistics-cert-renew.timer
+sudo systemctl disable --now itemlogistics-backup.timer   # only with the nightly backup
+sudo rm -rf /etc/systemd/system/itemlogistics* /etc/systemd/system/*.wants/itemlogistics*
+sudo rm -f /usr/local/sbin/itemlogistics-update /usr/local/sbin/itemlogistics-cert /usr/local/bin/itemlogistics-autobackup
+sudo rm -rf /opt/itemlogistics
+sudo systemctl daemon-reload
+```
+
+The program is gone now, the data is still there. **This deletes the data, the backup sets and the certificate authority for
+good:**
+
+```bash
+sudo rm -rf /var/lib/itemlogistics /var/lib/itemlogistics-update
+sudo userdel itemlogistics
+```
+
+The archives of the nightly backup stay in `~/backups/autobackups`. If the devices trust the certificate authority of this server,
+remove its certificate from them.

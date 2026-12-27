@@ -1,6 +1,6 @@
 // The asset versions (pages/assets.ts) against what the .NET app wrote: every ?v= the contract test recorded
 // (tests/contract/expected/assets.json) comes out the same, one per path; a missing file links without a version and
-// warns once; a changed file gets its new version; the folder is found as the brief's order says.
+// warns once; a changed file gets its new version; the folder is found in the order assets.ts names.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';

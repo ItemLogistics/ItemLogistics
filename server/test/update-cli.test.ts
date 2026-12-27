@@ -124,7 +124,7 @@ test('the bundle runs with an empty environment; a test build trusts its test ke
     assert.doesNotMatch(text, /node_modules/, 'no third-party code');
     assert.doesNotMatch(text, /__TEST_UPDATE_KEYS__/, 'a normal build has no global to look up');
     for (const m of text.matchAll(/^import .* from "([^"]+)";$/gm)) assert.match(m[1]!, /^node:/, m[1]);
-    // A normal build trusts exactly the slots of trusted-keys.ts (none until the owner commits the real key).
+    // A normal build trusts exactly the slots of trusted-keys.ts (none while no real key is committed).
     const keys = runBundle(plain, ['keys']);
     assert.equal(keys.status, 0);
     const listed = keys.stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, string>);

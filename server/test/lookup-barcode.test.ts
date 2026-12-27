@@ -1,7 +1,7 @@
 // The barcode lookup in Node (src/modules/lookup, #65 step 7f): each source read as BarcodeMetadataFetcher read it
 // (taken whole or dropped whole), the image filter, the barcodes never sent, the order of the answer, one lookup for
 // lookups of one barcode at the same time, the switches, the down state and slots of lib/outbound/get.ts as the
-// lookups meet them, and the answer when every source asked failed to connect (#65 step 8e, owner decision O3).
+// lookups meet them, and the answer when every source asked failed to connect (#65).
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';

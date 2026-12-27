@@ -1,4 +1,4 @@
-// The barcode lookup (#65 step 7f, brief 9.2 to 9.5): stored products first, else the sources that are on, asked at
+// The barcode lookup (#65): stored products first, else the sources that are on, asked at
 // once within the request's budget of 10 s (lib/outbound/get.ts), the products found saved and answered in the fixed
 // order of the sources.
 //   - Stored ProductMetadata rows of the barcode: answered as they are, ordered by Source (binary), nothing asked.
@@ -9,7 +9,7 @@
 //     break the inserts of the release before).
 //   - Nothing found: [], unless at least one source was asked and every source asked failed for a connection reason
 //     (connectionFailed): then 'offline', which the route answers as {success: false, error: "Lookup failed: no
-//     connection."} (#65 step 8e, owner decision O3). No source asked (all off, none fitting the code, or each with a
+//     connection."} (#65). No source asked (all off, none fitting the code, or each with a
 //     saved miss), a mix of a miss and a failure, and a saved miss of a source that is on and fits the code stay []: a
 //     miss, fresh or saved, is a true "not found" of that source.
 import type { Who } from '../../audit/who.ts';
@@ -45,7 +45,7 @@ function insertProduct(db: Db, barcode: string, p: Product, at: Date): Row {
 }
 
 /**
- * The deadline of a lookup request's write: what is left of 12 s (WRITE_DEADLINE_MS, brief 9.4) since started, so the
+ * The deadline of a lookup request's write: what is left of 12 s (WRITE_DEADLINE_MS) since started, so the
  * visitor gets an answer in that time. It runs on the seconds and the clock of the lookups (started is their now()),
  * as their budget does.
  */

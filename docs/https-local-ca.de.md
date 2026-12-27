@@ -5,12 +5,11 @@ Zertifizierungsstelle (CA) mit: `itemlogistics-cert` legt die CA einmal an, stel
 es in die App, erneuert es nachts, wenn es fällig ist, und exportiert das CA-Zertifikat für die Geräte. Stattdessen
 lässt sich auch ein Firmenzertifikat importieren. Jeder Befehl läuft als root. Die englische Fassung
 [https-local-ca.md](https-local-ca.md) beschreibt zusätzlich die Zertifikatsprofile Byte für Byte, das `.pfx`-Format
-und die Tests; der Entwurf steht in [offline-updates.md](offline-updates.md), Abschnitt 7.
+und die Tests; der Aufbau steht in [offline-updates.md](offline-updates.md), Abschnitt 7.
 
-**Stand:** gebaut und gegen Platzhalter für systemd und die App getestet (der echte HTTPS-Modus der App in
-`https-smoke.sh`). Der Wechsel und die Erneuerung sind auch unter echtem systemd in
-virtuellen Maschinen getestet ([linux-tests.md](linux-tests.md)). Offen ist der Gerätetest; die Schritte für die Geräte
-am Ende sind noch nicht bestätigt.
+Die Befehle, der Wechsel und die Erneuerung sind mit echtem systemd in Containern getestet
+([linux-tests.md](linux-tests.md)). Die Schritte für Telefone und Computer am Ende folgen den Beschreibungen der Hersteller und
+wurden nicht auf jedem Gerät ausprobiert; je nach Version heißen die Menüs anders.
 
 ## Schnellstart
 
@@ -108,7 +107,7 @@ alte Einstellungen zurück, starten, auf `/health` warten. Die Meldung nennt den
 `https.pfx.prev`, wenn es geschrieben wurde. Ist die Antwort von `use-local` nicht lesbar, sind die alten Einstellungen
 unbekannt: Die Dateien kommen zurück, die App bleibt angehalten, und die Meldung sagt das.
 
-Noch nicht abgedeckt: ein Stromausfall mitten im Wechsel. Beim nächsten Start findet die App womöglich die neue
+Nicht abgedeckt: ein Stromausfall mitten im Wechsel. Beim nächsten Start findet die App womöglich die neue
 `https.pfx` mit den alten Einstellungen; ist dort HTTPS mit Passwort an (eine `.pfx` von der Einstellungsseite), lädt
 sie die neue nicht und startet nicht. Dann `use` erneut ausführen oder `https.pfx.prev` als `https.pfx` zurücklegen.
 Für eine Anfrage aus dem Browser (unten) gilt das nicht: Das Zertifikat davor und das danach stammen beide von der lokalen
@@ -129,12 +128,9 @@ keine Freigabe. Adressen stehen nicht in der Liste: Sie werden mit denen des Ser
   Zeilen. Bleibt kein Name und keine Adresse, wird nichts ausgestellt: eine gescheiterte Erneuerung, vor der `status` warnt.
 - `sudo itemlogistics-cert names --remove <Name>` nimmt einen Namen zurück. Das ausgelieferte Zertifikat behält ihn, bis
   ein neues ausgestellt ist (`issue`, dann `use`, oder die nächste Erneuerung).
-- Ein Server von vor dieser Liste bekommt sie mit dem ersten Befehl, der etwas ändert, oder der nächtlichen Erneuerung:
-  die Namen der Zertifikate in `issued/`, die eine CA dieses Servers ausgestellt hat und die nicht abgelaufen sind, und
-  die des zuletzt ausgestellten.
 - Eine beschädigte Liste hält `issue`, `use <Seriennummer>` und eine Erneuerung an, bevor sie etwas ändern. Dann
-  `names.json` aus einem Sicherungssatz zurücklegen oder löschen: Sie entsteht neu aus den ausgestellten Zertifikaten, wie
-  oben. Herausgenommene Namen kommen so zurück, solange ein solches Zertifikat nicht abgelaufen ist; mit `names` nachsehen
+  `names.json` aus einem Sicherungssatz zurücklegen oder löschen: Sie entsteht neu aus den Zertifikaten in `issued/`, die
+  eine CA dieses Servers ausgestellt hat und die nicht abgelaufen sind, und aus dem zuletzt ausgestellten. Herausgenommene Namen kommen so zurück, solange ein solches Zertifikat nicht abgelaufen ist; mit `names` nachsehen
   und sie erneut herausnehmen.
 
 ## Namen aus dem Browser
@@ -212,8 +208,7 @@ Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag
   Weil die App dabei läuft, läuft der Befehl als Dienstbenutzer in einer eigenen Unit (`systemd-run --wait`) mit den
   Regeln der Unit der App, ohne Capabilities, mit leerer Umgebung und ganz ohne Netzwerk; kein Prozess davon ist
   übrig, wenn die Erneuerung weitergeht. `systemd-run` braucht den Systembus (Paket `dbus`, das Debian und Ubuntu mit
-  systemd installieren). Eine Version ohne diesen Befehl erneuert wie bisher; Einstellungen, die sich nicht lesen lassen
-  (eine gesperrte Datenbank), sind eine gescheiterte Erneuerung;
+  systemd installieren). Einstellungen, die sich nicht lesen lassen (eine gesperrte Datenbank), sind eine gescheiterte Erneuerung;
 - solange er HTTPS jede Nacht aus oder auf Let's Encrypt vorfindet, warnt `status` nicht vor dem Ende des unbenutzten
   Zertifikats und schreibt „not in use“ dazu. Nach drei Tagen ohne eine solche Nacht ist die Warnung wieder da. Benutzt
   HTTPS das Zertifikat wieder, erneuert es die nächste Nacht oder sofort `sudo itemlogistics-cert renew-if-due`;
@@ -268,7 +263,7 @@ Datenordner `/var/lib/itemlogistics`: `https.pfx` (was die App ausliefert), `htt
 Datenbank zurück, die App liefert dann das Zertifikat jenes Zeitpunkts aus. Danach angelegte Dateien bleiben. Ein
 verlorener CA-Schlüssel bedeutet eine neue CA auf jedem Gerät (eine Kopie mit `export --with-key` verhindert das).
 
-## Die CA in der App (#103)
+## Die CA in der App
 
 Solange die App ein Zertifikat dieser CA ausliefert (oder ein importiertes, dessen Wurzel-CA mit `--ca` kam), gibt sie die CA
 jedem ohne Anmeldung: `http://<Server>/ca.crt` (DER, der Typ, den ein Telefon installiert) und `/ca.pem`, auf Port 80, auf 5050
@@ -287,9 +282,8 @@ dem Gerät mit dem auf der Seite vergleichen, geöffnet auf einem Computer, der 
 
 ## Die CA auf die Geräte bringen
 
-**Noch nicht bestätigt:** Der Gerätetest (Abschnitt 7.3 des Plans: ein iPhone, ein Android-Telefon, Windows mit Edge
-und Firefox) steht aus; die Schritte stammen aus Wissen, und Hersteller ändern sie. Die CA kommt
-aus der App (oben) oder auf einem USB-Stick (`export-ca`). Den Fingerabdruck der Seite oder aus `ca-fingerprint.txt` mit der Anzeige des Geräts vergleichen, oder mit `certutil -hashfile ca.crt SHA256` (Windows),
+Die CA kommt aus der App (oben) oder auf einem USB-Stick (`export-ca`). Den Fingerabdruck der Seite oder aus
+`ca-fingerprint.txt` mit der Anzeige des Geräts vergleichen, oder mit `certutil -hashfile ca.crt SHA256` (Windows),
 `shasum -a 256 ca.crt` (macOS) oder `sha256sum ca.crt` (Linux).
 
 - **iPhone, iPad:** Den QR-Code mit der Kamera scannen und die Adresse in Safari öffnen, oder `ca.crt` aufs Gerät bringen

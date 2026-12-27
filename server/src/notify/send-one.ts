@@ -1,6 +1,6 @@
 // One mail, sent at once and never stored (#65 step 8i): the test mail of the Settings page (modules/email/mail-routes.ts) and the mail
 // of the forgot page, so both refuse the same recipients and log the same line.
-// One recipient only (brief 6.2): not blank, no second address, no line break. Anything else goes to the mail server,
+// One recipient only: not blank, no second address, no line break. Anything else goes to the mail server,
 // and its error comes back. A refused address is answered after the check that mail is set up. A failure is logged with
 // its reason, its code and the server's words, masked in smtp.ts (no login, no recipient).
 import { newKey } from '../db/notify-queue.ts';

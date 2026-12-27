@@ -1,7 +1,7 @@
-# The pages of #65 step 8 over an update from the release before, a rollback with the data and forward again, and on
-# a server without internet (step 8k; the step 8 design, sections 15.5, 18 and 19; docs/linux-tests.md), sourced by
-# scenarios.sh after n1.sh, notify.sh and lookups-airgap.sh, whose helpers it uses (get, post, page_token, setup_admin,
-# add_user, login, apply_v2, admin_in, api, setting, now_j, token_of, look).
+# The pages over an update from the release before, a rollback with the data and forward again, and on a server
+# without internet (#65; docs/linux-tests.md), sourced by scenarios.sh after n1.sh, notify.sh and
+# lookups-airgap.sh, whose helpers it uses (get, post, page_token, setup_admin, add_user, login, apply_v2, admin_in,
+# api, setting, now_j, token_of, look).
 # - n1-pages: N-1 with an account per role, signed in through its pages; after the update every page answers each role
 #   as under N-1; the sign-in brake in proxy mode with
 #   ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=127.0.0.1; a password set by Node's reset page (a token row in N's text form,

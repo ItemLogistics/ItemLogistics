@@ -1,10 +1,12 @@
 # Container tests of the Linux server
 
 The scripts in `tests/linux-update/` install, update, roll back and resume ItemLogistics in a real systemd, one
-container per scenario, on Debian 13, Debian 12, Ubuntu 24.04 and Ubuntu 26.04 (the plan's section 8.2 in
-[offline-updates.md](offline-updates.md); no run on Ubuntu 26.04 yet). They cover what the script tests with stand-ins cannot: the unit's sandbox,
-the air-gap drop-in, `Requires=` on the resume unit, the crash loop of a broken release, a killed updater and a power
-cut, the local CA with `openssl`, and HTTPS on port 443 as the service user.
+container per scenario, on Debian 13, Debian 12 and Ubuntu 24.04. `run.sh` also knows Ubuntu 26.04, but nothing was run there
+yet, so it is not among the supported systems. How the updater works: [offline-updates.md](offline-updates.md).
+
+The tests cover what the script tests with stand-ins cannot: the unit's sandbox, the air-gap drop-in, `Requires=` on the resume
+unit, the crash loop of a broken release, a killed updater and a power cut, the local CA with `openssl`, and HTTPS on port 443 as
+the service user.
 
 **Not in CI.** They need docker and containers with `CAP_SYS_ADMIN` and `CAP_SYS_PTRACE`, build the packages (a few
 minutes, a few more for the release before) and run for about ten minutes per distribution; no workflow calls them.
@@ -13,7 +15,7 @@ Run them by hand before a release and after changes to `linux/system/`, `server/
 ## Running them
 
 From the repository's top folder, with what `package-linux.sh` needs (the npm registry for `npm ci` in
-`server/`, the pinned Node in its cache), and a Node 24 or newer in `PATH`:
+`server/`, the pinned Node in its cache), and Node ([development.md](development.md#build-and-run)) in `PATH`:
 
 ```bash
 sh tests/linux-update/run.sh all                          # every scenario on the four distributions
@@ -27,8 +29,7 @@ The release before, N-1 (`n1/`), is the newest release tag of three numbers. Whi
 `packages.sh` says so in a warning at the start and again at the end, since the tags may only be missing in the clone.
 `N1_COMMIT` names another commit; `packages.sh` refuses one from before 1.0 before it builds anything, since such a package has a date
 as its version and no release updates it. The default list includes `n1-pages`, `n1-pages-setup`, `n1-reset-hosts` and `n1-stock`, so a
-run of all scenarios without `PKGS` also builds N-1, and `PKGS` must hold `n1/` for them. The scenarios about the releases with
-.NET, about the settings with an old name and about the install of the original project went with #344 and #392. Their runs stand below.
+run of all scenarios without `PKGS` also builds N-1, and `PKGS` must hold `n1/` for them.
 
 Each scenario prints one line, `<time> <distribution> <scenario> pass|FAIL <n> ok, <n> failed`, and the failed checks;
 the lines collect in `$RESULTS/summary.txt` (default `/tmp/il-ctest-results`), each scenario's full output beside it.
@@ -42,8 +43,7 @@ only a new or empty folder or one it made before (with `versions.env`).
 - **Images** (`tests/linux-update/Dockerfile`), one per distribution: `il-ctest-debian13`, `il-ctest-debian12`,
   `il-ctest-ubuntu2404` and `il-ctest-ubuntu2604`, with the packages of [install.md](install.md#requirements), systemd, and `openssl`, `sqlite3` and
   `procps` to check with. No ICU: `install` and `service` look whether the server has loaded a library of the system for ICU or
-  OpenSSL (Node has its own). Built once, with network, when a scenario needs one; `REBUILD=1` builds them again. Images from
-  before #392 still hold ICU.
+  OpenSSL (Node has its own). Built once, with network, when a scenario needs one; `REBUILD=1` builds them again.
 - **Packages** (`packages.sh`): a throwaway Ed25519 key (`sign.mjs keygen`), then `package-linux.sh` twice with
   `TEST_UPDATE_KEYS`, so the updater of both trusts that key. Both build the working tree; `GIT_SHA` gives them their
   commit: v2 is `HEAD`, v1 the commit before it (or `V1_COMMIT`, `V2_COMMIT`). `TEST_VERSION`, which `package-linux.sh` takes only
@@ -62,12 +62,14 @@ only a new or empty folder or one it made before (with `versions.env`).
   namespace, which the entry remounts writable (`mount -o remount,rw /sys/fs/cgroup`); no `--privileged`, no host
   cgroup tree. `SYS_PTRACE` is what root has on a real server to read `/proc/<pid>/exe` of the app (the updater's
   health check) and to enter its namespaces; without it every `apply` fails there and the way back is reported as
-  failed too, although v1 runs healthy (seen in a container without it). A single `docker exec --privileged` adds a
-  dummy interface: 10.77.0.1/24 is the LAN of `install.sh --lan 10.77.0.0/24`, 192.0.2.1 an address outside it. For
+  failed too, although v1 runs healthy. A single `docker exec --privileged` adds a dummy interface, so the kernel
+  of the computer needs the module `dummy`: 10.77.0.1/24 is the LAN of `install.sh --lan 10.77.0.0/24`, 192.0.2.1 an address outside it. For
   `https` a second one adds 10.77.0.2 and a rule that shuts port 5050 there.
   Only containers and images named `il-ctest-*` are created and removed.
 
-## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`, the notification ones in `notify*.sh`, those of #65 step 7 in `lookups-airgap.sh`, those of step 8 in `pages.sh`, those of step 13b in `service.sh`, those of #103 in `web.sh` and `web-cert.sh`, `install-refuses` in `refuses.sh`)
+## Scenarios
+
+They are in `tests/linux-update/scenarios.sh` and the files beside it.
 
 | Scenario | What it checks |
 |---|---|
@@ -81,22 +83,22 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `power-cut` | the updater killed after `backup`, `start` or `healthy`, then the container's PID 1 killed and the container started again, or after `switch` an orderly `docker restart`: at boot the resume unit runs before the app and ends on v1, v1, v2, v1 |
 | `resume-fails` | a `state.json` that is not valid: the app does not start (`Dependency failed`), `Restart=always` does not bring it back, `install.sh` refuses; after removing it the app starts |
 | `ca` | `itemlogistics-cert init`, `issue`, `status`, `export-ca`; `openssl verify -x509_strict -purpose sslserver`, the SAN, the `.pfx` without a password and without `-legacy`, the fingerprint file; a second `init` and a name outside the constraints refused |
-| `https` | the issued `https.pfx` put in by hand (manual mode, port 443, no password, as `https-local-ca.md` says); `curl --cacert` by name and by address, refused without the CA; the app's own process listens on 443 and 80 as `itemlogistics` with only `CAP_NET_BIND_SERVICE`; the served certificate is the issued one; HTTPS still answers after `apply` of v2. Then the renewal of a certificate that is due (`IL_TEST_NOW`): with HTTPS off in the settings, and on Let's Encrypt, the app is not restarted, no certificate is made and the settings stay, and `status.json` calls the certificate not in use; a program that leaves a process behind in the unit in which the settings are read: the process is gone when `systemd-run` returns, also one that ignores SIGTERM (then the renewal counts as failed, until `use`), and the program had the service user, no capability, no environment, no network, a read-only system and no debugger that a signal opens; with HTTPS on, `itemlogistics-cert-renew.service` renews a certificate for 30 days. Before it the approved names: a name issued at the terminal stands in `status.json` at once, which the service user can read, unlike `ca/names.json`; one that was taken out is gone from both and comes back with `use <serial>`. Then the certificate for the devices (#103): none while the data folder has no `ca.crt`; after `use`, `http://<server>/ca.crt` on port 80 is the local CA, with `/ca.pem` curl trusts the app, and any other address there leads to HTTPS; the same at a second address, where port 5050 is blocked; 404 after `import` of a company's certificate, its root after `import --ca`, and the local CA again after `use` |
-| `internet-question` | a first install at a terminal: the end of input changes nothing; `n` and the LAN make the air-gap drop-in, which another run keeps without a question; Enter lets the app reach an address outside the LAN, and another run keeps that too |
+| `https` | the issued `https.pfx` put in by hand (manual mode, port 443, no password, as `https-local-ca.md` says); `curl --cacert` by name and by address, refused without the CA; the app's own process listens on 443 and 80 as `itemlogistics` with only `CAP_NET_BIND_SERVICE`; the served certificate is the issued one; HTTPS still answers after `apply` of v2. Then the renewal of a certificate that is due (`IL_TEST_NOW`): with HTTPS off in the settings, and on Let's Encrypt, the app is not restarted, no certificate is made and the settings stay, and `status.json` calls the certificate not in use; a program that leaves a process behind in the unit in which the settings are read: the process is gone when `systemd-run` returns, also one that ignores SIGTERM (then the renewal counts as failed, until `use`), and the program had the service user, no capability, no environment, no network, a read-only system and no debugger that a signal opens; with HTTPS on, `itemlogistics-cert-renew.service` renews a certificate for 30 days. Before it the approved names: a name issued at the terminal stands in `status.json` at once, which the service user can read, unlike `ca/names.json`; one that was taken out is gone from both and comes back with `use <serial>`. Then the certificate for the devices: none while the data folder has no `ca.crt`; after `use`, `http://<server>/ca.crt` on port 80 is the local CA, with `/ca.pem` curl trusts the app, and any other address there leads to HTTPS; the same at a second address, where port 5050 is blocked; 404 after `import` of a company's certificate, its root after `import --ca`, and the local CA again after `use` |
+| `internet-question` | a first install at a terminal: the end of input changes nothing; `n` and the LAN make the air-gap drop-in, which another run keeps without a question; Enter alone is asked again; `y` lets the app reach an address outside the LAN, and another run keeps that too |
 | `https-question` | a first install at a terminal (`script`) with a "y" to the question of `install.sh`: HTTPS answers with the local CA, `status.json` has the served certificate, its names are approved, the timer of the renewal is on |
 | `install-refuses` | without an installed release: a backup set, a `status.json` and a `failed-versions.json` of a version from before 1.0 are refused, each with every file, time and owner as before; by the steps of [Installing anew](install.md#installing-anew) `install.sh --https-local` installs with an empty database and a certificate of the authority that stayed; a database of another program, a damaged one and a file that is none are refused in the same way, with no copy left; a good one is taken with its row. The package lies below `/root` |
-| `sessions-carry` | the sign-ins kept in the database over a data rollback (#65 step 5b): rows put into `Sessions` on v1, then on v2 one signed out, one account's stamp changed and a sign-in made; `rollback --yes` with data: the signed-out one stays ended, the one of the changed account is ended, the one made on v2 and the one of before are live; the carry file is used and gone after the start, nothing left in the update state or the backup sets |
+| `sessions-carry` | the sign-ins kept in the database over a data rollback: rows put into `Sessions` on v1, then on v2 one signed out, one account's stamp changed and a sign-in made; `rollback --yes` with data: the signed-out one stays ended, the one of the changed account is ended, the one made on v2 and the one of before are live; the carry file is used and gone after the start, nothing left in the update state or the backup sets |
 | `notify-rollback` | v1 with an endpoint answering 503: five open rows; `apply` of v2 with no brake (the receiver answers 503 until v2 runs); with v2 stopped two of the rows are moved back by 25 h, then the receiver answers 200: v2 sends the other three, each with the one key it had at its first try (the receiver's log of every try against the row), the two old ones are `dropped expired` and never arrive; two checkouts of its own; `rollback --yes` with data: the carry file is used, v1 is not paused, the start logs `notify-dropped` with reason `rollback` and the five restored rows, which were due when the rollback began, so a sender running before the drop would have sent them; 20 s later five keys answered 200, none twice, none for the two expired rows |
 | `notify-power-cut` | 500 checkouts one after the other, the receiver taking 20 ms an answer; after 200 of them `systemctl kill -s KILL itemlogistics`; with the app down the cut must have left open deliveries (counted, more than 0); then `systemctl start`, and the rest of the checkouts must end within 300 s: every checkout answered 200 is in the database, one notification per booking, every delivery `sent 200` once the leases of the cut sends ran out, every booking's webhook arrived, none of a booking that is not in the database, duplicates (counted) carry equal keys |
 | `notify-airgap` | with the air-gap drop-in and no loopback guard: no default route, `ntfy.sh` named in `/etc/hosts` to the dummy 192.0.2.1 with a web server there, which answers from outside the app and is blocked from the app's cgroup (the proof comes first; without it the topic is not set); a random throwaway topic on the default server `https://ntfy.sh`: the target goes down after the 10 s time limit of the first send with one warning (`notify-target-down`, `timeout`), whose time is at most 13 s after the checkout began; the probe a minute later fails (the target's second step); while each of the two sends is in flight, checkouts with the topic set are timed without a break (at least 8 of its 10 s covered), and 10 s of the same batches with ntfy off right before the first and right after the probe are their control; 1000 checkouts with the topic set and 1000 with ntfy off in 200 alternating blocks of 10, each block waiting for its fan-out (10 ntfy rows after a set block, none after an off block); since the topic was set Node logged exactly one warn or error line, the `notify-target-down` (any `notify-busy`, `notify-error`, `notify-lease-lost`, `notify-failed` or other warning fails it), no line with the topic, nothing sent; two mixed halves (odd set blocks with even off blocks against the rest, 1000 each) are within 5 ms of each other (else the measurement is too noisy to judge), the p95 with the topic is at most 5 ms above the p95 without, no checkout during a send in flight took over 1 s, and their p95 is at most 5 ms above their control (all numbers printed) |
 | `lookups-airgap` | the air-gap drop-in, no loopback guard, the lookup and sds modules on, no route out and a resolver address with no route to it (`getent` fails at once): the three barcode services switched off with the form of the module before any service is down, a barcode lookup (an ISBN) answers `[]` and Node logs no lookup line (asked, each service would log its failure at `info`; once down only at `debug`, so this comes first); switched on again, the first barcode lookup (all three services), the first SDS lookup and Refresh of a UPC Item DB and an Open Food Facts row say "Lookup failed: no connection." (the barcode lookup as `{"success":false,"error":...}`), each within 1 s, seven more within 1 s; one `lookup-down` per service, class `dns`, and no other warn or error line; nothing in `LookupCache`; the four services switched off with the forms of the two modules: the SDS lookup and the Refresh of the UPC Item DB and the Open Food Facts row say "This source is switched off."; no barcode or chemical name in the journal or the log files |
 | `lookups-dns-hang` | three resolvers on 127.0.0.1-3 that take every query and never answer (a name hangs 30 s; `getent` still hangs after 3 s), the drop-in, `UV_THREADPOOL_SIZE=8` in Node's environment, a webhook to `http://localhost:7901` (`receiver.py`), so its name lookup needs the thread pool beside the hung lookups: a barcode lookup and an SDS lookup say "Lookup failed: no connection.", each within 10.5 s; a Manager clicks Refresh on all 15 product data rows (five per barcode source) at once every 6 s, ten times, a checkout beside each round: all 150 answer 200 with the offline text within 10.5 s, each round's webhook arrives within 5 s of its booking, each round's `notify status` is a status document with no target down; beside each round `/health` and a file answer within 1 s and a sign-in within 3 s; then, with six barcode lookups still waiting for their names, a stop and a start take less than 6 s: none of the six is answered, the server logs `stopped` and ends itself with `SIGKILL`, which counts as a success; no barcode or chemical name in the journal or the log files |
 | `lookups-airgap-named` | the drop-in with the four service hosts named to 192.0.2.1 in `/etc/hosts` (as a resolver in the LAN would answer), proved to answer outside the app and to be blocked from its cgroup: the drop-in drops the packets, so the calls end at the 10 s budget; barcode lookups one after the other say "Lookup failed: no connection." within 10.5 s until each barcode service has two timeouts, then within 1 s; the same for SDS lookups and PubChem; one `lookup-down` per service, class `timeout`; seven more lookups within 1 s; no barcode or chemical name in the journal or the log files |
-| `n1-pages` | #65 step 8k, from N-1: N-1's first admin, a Manager, a Viewer and a Staff account through its settings page, each signed in through its login page, and a browser that is not signed in; after `apply` the four accounts are still signed in; each of them asks 16 pages (the dashboard, Inventory, Clients, Reports, Settings, the Terminal, the user guide page and `/UserGuide/Index`, the offline page, the public page and `/Public/Index`, the error page, the sign-in, setup, forgot and reset pages): after `apply` of v2 every answer is the same as under N-1 (status and where a redirect goes; a 200 a whole page), the admin gets the dashboard, Inventory, Settings, the user guide page and the offline page; proxy mode with `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=127.0.0.1`: 5 wrong passwords for one account from `X-Forwarded-For: 192.0.2.1` get 400, the 6th try, with the right password, 429 "Too many failed sign-ins. Try again in 15 minutes." with `Retry-After`, while 192.0.2.2 still gets 400 and signs in, which writes the account's last sign-in again; the journal has one `sign-in brake: login from 192.0.2.1 waits 15 min`; a reset token row made by the scenario in the text form Node writes, with milliseconds (the raw token never printed): Node's reset page sets a new password (302 to the sign-in page), which signs in, and the token is in no line of the journal or the log files; a second row made the same way under N; `rollback --keep-data --yes`: the password set by Node signs in under N-1, every page answers each role as before the update, the last sign-in written under N is kept and shown on N-1's settings page as that time (its `datetime`), and N-1's reset page takes the second row (both tokens used); `apply` again: both passwords sign in under N, every page answers each role as under N, and neither token is in the journal or the log files. Only statuses and redirects are compared here: the fields and buttons of each page are the contract's page fingerprints (tests/contract), the 405 of a page left open over the update is `t-lookup.mjs` (tests/e2e) |
+| `n1-pages` | from N-1: N-1's first admin, a Manager, a Viewer and a Staff account through its settings page, each signed in through its login page, and a browser that is not signed in; after `apply` the four accounts are still signed in; each of them asks 16 pages (the dashboard, Inventory, Clients, Reports, Settings, the Terminal, the user guide page and `/UserGuide/Index`, the offline page, the public page and `/Public/Index`, the error page, the sign-in, setup, forgot and reset pages): after `apply` of v2 every answer is the same as under N-1 (status and where a redirect goes; a 200 a whole page), the admin gets the dashboard, Inventory, Settings, the user guide page and the offline page; proxy mode with `ITEMLOGISTICS_PROXY_TRUSTED_PROXIES=127.0.0.1`: 5 wrong passwords for one account from `X-Forwarded-For: 192.0.2.1` get 400, the 6th try, with the right password, 429 "Too many failed sign-ins. Try again in 15 minutes." with `Retry-After`, while 192.0.2.2 still gets 400 and signs in, which writes the account's last sign-in again; the journal has one `sign-in brake: login from 192.0.2.1 waits 15 min`; a reset token row made by the scenario in the text form Node writes, with milliseconds (the raw token never printed): Node's reset page sets a new password (302 to the sign-in page), which signs in, and the token is in no line of the journal or the log files; a second row made the same way under N; `rollback --keep-data --yes`: the password set by Node signs in under N-1, every page answers each role as before the update, the last sign-in written under N is kept and shown on N-1's settings page as that time (its `datetime`), and N-1's reset page takes the second row (both tokens used); `apply` again: both passwords sign in under N, every page answers each role as under N, and neither token is in the journal or the log files. Only statuses and redirects are compared here: the fields and buttons of each page are the contract's page fingerprints (tests/contract), the 405 of a page left open over the update is `t-lookup.mjs` (tests/e2e) |
 | `n1-pages-setup` | N-1 without an account, `apply` of v2: Node's setup page offers `Use each viewer's device time zone` (an empty value) and then the zones of `zones.json` beside the program, in order, ids and labels; the first admin with the zone `Pacific/Chatham` through it (302 to `/`): one admin, the zone stored, the next page shows it without a restart; `rollback --keep-data --yes`: that admin signs in under N-1, whose pages show the zone; `apply` again: the same under N |
-| `pages-airgap` | v1 with the air-gap drop-in, no loopback guard and a resolver address with no route to it: the setup page offers the zones of `zones.json` and is kept for the check below; the first admin, a Manager, a Viewer and a Staff account, each signed in, and a browser that is not; mail ready (a mail server nobody runs), so the forgot-password page opens: every answer that is a whole page (200) is read, each of the 16 pages for at least one browser, and none of them, nor the reset page with a made-up token, names an address on another host that a browser would load (the rule of `InternetConnectionTests.Loading()`: a `rel="canonical"` link, an `<a href>` and escaped sample code are no loads; a control with such a picture is found); a barcode lookup with the services on answers `{"success":false,"error":"Lookup failed: no connection."}` within 1 s, with the three barcode services switched off `[]` |
+| `pages-airgap` | v1 with the air-gap drop-in, no loopback guard and a resolver address with no route to it: the setup page offers the zones of `zones.json` and is kept for the check below; the first admin, a Manager, a Viewer and a Staff account, each signed in, and a browser that is not; mail ready (a mail server nobody runs), so the forgot-password page opens: every answer that is a whole page (200) is read, each of the 16 pages for at least one browser, and none of them, nor the reset page with a made-up token, names an address on another host that a browser would load (a `rel="canonical"` link, an `<a href>` and escaped sample code are no loads; a control with such a picture is found); a barcode lookup with the services on answers `{"success":false,"error":"Lookup failed: no connection."}` within 1 s, with the three barcode services switched off `[]` |
 | `n1-reset-hosts` | the reset page with each kind of host name: N-1 with mail ready (a mail server nobody runs), a forgot-password request with each host name before and after `apply` of v2: each gets the same answer under N as under N-1, the page's confirmation or its warning, and no reset token is written |
-| `n1-stock` | #65 step 10i, from N-1: after `apply` of v2 Node makes a category, a consumable at a new place with tags, two more items, a kit and one to delete, edits one, converts one, deletes one and imports three from a CSV file; `rollback --keep-data --yes`: N-1 lists them, opens each for editing, edits one, lends and takes back an edited one, a converted one and the kit, converts one twice, shows one on the public page, deletes the consumable and the kit, and edits, lends, takes back, converts and deletes the imported ones; `apply` again: v2 edits, lends, converts and deletes them and lends an imported one; after each part the counters of every item are those of its records and `PRAGMA foreign_key_check` is empty |
+| `n1-stock` | from N-1: after `apply` of v2 Node makes a category, a consumable at a new place with tags, two more items, a kit and one to delete, edits one, converts one, deletes one and imports three from a CSV file; `rollback --keep-data --yes`: N-1 lists them, opens each for editing, edits one, lends and takes back an edited one, a converted one and the kit, converts one twice, shows one on the public page, deletes the consumable and the kit, and edits, lends, takes back, converts and deletes the imported ones; `apply` again: v2 edits, lends, converts and deletes them and lends an imported one; after each part the counters of every item are those of its records and `PRAGMA foreign_key_check` is empty |
 | `service` | the server under its unit: it said that it is ready, and the unit has one process; a stop and a start with an upload under way take less than 6 s, and the server ends by itself: exit code 0, `stopped` as its last line, no error; seven restarts in a row each start it, and each server before ended so too; the server has loaded no ICU or OpenSSL library of the system; an `https.pfx` that is none gives one error line (`journalctl -p err`) and port 5050 answers; with `NODE_OPTIONS` set for the service by a drop-in it starts, and no `NODE_*` variable reaches it; pages, files, a CSV list, checkouts and their check-ins, four at a time for `SOAK_MINUTES` (default 1; 60 before a release): every answer 200, all pieces back with a record of each booking, then less than 300 MB of memory; the log file and the journal hold the same lines, and `journalctl -p warning` gives those of warnings and errors |
 | `admin-reset` | `reset-admin-password.sh` as an admin runs it, without `DATA_DIR` and `PORT`: with the unit naming a port that another program answers it refuses and sends nothing; then the new password signs in and the sign-in of before has ended; neither the key nor the password is in the journal or the log files; a suspended admin is passed over for the next one, and when all are suspended the oldest is active again and the script says so; with the service stopped it refuses |
 | `web-inbox` | requests of the service user in the inbox: links, a hard link, a pipe, folders, a file of root, too large, empty, one field more, bad ids, an unknown kind or format, 30 bad ones in a row, 5,000 other files beside them; no files, a link or a pipe as a file, a package too long, too short or changed, a changed manifest, the installed version, one within the pause: each is gone, the app runs on with the same process, the inbox is watched. What the service user cannot write or rename. An updater that does not start: the unit runs once, with a folder as the request too, and then the inbox is not watched until the app starts, which clears it. Then a good one: updated, the data kept |
@@ -115,155 +117,10 @@ that logs each request (path, status, delivery key, event, `checkedOutBy`) and a
 scenario writes into its folder; every scenario but `notify-airgap` also sets `ITEMLOGISTICS_NODE_OUTBOUND=loopback`
 in a drop-in (`lookups-dns-hang` does not either: its lookups meet the server's own rules). The bookings are checkouts through `/api/inventory/checkout` with the sign-in's token from a page.
 
-## Last run
-
-2026-12-18, packages of commit d9df03d (v1 `26.1218.0428-plus`, v2 `26.1218.0444-plus`): all eleven scenarios pass on
-each distribution. Again on Debian 13 after step 3g, the signing key and the `-il` suffix (v1 `26.1218.0606-il`, v2
-`26.1218.0633-il`): all pass. `sessions-carry` (step 5b, packages of commit 52d23d5: v1 `26.1218.2024-il`, v2 `26.1218.2045-il`)
-passes on each distribution; `rollback`, `broken`, `kill`, `power-cut`, `apply` and `migrate-refuses` pass again on
-Debian 13 with those packages.
-
-2026-12-19, #65 step 5d, packages of commit f7629ab (v1 `26.1218.2338-il`, v2 `26.1219.0006-il`) and N-1
-`26.1218.0849-il` (commit 98ccc00, its own tree): `n1-update` (83 checks) and `n1-keep-data` (85) pass on each
-distribution; `apply` (19), `rollback` (17) and `sessions-carry` (19) pass again on Debian 13 with those packages.
-`n1-update` with one more check (a live session token sent alone, the control of the "sent alone" checks): 84 on
-Debian 13.
-
-2026-12-20, #65 step 6e, packages of commit f162df5 with the working tree of 6e, built twice by `packages.sh` (N1=1:
-v1 `26.1219.1934-il`, v2 `26.1219.1954-il`, N-1 the tag `26.1218.0849-il`, 98ccc00; and with `N1_COMMIT=c94be07`,
-master before step 6: N-1 `26.1219.0136-il`), all from the scenario files as they are in this change. On each
-distribution: `n1-notify-update` 36 checks with either N-1; `n1-notify-keep-data` 53 with 98ccc00 (the six open rows,
-all due, dropped as `older-release` by an unpaused start, none arrived) and 61 with c94be07 (four sent once, each try
-with one key, the key of its row; two `dropped expired`); `notify-rollback` 47 (three sent with their first keys, two
-`dropped expired`, the five restored rows due and dropped as `rollback` by an unpaused start, none twice);
-`notify-power-cut` 20; `notify-airgap` 32; all pass. `notify-power-cut` killed the app after 251, 255 and 269
-checkouts (Debian 13, Debian 12, Ubuntu), with 103, 107 and 112 deliveries open; 493, 486 and 485 bookings in the
-database, each with its webhook, one delivery received twice on each (same key). `systemctl kill` of systemd 252
-(Debian 12) may exit 1 ("auxiliary processes: Input/output error") although both processes are gone, so the check
-asks whether they are gone. In `notify-airgap` the first send to the blocked ntfy.sh ends at its 10 s time limit
-(`timeout`: the drop-in drops packets, no error at connect); its log line came 10.88 to 10.94 s after the first
-checkout began, the probe a minute later failed, timed checkouts covered 9.43 to 9.49 s of each send's 10 s, and Node
-logged one warn line in all (.NET none). The same scenario with a check before the timed part forced to fail (no route
-out) ends `FAIL (1)` on Debian 13: a failed check there is no longer reset.
-
-The p95 threshold: a first version timed 200 checkouts per condition in 8 blocks of 50, then 40 blocks of 10; the
-p95 of two halves of one condition differed by up to 9 ms on a quiet host (18 ms while packages were being built),
-above the 5 ms of the design. The scenario times 1000 per condition in 200 alternating blocks of 10 and checks the
-noise at the same size (two mixed halves, 1000 each). Checkout p95, topic set / ntfy off / mixed halves: Debian 13
-14.83 / 12.76 / 11.79 and 15.45 ms, Debian 12 16.45 / 14.31 / 15.40 and 15.23, Ubuntu 24.04 19.08 / 16.25 / 18.03 and
-17.50; p50 4.3 ms everywhere (the p95 of the blocks moves between runs, 7 to 23 ms on the same distribution). While a
-send was in flight, p95 / largest, against the control with ntfy off: Debian 13 5.00 / 126 ms (6.27 / 29), Debian 12
-4.98 / 140 (6.22 / 27), Ubuntu 5.87 / 137 (6.24 / 27), 2340 to 2540 checkouts against 1910 to 2140. Over the runs
-with this layout, in flight minus control was -2.6 to +3.3 ms. An earlier run of the same packages passed `apply`
-(19), `sessions-carry` (19) and `n1-keep-data` (85) again on Debian 13.
-
-2026-12-20, #65 step 7i, packages of commit 191be0e with the working tree of 7i, built twice by `packages.sh` (N1=1:
-v1 `26.1220.1832-il`, v2 `26.1220.2003-il`, N-1 the tag `26.1218.0849-il`, 98ccc00; and with `N1_COMMIT=ba7184c`,
-master after step 6: N-1 `26.1220.0125-il`). On each distribution: `n1-simple-apis` 58 checks with the tag and 57 with
-ba7184c (it logged `newer`, the chat tables stayed gone; forward again `dropped-again` with the three settings and no
-tables); `lookups-airgap` 25 (the first lookup 0.022 s, the slowest of the rest 0.0035 s, four `lookup-down` of class
-`dns`); `lookups-dns-hang` 24 (the slowest Refresh 10.05 s, every webhook 0.0 to 1.0 s after its booking, each
-round's `notify status` read with no target down, one or two services down, 45 to 55 DNS queries);
-`lookups-airgap-named` 19 (each barcode service and PubChem down after 80 s of back-to-back lookups, two timeouts
-each, then 0.003 s); all pass. Two findings of the first runs were fixed in the same change: the moved routes wrote
-`ü` as `\u00FC` where .NET writes it as it is (`n1-simple-apis` compares the bytes of N-1 and N), and in
-`lookups-airgap-named` back-to-back lookups got each freed slot just before their budget ended, so for 240 s no
-service was ever marked down and every lookup took 10 s (`server/docs/simple-apis.md`). The numbers are those of
-the second run, after that fix was narrowed to services with a strike or down. After the review, `lookups-airgap` checks
-the barcode switches before any service is down (a down service is logged at `debug` only, so the old check could not
-fail): 29 checks pass on Debian 13; with the switch filter of `server/src/modules/lookup/barcode.ts` removed, 2 fail.
-
-2026-12-22, #65 step 8k, packages of commit 48fd3e8 with the working tree of 8k (N1=1: v1 `26.1222.0328-il`, v2
-`26.1222.0437-il`, N-1 the tag `26.1218.0849-il`, 98ccc00). On each distribution: `n1-pages` 55 checks (90 answers of
-five browsers under N-1, 63 `200` and 27 `302`, the same under N and under N-1 again after `rollback --keep-data`; the
-6th sign-in try from 192.0.2.1 got 429 with `Retry-After`, one brake line in the journal; N-1 took the token row made
-under N, with milliseconds, and showed the last sign-in written under N as that very time; forward again, the same 90
-answers as under N), `n1-pages-setup` 25, `pages-airgap` 17 (86 answers read whole, each of the 18 pages for at least
-one browser, the setup and forgot-password pages included; none loads from another host; the offline barcode answer
-within 1 s), `n1-reset-hosts` 12 (the same answer under N-1 and under N for each host name; with the final packages
-rerun on Debian 13 only, as nothing it uses changed); all pass. A first run of `n1-reset-hosts` got 400 for every host
-name: curl sends a jar's cookies only to the host it stored them for, so the token cookie was missing; the scenario now
-sends the jar's cookies itself. `install` (38) passes again on Debian 13 with those packages; `apply`, `rollback`,
-`broken`, `sessions-carry`, `n1-update` (84), `n1-keep-data` (85), `n1-notify-update` (36), `n1-notify-keep-data` (53),
-`notify-rollback` (47), `n1-simple-apis` (58), `lookups-airgap` (29), `lookups-dns-hang` (24) and `lookups-airgap-named`
-(19) passed on Debian 13 with packages of the same code before the last edits to the docs, a code comment in
-`Program.cs`, `hosted.conf.sample` and `pages.sh`.
-
-2026-12-22, #65 step 10i, packages of commit fdbe894 with the working tree of 10i-1c (N1=1 and
-`N1_COMMIT=v26.1222.0735-il`: v1 `26.1222.1948-il`, v2 `26.1222.1956-il`): `n1-stock` 61 checks on each distribution,
-all pass.
-
-2026-12-23, #65 step 10i, the working tree of 10i-2 on commit febf4a3 (N1=1 and `N1_COMMIT=v26.1222.0735-il`: v1
-`26.1222.2330-il`, v2 `26.1222.2349-il`): `n1-stock`, now with three imported items, 77 checks on each distribution, all pass.
-
-2026-12-23, #65 step 13b, the working tree of 13b on commit 1d05d87, together with the Settings page in Node as it was that day
-(11j-2, merged since), on all three distributions. Set A (v1 `26.1223.0140-il`, v2 `26.1223.0406-il`, N-1 `26.1218.0849-il`):
-every scenario passes. Set B (N-1 and v1 `26.1223.0140-il`): `front-switch` 135 checks, `back-by-hand` 24, `rollback` 17, `kill`
-64, `power-cut` 44, `https` 19, all pass. Without 11j-2, `front-switch`, `lookups-dns-hang`, `n1-pages`, `pages-airgap` and
-`admin-reset` fail for want of that page, the others pass, except the time limits of `notify-airgap`: they were missed beside two
-other runs; alone it passed on Debian 13, while on the other two the computer was too busy (its two mixed halves differed by more
-than 5 ms). `service` with `SOAK_MINUTES=60` on Debian 13: 318,490 answers, all 200, then 251 MB. With the
-packages of the switch, which also bring back what they check out: 466,983 answers, all 200, 42,453 bookings, then 125 MB.
-
-2026-12-23, #65 step 13b, only the scenarios whose checks changed since that run, packages of commit aaf77b4 (the Settings page
-in Node is in it) with those changes, on all three distributions (set A: v1 `26.1223.0537-il`, v2 `26.1223.0604-il`; set B: N-1 and
-v1 `26.1223.0537-il`): `install` 40 checks, `service` 60, `lookups-dns-hang` 41, `back-by-hand` 26, `front-switch` 137, all pass.
-`lookups-dns-hang` missed its limit of 10.5 s for an answer in some runs on a busy computer (load over 20) and was repeated.
-
-2026-12-25, #103, the renewal that keeps to the settings, on top of commit 258f2e0 (v1 `26.1225.0206-il`, v2
-`26.1225.0331-il`), each scenario in a fresh virtual machine without a network card, on all three distributions: `https` 42
-checks, `ca` 15, `apply` 42, all pass.
-
-2026-12-25, #103, the units and the inbox, on top of commit 39b6063 (v1 `26.1225.1114-il`, v2 `26.1225.1125-il`; `web-units`: v1
-`26.1223.2006-il`), in virtual machines as before, on all three distributions: `web-inbox` 79 checks, `web-stopped` 23, `web-off`
-31, `web-left` 23, `web-broken` 17, `web-kill` 53, `web-cut` 56 (the power really cut), `web-units` 27 (a start of the app takes
-21 to 51 ms more, measured before), `install` 40, `apply` 42, `rollback` 17, `kill` 64, `power-cut` 44, `reinstall` 12, `broken` 28,
-`resume-fails` 12, `service` 60, `https` 42 and `ca` 15; all pass.
-
-2026-12-25, #103, the form, on top of commit 40032bd (v1 `26.1225.1350-il`, v2 `26.1225.1539-il`), in virtual machines on all
-three distributions: `web-upload` 50 checks, all pass. On Debian 13 also by hand with a browser as the client, four sign-ins at
-once (a computer and a phone, light and dark, both languages): an update that the server refuses, as a program of the service
-user holds the data, one that is installed, then `rollback` at the terminal; each page said both results and the rollback, and
-nobody had to sign in again.
-
-2026-12-25, #103, the certificate asked for in the browser, on top of commit 2667c2a (v1 `26.1225.1729-il`, v2
-`26.1225.1844-il`), in virtual machines on all three distributions: `web-cert` 102 checks, `web-inbox` 81, `web-kill`
-53, `web-left` 23, `https` 69 and `ca` 15; all pass.
-
-2026-12-25, #103, the names chosen in the app, on top of commit 5b7b2c2 (v1 `26.1225.1844-il`, v2 `26.1225.2028-il`), in virtual
-machines on all three distributions: `web-cert` 123 checks, all pass. On Debian 13 also with a browser as the client that trusts
-only the CA of the server, four sign-ins at once (a computer and a phone, light and dark, both languages): one name more, the
-page had the result after 2 to 4 seconds, nobody had to sign in again; then without the name of the page: it had the link to the
-other address at once, and the old name was refused there (a browser that has opened the app before shows the stored page "No
-connection" instead of its own warning); then the CA change: with `/ca-new.crt` installed before `rollover --activate`, no warning.
-
-2026-12-25, #344, the settings with a new name, on top of commit 929704b (v1 `26.1225.2116-il`, v2 `26.1225.2216-il`; for
-`names-update` and once more `rollback`: v1 `26.1223.2006-il`), in virtual machines on all three distributions: `names-update`
-49 checks, `names-install` 14, `install` 40, `rollback` 17 and `service` 60; with the build before the last changes (v2
-`26.1225.2116-il`) `move-old` 15, `admin-reset` 23, `https` 69 and `rollback` 17; all pass.
-
-2026-12-26, #392, without the names, logs and tunnel files from before 1.0, on top of commit 3752c7f (v1 and N-1 `1.0.0`, v2
-`1.0.1`), in virtual machines without ICU. On all three distributions: `install` 39 checks, `install-refuses` 36, `reinstall` 12,
-`apply` 42, `rollback` 17, `https` 69, `admin-reset` 23, `service` 60, `web-units` 26, `n1-pages` 59, `n1-pages-setup` 25,
-`n1-reset-hosts` 12 and `n1-stock` 77, all pass. On Debian 13 every other scenario of the list too, all pass; `notify-airgap`
-failed its p95 of the checkouts in flight once (106 ms against 76 ms) beside other machines, and passed alone (37 ms against
-37 ms, 32 checks).
-
-2026-12-26, #392, the updater without the versions and backup sets from before 1.0, on top of commit 32b2096 (v1 `1.0.0`, v2 `1.0.1`),
-in virtual machines without ICU. On all three distributions: `apply` 42 checks, `rollback` 17, `kill` 64, `power-cut` 44, `resume-fails`
-12 and `web-units` 26; on Debian 13 also `broken` 28, `web-kill` 53 and `sessions-carry` 19; all pass.
-
-| Distribution | systemd | OpenSSL |
-|---|---|---|
-| Debian 13 | 257.13 | 3.5.10 |
-| Debian 12 | 252.39 | 3.0.22 |
-| Ubuntu 24.04.5 | 255.4 | 3.0.13 |
-
 ## Limits
 
 - A container is not a machine: a power cut kills the container's processes, but the host's page cache survives, so
-  unsynced writes are not lost as on real hardware. The QEMU tests of section 8.2 (power off, no NIC, the client
-  devices) stay open.
+  unsynced writes are not lost as on real hardware.
 - The air gap is checked for the app's cgroup with addresses on a dummy interface; the container has no route
   anywhere, so the internet itself is not tried.
 - `notify-airgap` names `ntfy.sh` to the dummy 192.0.2.1 in `/etc/hosts`, so the push meets the drop-in and never a
@@ -280,16 +137,9 @@ in virtual machines without ICU. On all three distributions: `apply` 42 checks, 
   never resolve, network or not. `lookups-airgap-named` names the four hosts to the dummy 192.0.2.1 in `/etc/hosts`.
   Where a resolver in the LAN answers, the drop-in drops the packets and each service needs two calls of 10 s before
   it is down (`lookups-airgap-named`); with one that never answers and 15 Refreshes at once, most calls wait for a
-  place and end as `budget`, which never counts, so few services go down (`lookups-dns-hang`). The air-gap drop-in
-  never gave `EPERM` at connect, which the design assumed.
+  place and end as `budget`, which never counts, so few services go down (`lookups-dns-hang`).
 - The broken release crashes at once; a release that hangs until `TimeoutStartSec` is covered by the script tests only.
 - The `n1-*` scenarios are browsers made of curl cookie jars: they send what a browser sends, but run no page script.
   A cookie that an answer deletes is taken out of the jar by the scenario itself, as a browser does: curl 7.88.1 of
   Debian 12 kept `inv_session` in the jar after a sign-out whose answer deleted it.
 - `service` reads the memory after a minute; the limit of 300 MB is meant for an hour (`SOAK_MINUTES=60`).
-
-2026-12-25, #103, the certificate for the devices, on top of commit 115ba91 (v1 `26.1225.1536-il`, v2 `26.1225.1616-il`), in virtual
-machines on all three distributions: `https` 58 checks, all pass, also when the scenario itself runs without `CAP_NET_ADMIN`, as in a container.
-
-2026-12-25, #103, the approved names, on top of commit ee12b40 (v1 `26.1225.1616-il`, v2 `26.1225.1729-il`), in virtual machines on all
-three distributions: `https` 69 checks and `https-question`, which is new, 8; on Debian 13 also `ca` 15; all pass.

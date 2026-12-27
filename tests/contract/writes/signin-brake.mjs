@@ -1,4 +1,4 @@
-// Phase B, the failed sign-ins and reset requests that reach the brake of owner decision O1 (#65 step 8): 5 failures
+// Phase B, the failed sign-ins and reset requests that reach the brake (#65 step 8): 5 failures
 // per address and account in 15 minutes, then 15 minutes of waiting; the account itself is never locked. All from the
 // harness's one address, on the users of BRAKE (lib/page-fixtures.mjs), which no other case names; cases.test.mjs
 // checks that no account outside this area gets 5 tries in one run. The sign-in brake is recorded since #65 step 8h,

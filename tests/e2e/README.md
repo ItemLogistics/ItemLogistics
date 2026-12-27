@@ -50,7 +50,7 @@ again). The checks named `#63` cover a
 sign-out that ends every copy of the sign-in: `t-renew-late` (20 requests of another tab around the sign-out), `t-stale`
 and `t-copied-cookie`.
 
-Since #65 step 5 the sign-in is the cookie `inv_session` and a row of the table `Sessions` behind it, kept by Node: a
+The sign-in is the cookie `inv_session` and a row of the table `Sessions` behind it: a
 renewal moves the row's expiry and never writes the cookie ("stay": a cookie of 400 days, 30 days on the server;
 otherwise a browser-session cookie, 8 hours on the server). Every changing request of a signed-in browser carries the
 token of its sign-in (the form field, or the `RequestVerificationToken` header the `fetch` of `site.js` adds), so a page
@@ -64,7 +64,7 @@ answer 400 of the app from the sign-in form on, which is what a changing request
 the anonymous token of the sign-in page), or with a wrong one, gets; each 400 is listed with its method, address, role
 and step. The names it books and tags under carry the time of the run, so it can run again on the same data. As Admin on
 the desktop it also checks that the item labels and the location labels on the Reports page each remember their own search.
-`t-shell` checks the frame every page shares (the layout, #65 step 8): as Admin, Manager, Viewer and Staff every page
+`t-shell` checks the frame every page shares (the layout): as Admin, Manager, Viewer and Staff every page
 the role reaches opens without a script or console error, the page values the scripts read (APP_TZ, canManage, modules,
 costCurrency) match the role and the stored settings on `/Inventory` and only APP_TZ is set on `/Public`, the language
 switch comes back to the same address (from a page and from the user guide), the
@@ -74,19 +74,19 @@ another host nor to `/guide/`; Admin and Manager add and delete a client, and fo
 every role a sign-out with a wrong token gets 400 while the frame's token signs out. Signed out: the sign-in,
 reset-password, public and offline pages open without errors, the forgot-password address leads to the sign-in page
 while email is off, the sign-in and public pages set only APP_TZ, and at an address without a page the browser shows its
-own error page. Last it switches the Reports module off on the Settings page (#65 step 9): no page links to the reports,
+own error page. Last it switches the Reports module off on the Settings page: no page links to the reports,
 and their page and files answer a script with an empty 404. Opened in the browser (#170), an address without a page shows
 the page "not found" with the menu, in German and after the language switch in English, also through the service worker;
 the Reports page says that its module is off and links to the modules. All of it is back when the module is on again. It
 puts back the settings and items it changes.
 `t-currency` checks that the valuation on the Reports page and on the Settings page shows the currency text exactly as
 entered.
-`t-settings` checks the scripts of the Settings page (`/js/settings-*.js`, #65 step 11): every tab and module section
+`t-settings` checks the scripts of the Settings page (`/js/settings-*.js`): every tab and module section
 opens without a script error and loads only its own file; then the windows and questions whose values come in data
 attributes (edit and suspend a user, categories and tags with their items, a number template), the windows of the locations
 (add, rename, put two together after the warning, their items, delete), the switch of the public view, vendors,
-webhook endpoints, and the tables of the safety data sheets, the valuation and the forecast. The screens of the modules
-(#65 step 15d): the forms of the kits and of the forecast are saved, and 0 days are refused with the name of the field and
+webhook endpoints, and the tables of the safety data sheets, the valuation and the forecast. The screens of the modules:
+the forms of the kits and of the forecast are saved, and 0 days are refused with the name of the field and
 nothing saved; the way from the list of the modules over the screens of the number templates and of maintenance to their
 tabs; at 390 px every tab and every module's screen without sideways scrolling, with buttons of 44 px that all show a text or an
 icon, and the list of the tabs as a select (#199); the line of a module that is off; and in both languages the addresses of the project
@@ -189,10 +189,10 @@ lost, a root that does not begin; the certificate of an authority that waits, re
 overview, for Admins only; the names without the one the page was opened with, where the browser really refuses the server
 afterwards: the links are there before, the page asks no more, and the tab at the new address has the result; in English and German, in the light
 and the dark theme, and on a phone. The certificates are real ones; the part of root is played by the test.
-`t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
+`t-brake` checks the sign-in brake on two accounts of its own: 5 wrong passwords, then the wait text
 with its minutes (in English and German) and the right password refused too; another account from the same address and
 a browser that signed in to the account before still sign in; the app log names the wait once, without the account.
-With mail set up for a moment (8i), after 5 reset requests for the account the next gets the forgot page's wait text in
+With mail set up for a moment, after 5 reset requests for the account the next gets the forgot page's wait text in
 both languages, while the browser that signed in before still gets the confirmation.
 `t-label-sizes` checks the shared label sizes of the Barcode Sheet (#14): an Admin makes sizes and says which labels use
 which, a Manager changes one while the Admin's window is open, a Viewer only chooses; the buttons with their numbers,
@@ -328,29 +328,28 @@ what Staff and a Viewer get. The rules of the client one by one are in `tests/sc
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - `t-apikeys.mjs` makes a Public API key under Settings and uses it on `/api/v1` after each step: shown once, rotated
   with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,
-  deleted (401) (#65 step 7c, for the move of the keys to Node in 7h). Its screenshots are taken after a reload, so
-  they never show a key.
-- `t-lookup.mjs` covers the barcode lookup, the product data list and the lookup switches through Node (#65 step 7f; the
-  switches on the screens of their modules, the overview that links there, and Clear with either module off: step 15e),
-  and the safety data sheet in the item's Edit view (7g): attached from the fake PubChem, a PubChem that hangs given
+  deleted (401). Its screenshots are taken after a reload, so they never show a key.
+- `t-lookup.mjs` covers the barcode lookup, the product data list and the lookup switches through Node (the
+  switches on the screens of their modules, the overview that links there, and Clear with either module off),
+  and the safety data sheet in the item's Edit view: attached from the fake PubChem, a PubChem that hangs given
   up within the budget, a lookup that finds nothing, which leaves the sheet on the screen, then the saved sheet attached while offline.
   The product chosen in the add window is linked to the new item, and its details are there without a picture too. Of three lookups in a row whose first answers and
-  second fails last, the product modal keeps the third's answer (#65 step 8e; the browser holds the first two calls).
+  second fails last, the product modal keeps the third's answer (the browser holds the first two calls).
   It stops the app and starts it again with `APP_HTTPS_PROXY` and `APP_CA_FILE` pointing at the fake upstream of the
   contract's phase L (`tests/contract/lib/upstream.mjs`, on `127.0.0.1`, answers from fixture files, a barcode source
-  and PubChem made to hang), and closes that upstream near its end to check the offline answers (the product modal
-  since #65 step 8e, the refresh and the safety data lookup). The hang checks take
+  and PubChem made to hang), and closes that upstream near its end to check the offline answers (the product modal,
+  the refresh and the safety data lookup). The hang checks take
   the budget's time where the upstream sees Node close the connection (10.5 s at most); the browser's time adds the
   write, which the other workers can stretch on a small runner, so it only has to stay below 12 s. Both upper limits
   leave out the time the computer stood still (`tests/contract/lib/steady-clock.mjs`); that the budget is not cut short
   is checked on the wall clock. The app is left pointing at a closed proxy; `suite.sh` starts a new one for the next
   test. It also turns the `sds` module on for a while, and at the end greps
   the server's output and log file for the barcodes and chemical names it looked up.
-- `t-clients.mjs` covers the Clients page in Node (#65 step 10f): a client added, changed and deleted (its checkout keeps
+- `t-clients.mjs` covers the Clients page in Node: a client added, changed and deleted (its checkout keeps
   the name), the CSV import with commas or semicolons, German column names and one nobody knows, and its messages shown once, a name full of markup, the quick client
   of the Terminal, and what a Viewer and Staff see. Also the list by keyboard (#199), where the cursor goes when a window closes, a
   refused delete, a late answer for another client, a save that is slow or refused, the widths from 1440 to 360 px and paper. `t-client.mjs` covers customer numbers and the bookings for a client at the Terminal.
-- `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
+- `t-notify.mjs` covers pushes and webhooks through Node's queue with a receiver of its own on
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a
   target that is down and later the rows in order, `node server.mjs notify pause|resume`, Node killed during a send
@@ -382,5 +381,3 @@ Some tests need more than `suite.sh` gives them; the first lines of each file sa
 - `run-pwab-update.sh <worktree> <old source> <port>` runs `t-pwab-update.mjs` from the previous release across two versions of this
   change; the old source is a checkout of that release with `npm run build` done in its `server/`.
   `rv-regression-upd.mjs` checks a sign-in across the update of #56.
-  `app.sh` starts versions without .NET only. A version with it is started by `tests/e2e` of a checkout of 54ba81c, which needs the
-  .NET SDK in `~/.dotnet`.
