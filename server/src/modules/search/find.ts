@@ -118,12 +118,20 @@ function inBoxes(db: Db, names: readonly Column[], words: readonly string[], kno
 
 /** Stands between the columns of a row that is read as one text and so is taken out of them; and as many rows are read at once. */
 const BETWEEN = '\x1f', AT_ONCE = 1_000;
+/** Up to so many words the statement counts them. */
+const FEW = 5;
 /**
- * What the columns that hold a word count, for all words together, by Id. The words are looked for here, not in the statement: that would
- * read each column again for every word, which takes several times as long with as many words as a text may have.
+ * What the columns that hold a word count, for all words together, by Id. A few words are looked for in the statement, so that the texts stay in
+ * the database. That reads each column again for every word, which with many words takes several times as long as looking for them here.
  */
 function weights(db: Db, names: readonly Column[], words: readonly string[], found: readonly Hit[]): Map<number, number> {
-    const id = rowIdOf(db), text = names.map((name) => `replace("s"."${name}", '${BETWEEN}', ' ')`).join(` || '${BETWEEN}' || `), sums = new Map<number, number>();
+    const id = rowIdOf(db);
+    if (words.length <= FEW) {
+        const sum = names.flatMap((name) => words.map((_, word) => `CASE WHEN ${contains(name, word)} THEN ${WEIGHTS[name]} ELSE 0 END`)).join(' + ');
+        return new Map(all(db, `SELECT "s".${id} AS "Id", ${sum} AS "Weight" FROM "${INDEX}" AS "s" WHERE "s".${id} IN ${idsIn(`?${words.length + 1}`)} -- any order`,
+            ...words, JSON.stringify(found.map((hit) => hit.id))).map((r) => [Number(r['Id']), Number(r['Weight'])]));
+    }
+    const text = names.map((name) => `replace("s"."${name}", '${BETWEEN}', ' ')`).join(` || '${BETWEEN}' || `), sums = new Map<number, number>();
     for (let at = 0; at < found.length; at += AT_ONCE) {
         const ids = JSON.stringify(found.slice(at, at + AT_ONCE).map((hit) => hit.id));
         for (const r of all(db, `SELECT "s".${id} AS "Id", ${text} AS "Text" FROM "${INDEX}" AS "s" WHERE "s".${id} IN ${idsIn()} -- any order`, ids))

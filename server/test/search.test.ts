@@ -78,6 +78,8 @@ test('the best first: the order of the desk field for the whole text, then for t
 test('among equally good hits the place of the word counts: the name and a number, then what describes the item, then a note', async (t) => {
     const { best, write } = await searchDb(t);
     // In the middle of a word, so that no other rule tells them apart; the names would put them the other way round
+    // A few words are weighed by the database, more of them in the code: MANY are the same place in the same word
+    const MANY = 'qua uar ark qu ua rk';
     for (const [id, name] of [[60, 'e'], [61, 'd'], [62, 'c'], [63, 'b xquark'], [64, 'a']] as const)
         await write("INSERT INTO InventoryItems (Id, Name, SKU, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, ?, 1, 0, 0, 0, 0, 'x', 'x', 1, 1)", id, name, `T-${id}`);
     await write("UPDATE InventoryItems SET Name = 'xquark b' WHERE Id = 63");
@@ -85,7 +87,7 @@ test('among equally good hits the place of the word counts: the name and a numbe
     await write("UPDATE InventoryItems SET Location = 'xquark a' WHERE Id = 64");
     await write("INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (61, 'xquark d', 1, 'x', 0)");
     await write("INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, Notes) VALUES (60, 'x', 1, 'x', 0, 'xquark e')");
-    assert.deepEqual(best('quark'), [63, 62, 64, 61, 60]);
+    for (const query of ['quark', MANY]) assert.deepEqual(best(query), [63, 62, 64, 61, 60], query);
     // The same for what a word finds only by the places around the item: its own words count as ever
     await write("INSERT INTO Locations (Id, Name) VALUES (20, 'Kellerregal')");
     await write("INSERT INTO Locations (Id, Name, ParentId) VALUES (21, 'Schachtel', 20)");
@@ -94,7 +96,7 @@ test('among equally good hits the place of the word counts: the name and a numbe
     assert.deepEqual(best('quark kellerregal', 2), [63, 61]);
     // The sign that stands between the columns where they are weighed, in a text of an item: it is no other column
     await write('UPDATE InventoryItems SET Description = ? WHERE Id = 64', `a${'\x1fxquark'.repeat(12)}`);
-    assert.deepEqual(best('quark'), [63, 62, 64, 61, 60]);
+    for (const query of ['quark', MANY]) assert.deepEqual(best(query), [63, 62, 64, 61, 60], query);
 });
 
 test('a table of searches: the same items in the same order with every database, whatever is typed', async (t) => {
