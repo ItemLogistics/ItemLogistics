@@ -2,9 +2,9 @@
 // the house unasked, one that stays with a client only when it is chosen, and the pieces on the shelf are a choice beside it; the number of a
 // client's machine is no row. A booking kept on the device goes into a machine (t-parts-install.mjs has the ways a page makes one the target): the machine is shown, it
 // is sent again and stays without an answer, discarded it can be changed and goes on into the machine. Then a phone in German, light and dark.
-import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const code = id => 'LOC' + String(id).padStart(5, '0'), flat = text => text.replace(/\s+/g, ' ').trim();
 for (const name of ['Part Shelf', 'Other Shelf', 'Returns']) db('insert into Locations (Name) values (?)', name);

@@ -3,14 +3,14 @@
 // save, the test mail that arrives and one that cannot, a refusal's sentence; the stored password is in no page and no
 // answer and belongs to its server name. In German, dark and at phone width too. Then the page for a forgotten password,
 // reached under a name that is not this computer's (lager.example): no reset link is sent, and the page says why.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, launch, ok, open, out, summary, WAIT_MS } from './lib.mjs';
 import { relay } from './relay.mjs';
 
 const port = +process.argv[2], shots = out(port);
 const CARD = '/Settings?tab=modules&section=email', PASSWORD = 'e2e-mail-password-7';
 const db = (sql, ...a) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
 };
 const stored = key => db('SELECT Value FROM AppSettings WHERE Key = ?', `module.email.${key}`)[0]?.Value ?? null;

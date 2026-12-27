@@ -219,6 +219,7 @@ cd tests/e2e
 npm ci
 npx playwright-core install --with-deps chromium
 ./ci.sh
+DB=postgres ../postgres/run.sh ./ci.sh    # on PostgreSQL, which is started for the run
 ```
 
 ### Files that are written by a command
@@ -262,7 +263,8 @@ The container tests of installing and updating are not in CI. Run them by hand b
 Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, also on PostgreSQL, runs the tests of the
 scripts, builds the package and checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and
 shared database". `postgres-15.yml` runs the tests on PostgreSQL 15 once a week, the oldest version that is supported, and marks no pull
-request. A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on
+request. `e2e-postgres.yml` runs the browser tests on PostgreSQL on `master`, on a pull request that changes a file with statements, and by hand; it
+is no condition of a merge. A pull request is merged only when CI and both e2e jobs are green. CI keeps the package of each green commit on
 `master` for the project's test server, which installs it; the files of that server are not in this repository. All but the newest 10
 and those under two days old are deleted (`.forgejo/scripts/prune-packages.mjs`). A fork without the secret `RELEASE_TOKEN` publishes nothing.
 

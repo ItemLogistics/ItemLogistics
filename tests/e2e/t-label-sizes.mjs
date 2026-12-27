@@ -3,12 +3,12 @@
 // choice; a size changed by a Manager meanwhile; a renamed and a removed size; a Viewer; the labels of locations; a
 // sign-in that ended while the window was open; the module switched off meanwhile; German; a phone. Then the labels of serial
 // numbers (#10): their button, the search, the link in the edit window of an item, long numbers and those no barcode can hold.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { addUsers, apiPost, dbFile, ok, open, out, sessionId, signIn, summary, until } from './lib.mjs';
 
 const port = +process.argv[2], SHEET = '/Reports?tab=barcodes';
 function db(sql, ...values) {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...values); } finally { d.close(); }
 }
 const count = (sql, ...values) => db(`SELECT count(*) AS n FROM ${sql}`, ...values)[0].n;

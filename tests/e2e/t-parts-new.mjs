@@ -3,9 +3,9 @@
 // a new one for a machine on the shelf and for one that is lent, with the questions answered in the page. An unknown number in "Where to"
 // becomes a client's machine, also of a new client, and is found by its next scan; the same number at an own piece and at a client asks.
 // An item with many pieces, a lost and a removed one, and one in check. "Add machine" in the window of a client. Nothing of it for a Viewer or while the module is off. The pictures show both sizes, themes and languages.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port), AT = '2026-01-01 00:00:00', EAN = '4006381333931';
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const flat = text => text.replace(/\s+/g, ' ').trim(), says = async el => flat(await el.innerText());
 const module = value => db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.machines.enabled', ?, ?)", value, AT); module('true');

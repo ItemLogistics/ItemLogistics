@@ -228,23 +228,27 @@ function batchPage(db: Db, batch: number, { before, after }: Start): HistoryPage
     const top = inside(after) ? Math.min(last, after! + PAGE) : inside(before) ? before! - 1 : last, low = Math.max(first, top - PAGE + 1);
     const entries = (db.prepare(`SELECT ${COLUMNS} FROM "AuditEntries" WHERE "Id" BETWEEN ? AND ? ORDER BY "Id" DESC`).all(int(low), int(top)) as Row[]).map(headOf);
     return {
-        rows: entries.map((entry) => ({ entry, data: valuesOf(db, entry.id), entries: null })),
+        rows: [...withValues(db, entries.map((entry) => ({ entry, entries: null })))],
         older: low > first ? { id: low, further: false } : null, newer: top < last ? { id: top, further: false } : null,
     };
 }
 
-/** Reads the values of one entry after the other. */
-export function valuesIn(db: Db): (id: number) => string | null {
-    const find = db.prepare('SELECT "Data" FROM "AuditValues" WHERE "EntryId" = ?');
-    return (id) => text(find.get(int(id))?.['Data'] ?? null);
+export const valuesOf = (db: Db, id: number): string | null => text(get(db, 'SELECT "Data" FROM "AuditValues" WHERE "EntryId" = ?', int(id))?.['Data'] ?? null);
+/** Entries with their values, read for PAGE of them at a time while they are used: a query for each one makes a file of many entries take half a minute on PostgreSQL. */
+export function* withValues<T extends { readonly entry: EntryHead }>(db: Db, all: readonly T[]): Generator<T & { readonly data: string | null }> {
+    for (let from = 0; from < all.length; from += PAGE) {
+        const part = all.slice(from, from + PAGE);
+        const rows = db.prepare(`SELECT "EntryId", "Data" FROM "AuditValues" WHERE "EntryId" IN (${part.map(() => '?').join(', ')}) -- any order`).all(...part.map(({ entry }) => int(entry.id))) as Row[];
+        const data = new Map(rows.map((row) => [Number(row['EntryId']), text(row['Data'])]));
+        for (const one of part) yield { ...one, data: data.get(one.entry.id) ?? null };
+    }
 }
-export const valuesOf = (db: Db, id: number): string | null => valuesIn(db)(id);
 
 /** size: the most rows; those of one transaction (batch) come in pages of the report. */
 export async function historyEntries(db: Db, filter: HistoryFilter, start: Start = FROM_THE_NEWEST, signal?: AbortSignal, size = PAGE): Promise<HistoryPage> {
     if (filter.batch !== null) return batchPage(db, filter.batch, start);
     const page = (found: readonly Found[], older: More | null, newer: More | null): HistoryPage =>
-        ({ rows: found.map(({ entry, entries }) => ({ entry, entries, data: valuesOf(db, entry.id) })), older, newer });
+        ({ rows: [...withValues(db, found.map(({ entry, entries }) => ({ entry, entries })))], older, newer });
     const after = placeOf(db, start.after);
     if (after !== null) {
         const { found, next } = await walk(db, filter, after, 'newer', size, signal);

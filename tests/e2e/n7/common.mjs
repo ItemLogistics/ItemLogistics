@@ -1,6 +1,6 @@
 // n7/common.mjs: what the parts of t-n7.mjs share: the database, the settings, the ntfy stub that collects the pushes,
 // a signed-in session per role and the helpers of the Terminal's list.
-import { open, ok, out, PASS, watchCalls, settled, until, WAIT_MS } from '../lib.mjs'; import { scanKeys } from '../keys.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
+import { open, ok, out, PASS, watchCalls, settled, until, WAIT_MS } from '../lib.mjs'; import { scanKeys } from '../keys.mjs'; import { openDb } from '../db.mjs'; import http from 'node:http';
 import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs';
 export { ok, settled, until, WAIT_MS }; export { scanKeys, sendKeys } from '../keys.mjs';
 export const port=+process.argv[2], H=new URL('..',import.meta.url).pathname, dir=H+`.data/${port}/`, O=out(port);
@@ -9,7 +9,7 @@ export const WT=readFileSync(H+`.data/wt-${port}`,'utf8').trim();
 // the id of a list asked about in the German part, asked again by other users in the rights part
 export const shared={askId:''};
 export const restart=()=>execFileSync(H+'app.sh',['start',WT,String(port)],{stdio:'ignore'});
-export const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
+export const db=(sql,...a)=>{const d=openDb(dir+'inventory-dev.db'); try{return d.prepare(sql).all(...a);}finally{d.close();}};
 export const id=sku=>db('select Id from InventoryItems where SKU=?',sku)[0].Id; 
 export const item=sku=>db('select * from InventoryItems where SKU=?',sku)[0];
 export const openRecs=(sku,who)=>db('select * from CheckoutRecords where InventoryItemId=? and CheckedInAt is null and IsLost=0'+(who?' and CheckedOutBy=?':''),...(who?[id(sku),who]:[id(sku)]));

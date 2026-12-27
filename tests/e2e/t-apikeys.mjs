@@ -2,13 +2,13 @@
 // after: a new key is shown once and works; a rotation with 1 hour of grace gives a new key while the old one keeps
 // working; a disabled key gets 403, an enabled one works again, a deleted one gets 401 (#65 step 7c: recorded against
 // the .NET handlers, unchanged once Node answers the keys and /api/v1 in step 7h).
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { open, ok, out, summary, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2];
 const dir = new URL(`./.data/${port}/`, import.meta.url).pathname, shots = out(port);
 const db = (sql, ...a) => {
-  const d = new DatabaseSync(dir + 'inventory-dev.db', { timeout: 20000 });
+  const d = openDb(dir + 'inventory-dev.db');
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
 };
 // The module on, as an admin would switch it (the registry reads the setting on every request)

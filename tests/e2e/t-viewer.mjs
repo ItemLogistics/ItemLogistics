@@ -1,6 +1,6 @@
-import { open, restoreFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
+import { open, restoreFile } from './lib.mjs'; import { openDb } from './db.mjs'; import fs from 'node:fs';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname, live=dir+'inventory-dev.db'; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const db=sql=>{const d=new DatabaseSync(live,{timeout:20000}); try{return d.prepare(sql).all();}finally{d.close();}};
+const db=sql=>{const d=openDb(live); try{return d.prepare(sql).all();}finally{d.close();}};
 const big=dir+'big.bin'; fs.writeFileSync(big,Buffer.alloc(60e6,1));
 const refusal=async send=>{try{const r=await send(); return r.status+' '+(r.location||'').slice(0,60);}catch(e){return 'ERR '+e.message.split('\n')[0];}};
 const restore=ctx=>refusal(()=>restoreFile(ctx,fs.readFileSync(big)));

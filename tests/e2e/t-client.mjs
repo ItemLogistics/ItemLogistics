@@ -1,6 +1,6 @@
-import { open, settled, until, watchCalls, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import { scanKeys } from './keys.mjs';
+import { open, settled, until, watchCalls, holds } from './lib.mjs'; import { openDb } from './db.mjs'; import { scanKeys } from './keys.mjs';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
+const db=(sql,...a)=>{const d=openDb(dir+'inventory-dev.db'); try{return d.prepare(sql).all(...a);}finally{d.close();}};
 const {browser,page,context}=await open(port,{locale:'de-DE',onContext:watchCalls}); await holds(context); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
 // w: until every call of the page is answered and shown (settled in lib.mjs), except those the test holds back
 const w=(p=page,except='')=>settled(p,{except}); const shot=n=>page.screenshot({path:dir+n+'.png'});
@@ -10,7 +10,7 @@ await add('Müller GmbH','K-100'); ok(db("select Number n from Clients where Fir
 await add('Zweiter',' k-100 '); ok((await page.innerText('#client-edit-alert')).includes('gehört bereits zu Müller GmbH'),'number twice',await page.innerText('#client-edit-alert')); await page.goto('/Clients'); await add('Zweiter','K-200');
 await page.goto('/Clients?q=k-10'); ok(await page.locator('tbody tr').count()===1,'search by number'); await shot('c-list');
 const M=db("select Id from Clients where Number='K-100'")[0].Id, Z=db("select Id from Clients where Number='K-200'")[0].Id;
-const items=db("select Id,Name,SKU from InventoryItems where ItemType=1 and SKU<>'' and Quantity-CheckedOutCount-LostCount-coalesce(OutForMaintenanceCount,0)>2 limit 4"), used=db("select Id,Name,SKU,Quantity from InventoryItems where ItemType=0 and SKU<>'' and Quantity>10 limit 1")[0], kit=db("select Id,Name,SKU from InventoryItems where ItemType=2 limit 1")[0];
+const items=db("select Id,Name,SKU from InventoryItems where ItemType=1 and SKU<>'' and Quantity-CheckedOutCount-LostCount-coalesce(OutForMaintenanceCount,0)>2 order by Id limit 4"), used=db("select Id,Name,SKU,Quantity from InventoryItems where ItemType=0 and SKU<>'' and Quantity>10 order by Id limit 1")[0], kit=db("select Id,Name,SKU from InventoryItems where ItemType=2 order by Id limit 1")[0];
   console.log('     ',items.map(i=>i.SKU),used.SKU,JSON.stringify(kit));
 const last=()=>db('select InventoryItemId i,ClientId c,Quantity q,CheckedOutBy b from CheckoutRecords order by Id desc limit 1')[0];
 // Terminal

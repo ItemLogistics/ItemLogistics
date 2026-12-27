@@ -31,8 +31,9 @@ const { appAddress, brokenLinks, closeGaps, counterOf, dbFile, inWrite, openAppD
 const { readRows } = await import(join(contract, 'lib/db-rows.mjs')) as { readRows(file: string): Rows };
 const run = (...words: string[]): string => execFileSync(process.execPath, [APP_DB, ...words], { encoding: 'utf8' });
 
+// Once in small letters, as the browser tests write it
 const addTag = (db: Db, name: string, id?: number): unknown => (id === undefined ? db.prepare('INSERT INTO Tags (Name) VALUES (?)').run(name)
-    : db.prepare('INSERT INTO Tags (Id, Name) VALUES (?, ?)').run(id, name));
+    : db.prepare('insert into Tags (Id, Name) values (?, ?)').run(id, name));
 const lastRow = (result: unknown): unknown => (result as { lastInsertRowid: unknown }).lastInsertRowid;
 /** A data folder whose database is one of PostgreSQL, read from a SQLite file as app.sh does it. */
 function appFolder(t: TestContext, seed: (db: DatabaseSync) => void = () => {}): string {

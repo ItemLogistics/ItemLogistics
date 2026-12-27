@@ -1,10 +1,10 @@
 // node t-num.mjs <port> <locale>: number templates (#35) on a fresh demo database, every "Done when" point.
-import { open, out, watchCalls, watchToasts, toasts, settled, until } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, out, watchCalls, watchToasts, toasts, settled, until } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], locale = process.argv[3] || 'de-DE', de = locale.startsWith('de');
 const dir = new URL(`./.data/${port}/`, import.meta.url).pathname, shots = out(port) + `shots-${locale}/`;
 import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync(shots, { recursive: true });
 let bad = 0; const ok = (c, m, x = '') => { console.log(c ? '  ok ' : 'FAIL ', m, x); if (!c) { bad++; process.exitCode = 1; } };
-const db = (sql, ...a) => { const d = new DatabaseSync(dir + 'inventory-dev.db', { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dir + 'inventory-dev.db'); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const L = (en, ger) => de ? ger : en;
 const errs = [];
 // Answers this test asks for on purpose, to show that they are refused

@@ -2,12 +2,12 @@
 // Based on the security review's t-sec.mjs: a TCP proxy forwards the request but never returns its answer.
 // The server books it, so the message must not say "not sent", and the item is shown as it is now.
 import net from 'net';
-import { execFileSync } from 'child_process';
+import { openDb } from './db.mjs';
 import { open } from './lib.mjs';
 
 // Defaults for suite.sh: a free port for the proxy (the system picks it), the database of the demo data.
 const [appPort, wantPort, db] = (([a, p, d]) => [+a, +p || 0, d || new URL(`./.data/${a}/inventory-dev.db`, import.meta.url).pathname])(process.argv.slice(2));
-const sql = q => execFileSync('python3', ['-c', 'import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);print(d.execute(sys.argv[2]).fetchone()[0])', db, q]).toString().trim();
+const sql = q => { const d = openDb(db, { readOnly: true }); try { return String(Object.values(d.prepare(q).get())[0]); } finally { d.close(); } };
 let failures = 0;
 const check = (ok, what, extra = '') => { console.log(`${ok ? '  ok' : 'FAIL'} ${what}${extra ? ' — ' + extra : ''}`); if (!ok) { failures++; process.exitCode = 1; } };
 const NO_ANSWER = 'Keine Antwort vom Server. Möglicherweise wurde trotzdem gespeichert. Vor einem neuen Versuch prüfen.';

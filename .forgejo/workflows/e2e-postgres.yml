@@ -1,0 +1,159 @@
+# The browser tests of e2e.yml against a server whose data is in PostgreSQL (#50): the same list (tests/e2e/ci.sh), but for the tests of what only a SQLite
+# file has (tests/e2e/sqlite-only.txt, each with its reason). One PostgreSQL in memory for the run, a database of its own for each test.
+#
+# It takes as long as the job "Browser tests", so it does not run on every push: on master, on a pull request that changes the code of the databases, a
+# file with statements or how the tests are started, and by hand (after new SQL in a browser test, unless it was run on PostgreSQL before).
+# It is no condition of a merge. A release names a commit of master, so nothing reaches one without it.
+
+name: Browser tests on PostgreSQL
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths:
+      - 'server/src/db/**'
+      - 'server/src/postgres/**'
+      # Where the statements are, and what differs with the database; tests/scripts/e2e-postgres.test.mjs names a file that is missing
+      - 'server/src/accounts/**'
+      - 'server/src/activity/**'
+      - 'server/src/audit/**'
+      - 'server/src/notify/**'
+      - 'server/src/signin/**'
+      - 'server/src/stock/**'
+      - 'server/src/front/first-run.ts'
+      - 'server/src/front/health.ts'
+      - 'server/src/front/migrate.ts'
+      - 'server/src/front/start.ts'
+      - 'server/src/lib/db-access.ts'
+      - 'server/src/lib/settings.ts'
+      - 'server/src/modules/audit/check-now.ts'
+      - 'server/src/modules/audit/names.ts'
+      - 'server/src/modules/audit/read.ts'
+      - 'server/src/modules/audit/report.ts'
+      - 'server/src/modules/audit/routes.ts'
+      - 'server/src/modules/clients/history.ts'
+      - 'server/src/modules/clients/read.ts'
+      - 'server/src/modules/clients/store.ts'
+      - 'server/src/modules/cost/routes.ts'
+      - 'server/src/modules/dashboard/summary.ts'
+      - 'server/src/modules/email/mail-config.ts'
+      - 'server/src/modules/email/mail-notify.ts'
+      - 'server/src/modules/forecast/routes.ts'
+      - 'server/src/modules/inventory/data.ts'
+      - 'server/src/modules/jobs/job-history.ts'
+      - 'server/src/modules/kits/kit-book.ts'
+      - 'server/src/modules/kits/kit-count.ts'
+      - 'server/src/modules/labels/sizes.ts'
+      - 'server/src/modules/lookup/barcode.ts'
+      - 'server/src/modules/lookup/cache.ts'
+      - 'server/src/modules/lookup/explorer.ts'
+      - 'server/src/modules/maintenance/maintenance.ts'
+      - 'server/src/modules/maintenance/vendors/store.ts'
+      - 'server/src/modules/numbers/number-templates.ts'
+      - 'server/src/modules/numbers/tab.ts'
+      - 'server/src/modules/public-api/check.ts'
+      - 'server/src/modules/public-api/keys.ts'
+      - 'server/src/modules/public-api/v1.ts'
+      - 'server/src/modules/public-view/routes.ts'
+      - 'server/src/modules/reports/data/checkout-list.ts'
+      - 'server/src/modules/reports/data/labels.ts'
+      - 'server/src/modules/reports/data/lookups.ts'
+      - 'server/src/modules/reports/data/maintenance.ts'
+      - 'server/src/modules/sds/routes.ts'
+      - 'server/src/modules/search/documents.ts'
+      - 'server/src/modules/search/find.ts'
+      - 'server/src/modules/search/keep.ts'
+      - 'server/src/modules/search/past.ts'
+      - 'server/src/modules/settings/categories.ts'
+      - 'server/src/modules/settings/database.ts'
+      - 'server/src/modules/settings/info-update.ts'
+      - 'server/src/modules/settings/info.ts'
+      - 'server/src/modules/settings/item-list.ts'
+      - 'server/src/modules/settings/public-view.ts'
+      - 'server/src/modules/settings/tags.ts'
+      - 'server/src/modules/webhooks/endpoints.ts'
+      - 'server/src/pages/account.ts'
+      - 'server/src/restore/keep.ts'
+      - 'server/src/restore/settle.ts'
+      - 'server/src/update/**'
+      - 'server/src/database-cli.ts'
+      - 'server/src/https-cli.ts'
+      - 'server/src/migrate-cli.ts'
+      - 'server/src/start-parts.ts'
+      - 'tests/e2e/*.sh'
+      - 'tests/e2e/db.mjs'
+      - 'tests/e2e/statements.mjs'
+      # The browser tests with lines that no other job runs. SQL in any other test does not start the job: that would be nearly every pull request
+      - 'tests/e2e/t-notify.mjs'
+      - 'tests/e2e/t-postgres.mjs'
+      - 'tests/e2e/t-renew-late.mjs'
+      - 'tests/e2e/t-settings.mjs'
+      - 'tests/e2e/sqlite-only.txt'
+      - 'tests/contract/lib/app-db.mjs'
+      - 'tests/postgres/**'
+      - '.forgejo/workflows/e2e-postgres.yml'
+  workflow_dispatch:
+
+jobs:
+  e2e-postgres:
+    name: Browser tests on PostgreSQL
+    runs-on: ubuntu-latest
+    # The job with SQLite has 50 for the slowest runner; each look of a test into the database takes a little longer here
+    timeout-minutes: 75
+    container:
+      # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the server
+      image: node:26.15.0-trixie
+      # The files of the test apps, and the databases (tests/postgres/run.sh)
+      options: --tmpfs /e2e-data:size=2g --tmpfs /tmp:exec,size=3g
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # PostgreSQL without a cluster of Debian's own: the run makes one for itself
+      - name: Tools
+        run: |
+          mkdir -p /etc/postgresql-common
+          echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends postgresql-17 python3 util-linux procps curl >/dev/null
+          nproc; free -m | head -2
+
+      # The bundle, the file that ships, which app.sh starts; server/.npmrc turns install scripts off
+      - name: Node server bundle
+        working-directory: server
+        run: |
+          npm ci --no-audit
+          npm run build
+
+      - name: Chromium
+        working-directory: tests/e2e
+        run: |
+          export HOME=/root
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps --no-shell chromium
+
+      - name: Data in memory
+        run: ln -s /e2e-data tests/e2e/.data && df -m /e2e-data /tmp /dev/shm
+
+      - name: Browser tests on PostgreSQL
+        env:
+          DB: postgres
+        run: |
+          export HOME=/root
+          BASE_PORT=7170 WORKERS=6 tests/postgres/run.sh tests/e2e/ci.sh
+
+      # Only the test output and the app logs, as in e2e.yml: never .data/<port>/, which holds keys
+      - name: Collect the output
+        if: failure()
+        run: |
+          mkdir e2e-output
+          cp -r tests/e2e/.data/out-* tests/e2e/.data/log-* tests/e2e/.data/pg-ci-*.txt e2e-output/ || true
+
+      - name: Keep the output
+        if: failure()
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        with:
+          name: e2e-postgres-output
+          path: e2e-output/
+          retention-days: 7

@@ -1,6 +1,6 @@
-import { open } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open } from './lib.mjs'; import { openDb } from './db.mjs';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
+const db=(sql,...a)=>{const d=openDb(dir+'inventory-dev.db'); try{return d.prepare(sql).all(...a);}finally{d.close();}};
 const {browser,page}=await open(port,{locale:'de-DE'}); const errs=[],dlg=[]; page.on('pageerror',e=>errs.push(e.message)); page.on('dialog',d=>{dlg.push(d.message()); d.accept();}); const w=ms=>page.waitForTimeout(ms??500);
 const [a,b,c]=db("select Id,Name,SKU,Location from InventoryItems where SKU in ('NB-14','MON-27','KIT-FIBER') order by SKU desc").sort((x,y)=>x.SKU<y.SKU?1:-1).map(x=>x);
   const A=[a,b,c].find(x=>x.SKU==='NB-14'),B=[a,b,c].find(x=>x.SKU==='MON-27'),K=[a,b,c].find(x=>x.SKU==='KIT-FIBER');

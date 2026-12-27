@@ -5,13 +5,13 @@
 // the forms and links of the modules: saved, refused outside the limits, and all of it on a phone without sideways scrolling;
 // then what the section of the safety data sheets says while its module is off; at last the addresses of the project under "App Info" and the
 // line at the foot of every page, in both languages: nothing goes there before a click.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb, POSTGRES } from './db.mjs';
 import { open, ok, summary, addUsers, signIn, session, out, PASS, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2];
 const live = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
 const db = (sql, ...a) => {
-  const d = new DatabaseSync(live, { timeout: 20000 });
+  const d = openDb(live);
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
 };
 for (const m of ['sds', 'cost', 'forecast', 'webhooks', 'api', 'maintenance', 'numbers', 'kits'])
@@ -32,7 +32,7 @@ const submit = locator => Promise.all([page.waitForNavigation(), locator.click()
 for (const [where, file] of Object.entries({
   account: '', general: '', notifications: '', users: 'settings-users', categories: 'settings-catalog', tags: 'settings-catalog',
   locations: 'settings-catalog,settings-locations', numbers: 'settings-numbers', network: 'settings-network', publicview: 'settings-public-view',
-  database: 'settings-database', info: '', vendors: 'settings-vendors', modules: '',
+  database: POSTGRES ? '' : 'settings-database', info: '', vendors: 'settings-vendors', modules: '',
   'modules&section=sds': 'settings-lookups,settings-sds', 'modules&section=lookup': 'settings-lookups', 'modules&section=cost': 'settings-cost', 'modules&section=forecast': 'settings-forecast',
   'modules&section=kits': '', 'modules&section=maintenance': '', 'modules&section=numbers': '',
   'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys', 'modules&section=audit': 'settings-audit',

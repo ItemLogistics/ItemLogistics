@@ -1,9 +1,9 @@
 // Kits and maintenance in the browser (#65 step 10e): the members in the edit window, a kit out and back in the item
 // window and on the Terminal with the count of what was used, "Skip for now" only while the reports are there, an item
 // out for maintenance and back. What is booked is read from the database.
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, out } from './lib.mjs'; import { openDb } from './db.mjs';
 const port=+process.argv[2], O=out(port); let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const db=(sql,...a)=>{const d=new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`,import.meta.url).pathname,{timeout:5000}); try{const s=d.prepare(sql); return /^select/i.test(sql)?s.all(...a):s.run(...a);}finally{d.close();}};
+const db=(sql,...a)=>{const d=openDb(new URL(`./.data/${port}/inventory-dev.db`,import.meta.url).pathname,{timeout:5000}); try{const s=d.prepare(sql); return /^select/i.test(sql)?s.all(...a):s.run(...a);}finally{d.close();}};
 const set=(k,v)=>db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')",k,v);
 const {browser,context,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; const watch=p=>p.on('pageerror',e=>errs.push(e.message)); watch(page);
 for(const [k,v] of [['module.kits.enabled','true'],['module.kits.reconcile','true'],['module.kits.reconcile.mode','used'],['module.maintenance.enabled','true']]) set(k,v);

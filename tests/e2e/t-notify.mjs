@@ -9,15 +9,14 @@
 // queue as a stock change writes it, while the send is in flight); a restored backup's
 // open delivery is dropped (restore) and not sent; the Test buttons of
 // ntfy and webhooks show their messages on the Settings page; and the pushes are in German once the notifications are saved on a German page.
-import { open, ok, summary, apiPost, dbFile, until, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
-import { execFile, execFileSync } from 'node:child_process'; import { promisify } from 'node:util'; import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { open, ok, summary, apiPost, dbFile, until, WAIT_MS } from './lib.mjs'; import { openDb, POSTGRES } from './db.mjs'; import http from 'node:http';
+import { execFile, execFileSync } from 'node:child_process'; import { promisify } from 'node:util'; import { readFileSync, rmSync } from 'node:fs';
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, file = dbFile(port);
 const WT = readFileSync(H + `.data/wt-${port}`, 'utf8').trim();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const db = (sql, ...a) => { const d = new DatabaseSync(file, { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(file); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const setting = (k, v) => { db('delete from AppSettings where Key=?', k); if (v !== null) db("insert into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", k, v); };
-const bundle = existsSync(WT + '/server/dist/server.mjs') ? WT + '/server/dist/server.mjs' : WT + '/server/src/main.ts';
-const notify = cmd => JSON.parse(execFileSync(process.execPath, [bundle, 'notify', cmd, '--db', file], { encoding: 'utf8' }));
+const notify = cmd => JSON.parse(execFileSync(H + 'app.sh', ['command', WT, String(port), 'notify', cmd], { encoding: 'utf8' }));
 // The queue is empty again: every notification fanned out, nothing being sent, nothing due as the sender sees it (a row
 // of a target that is paused, or down until a later retryAt, waits for its target). Within a minute, else a FAIL line
 // names the part, so that a later count does not fail for a row of the part before.
@@ -59,7 +58,7 @@ const endpoint = async (name, events = 'all', url = `${base}/hook/${name}`) => {
   const r = JSON.parse((await post('/api/webhooks', { url, events, secret: 'tn-secret' })).body); return r.id;
 };
 // Only the endpoint of the part that runs is on, so that each part counts its own deliveries
-const only = id => db('update WebhookEndpoints set Enabled=(Id=?)', id ?? 0);
+const only = id => db('update WebhookEndpoints set Enabled=case when Id=? then 1 else 0 end', id ?? 0);
 
 // 1. A checkout: one push with today's title and text; a list of 20: one push, 20 lines
 only(null); await drained('before part 1');
@@ -141,7 +140,8 @@ const hang = hooks('hang').map(x => ({ key: x.key, item: JSON.parse(x.body).data
 ok(hang.length === 3 && hang[1].key === hang[0].key && hang[2].key !== hang[0].key && hang.map(x => x.item).join() === [5, 5, 7].map(i => tools[i].Name).join(),
   'the first with the same delivery key, then the change committed before the fan-out', JSON.stringify(hang));
 
-// 7. A restore: what the backup still had open is not sent
+// 7. A restore: what the backup still had open is not sent. Only with SQLite, as nothing is restored in the browser with PostgreSQL
+if (!POSTGRES) {
 const backupDown = await endpoint('restored', 'item.checkout', `http://127.0.0.1:${spare}/hook/restored`);
 await new Promise(r => lateReceiver.close(r)); late.length = 0; only(backupDown);
 await checkout(tools[6], 'Gus');
@@ -157,6 +157,7 @@ ok(db("select count(*) n from NotificationDeliveries where State in ('pending','
   'after the restore the delivery the backup had open is dropped (restore)', restored);
 await new Promise(r => lateReceiver.listen(spare, '127.0.0.1', r)); await sleep(8000);
 ok(late.length === 0, 'and the receiver gets nothing of it', String(late.length));
+}
 
 // 8. The Test buttons on the Settings page show today's messages
 only(all);

@@ -1,0 +1,9 @@
+# The browser tests of ci.sh that are left out with PostgreSQL (#50), each with its reason: one test, a space, the reason. Every other test runs with both
+# databases. The backup and the restore in the browser are for a SQLite file alone; with PostgreSQL the backup is made on the database server, and
+# t-postgres checks that the pages say so. t-renew-late and t-notify run there without their part with a restore. tests/scripts/e2e-postgres.test.mjs checks this list.
+t-restore the restore in the browser: under load, a damaged file, a large one
+t-restore-signin the sign-ins after a restore in the browser
+t-restore-aged the answer of a restore in the browser beside an old one of another tab
+t-restore-session the kind of the sign-in after a restore in the browser
+t-restore-upload the upload of a backup to the restore form
+rv-regression-restore the own password changed between a backup and its restore in the browser

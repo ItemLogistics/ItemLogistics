@@ -4,11 +4,11 @@
 // suggests, and warned of; a tool goes to a vendor out of the list; the next service is told while the schedule is typed. PubChem is
 // played by the test. What is booked is read from the database.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 
 const port = +process.argv[2];
 const db = (sql, ...args) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);

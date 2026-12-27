@@ -1,8 +1,8 @@
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
+import { open, out } from './lib.mjs'; import { openDb } from './db.mjs'; import fs from 'node:fs';
 const port=+process.argv[2], H=new URL('.',import.meta.url).pathname, O=out(port), live=H+`.data/${port}/inventory-dev.db`; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const q=(s,...a)=>{const d=new DatabaseSync(live,{timeout:20000}); const r=d.prepare(s).all(...a); d.close(); return r;};
-const item=q("select Id,Name,Quantity,CheckedOutCount c,LostCount l,OutForMaintenanceCount m from InventoryItems where ItemType in (1,'Reusable') and Quantity-CheckedOutCount-LostCount-OutForMaintenanceCount>=3 limit 1")[0]; console.log('     item',JSON.stringify(item));
-const client=q('select Id,FirstName from Clients limit 1')[0];
+const q=(s,...a)=>{const d=openDb(live); const r=d.prepare(s).all(...a); d.close(); return r;};
+const item=q("select Id,Name,Quantity,CheckedOutCount c,LostCount l,OutForMaintenanceCount m from InventoryItems where ItemType=1 and Quantity-CheckedOutCount-LostCount-OutForMaintenanceCount>=3 order by Id limit 1")[0]; console.log('     item',JSON.stringify(item));
+const client=q('select Id,FirstName from Clients order by Id limit 1')[0];
 const {browser,context,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; page.on('pageerror',e=>errs.push(e.message)); const asks=[]; let answer=false; page.on('dialog',d=>{asks.push(d.message()); answer?d.accept():d.dismiss();});
 await page.goto('/Inventory'); const api=(h,d)=>page.evaluate(([h,d])=>bookItem(h,d),[h,d]);
 await api('checkout',{itemId:item.Id,checkedOutBy:client.FirstName,clientId:client.Id,quantity:2,notes:'',jobNumber:''}); let rec=q('select max(Id) i from CheckoutRecords')[0].i; await api('lost',{recordId:rec,notes:''});

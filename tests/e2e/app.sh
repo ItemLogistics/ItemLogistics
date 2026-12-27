@@ -30,7 +30,7 @@
 # DB=postgres (#50): the app has a PostgreSQL database of its own for each port, in the one that tests/postgres/run.sh started, instead of the
 # SQLite file. fresh makes a new, empty one, and a start without it keeps what is there. A file .data/<port>/inventory-dev.db that lies there at the start,
 # such as one that seed.py filled, is read into a new database first, all of it as it is, and is called inventory-dev.db.loaded from
-# then on. The tests open the database with openAppDb of tests/contract/lib/app-db.mjs, whichever it is.
+# then on. The browser tests open the database with openDb of db.mjs, whichever it is.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 D="$H/.data"

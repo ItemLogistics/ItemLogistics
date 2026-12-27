@@ -5,10 +5,10 @@
 // no button for Staff, no form for a Viewer. A phone has the list or the item. An item that is gone. Scans with the cursor in the
 // quantity, the borrower and the notes; an item then a shelf label, a check place, a customer number, also while the item waits for
 // "Discard". The widths from 1440 to 360 px in German, with one scroll area on a phone, and paper from a wide window.
-import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS, holds, shutWindow } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, dbFile, out, PASS, holds, shutWindow } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port), base = `http://localhost:${port}`;
 const item1 = id => db('select Id id, Name name from InventoryItems where Id=?', id)[0];
-const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const item = sku => db('select Id id, Name name from InventoryItems where SKU=?', sku)[0], stock = id => db('select Quantity q from InventoryItems where Id=?', id)[0].q;
 const [dock, monitor, wipes, kit, tester] = ['DOCK-USBC', 'MON-27', 'FCW-100', 'KIT-WORK', 'TL-CABLE'].map(item);
 const outOf = id => db('select CheckedOutBy who, ClientId client, Quantity q from CheckoutRecords where InventoryItemId=? and CheckedInAt is null order by Id', id);

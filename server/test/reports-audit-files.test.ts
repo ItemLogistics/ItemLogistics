@@ -7,9 +7,10 @@ import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.
 import { headOf } from '../src/audit/chain.ts';
 import { checkHistory } from '../src/audit/check.ts';
 import { stored } from '../src/audit/entries.ts';
+import type { Db } from '../src/db/db.ts';
 import type { WholeEntry } from '../src/modules/audit/describe.ts';
 import { everyEntry, NO_FILTER } from '../src/modules/audit/read.ts';
-import { FILE_MOST, historyExport, PRINT_MOST } from '../src/modules/audit/report.ts';
+import { FILE_MOST, historyExport, historyReport, PRINT_MOST } from '../src/modules/audit/report.ts';
 import { AUDIT_MOST, auditCsv, type AuditFile } from '../src/modules/reports/csv.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { USER_HEADER } from '../src/visitor.ts';
@@ -151,6 +152,42 @@ test('the file has what the page finds with the same filter, each entry of a lar
         assert.ok(english.includes(line), line);
     const german = await told('de');
     for (const line of ['Liste: Änderungsnachweis', 'Herkunft: Öffentliche API', 'Art: Bestand']) assert.ok(german.includes(line), line);
+});
+
+test('the values are read for many entries at a time: a file, a print and a page ask a few times, not once for each entry, and each entry has its own', async (t) => {
+    const seed = reportDb(t);
+    seed.add('InventoryItems', reusable('Drill', { Id: 1 }));
+    many(seed, 1_050);
+    within(seed, (db) => {
+        triggersOff(db, 'AuditValues');
+        execute(db, 'DELETE FROM AuditValues WHERE EntryId = 2');
+        for (const id of [1, 100, 101, 1_050]) db.prepare('UPDATE AuditValues SET Data = ? WHERE EntryId = ?').run(JSON.stringify({ name: 'Drill', rows: [{ table: 'InventoryItems', id: 1, old: { Quantity: 5 }, new: { Quantity: 2_000 + id } }] }), BigInt(id));
+    });
+    /** What is read, and how often the values were asked for. */
+    const asks = <T>(body: (db: Db) => Promise<T>): Promise<{ readonly got: T; readonly asked: number }> => seed.read(async (db) => {
+        let asked = 0;
+        const prepare = (sql: string): ReturnType<Db['prepare']> => {
+            const statement = db.prepare(sql);
+            if (!sql.includes('"AuditValues"')) return statement;
+            const { all, get } = statement;
+            statement.all = (...values: [never]) => (asked++, all.apply(statement, values));
+            statement.get = (...values: [never]) => (asked++, get.apply(statement, values));
+            return statement;
+        };
+        const watched = new Proxy(db, { get: (of, name) => { const value: unknown = name === 'prepare' ? prepare : Reflect.get(of, name, of); return typeof value === 'function' ? value.bind(of) as unknown : value; } });
+        return { got: await body(watched), asked };
+    });
+    const options = { texts: textsOf('en'), modules: allOn(), zone: 'UTC', hosted: false, viewer: null };
+    const file = await asks(async (db) => {
+        const whole = await historyExport(db, NO_QUERY, options);
+        assert.ok(whole !== null && whole !== 'choose');
+        return textOf((await auditCsv(whole.entries, whole.end, 'en'))!);
+    });
+    const now = new Map(cellsOf(file.got).slice(1, -1).map((cells) => [Number(cells[0]), cells[12]]));
+    assert.deepEqual([now.size, file.asked], [1_050, 11]);
+    assert.deepEqual([1, 2, 3, 100, 101, 1_050].map((id) => now.get(id)), ['2001', '', '8', '2100', '2101', '3050']);
+    const shown = await asks((db) => historyReport(db, NO_QUERY, { ...options, ownZone: true })), print = await asks((db) => historyReport(db, { ...NO_QUERY, print: true }, { ...options, ownZone: true }));
+    assert.deepEqual([shown.got.rows.length, shown.asked, print.got.rows.length, print.asked], [100, 1, 1_050, 11]);
 });
 
 test('no file, and the page says why: more than 100,000 entries, a file too large, or an item that is not clear', async (t) => {

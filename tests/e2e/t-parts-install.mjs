@@ -5,9 +5,9 @@
 // client; what stays with a client stays there when its item moves to another shelf. What is no machine is what it was before: a name, a
 // customer number, a scan over a typed name. No button for a Viewer, on a lost piece and while a booking waits. Then the module is switched
 // off with parts inside: they are seen and come out, and nothing offers to put any in. The pictures show both sizes, themes and languages.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port), AT = '2026-01-01 00:00:00';
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const flat = text => text.replace(/\s+/g, ' ').trim(), says = async el => flat(await el.innerText()), code = id => 'LOC' + String(id).padStart(5, '0');
 const module = value => db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.machines.enabled', ?, ?)", value, AT); module('true');

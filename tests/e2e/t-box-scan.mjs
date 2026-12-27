@@ -2,9 +2,9 @@
 // German, on a phone: the label of the box, then that of the shelf. The items in it show the new shelf without being changed, one line in
 // the log. When nothing is offered, what a card that is out of date says, box in box, labels faster than the answers, an empty "Scan
 // several". A Viewer sees the boxes. The searches and the filter of Take Inventory find what is in a box by its shelf.
-import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, out, holds } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port), flat = text => text.replace(/\s+/g, ' ').trim();
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const names = ['Scan Regal Nord', 'Scan Regal Süd', 'Scan Kiste 7 <b>', 'Scan Kiste 8', 'Scan Dose', 'Scan Zuhause'], [shelfA, shelfB, box7, box8, tin, home] = names;
 for (const name of names) db('insert into Locations (Name) values (?)', name);

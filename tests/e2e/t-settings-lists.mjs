@@ -2,11 +2,11 @@
 // category, a tag and a location (its two lists, what a change sends, each way it can fail, a late answer), the pages of the lists,
 // the colours, the window that renames a location, categories and tags added, renamed and deleted, the switches and the code of the
 // public view, the push test and its token, the restart without an answer, and the window that edits a user.
-import { DatabaseSync } from 'node:sqlite';
+import { columnsOf, openDb } from './db.mjs';
 import { dbFile, holds, ok, open, settled, summary, until, watchCalls, WAIT_MS, shutWindow } from './lib.mjs';
 
 const port = +process.argv[2];
-const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
 for (let i = 10; i < 22; i++) {
   db('insert into Categories(Name,LocationRequired) values(?,0)', `Zz ${i}`); db('insert into Tags(Name) values(?)', `Zz ${i}`); db('insert into Locations(Name) values(?)', `Zz ${i}`);
@@ -164,7 +164,7 @@ for (const { tab, one, table, edit, pager, links } of [
 }
 
 // ── The public view ──
-const copy = db("select group_concat('\"'||name||'\"') c from pragma_table_info('InventoryItems') where name not in ('Id','SKU')")[0].c;
+const copy = (d => { try { return columnsOf(d, 'InventoryItems').filter(name => !['Id', 'SKU'].includes(name)).map(name => `"${name}"`).join(); } finally { d.close(); } })(openDb(dbFile(port)));
 for (let i = 0; i < 3; i++) db(`insert into InventoryItems(${copy}) select ${copy} from InventoryItems where Id=?`, strange.Id);
 await context.grantPermissions(['clipboard-read', 'clipboard-write']); await page.clock.install(); await go('publicview');
 const total = db('select count(*) n from InventoryItems')[0].n, on = () => db('select count(*) n from InventoryItems where IsPublic=1')[0].n;

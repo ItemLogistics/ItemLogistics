@@ -1,13 +1,13 @@
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; const port=+process.argv[2], H=new URL('.',import.meta.url).pathname, O=out(port), live=H+`.data/${port}/inventory-dev.db`; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const q=(s,...a)=>{const d=new DatabaseSync(live,{timeout:20000}); const r=d.prepare(s).all(...a); d.close(); return r;};
+import { open, out } from './lib.mjs'; import { openDb, timeText } from './db.mjs'; const port=+process.argv[2], H=new URL('.',import.meta.url).pathname, O=out(port), live=H+`.data/${port}/inventory-dev.db`; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
+const q=(s,...a)=>{const d=openDb(live); const r=d.prepare(s).all(...a); d.close(); return r;};
 const {browser,context,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; page.on('pageerror',e=>errs.push(e.message));
 const cl=q('select ClientId i,count(*) n from CheckoutRecords where ClientId is not null group by ClientId order by n desc limit 1')[0].i;
 // one lost, one written off with odd texts
-const ret=q('select Id from CheckoutRecords where ClientId=? and CheckedInAt is not null and KitCheckoutId is null limit 2',cl);
+const ret=q('select Id from CheckoutRecords where ClientId=? and CheckedInAt is not null and KitCheckoutId is null order by Id limit 2',cl);
   q('update CheckoutRecords set IsLost=1, Notes=? where Id=?','=cmd; "x", <b>ü</b>',ret[0].Id);
-  q("update CheckoutRecords set WrittenOffAt=datetime('now'),WrittenOffBy='kim' where Id=?",ret[1].Id);
+  q("update CheckoutRecords set WrittenOffAt=?,WrittenOffBy='kim' where Id=?",timeText(Date.now()),ret[1].Id);
 // one of a piece with a serial number, which has a shelf of its own (#10)
-  const one=q('select r.Id r, r.InventoryItemId i from CheckoutRecords r join InventoryItems i on i.Id=r.InventoryItemId and i.ItemType=1 where r.ClientId=? and r.CheckedInAt is null and r.IsLost=0 and r.KitCheckoutId is null limit 1',cl)[0];
+  const one=q('select r.Id r, r.InventoryItemId i from CheckoutRecords r join InventoryItems i on i.Id=r.InventoryItemId and i.ItemType=1 where r.ClientId=? and r.CheckedInAt is null and r.IsLost=0 and r.KitCheckoutId is null order by r.Id limit 1',cl)[0];
   const unit=q("insert into ItemUnits (InventoryItemId,SerialNumber,SerialKey,CreatedAt) values (?,'HI-<b>1','HI-<B>1','2026-01-01 00:00:00') returning Id",one.i)[0].Id; q('update CheckoutRecords set Quantity=1, UnitId=? where Id=?',unit,one.r);
 const csv=async href=>{const r=await context.request.get(href,{headers:{'Accept-Language':'de-DE'}}); const b=await r.body(); const x=b.toString('utf8');
   return {s:r.status(),bom:b[0]===0xEF&&b[1]===0xBB,n:x.trim().split('\r\n').length<2?x.trim().split('\n').length-1:x.trim().split('\r\n').length-1,x};};

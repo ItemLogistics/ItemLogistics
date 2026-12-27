@@ -6,9 +6,9 @@
 // 8le: also when "Where to" is emptied or typed in and keeps the cursor, and the note goes when that client is picked;
 // 8ls: a scanner that types into "Where to" is no change by hand, and a name typed where no client was is not "removed").
 // Clients by number: A-100 Muster GmbH, B-200 Beispiel AG, 7 Praxis Dr. Probe, Z-900 Stadtwerke Demo.
-import { open, ok, summary, holds, until } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, holds, until } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2]; const F = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
-const run = (sql, ...a) => { const d = new DatabaseSync(F, { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const run = (sql, ...a) => { const d = openDb(F); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 for (const [id, nr] of [[1, 'A-100'], [2, 'B-200'], [3, '7'], [4, 'Z-900']]) run('update Clients set Number=? where Id=?', nr, id);
 run('update InventoryItems set AllowPartial=1 where Id in (49,50)');
 run('update InventoryItems set CheckedOutCount=0,LostCount=0,Quantity=40 where ItemType=1'); run('update InventoryItems set Quantity=900 where ItemType=0');

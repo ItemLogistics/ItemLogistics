@@ -6,7 +6,7 @@
 P=$1; H=$(cd "$(dirname "$0")" && pwd); D=$H/.data/$P; LOG=$H/.data/log-$P; K=$(cat "$D/local-api.key"); bad=0
 TEST='Local-Test-Only-42!'; N='{"newPassword":"Local-Test-Only-43!"}'
 check(){ if [ "$1" = 0 ]; then echo "  ok  $2"; else echo "FAIL  $2"; bad=$((bad+1)); fi; }
-h(){ python3 -c "import sqlite3,hashlib,sys;print(hashlib.md5(sqlite3.connect(sys.argv[1]).execute('select PasswordHash from Users where Id=1').fetchone()[0].encode()).hexdigest()[:8])" "$D/inventory-dev.db"; }
+h(){ node "$H/db.mjs" "$P" 'select PasswordHash from Users where Id=1' | md5sum | cut -c1-8; }
 code(){ curl -s -o /dev/null -w %{http_code} "$@"; }
 before=$(h)
 for a in "http://localhost:$P" "http://127.0.0.1:$P" "http://[::1]:$P"; do

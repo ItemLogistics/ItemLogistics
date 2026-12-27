@@ -1,9 +1,9 @@
 // rv-regression-edit.mjs <port>: changes of a user and the sign-ins they end (#56). The admin changes the own name: this
 // device stays signed in (and lasting), another device of the admin too. The admin makes the manager a Viewer: the
 // manager's sign-in ends; signed in again, the manager is a Viewer. Makes its user rv-mgr itself.
-import { open, ok, summary, addUsers, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, addUsers, PASS } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2];
-const db = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { readOnly: true, timeout: 20000 });
+const db = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { readOnly: true });
 const id = n => db.prepare('select Id from Users where Username=?').get(n).Id;
 const { browser, page: setup } = await open(port);
 const made = await addUsers(setup, [['rv-mgr', 'Manager']]); ok(made[0].includes('success='), 'user rv-mgr made', made[0]);

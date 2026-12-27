@@ -7,7 +7,7 @@ import { homedir } from 'os';
 import { join } from 'path';
 import { mkdirSync } from 'fs';
 import { createHash } from 'crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 const require = createRequire(import.meta.url);
 const pw = require('playwright-core');
 // The browsers: where PLAYWRIGHT_BROWSERS_PATH points if it is set ("0": inside node_modules, as Playwright has it), else
@@ -219,14 +219,14 @@ export const sessionOf = list => list.find(c => c.startsWith('inv_session='))?.m
 export const dbFile = port => new URL(`./.data/${+port}/inventory-dev.db`, import.meta.url).pathname;
 export const sessionId = token => createHash('sha256').update(token, 'utf8').digest('hex');
 export function session(file, token) {
-  const d = new DatabaseSync(file, { readOnly: true, timeout: 20000 });
+  const d = openDb(file, { readOnly: true });
   try { return d.prepare('SELECT * FROM Sessions WHERE Id = ?').get(sessionId(token)); } finally { d.close(); }
 }
 // ageSession(dbFile, token, ms): moves the last renewal and the expiry of that sign-in back by ms, as if it had been made
 // (or last renewed) that long ago. The cookie stays as it is: the server alone decides how long a sign-in counts. Returns
 // the number of rows moved (1, or 0 for a token without a row).
 export function ageSession(file, token, ms) {
-  const d = new DatabaseSync(file, { timeout: 20000 });
+  const d = openDb(file);
   try {
     return Number(d.prepare('UPDATE Sessions SET RenewedAt = RenewedAt - ?, ExpiresAt = ExpiresAt - ? WHERE Id = ?')
       .run(Math.round(ms), Math.round(ms), sessionId(token)).changes);

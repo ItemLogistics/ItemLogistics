@@ -3,9 +3,9 @@
 // the button off until something is; not in the house, not for what is used up. Then the part, the machine, the window of the client and the report
 // say what is expected back, and taking one out takes the right one. The machine at home, the part is simply installed. Switched off nobody is
 // asked, and what is known stays. The pictures show both sizes, themes and languages.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port), AT = '2026-01-01 00:00:00';
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const flat = text => text.replace(/\s+/g, ' ').trim(), says = async el => flat(await el.innerText());
 db("insert or replace into AppSettings (Key, Value, UpdatedAt) values ('module.machines.enabled', 'true', ?)", AT);

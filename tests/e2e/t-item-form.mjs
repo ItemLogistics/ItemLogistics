@@ -4,9 +4,9 @@
 // asks first, forgets that after some seconds, also while another item is converted, and says what stands in its way. The view: the
 // tab of an item that is read again stays, another item begins with the first one, its numbers go by its kind, a date tells how long
 // it is still good, a refill makes the number glow for a moment, and a job number goes with its booking and never to the next item.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, dbFile, holds, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import { isDeepStrictEqual } from 'node:util';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, dbFile, holds, WAIT_MS } from './lib.mjs'; import { openDb, timeText } from './db.mjs'; import { isDeepStrictEqual } from 'node:util';
 const port = +process.argv[2];
-const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const { browser, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } }); await holds(page.context());
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 const same = (is, should, what) => ok(isDeepStrictEqual(is, should), what, isDeepStrictEqual(is, should) ? '' : JSON.stringify(is));
@@ -109,7 +109,7 @@ same(await convert.evaluate(b => { b.click(); b.click(); return b.innerText; }),
 ok(await until(async () => !await risk()), 'and the question is over after some seconds');
 await press(); refuse(); await page.locator('.toast', { hasText: refusal }).waitFor({ timeout: WAIT_MS });
 ok(await until(async () => !await risk()) && await label() === 'Convert to Reusable', 'also when the item before is refused in the meantime');
-await page.unroute('**/api/inventory/convert'); same([posts, ...db('select ItemType t from InventoryItems where Id in (?, ?)', slow, next).map(r => r.t)], [2, 0, 0], 'only the first was sent, and neither is converted');
+await page.unroute('**/api/inventory/convert'); same([posts, ...db('select ItemType t from InventoryItems where Id in (?, ?) order by Id', slow, next).map(r => r.t)], [2, 0, 0], 'only the first was sent, and neither is converted');
 
 // ── The view ──
 const show = async (id, isNew = true) => { if (isNew) await page.goto('/Clients'); await page.evaluate(id => openItemModal(id), id); await page.locator('#modal-content').waitFor(); await settled(page); };
@@ -119,7 +119,7 @@ await show(saw); await page.click('#view-tab-details-btn'); await page.evaluate(
 same(await figures(), { Available: '17 green', 'Checked Out': '2', Lost: '1 red', 'Min Qty': '2', Total: '20' }, 'the numbers of a reusable item');
 await show(drill, false); ok(await tab() === 'view-tab-general-btn', 'another item begins with the first tab', await tab());
 const rows = id => page.locator(id + ' .il-out').allInnerTexts().then(all => all.map(s => s.replace(/\s+/g, ' ').trim()));
-await show(saw, false); db("update CheckoutRecords set CheckedOutAt=datetime('now', '-49 hours') where InventoryItemId=? and CheckedOutBy='Sam'", saw); await page.evaluate(() => refreshModal());
+await show(saw, false); db("update CheckoutRecords set CheckedOutAt=? where InventoryItemId=? and CheckedOutBy='Sam'", timeText(Date.now() - 49 * 3600e3), saw); await page.evaluate(() => refreshModal());
 same([await rows('#active-checkouts-list'), (await rows('#lost-checkouts-list')).map(s => s.replace(/lost .* \d{4}/, 'lost ...'))], [['Sam x2 2 days ago Mark Lost Check In'], ['Kim x1 lost ... Write off Mark Found']], 'who has how many since when, and what is lost');
 const tape = await make('Form Tape', 'Consumable', { quantity: 2, expiryDate: await day(5) }); await show(tape);
 same([await figures(), await text('#modal-stock-badge'), (await text('#modal-expiry-banner')).startsWith('Expires in 5 days')], [{ 'In Stock': '2 yellow', 'Min Qty': '2' }, 'Low Stock', true], 'a consumable that is low and expires soon');

@@ -6,10 +6,10 @@
 // of in the scan window, also one scanned while an item is open; a name typed by hand wins; after 10 minutes nothing is booked; signing out and another account forget the
 // client. A client scanned while nothing of the open item is left is in its form once a piece came back; F2 while a scan is still being
 // looked up is for what that shows; a list begun in the scan window keeps its "Where to". The bar names what the role can do; a Viewer has neither keys nor a client.
-import { open, ok, summary, addUsers, openMenu, watchCalls, settled, until, dbFile, out, PASS, holds, shutWindow } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, addUsers, openMenu, watchCalls, settled, until, dbFile, out, PASS, holds, shutWindow } from './lib.mjs'; import { openDb } from './db.mjs';
 import { scanKeys, sendKeys } from './keys.mjs';
 const port = +process.argv[2], O = out(port), DAY = 864e5;
-const db = (sql, ...values) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { const q = d.prepare(sql); return /^\s*select/i.test(sql) ? q.all(...values) : Number(q.run(...values).lastInsertRowid); } finally { d.close(); } };
+const db = (sql, ...values) => { const d = openDb(dbFile(port)); try { const q = d.prepare(sql); return /^\s*select/i.test(sql) ? q.all(...values) : Number(q.run(...values).lastInsertRowid); } finally { d.close(); } };
 const stamp = ms => new Date(ms).toISOString().replace('T', ' ').replace('Z', ''), ago = days => stamp(Date.now() - days * DAY - 36e5);
 
 // Only the rows of this test on the overview

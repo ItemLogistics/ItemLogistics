@@ -2,13 +2,13 @@
 // labels and list on A4. Needs zbarimg, pdfinfo and pdftoppm, so it runs by hand: ./suite.sh ../.. <port> t-labels-firefox
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, launch, ok, out, signIn, summary } from './lib.mjs';
 import { openFirefox } from './firefox-print.mjs';
 
 const port = +process.argv[2], O = out(port);
 const LONG = 'AB-CDEF-GHIJK-XYZ', UMLAUT = 'MÜLLER-01', A4 = { width: 21, height: 29.7 };
-const db = new DatabaseSync(dbFile(port), { timeout: 20000 });
+const db = openDb(dbFile(port));
 const ids = db.prepare('select Id, SKU from InventoryItems where SKU is not null order by Id limit 6').all();
 for (const [index, sku] of [LONG, UMLAUT].entries()) db.prepare('update InventoryItems set SKU = ? where Id = ?').run(sku, ids[index].Id);
 db.close();

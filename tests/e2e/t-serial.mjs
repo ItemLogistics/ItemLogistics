@@ -4,9 +4,9 @@
 // in both ways; back with its history; which of them somebody has; saving over a number not entered yet and over a quantity somebody
 // else changed; closing over a number on its way; answers that come late. Then the whole way of numbers entered here: lent, returned, moved, checked, lost and found, at the desk, on the
 // Terminal and on a phone in German, as Staff and as a Viewer. Last a shelf with single pieces only is deleted in the settings.
-import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const code = id => 'LOC' + String(id).padStart(5, '0'), flat = text => text.replace(/\s+/g, ' ').trim();
 for (const name of ['Returns', 'Home Shelf', 'Own Shelf']) db('insert into Locations (Name) values (?)', name);
@@ -181,7 +181,7 @@ await e.row('CK-2').locator('[data-act=link]').first().click(); await settled(pa
 await e.row('CK-3').locator('[data-act=link]').first().click(); await settled(page);
 ok(held(kept) === '@Returns 1, @Returns 1 CK-2, @Returns 1 CK-3' && db('select UnitId u from CheckoutRecords where InventoryItemId=? order by Id', kept)[0].u === null, 'the oldest one stays for CK-1', held(kept));
 // No longer an item with numbers in the window: a consumable and a kit have no field
-const other = db('select Id from InventoryItems where ItemType=0')[0].Id; await e.open(other); ok(!await e.block.isVisible(), 'a consumable has no serial numbers');
+const other = db('select Id from InventoryItems where ItemType=0 order by Id')[0].Id; await e.open(other); ok(!await e.block.isVisible(), 'a consumable has no serial numbers');
 
 // ── The whole way, from the field to a loss, by a Manager at the desk ──
 const boss = await as('sermanager'), m = editor(boss); await boss.goto('/Inventory');

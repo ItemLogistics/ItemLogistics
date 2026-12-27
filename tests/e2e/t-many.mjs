@@ -1,7 +1,8 @@
-import { open, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; const port=+process.argv[2], H=new URL('.',import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const d=new DatabaseSync(H+`.data/${port}/inventory-dev.db`,{timeout:20000}); const cols=d.prepare("select name from pragma_table_info('CheckoutRecords')").all().map(c=>c.name).filter(c=>c!=='Id').join(',');
-const id=d.prepare('select Id from CheckoutRecords where CheckedInAt is not null and KitCheckoutId is null limit 1').get().Id;
-d.exec(`with recursive n(i) as (select 1 union all select i+1 from n where i<20000) insert into CheckoutRecords(${cols}) select ${cols} from CheckoutRecords,n where Id=${id}`); d.close();
+import { open, WAIT_MS } from './lib.mjs'; import { columnsOf, insertMany, inWrite, openDb } from './db.mjs'; const port=+process.argv[2], H=new URL('.',import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
+const d=openDb(H+`.data/${port}/inventory-dev.db`); const cols=columnsOf(d,'CheckoutRecords').filter(c=>c!=='Id');
+const one=d.prepare('select * from CheckoutRecords where CheckedInAt is not null and KitCheckoutId is null order by Id limit 1').get();
+d.close();
+inWrite(H+`.data/${port}/inventory-dev.db`,w=>insertMany(w,'CheckoutRecords',cols,Array(20000).fill(cols.map(c=>one[c]))));
 const {browser,page}=await open(port,{locale:'de-DE'}); page.setDefaultTimeout(WAIT_MS); const t=Date.now(); await page.goto('/Reports?tab=checkout&show=All&from='); await page.waitForFunction(()=>document.getElementById('rco-pg-range').textContent); const s=(Date.now()-t)/1000;
 const vis=()=>page.evaluate(()=>[...document.querySelectorAll('#rco-tbody tr')].filter(r=>r.style.display!=='none').length); const all=await page.locator('#rco-tbody tr').count();
 ok(all>20000,'every row is in the page',all+' rows, '+s+' s'); ok(await vis()===50,'first page'); ok((await page.locator('#rco-tbody time').first().innerText()).match(/\d{4}$/),'dates',await page.locator('#rco-tbody time').first().innerText());

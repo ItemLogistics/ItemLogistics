@@ -2,7 +2,7 @@
 // what is suggested, keys, comma, pasted text, a click, taking one off, names with markup, what is saved. The camera beside the SKU:
 // on, off by its button and by "Cancel", a code read, a camera that is refused, and a photo where the page has no live picture.
 // The camera is Chromium's fake one, and the browser's reader of codes is replaced: it reads what __codes holds.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, launch, ok, open, summary, toasts, until, watchCalls, watchToasts } from './lib.mjs';
 const port = +process.argv[2], first = await open(port), storageState = await first.context.storageState(); await first.browser.close();
 const browser = await launch('chromium', { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
@@ -13,7 +13,7 @@ await context.addInitScript(() => {
     async detect() { if (window.__wait) await window.__wait; return window.__codes.map(rawValue => ({ rawValue, format: 'code_128' })); } };
 });
 const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
-const tagsOf = name => { const db = new DatabaseSync(dbFile(port), { readOnly: true, timeout: 20000 });
+const tagsOf = name => { const db = openDb(dbFile(port), { readOnly: true });
   try { return db.prepare('select t.Name n from InventoryItemTags it join Tags t on t.Id=it.TagId join InventoryItems i on i.Id=it.InventoryItemId where i.Name=? order by t.Name').all(name).map(r => r.n).join('|'); } finally { db.close(); } };
 const same = (is, want, what) => ok(JSON.stringify(is) === JSON.stringify(want), what, is);
 

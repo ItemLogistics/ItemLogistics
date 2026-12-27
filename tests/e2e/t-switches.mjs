@@ -1,7 +1,7 @@
 // A finding of the review: a long address on a phone.
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, out } from './lib.mjs'; import { openDb } from './db.mjs';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname, live=dir+'inventory-dev.db'; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
+const set=o=>{const d=openDb(live); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
 const {browser,page}=await open(port,{locale:'de-DE'});
 // long address on a phone, Let's Encrypt
 set({'ntfy.enabled':'true','ntfy.server':'https://benachrichtigungen.musterfirma-mit-langem-namen.example.com','https.enabled':'true','https.mode':'letsencrypt'});

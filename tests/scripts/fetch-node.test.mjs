@@ -27,7 +27,7 @@ test('the Node pin is a version and two SHA256 values', () => {
 });
 
 test('the server jobs of CI, the browser test job and the release job run on the pinned Node', () => {
-    for (const name of ['ci.yml', 'postgres-15.yml', 'e2e.yml', 'release.yml']) {
+    for (const name of ['ci.yml', 'postgres-15.yml', 'e2e.yml', 'e2e-postgres.yml', 'release.yml']) {
         const workflow = readFileSync(new URL(`../../.forgejo/workflows/${name}`, import.meta.url), 'utf8');
         const images = [...workflow.matchAll(/image:\s*node:(\S+)/g)].map((m) => m[1]);
         assert.ok(images.length > 0, `no node image in ${name}`);

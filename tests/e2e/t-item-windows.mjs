@@ -6,9 +6,9 @@
 // work lead to the list with its message. If loading that list is stopped, the window is free again and leads to the result; a
 // sign-in that ends while the import runs does not hide it.
 // Last the edit window: an item that could not be loaded cannot be saved with the fields of the one edited before.
-import { open, ok, summary, PASS, WAIT_MS, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { dbFile, open, ok, summary, PASS, WAIT_MS, holds } from './lib.mjs'; import { onInsert, openDb } from './db.mjs';
 const port = +process.argv[2];
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 db("insert into Users(Username,FirstName,LastName,Email,PasswordHash,Role,IsActive,CreatedAt) select 'vic','Vic','Test','vic@example.test',PasswordHash,2,1,CreatedAt from Users where Id=1");
 const { browser, page } = await open(port, { locale: 'en-US' }); await holds(page.context());
@@ -16,7 +16,7 @@ const viewer = await (await browser.newContext({ baseURL: 'http://localhost:' + 
 await viewer.goto('/Auth/Login'); await viewer.locator('input[type=text],input:not([type])').first().fill('vic'); await viewer.locator('input[type=password]').first().fill(PASS);
 await Promise.all([viewer.waitForNavigation(), viewer.locator('input[type=password]').first().press('Enter')]);
 const errors = []; for (const p of [viewer, page]) p.on('pageerror', e => errors.push(e.message));
-const item = db('select Id id, Name name from InventoryItems where ItemType=0 limit 1')[0];
+const item = db('select Id id, Name name from InventoryItems where ItemType=0 order by Id limit 1')[0];
 const scripts = p => p.evaluate(() => [...document.scripts].map(s => s.src.match(/js\/([\w-]+)\.js/)?.[1] ?? (s.type || s.textContent.trim() ? s.type || 'inline' : '')));
 const windows = ['sku-scanner', 'inventory-add', 'inventory-import', 'metadata-explorer'];
 for (const [role, p] of [['Viewer', viewer], ['Admin', page]]) {
@@ -80,7 +80,7 @@ await restore(); await Promise.all([page.waitForNavigation(), page.locator('#del
 ok(new URL(page.url()).pathname + new URL(page.url()).search === '/Inventory' && count() === 0, 'delete: the item is gone, back in the list', page.url());
 
 // Refused because pieces are out: the reason stands above the list until something is booked, and no way back says it again
-const [lent] = db('select Id id, Name name from InventoryItems where ItemType=1 and Quantity-CheckedOutCount>1 and CheckedOutCount=0 and not exists (select 1 from ItemUnits u where u.InventoryItemId=InventoryItems.Id) limit 1'), reason = page.locator('#inv-refused');
+const [lent] = db('select Id id, Name name from InventoryItems where ItemType=1 and Quantity-CheckedOutCount>1 and CheckedOutCount=0 and not exists (select 1 from ItemUnits u where u.InventoryItemId=InventoryItems.Id) order by Id limit 1'), reason = page.locator('#inv-refused');
 await page.evaluate(([itemId]) => apiSend('/api/inventory/checkout', { itemId, quantity: 2, checkedOutBy: 'Vic Test' }), [lent.id]);
 const refuse = async () => { await askDelete(lent.id, lent.name); await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]); };
 await refuse(); ok((await reason.innerText()).includes('2 pieces are checked out') && !page.url().includes('importResult'), 'delete refused: the list says why, the address does not keep it', page.url());
@@ -104,14 +104,14 @@ await reopen(); await Promise.all([page.waitForURL(/importResult=ok/), importAle
 ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import: its link shows the result');
 
 // The sign-in ends: before the import nothing is saved; while it runs (with the first item saved) the sign-in page leads to the result
-const end = 'update Sessions set EndedAt=unixepoch()*1000 where EndedAt is null';
+const end = `update Sessions set EndedAt=${Date.now()} where EndedAt is null`;
 await chooseFile(); db(end); await submit.click(); await importAlert.filter({ hasText: 'signed out' }).waitFor({ timeout: WAIT_MS });
 ok(/Nothing was saved/.test(await importAlert.innerText()) && count() === 1, 'import after the sign-in ended: nothing is saved, and the window says so');
 const signIn = async () => { await page.locator('input[type=text],input:not([type])').first().fill('testadmin'); await page.locator('input[type=password]').first().fill(PASS);
   await Promise.all([page.waitForURL(/\/Inventory/), page.locator('input[type=password]').first().press('Enter')]); };
 await importAlert.locator('a').click(); await page.waitForURL(/\/Auth\/Login/); await signIn(); await chooseFile();
-db(`create trigger EndSignIn after insert on InventoryItems begin ${end}; end`);
-await submit.click(); await page.waitForURL(/\/Auth\/Login/, { timeout: WAIT_MS }); db('drop trigger EndSignIn');
+const without = onInsert(dbFile(port), 'InventoryItems', end);
+await submit.click(); await page.waitForURL(/\/Auth\/Login/, { timeout: WAIT_MS }); without();
 ok(count() === 2, 'import while the sign-in ends: saved, and on to the sign-in page', page.url());
 await signIn(); ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import while the sign-in ends: the result is shown after signing in', page.url());
 // Typing or scanning while the add window still opens: every digit stays in its field; without that the cursor waits in the name

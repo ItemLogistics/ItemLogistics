@@ -2,9 +2,9 @@
 // ones on loan with parts inside, which move in and out of the section as they are lent and returned; a part and a lent machine open; a
 // machine is changed, given to another client, deleted, and a refusal says why, also that of deleting the client; without a machine there
 // is no section; Viewer and Staff read; German, a phone, light and dark.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const flat = text => text.replace(/\s+/g, ' ').trim(), AT = '2026-01-01 00:00:00';
 const add = (name, sku, quantity) => db(`insert into InventoryItems (Name, SKU, ItemType, Quantity, MinimumQuantity, CheckedOutCount, LostCount, OutForMaintenanceCount, LocationRequired, IsPublic, IsMetadataMatched, CreatedByUserId, CreatedAt, UpdatedAt)

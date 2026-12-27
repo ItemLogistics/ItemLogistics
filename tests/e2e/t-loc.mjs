@@ -1,6 +1,6 @@
-import { open, watchCalls, settled } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, watchCalls, settled } from './lib.mjs'; import { openDb } from './db.mjs';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
-const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
+const db=(sql,...a)=>{const d=openDb(dir+'inventory-dev.db'); try{return d.prepare(sql).all(...a);}finally{d.close();}};
 const {browser,page}=await open(port,{locale:'de-DE',onContext:watchCalls}); const errs=[]; page.on('pageerror',e=>errs.push(e.message)); page.on('console',m=>{if(m.type()==='error')errs.push(m.text())}); let dlg=[]; page.on('dialog',d=>{dlg.push(d.message()); d.accept();});
 const w=()=>settled(page), shown=id=>page.locator(id+'.show').waitFor(); const code=id=>'LOC'+String(id).padStart(5,'0'); const loc=n=>db('select Id from Locations where Name=?',n)[0]?.Id;
 const used=db("select count(distinct Location) n from InventoryItems where coalesce(Location,'')<>''")[0].n, all=db('select count(*) n from Locations')[0].n; ok(used===all,'every location in use has a row',`${used}/${all}`);
@@ -27,7 +27,7 @@ await Promise.all([page.waitForNavigation(),row('Regal Ü10').locator('a[href*=p
   ok(await page.locator('.barcode-card.selected,.barcode-card.ticked,[data-pick="1"]').count()===1,'one card picked');
   console.log('     ',(await page.locator('body').innerText()).match(/.*(ausgewählt|Lagerorten).*/g)); await page.screenshot({path:dir+'print.png'});
 // terminal
-const item=db("select Id,Name,SKU,Location from InventoryItems where SKU<>'' and Location is not null and ItemType=0 limit 1")[0]??db("select Id,Name,SKU,Location from InventoryItems where SKU<>'' and Location is not null limit 1")[0]; console.log('     ',JSON.stringify(item));
+const item=db("select Id,Name,SKU,Location from InventoryItems where SKU<>'' and Location is not null and ItemType=0 order by Id limit 1")[0]??db("select Id,Name,SKU,Location from InventoryItems where SKU<>'' and Location is not null order by Id limit 1")[0]; console.log('     ',JSON.stringify(item));
 await page.goto('/Terminal'); const scan=async(c)=>{await page.fill('#term-search-input',c); await page.press('#term-search-input','Enter'); await w();};
 await scan(code(idA)); ok(await page.locator('#term-location').isVisible()&&!await page.locator('[data-move]').count(),'label alone: contents, no move'); await page.screenshot({path:dir+'t1.png'});
 await scan(item.SKU); ok(await page.locator('#term-result').isVisible(),'item'); await scan(code(id9)); ok(await page.locator('[data-move]').isVisible(),'offer',await page.innerText('[data-move]')); await page.screenshot({path:dir+'t2.png'});

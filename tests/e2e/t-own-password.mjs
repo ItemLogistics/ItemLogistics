@@ -1,10 +1,10 @@
 // t-own-password.mjs <port>: Staff change their own password on "My Account" (#200), on a phone: the way there, what is refused, the
 // change, the sign-out and the sign-in with the new password. Another device of the account is signed out, the Settings stay closed,
 // and a form without the token of this sign-in, or with that of another account, changes nothing.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { open, ok, summary, addUsers, signIn, openMenu, dbFile, out, PASS, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], base = `http://localhost:${port}`, NEW = 'E2e-Staff-Only-43!', shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(dbFile(port), { readOnly: true, timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+const db = (sql, ...a) => { const d = openDb(dbFile(port), { readOnly: true }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const hash = name => db('select PasswordHash h from Users where Username=?', name)[0].h;
 
 const { browser, page } = await open(port, { locale: 'en-US' });

@@ -17,11 +17,11 @@
 // through the service worker; not signed in the browser shows its own error page. Switched on again, all of it is back. The settings
 // and items it changes are put back at the end.
 import { open, launch, ok, openMenu, out, summary, dbFile, until, WAIT_MS } from './lib.mjs';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 
 const port = +process.argv[2], base = `http://localhost:${port}`;
 const db = (sql, ...args) => {
-  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
 // The public page on with every item on it, and a currency that only comes through as it is when the page writes it as
@@ -308,6 +308,6 @@ try {
 } finally {
   db("update Users set Role=0 where Username='testadmin'");
   setting('public.view.enabled', old.public); setting('module.cost.currency', old.currency);
-  db('update InventoryItems set IsPublic=0 where Id in (select value from json_each(?))', JSON.stringify(old.hidden));
+  db('update InventoryItems set IsPublic=0 where Id in (select CAST(value AS BIGINT) from json_each(?))', JSON.stringify(old.hidden));
 }
 summary();

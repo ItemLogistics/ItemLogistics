@@ -2,10 +2,10 @@
 // category with its colour, the safety data looked up for it, what is refused and what is sent, and that nothing of one item is
 // left in the window for the next. The answers of PubChem are made up here. t-add has the fields under "More details" that are
 // refused and the product of a barcode, t-add-fields the tags and the camera.
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { dbFile, holds, ok, open, settled, summary, toasts, until, watchCalls, watchToasts } from './lib.mjs';
 const port = +process.argv[2];
-const db = (sql, ...values) => { const d = new DatabaseSync(dbFile(port), { timeout: 20000 }); try { return d.prepare(sql).all(...values).map(r => ({ ...r })); } finally { d.close(); } };
+const db = (sql, ...values) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...values).map(r => ({ ...r })); } finally { d.close(); } };
 for (const name of ['sds', 'numbers']) db('INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)', `module.${name}.enabled`, 'true', '2026-01-01 00:00:00');
 db("INSERT INTO NumberTemplates (Kind, Prefix, NextNumber, Digits) VALUES (1, 'OWN-', 7, 3)");
 db("INSERT INTO Categories (Name, Color, LocationRequired) VALUES ('Chemicals', '#ffc107', 1)");

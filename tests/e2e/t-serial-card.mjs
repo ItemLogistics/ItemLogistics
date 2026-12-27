@@ -2,9 +2,9 @@
 // its item: where it is, who has it and who had it; the one from Anna back with one scan and one tap, and undone; lost, found and which
 // piece it was; handed out from the list of the item; the label of the item asks for the number, by hand and with a camera (its barcode
 // detector is replaced); a serial number in the mode "Name"; what a booking says stays, so nothing moves under the finger; the label of a shelf with single pieces; Staff, Viewer, German, a phone.
-import { open, launch, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, launch, ok, summary, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
-const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const code = id => 'LOC' + String(id).padStart(5, '0'), flat = text => text.replace(/\s+/g, ' ').trim();
 for (const name of ['Returns', 'Home Shelf', 'Own Shelf']) db('insert into Locations (Name) values (?)', name);
@@ -224,7 +224,8 @@ await page.locator('#lost-checkouts-list .il-link-risk').click(); await settled(
 ok(db('select Quantity q from InventoryItems where Id=?', saw)[0].q === 1, 'and is written off');
 
 // Written off without saying which one it was: the box asks. Nothing chosen books nothing, neither do the keys of a scanner
-const jig = add('Card Jig', 'CRD-JIG', 3), box = page.locator('[data-which]'), whichOne = box.locator('select'), goOn = box.locator('button').first(), jigs = () => db("select i.Quantity || ' ' || i.LostCount || ' ' || (select group_concat(SerialNumber) from (select SerialNumber from ItemUnits where InventoryItemId=i.Id and RetiredAt is null order by SerialNumber)) s from InventoryItems i where Id=?", jig)[0].s;
+const jig = add('Card Jig', 'CRD-JIG', 3), box = page.locator('[data-which]'), whichOne = box.locator('select'), goOn = box.locator('button').first(), jigs = () => { const [i] = db('select Quantity, LostCount from InventoryItems where Id=?', jig);
+  return `${i.Quantity} ${i.LostCount} ${db('select SerialNumber from ItemUnits where InventoryItemId=? and RetiredAt is null order by SerialNumber', jig).map(u => u.SerialNumber)}`; };
 await number(jig, 'JG-A'); await number(jig, 'JG-B'); const loan = await lend(jig, 'Ivy', { quantity: 1 }); await post('lost', { recordId: loan.id, notes: null });
 // A click within half a second of the one before, at the same place or for the same record, counts as a double click (TWICE in inventory-book.js)
 const notTwice = async () => { const pressed = await page.evaluate(() => performance.now()); await page.waitForFunction(pressed => performance.now() - pressed > 600, pressed); };

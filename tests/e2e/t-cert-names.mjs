@@ -8,7 +8,7 @@ import { createHash, generateKeyPairSync, X509Certificate } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { get } from 'node:http';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { openDb } from './db.mjs';
 import { connect } from 'node:tls';
 import { promisify } from 'node:util';
 import { ipAddress } from '../../server/src/tls/names.ts';
@@ -46,12 +46,12 @@ function answer(id, fields = {}) {
 /** The app away, with another certificate and the answer when it is back. */
 const change = async (id, cert) => { await app('stop'); put(cert); answer(id, { result: 'changed' }); await app('start'); };
 
-// HTTPS as in t-certificates.mjs: the settings are read from inventory.db, the data of a development run is in inventory-dev.db
+// HTTPS as in t-certificates.mjs
 put(first); writeFileSync(dir + 'ca.crt', ca.cert); known();
-const db = new DatabaseSync(dbFile(port));
+const db = openDb(dbFile(port));
 for (const [name, value] of [['enabled', 'true'], ['mode', 'manual'], ['port', '8443']])
   db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`).run('https.' + name, value);
-db.prepare('VACUUM INTO ?').run(dir + 'inventory.db'); db.close();
+db.close();
 await app('start');
 
 // ── The browsers ─────────────────────────────────────────────────────

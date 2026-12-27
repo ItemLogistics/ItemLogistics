@@ -30,6 +30,25 @@ which needs an older version (see below).
 BASE_PORT=7150 ./ci.sh
 ```
 
+With `DB=postgres` the same tests run against apps whose data is in PostgreSQL (#50): each app has a database of its own in the one that
+`tests/postgres/run.sh` starts for the run (from the repository root).
+
+```bash
+DB=postgres BASE_PORT=7170 tests/postgres/run.sh tests/e2e/ci.sh
+DB=postgres tests/postgres/run.sh tests/e2e/suite.sh . 6901 t-serial
+```
+
+- The lines of each test are in `.data/pg-ci-<test>.txt`, so a run with each database can go on side by side, on other ports.
+- `demo.sh` fills a SQLite file as always, and the next start reads it into the database (`app.sh`).
+- A test opens the database of the app with `openDb` of `db.mjs`, never by itself, and writes SQL that both databases know
+  ([docs/development.md](../../docs/development.md#sql-for-both-databases)). A shell test calls `node db.mjs <port> <sql>`. Rows come in no
+  certain order without an `order by`.
+- `sqlite-only.txt` names the tests of `ci.sh` that are left out, each with its reason. `t-postgres` runs only then: what the pages show
+  instead of the backup and the restore.
+- A test that is red only there shows a fault of the server until the opposite is proven.
+- CI does so on `master`, on a pull request that changes a file with statements, and by hand (`e2e-postgres.yml`). A browser test alone
+  does not start it: run a test with new SQL on PostgreSQL before the merge.
+
 CI keeps `.data` in memory (`e2e.yml`, step "Data in memory": a link to `/e2e-data`), so that no booking waits
 for the disk. `t-restore` needs 1 GB of room there. The same helps here when many suites run at once; `.data` must not exist yet:
 `mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data .data`.
@@ -307,7 +326,7 @@ what Staff and a Viewer get. The rules of the client one by one are in `tests/sc
 - With `DB=postgres` (#50) the app of `app.sh` has a PostgreSQL database of its own for each port instead of the file, in the
   PostgreSQL that `tests/postgres/run.sh <command>` started for the run. `fresh` makes a new, empty one. A file `inventory-dev.db`
   in the data folder is read into it at the next start and is called `inventory-dev.db.loaded` from then on, so a seed can stay a
-  SQLite file. A test looks into the database with `openAppDb` of `tests/contract/lib/app-db.mjs`, whichever it is.
+  SQLite file. A test looks into the database with `openDb` of `db.mjs`, whichever it is.
   `app.sh command <worktree> <port> audit check` runs a command of the server on it, and `copy`, `move` and `remove` take the
   database along with the folder.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
