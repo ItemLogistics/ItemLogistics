@@ -104,7 +104,6 @@ start() {
   booted "$c"
   "$DOCKER" exec "$c" mkdir -p /root/ctest
   for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh lookups-airgap.sh pages.sh stock.sh service.sh web.sh web-cert.sh refuses.sh receiver.py; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
-  for f in inventar.service backup-db.sh; do "$DOCKER" cp "$repo/.forgejo/deploy/$f" "$c:/root/ctest/$f"; done
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).
 booted() {

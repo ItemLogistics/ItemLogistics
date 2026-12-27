@@ -9,7 +9,7 @@
 //
 // Kept, whatever their number: the newest KEEP versions by creation time, the version just published (SHA), and every
 // version younger than two days. The version the test instance runs is not asked for: CI cannot reach it. Usually it is
-// among the newest anyway, as its deployer installs the newest master commit once that is green, and the two days
+// among the newest anyway, as its deployer (not in this repository) installs the newest green master commit, and the two days
 // cover a deployer that lags for a while. They do not cover a master that stays red for more than KEEP commits and two
 // days: then the running version can be deleted. That is harmless: the deployer only ever downloads the newest master
 // commit, never the version it runs, and goes back to one of the last 5 releases on its own disk.

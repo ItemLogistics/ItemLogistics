@@ -7,7 +7,7 @@
 # Usage:
 #   sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh [unit]
 #
-# unit is the systemd service of the app, itemlogistics by default (the test instance passes inventar). The service
+# unit is the systemd service of the app, itemlogistics by default. The service
 # must be running: this script asks it through its local API (/api/local/reset-admin on 127.0.0.1) and proves that it
 # runs on the server with the key file local-api.key from the data folder, which only the service account and root
 # can read. The service sets the password, ends every sign-in of the admin account and notes the reset in the

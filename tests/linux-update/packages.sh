@@ -78,7 +78,6 @@ for v in v1 v2; do
   eval "sha=\$${v}_sha; version=\$$v"
   echo "[packages] $v: $version (GIT_SHA=$sha)" >&2
   TEST_VERSION=$version GIT_SHA=$sha sh .forgejo/scripts/package-linux.sh "$out/$v" >&2
-  rm -f "$out/$v/app-$sha.tar.gz" "$out/$v/app-$sha.tar.gz.sha256"
   node tests/linux-update/sign.mjs sign "$out/key" "$out/$v/itemlogistics-$version-linux-x64.tar.gz" >/dev/null
 done
 
@@ -95,7 +94,6 @@ if [ -n "$n1_sha" ]; then
   (cd "$tree" && TEST_VERSION=$n1 GIT_SHA=$n1_sha sh .forgejo/scripts/package-linux.sh "$out/n1") >&2
   remove_tree
   trap - EXIT INT TERM
-  rm -f "$out/n1/app-$n1_sha.tar.gz" "$out/n1/app-$n1_sha.tar.gz.sha256"
   node tests/linux-update/sign.mjs sign "$out/key" "$out/n1/itemlogistics-$n1-linux-x64.tar.gz" >/dev/null
 elif [ -n "${N1:-}" ]; then
   n1=$v1

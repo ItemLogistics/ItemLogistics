@@ -1,9 +1,11 @@
 // Tests for the release path of phase P0 (docs/offline-updates.md): release.yml runs for release tags only and
-// publishes nothing but a draft; package-linux.sh packs the product package without the test instance's deploy/ files
-// and both archives reproducibly; publish-release.mjs against a stand-in for the Forgejo API on 127.0.0.1.
+// publishes nothing but a draft; package-linux.sh packs one package, always in the same way; ci.yml publishes it for the test instance;
+// publish-release.mjs against a stand-in for the Forgejo API on 127.0.0.1.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,38 +63,83 @@ test('the server tests of a release find the same small disk as those of ci.yml'
     assert.equal(disk(workflow), disk(read('.forgejo/workflows/ci.yml')));
 });
 
-test('package-linux.sh packs the product package before the test instance\'s deploy/ files go in', () => {
+test('package-linux.sh packs one package, and always in the same way', () => {
     const product = pack.indexOf('pack "$product"');
     const manifest = pack.indexOf('release-manifest.mjs');
-    const deploy = pack.indexOf('cp .forgejo/deploy/* "$rel/deploy/"');
-    const app = pack.indexOf('pack "app-$sha.tar.gz"');
-    assert.ok(product > 0 && manifest > product && deploy > manifest && app > deploy, 'wrong order');
+    assert.ok(product > 0 && manifest > product, 'wrong order');
     const system = pack.indexOf('cp linux/system/* "$rel/system/"');
     assert.ok(system > 0 && system < product, 'app/system/ is in the product package');
-    assert.equal(pack.match(/^pack /gm).length, 2);
+    assert.equal(pack.match(/^\s*pack /gm).length, 1);
     assert.match(pack, /^product="itemlogistics-\$version-linux-x64\.tar\.gz"$/m);
     assert.match(pack, /^version=\$\(sh \.forgejo\/scripts\/release-version\.sh "\$sha"\)$/m);
     assert.match(pack, /^printf '%s\\n' "\$version" >"\$rel\/VERSION"$/m);
     assert.ok(pack.includes('grep -qF "\\"version\\":\\"$version\\""'), 'the started server says the same version');
     assert.match(pack, /"\$rel\/node\/node" \.forgejo\/scripts\/release-manifest\.mjs/, 'the pinned Node writes the manifest');
-    // Reproducible: sorted pax entries without the process id in their names, fixed owner and time, gzip without a time.
+    // Sorted pax entries without the process id in their names, fixed owner and time, gzip without a time.
     for (const flag of ['--sort=name', '--format=pax', 'exthdr.name=%d/PaxHeaders/%f', 'delete=atime,delete=ctime',
         '--mtime="@$commit_time"', '--owner=0 --group=0 --numeric-owner', '| gzip -n >']) {
         assert.ok(pack.includes(flag), flag);
     }
-    // The test instance keeps its package name and its deployer, which replaces itself from the package's deploy/.
     const ci = read('.forgejo/workflows/ci.yml');
-    assert.match(ci, /for f in "app-\$\{SHA\}\.tar\.gz" "app-\$\{SHA\}\.tar\.gz\.sha256"; do/);
-    assert.match(ci, /^\s+run: sh \.forgejo\/scripts\/package-linux\.sh release$/m);
     // One package, the default one, and its routes are read from the server's table (#65 step 13)
     for (const file of [ci, workflow]) {
         assert.equal(file.match(/run: sh \.forgejo\/scripts\/package-linux\.sh release$/gm).length, 1);
-        assert.match(file, /dump-routes\.sh --check "release\//);
+        assert.match(file, /dump-routes\.sh --check "?release\/itemlogistics-/);
         assert.doesNotMatch(file, /dotnet|libicu/i, 'nothing of .NET is needed');
     }
-    const deployer = read('.forgejo/deploy/deployer.sh');
-    assert.match(deployer, /^\s+tarball="app-\$sha\.tar\.gz"$/m);
-    assert.match(deployer, /^\s+new="\$RELEASES\/\$1\/deploy\/deployer\.sh"$/m);
+});
+
+// The step of ci.yml that publishes for the test instance, run as it stands with a curl that keeps what it uploads. The deployer of
+// the test instance is not in this repository: these names and the form of the .sha256 are what it relies on.
+test('ci.yml publishes the one package as app-<commit>.tar.gz with a checksum of that name, and nothing without a token', () => {
+    const ci = read('.forgejo/workflows/ci.yml');
+    const script = ci.match(/- name: Publish for the test instance\n[^]*?\n {8}run: \|\n((?: {10}.*\n|\n)+)/)[1].replace(/^ {10}/gm, '');
+    assert.deepEqual([...ci.matchAll(/^ +PACKAGE: (.+)$/gm)].map((m) => m[1]), ['itemlogistics', 'itemlogistics'], 'published and pruned under one name');
+    const SHA = 'c'.repeat(40), work = mkdtempSync(join(tmpdir(), 'ci-publish-'));
+    try {
+        mkdirSync(join(work, 'bin'));
+        // It answers 409 to an upload of a file that is there, as Forgejo does
+        writeFileSync(join(work, 'bin/curl'), `#!/bin/sh
+for url; do :; done
+to=$UP/$(printf '%s' "\${url#https://forge.invalid/}" | tr / _)
+case " $* " in
+  *" -X DELETE "*) echo "delete $url" >>"$UP/calls"; rm "$to" ;;
+  *) while [ "$1" != --upload-file ]; do shift; done
+    echo "upload $url" >>"$UP/calls"
+    if [ -f "$to" ]; then printf 409; else cp "$2" "$to"; printf 201; fi ;;
+esac
+`, { mode: 0o755 });
+        const publish = (names, token) => {
+            for (const dir of ['release', 'up']) { rmSync(join(work, dir), { recursive: true, force: true }); mkdirSync(join(work, dir)); }
+            for (const name of names) { writeFileSync(join(work, 'release', name), `the bytes of ${name}`); writeFileSync(join(work, 'release', `${name}.sha256`), ''); }
+            const run = () => spawnSync('bash', ['-e', '-c', script], { cwd: work, encoding: 'utf8', env: { PATH: `${join(work, 'bin')}:${process.env.PATH}`, UP: join(work, 'up'),
+                GITHUB_SERVER_URL: 'https://forge.invalid', GITHUB_REPOSITORY: 'o/r', PACKAGE: 'itemlogistics', SHA, RELEASE_TOKEN: token } });
+            return { run, calls: () => existsSync(join(work, 'up/calls')) ? readFileSync(join(work, 'up/calls'), 'utf8').trim().split('\n') : [] };
+        };
+        const one = 'itemlogistics-1.0.1-dev.3.gabcdef01-linux-x64.tar.gz', at = `api_packages_o_generic_itemlogistics_${SHA}_`;
+        const address = `https://forge.invalid/api/packages/o/generic/itemlogistics/${SHA}/app-${SHA}.tar.gz`;
+        const good = publish([one], 't'), first = good.run();
+        assert.equal(first.status, 0, first.stdout + first.stderr);
+        assert.deepEqual(good.calls(), [`upload ${address}`, `upload ${address}.sha256`]);
+        assert.equal(readFileSync(join(work, 'up', `${at}app-${SHA}.tar.gz`), 'utf8'), `the bytes of ${one}`);
+        const sum = createHash('sha256').update(`the bytes of ${one}`).digest('hex');
+        assert.equal(readFileSync(join(work, 'up', `${at}app-${SHA}.tar.gz.sha256`), 'utf8'), `${sum}  app-${SHA}.tar.gz\n`);
+        // Once more for the same commit: what is there is replaced
+        const again = good.run();
+        assert.equal(again.status, 0, again.stdout + again.stderr);
+        assert.deepEqual(good.calls().slice(2), ['', '.sha256'].flatMap((end) => [`upload ${address}${end}`, `delete ${address}${end}`, `upload ${address}${end}`]));
+
+        const none = publish([one], ''), quiet = none.run();
+        assert.deepEqual([quiet.status, none.calls()], [0, []]);
+        assert.match(quiet.stdout, /RELEASE_TOKEN is not set/);
+        for (const names of [[], [one, 'itemlogistics-1.0.1-linux-x64.tar.gz']]) {
+            const wrong = publish(names, 't');
+            assert.notEqual(wrong.run().status, 0, `${names.length} packages`);
+            assert.deepEqual(wrong.calls(), []);
+        }
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
 });
 
 // A stand-in for the release part of the Forgejo API. Records every request.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Linux release once and packs it twice: the pinned Node with the TypeScript server (#65; app/node/ holds Node, server.mjs, update.mjs, texts/, the API
+# Builds the Linux release and packs it: the pinned Node with the TypeScript server (#65; app/node/ holds Node, server.mjs, update.mjs, texts/, the API
 # page's api-docs/ and zones.json, node-folder.sh), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh,
 # the unit, the wrappers and the admin scripts; docs/offline-updates.md, section 4.1).
 #
@@ -9,15 +9,12 @@
 # server/src/modules/<key>/js as JavaScript (browser-scripts.ts).
 # It holds no file of the releases with .NET, such as appsettings.json.
 #
-# Leaves in <outDir>, each archive with one top-level folder, "app/":
-#   itemlogistics-<version>-linux-x64.tar.gz, .sha256, .manifest.json   the product package; release.yml publishes it. Only a
-#                       release has the manifest: a build between releases (1.0.1-dev...) cannot be signed or installed
-#   app-<sha>.tar.gz, .sha256                                           the test instance's package; ci.yml publishes it
-# Only the test instance's package has app/deploy/: the files of .forgejo/deploy (its deployer replaces itself with the
-# deploy/deployer.sh of the package it installed) and linux/system/reset-admin-password.sh. <version> is the one
-# version rule, .forgejo/scripts/release-version.sh; the manifest is unsigned (docs/offline-updates.md, section 3).
-# Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
-# a name or time.
+# Leaves one package in <outDir>, with one top-level folder, "app/":
+#   itemlogistics-<version>-linux-x64.tar.gz, .sha256, .manifest.json   release.yml publishes it for a release, and ci.yml each
+#                       commit of master for the test instance. Only a release has the manifest: a build between releases
+#                       (1.0.1-dev...) cannot be signed or installed
+# <version> is the one version rule, .forgejo/scripts/release-version.sh; the manifest is unsigned (docs/offline-updates.md,
+# section 3). How it is packed: pack() below.
 # Before packing, the server is started once against an empty data folder: setup, a sign-in and /Inventory with its cookie
 # must work there, and the user guide with that cookie. Then once against a database that lacks an index (its
 # migrate makes a copy and repairs it), and once against the frozen database of 1.0.0 (server/test/fixtures/db/v1.0.0.sql),
@@ -257,7 +254,9 @@ echo "[package] smoke start on the database of 1.0.0: $([ "$want" = 0 ] && echo 
 # (docs/https-local-ca.md). Skipped, with a notice, where user and network namespaces are not allowed.
 sh .forgejo/scripts/https-smoke.sh "$rel" $((port + 1))
 
-# Packs app/ into $1 in $out: the same bytes for the same files on every machine and run.
+# Packs app/ into $1 in $out: on every machine and run the same files in the same order, with the same modes, times (the commit's) and
+# owner (0), gzip without a name or time. Another tar or gzip can still make other bytes of them, so two builds are compared by their
+# contents (tools/compare-packages.mjs).
 pack() {
   tar -C "$out" --sort=name --format=pax --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
     --mtime="@$commit_time" --owner=0 --group=0 --numeric-owner -cf - app | gzip -n >"$out/$1"
@@ -273,11 +272,4 @@ if is_release "$version"; then
 else
   echo "[package] $version is a build between releases: no manifest" >&2
 fi
-
-mkdir "$rel/deploy"
-cp .forgejo/deploy/* "$rel/deploy/"
-# Sets a lost admin password on the server: sudo bash deploy/reset-admin-password.sh inventar
-cp linux/system/reset-admin-password.sh "$rel/deploy/"
-chmod -R u+rwX,go+rX,go-w "$rel/deploy"
-pack "app-$sha.tar.gz"
 rm -rf "$rel"
