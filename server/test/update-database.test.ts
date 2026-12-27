@@ -246,7 +246,7 @@ test('rollback: the plan says that the data stays and names the copy; --yes puts
         const plan = s.said();
         assert.ok(plan.includes(`the database (${PLACE}) stays as it is: the rollback does not bring back the data of `) && plan.includes(` is ${copy}.`), plan);
         assert.equal(/the certificate file was changed since .*HTTPS may not start\. --keep-data/.test(plan), keep.length === 0);
-        assert.doesNotMatch(plan, /would be lost|audit history/);
+        assert.doesNotMatch(plan, /would be gone|audit history/);
         assert.deepEqual(s.fake.calls.slice(calls).filter((c) => /^(stop|start)/.test(c)), []);
         s.lines.length = 0;
         assert.equal(await s.run('rollback', '--yes', ...keep), 0, s.said());

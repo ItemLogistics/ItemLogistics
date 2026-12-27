@@ -262,8 +262,7 @@ the number and the kind of the fault). The deleted entries are gone for good, bu
 smaller by it, its free room is used again; a backup does.
 
 ```bash
-cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
-  /opt/itemlogistics/current/node/server.mjs audit check --db /var/lib/itemlogistics/inventory.db
+sudo itemlogistics-server audit check --db /var/lib/itemlogistics/inventory.db
 ```
 
 With PostgreSQL the check needs no `--db`: `sudo itemlogistics-server audit check`. It then reads the note `audit-head.json` in the data folder

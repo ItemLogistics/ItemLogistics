@@ -12,7 +12,7 @@ import { ROUTES } from '../src/routes/table.ts';
 import { matcher } from '../src/front/match.ts';
 import { checkVisitor, visitorHeaders } from '../src/front/visitor.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
-import { makeLocalKey, networkAddress, registerLocalStatus } from '../src/hosting/local-status.ts';
+import { makeLocalKey, registerLocalStatus } from '../src/hosting/local-status.ts';
 import { registerRestart } from '../src/hosting/restart.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { accessTo, folderOf } from './any-db.ts';
@@ -73,10 +73,6 @@ test('the status without a database is 503, and nothing says who asks: an error,
     bare.onError((_error, c) => c.body(null, 500));
     registerLocalStatus(bare, accessTo(file), HOST, () => Promise.resolve('192.0.2.1'));
     assert.equal((await bare.request('/api/local/status', { headers: { 'X-Local-Secret': secret } })).status, 500);
-});
-
-test('the address of this computer in its network is an IPv4 address or localhost', async () => {
-    assert.match(await networkAddress(), /^(localhost|\d{1,3}(\.\d{1,3}){3})$/);
 });
 
 test('the key file: 64 hex digits for this user only; a key that is there stays', (t) => {

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import { test } from 'node:test';
 import { isIPv4 } from 'node:net';
+import type { NetworkInterfaceInfo } from 'node:os';
+import { test } from 'node:test';
 import { placeAt } from '../src/db/place.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import type { UpdaterState } from '../src/hosting/updater.ts';
@@ -105,7 +106,11 @@ test('the address of this computer: found without sending anything, "localhost" 
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(received, 0);
     // The system refuses the broadcast address, as it refuses any address without a route
-    assert.equal(await localAddress('255.255.255.255'), 'localhost');
+    const card = (address: string, internal = false) => [{ address: 'fe80::1', family: 'IPv6', internal }, { address, family: 'IPv4', internal }] as NetworkInterfaceInfo[];
+    const without = (cards: Record<string, NetworkInterfaceInfo[]>) => localAddress('255.255.255.255', 80, () => cards);
+    assert.equal(await without({ lo: card('127.0.0.1', true) }), 'localhost');
+    // A network without a gateway: the address of the card, not one of a container network or one that the computer gave itself
+    assert.equal(await without({ lo: card('127.0.0.1', true), docker0: card('172.17.0.1'), eno2: card('169.254.7.7'), eno1: card('192.168.178.20') }), '192.168.178.20');
     const own = await localAddress();
     assert.ok(own === 'localhost' || isIPv4(own), own);
 });
