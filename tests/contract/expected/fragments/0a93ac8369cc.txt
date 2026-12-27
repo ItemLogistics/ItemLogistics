@@ -6,6 +6,8 @@
 </div>
 <div class="page-layout">
 <select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option disabled="" hidden="" selected="" value="">
+</option>
 <option value="/Settings?tab=account">
 "Passwort ändern"
 </option>
@@ -33,5 +35,8 @@
 </a>
 </nav>
 <div class="page-content il-rep il-set">
+<div class="alert alert-warning">
+"Hier gibt es nichts einzustellen. Die Seite existiert nicht, das Modul dazu ist deaktiviert, oder es ist eine andere Rolle nötig."
+</div>
 </div>
 </div>

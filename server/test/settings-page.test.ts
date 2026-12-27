@@ -83,7 +83,7 @@ test('with a module off its tab is missing in the navigation, as recorded, and e
     }
 });
 
-test('a tab the visitor does not get: the whole page around nothing equals the recorded one', async (t) => {
+test('a tab the visitor does not get: a sentence in its place, and the whole page equals the recorded one', async (t) => {
     const { ask } = settingsApp(t);
     const cases = [...ADMIN_TABS.map((tab) => ['manager', tab] as const), ...[...ADMIN_TABS, ...WRITER_TABS].map((tab) => ['viewer', tab] as const)];
     for (const [identity, tab] of cases) for (const lang of LANGS) {
@@ -101,6 +101,11 @@ test('?tab=: the first value, compared exactly; without it the first tab, an emp
     for (const [query, tab] of [['', 'account'], ['?tab=users', 'users'], ['?TAB=users', 'users'], ['?tab=users&tab=info', 'users'], ['?tab=Users', null], ['?tab=', null],
         ['?tab=%20', null], ['?tab=nope', null], ['?tab=__proto__', null], ['?handler=Nope&tab=info', 'info'], ['?handler=&tab=info', 'info']] as const)
         assert.equal(await tabOf(query), tab, query);
+    // Where there is no tab a sentence says so, and the choice on a phone shows none as chosen
+    for (const [query, none] of [['?tab=nope', true], ['?tab=users', false]] as const) {
+        const page = await (await ask(query)).text();
+        assert.deepEqual([page.includes('There is nothing to set here.'), page.includes('<option value="" selected disabled hidden></option>')], [none, none], query);
+    }
     // A POST that names no handler: the page with the first tab, whatever its address says
     for (const query of ['', '?tab=users', '?handler=Nope&tab=users&success=x', '?handler=nope&handler=AddTag']) assert.equal(await tabOf(query, { a: '1' }), 'account', query);
     assert.ok(!(await (await ask('?handler=Nope&success=x', { form: {} })).text()).includes('alert-success'));
