@@ -151,7 +151,7 @@ test('a route of Node whose handler checks a module, or that has one in the rout
     for (const r of ROUTES.filter(r => r.module))
         for (const path of [r.pattern, ...r.aliases ?? []])
             if (!listed.get(r.module)?.includes(`${r.method} ${path}`)) problems.push(`${r.module}: ${r.method} ${path} has the module in the route table, list it in "routes"`);
-    const handlers = [...read('../../server/src/modules/settings/handlers.ts').matchAll(/^    (\w+): \{ .*\bmodule: '(\w+)' \},$/gm)];
+    const handlers = [...read('../../server/src/modules/settings/handlers.ts').matchAll(/^    (\w+): \{ .*\bmodule: '([\w-]+)' \},$/gm)];
     assert.equal(handlers.length, 3, 'the handlers of the Settings page that belong to a module');
     for (const [, handler, key] of handlers)
         if (!listed.get(key)?.includes(`POST /Settings?handler=${handler}`)) problems.push(`${key}: ${handler} of the Settings page has the module, list it in "routes"`);
@@ -192,7 +192,7 @@ test('tagged routes that do not check their module are listed', t => {
 
 test('every module off: each case of the runs above once, but no request without its token', () => {
     const plan = offPlan(areas, modules);
-    const name = key => key.replace(/\|off:[a-z]+$/, '');
+    const name = key => key.replace(/\|off:[a-z-]+$/, '');
     const tokenLess = c => c.csrf === false || c.tokenOf !== undefined;
     const single = new Set(plan.filter(p => p.module !== ALL).flatMap(p => p.runs.filter(r => !tokenLess(r.c)).map(r => name(r.key))));
     const all = plan.filter(p => p.module === ALL).flatMap(p => p.runs.map(r => name(r.key)));

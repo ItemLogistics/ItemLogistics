@@ -85,8 +85,14 @@ async function sound(file: string, migrations: readonly Migration[]): Promise<vo
         assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     });
 }
-/** The search answers, and its triggers still note a change. A release with another VERSION of the index makes it anew with its first write. */
-async function searchWorks(file: string): Promise<void> {
+/**
+ * The search answers, and its triggers still note a change. A release with another VERSION of the index makes it anew with its first write.
+ * It is the search of this release, which also reads the columns of its own migrations: the invented releases do not have them, so a copy gets them.
+ */
+async function searchWorks(made: string): Promise<void> {
+    const file = `${made}.searched`;
+    copyFileSync(made, file);
+    change(file, 'ALTER TABLE ItemUnits ADD COLUMN AssetNumber TEXT NULL; ALTER TABLE ItemUnits ADD COLUMN AssetKey TEXT NULL');
     if (rowsOf(file, "SELECT Version FROM SearchState WHERE Part = 'items'")[0] !== String(VERSION)) await dbAccess(file).write(SERVER, () => {});
     assert.deepEqual(read(file, (db) => [findItems(db, 'schrauben')?.ids, findItems(db, 'pmp-a1')?.ids, findItems(db, 'tools', 9)?.ids]), [[1], [5], [2, 5]]);
     const before = indexState(file).queue;

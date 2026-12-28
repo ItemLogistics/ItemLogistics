@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { checkHistory } from '../src/audit/check.ts';
 import { REPAIRED_KEY } from '../src/db/audit-guard.ts';
 import type { Migration } from '../src/db/migration.ts';
+import { MIGRATIONS } from '../src/db/migrations.ts';
 import { migrate } from '../src/db/migrator.ts';
 import { run } from '../src/db/db.ts';
 import { connectTo, openDb } from '../src/db/open.ts';
@@ -39,6 +40,12 @@ function back(address: string, from: string, options: Partial<PutBackOptions> = 
     } finally {
         server.close();
     }
+}
+/** The frozen database of 1.0.0 with the tables of this release. */
+function ofThisRelease(t: TestContext): string {
+    const address = frozenPostgres(t), { code, reason } = migrateTo(address, undefined);
+    assert.equal(code, 0, reason);
+    return address;
 }
 /** Something that happens once, right before the first statement that begins so; own: that connection. */
 const rightBefore = (begins: string, meanwhile: (own: PostgresDb['own']) => void) => {
@@ -75,6 +82,8 @@ test('there and back: the same rows, numbers and shape, and the history is sound
     // Its triggers are on again, and the release of the copy starts with it
     assert.throws(() => psql(again, 'DELETE FROM "AuditEntries"'), /only added to/);
     assert.deepEqual(migrateTo(again, V1).events, ['migrate-start', 'up-to-date']);
+    // The app here is that of this release
+    assert.equal(migrateTo(again, undefined).code, 0);
     const place = placeOf(again), server = connectTo(place, null);
     t.after(() => server.close());
     const access = dbAccess(place, null, tempFolder(t)), check = async (): Promise<unknown[]> => { const { fault, entries } = await access.readPaged((db) => checkHistory(db, null)); return [fault, entries]; };
@@ -231,6 +240,7 @@ test('a server the app cannot work with is refused for that; when nobody knows w
     });
     assert.deepEqual([lost.code, lost.events], [1, ['refused']]);
     assert.match(String(lost.said('refused')?.['note']), /^whether the data was saved is not known; .*`database check` says "those of the app"/);
+    assert.equal(migrateTo(address, undefined).code, 0);
     assert.match((await command(['check'], { ITEMLOGISTICS_DATABASE: address })).out, /"tables":"those of the app"/);
 });
 
@@ -241,7 +251,7 @@ test('an ordinary file of this release goes in as it is, for the tests in the br
     db.exec(`PRAGMA journal_mode = WAL; CREATE TABLE mine (id INTEGER); INSERT INTO Tags (Name) VALUES ('a' || char(0) || 'b'); DELETE FROM SearchQueue`);
     const rows = factsOfFile(db).filter((line) => line.startsWith('row ') && !line.startsWith('row Search') && !line.startsWith('row mine')).map((line) => line.replace('\\u0000', '\uFFFD')).sort();
     // The app may have it open meanwhile
-    const { code, reason, events } = back(address, file, { how: 'as-it-is', migrations: V1 });
+    const { code, reason, events } = back(address, file, { how: 'as-it-is', migrations: MIGRATIONS });
     db.close();
     assert.deepEqual([code, events], [0, ['extra-objects', 'put-back']], reason);
     assert.deepEqual(kept(address).filter((line) => line.startsWith('row ')), rows);
@@ -256,7 +266,7 @@ const command = (args: readonly string[], env: Record<string, string> = {}): Pro
 });
 
 test('the command: check says what the database is and changes nothing, put-back fills it', onPostgres, async (t) => {
-    const address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address }, frozen = frozenPostgres(t), before = everythingIn(frozen);
+    const address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address }, frozen = ofThisRelease(t), before = everythingIn(frozen);
     const empty = await command(['check'], env), ours = await command(['check'], { ITEMLOGISTICS_DATABASE: frozen });
     assert.deepEqual([empty.code, empty.events.at(-1), valuesOf(address, NOTHING), leftOver(address)], [0, 'database-ready', [], []], empty.out);
     assert.match(empty.out, /"version":"\d+\.\d+.*"user":"postgres","order":"[\w.-]+","tables":"none yet"/);
@@ -271,7 +281,7 @@ test('the command: check says what the database is and changes nothing, put-back
     const no = await command(['put-back', '--from', ordinary], env);
     assert.deepEqual([no.code, no.events, valuesOf(address, NOTHING)], [1, ['refused'], []]);
     assert.match(no.out, /this is not a copy of a PostgreSQL database/);
-    const yes = await command(['put-back', '--from', copyOf(t, frozenPostgres(t), [...V1, companies])], env);
+    const yes = await command(['put-back', '--from', copyOf(t, ofThisRelease(t), [...MIGRATIONS, companies])], env);
     assert.deepEqual([yes.code, yes.events], [0, ['put-back', 'signins-ended', 'notify-dropped']], yes.out);
     assert.deepEqual(valuesOf(address, 'SELECT count(*) FROM "Users"'), ['2']);
 });

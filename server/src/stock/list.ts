@@ -6,6 +6,7 @@ import { all, get, int, type Db, type Row } from '../db/db.ts';
 import { colorOrNone } from '../lib/color.ts';
 import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
+import { hasAssetNumbers } from '../modules/asset-number/name.ts';
 import { findItems } from '../modules/search/find.ts';
 import { clientByNumber } from './borrower.ts';
 import { heldAt, isCheckPlace } from './check-places.ts';
@@ -19,8 +20,8 @@ import { installedPieces, scannedMachines } from './machine-status.ts';
 import { clientMachinesByNumber, machinesLater } from './machines.ts';
 import { boxesIn, itemsWithin, locationIn, namesInside, placesAbove, type Above } from './place-tree.ts';
 import { ranked } from './search-rank.ts';
-import { checkedAt, shelvedAt } from './unit-status.ts';
-import { unitsBySerial, type Unit } from './units.ts';
+import { assetJson, checkedAt, shelvedAt } from './unit-status.ts';
+import { unitByAsset, unitsBySerial, type Unit } from './units.ts';
 
 interface ListedItem extends StockItem {
     readonly sku: string | null;
@@ -68,8 +69,9 @@ function itemRows(db: Db, items: readonly ListedItem[], above: Above): Json[] {
  * Name, SKU, location, description, category or a tag holds the query (the parameter), or the serial number of one of its
  * pieces or the name of that piece's own shelf (#10). SQLite lowers only A to Z in the columns. inside: the parameter with the
  * locations inside one that holds the query (search), whose items and pieces are found too; without it they are not.
+ * assets: the additional number of a piece (#457) counts too.
  */
-function matches(query: '?1' | '?2', inside?: '?2' | '?3'): string {
+function matches(query: '?1' | '?2', inside?: '?2' | '?3', assets = false): string {
     const has = (column: string): string => `instr(lower(${column}), ${query}) > 0`;
     const orInside = (column: string): string => (inside === undefined ? '' : ` OR ${column} IN ${textsIn(inside)}`);
     return `(${has('"i"."Name"')} OR ("i"."SKU" IS NOT NULL AND ${has('"i"."SKU"')})
@@ -78,7 +80,7 @@ function matches(query: '?1' | '?2', inside?: '?2' | '?3'): string {
     OR EXISTS (SELECT 1 FROM "InventoryItemTags" AS "it" INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id"
         WHERE "i"."Id" = "it"."InventoryItemId" AND ${has('"t"."Name"')})
     OR ("i"."ItemType" = ${REUSABLE} AND (EXISTS (SELECT 1 FROM "ItemUnits" AS "u"
-        WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND ${has('"u"."SerialNumber"')})
+        WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND ${assets ? `(${has('"u"."SerialNumber"')} OR "u"."AssetNumber" IS NOT NULL AND ${has('"u"."AssetNumber"')})` : has('"u"."SerialNumber"')})
     OR EXISTS (SELECT 1 FROM "ItemUnits" AS "u" INNER JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
         WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL AND (${has('"l"."Name"')}${orInside('"l"."Name"')})))))`;
 }
@@ -94,10 +96,11 @@ const lowered = (query: string): string => toLowerNet(query.replaceAll('\u0130',
  * text the locations inside one whose name holds it (#23), as the columns are compared. Without any the search is the one
  * without boxes, as looking into an empty list for each item costs time too.
  */
-function search(above: Above, query: string, first: 1 | 2 = 1): { readonly where: string; readonly params: string[] } {
+function search(db: Db, above: Above, query: string, first: 1 | 2 = 1): { readonly where: string; readonly params: string[] } {
     const text = lowered(inBoth(query)), inside = namesInside(above, (name) => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()).includes(text));
-    return inside.length === 0 ? { where: matches(`?${first}`), params: [text] }
-        : { where: matches(`?${first}`, first === 1 ? '?2' : '?3'), params: [text, JSON.stringify(inside)] };
+    const assets = hasAssetNumbers(db);
+    return inside.length === 0 ? { where: matches(`?${first}`, undefined, assets), params: [text] }
+        : { where: matches(`?${first}`, first === 1 ? '?2' : '?3', assets), params: [text, JSON.stringify(inside)] };
 }
 
 /**
@@ -105,13 +108,13 @@ function search(above: Above, query: string, first: 1 | 2 = 1): { readonly where
  * EAN-13 that is a UPC-A with a zero in front is looked for without it, as in the lists below (code-forms.ts inBoth).
  */
 export function searchItems(db: Db, query: string): Json[] {
-    const above = placesAbove(db), { where, params } = search(above, query);
+    const above = placesAbove(db), { where, params } = search(db, above, query);
     return itemRows(db, listed(db, where, ...params), above);
 }
 
 /** The Ids of the first items the query finds as a whole, the best first (search-rank.ts), those with the code as it is before its other form. */
 function firstIds(db: Db, query: string, limit: number): number[] {
-    const { where, params } = search(placesAbove(db), query);
+    const { where, params } = search(db, placesAbove(db), query);
     const found = all(db, `SELECT "i"."Id", "i"."Name", "i"."SKU" FROM ${FROM} WHERE ${where} -- any order`, ...params)
         .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), sku: textOrNull(r['SKU']) }));
     return ranked(found, lowered(query)).slice(0, limit).map(({ id }) => id);
@@ -138,7 +141,7 @@ export async function matchingIds(db: Db, query: string): Promise<{ readonly ids
 
 /** Those that hold the query as a whole: 1,000 items are looked at in one go (pagedRows). */
 async function wholeIds(db: Db, query: string): Promise<Set<number>> {
-    const found = new Set<number>(), { where, params } = search(placesAbove(db), query, 2);
+    const found = new Set<number>(), { where, params } = search(db, placesAbove(db), query, 2);
     await pagedRows(db, `SELECT "i"."Id", ${where} AS "Found" FROM ${FROM} WHERE "i"."Id" > ?1 ORDER BY "i"."Id" LIMIT ?${params.length + 2}`,
         (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), ...params);
     return found;
@@ -170,7 +173,7 @@ function itemsBySku(db: Db, sku: string): ListedItem[] {
 /** The reusable items with one of these pieces, which each row names: unit. */
 function pieceRows(db: Db, pieces: readonly Unit[], above: Above): Json[] {
     if (pieces.length === 0) return [];
-    const byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber }]));
+    const asset = assetJson(db), byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber, ...asset(p) }]));
     const items = listed(db, `"i"."ItemType" = ${REUSABLE} AND "i"."Id" ${IN_IDS}`, JSON.stringify([...byItem.keys()]));
     return itemRows(db, items, above).map((row, i) => ({ ...(row as object), unit: byItem.get(items[i]!.id)! }));
 }
@@ -195,6 +198,9 @@ const withPieces = (
  * Only when machines of clients (#11) have this number there is machines, each with its client and the number of its parts. They
  * are looked up beside the items, in either form too, so that none of the two hides the other. A
  * piece with its own shelf that is in a machine now is still listed at that shelf, and has installed.
+ * While the module of the additional number (#457) is on, the piece that has the code as that number comes behind everything the code
+ * stands for otherwise, which stays as it is; a piece that is there already comes once. Only the code as it was scanned counts, in no
+ * other form, and a removed piece as for a serial number: when the code stands for nothing else but removed pieces.
  */
 export function scanned(db: Db, text: string, canMove: boolean): Json {
     const code = trimNet(text);
@@ -203,10 +209,20 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
     const place = id === null ? undefined : get(db, 'SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l" WHERE "l"."Id" = ?', int(id));
     const elsewhere = client !== null || place !== undefined;
     const machines = elsewhere ? clientMachinesByNumber(db, code) : inEitherForm(code, (form) => clientMachinesByNumber(db, form));
+    const asset = hasAssetNumbers(db) ? unitByAsset(db, code) : null, isAsset = asset?.retired === false;
+    // Whether nothing but removed pieces is left to look for, in the form that was looked for last
+    let isGone = false;
     const itemsOf = (form: string): Json[] => {
         const bySku = itemsBySku(db, form), units = unitsBySerial(db, form);
         const found = [...itemRows(db, bySku, above), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)), above)];
-        return found.length > 0 || elsewhere || machines.length > 0 ? found : pieceRows(db, units.filter((u) => u.retired), above);
+        isGone = found.length === 0 && !elsewhere && machines.length === 0 && !isAsset;
+        return isGone ? pieceRows(db, units.filter((u) => u.retired), above) : found;
+    };
+    const itemsFound = (): Json[] => {
+        const found = elsewhere ? itemsOf(code) : inEitherForm(code, itemsOf);
+        const isOne = asset !== null && !found.some((row) => (row as { unit?: { id: number } }).unit?.id === asset.id)
+            && (isAsset || isGone);
+        return isOne ? [...found, ...pieceRows(db, [asset], above)] : found;
     };
     const location = (at: number, name: string): Json => {
         const its = { id: at, name, code: locationLabel(at) }, inside = above.get(name), boxes = boxesIn(db, at);
@@ -230,7 +246,7 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
         location: id === null || place === undefined ? null : location(id, String(place['Name'])),
         client: client === null ? null : { id: client.id, displayName: client.displayName, number: client.number },
         locationGone: id !== null && place === undefined,
-        items: elsewhere ? itemsOf(code) : inEitherForm(code, itemsOf),
+        items: itemsFound(),
         ...(machines.length === 0 ? {} : { machines: scannedMachines(db, machines) }),
     };
 }

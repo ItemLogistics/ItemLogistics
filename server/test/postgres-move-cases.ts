@@ -1,12 +1,14 @@
-// For the tests of `database move` (#50): the frozen database of 1.0.0 as a server leaves it in its data folder, the command as a process, and
+// For the tests of `database move` (#50): the frozen database of 1.0.0 with the tables of this release as a server leaves it in its data folder, the command as a process, and
 // what both sides hold, so that it can be compared.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { TestContext } from 'node:test';
 import { checkHistoryNow } from '../src/audit/check.ts';
 import { saveNote } from '../src/db/audit-head-file.ts';
+import { migrate } from '../src/db/migrator.ts';
 import { MOVE_KEYS } from '../src/db/moved.ts';
 import { Postgres, type PostgresDb } from '../src/db/postgres/client.ts';
 import { move, type MoveOptions } from '../src/db/postgres/move.ts';
@@ -20,8 +22,11 @@ export type Fields = Record<string, unknown>;
 
 /** A data folder with the frozen database in WAL mode, and what is changed in it first. */
 export function dataFolder(t: TestContext, change = ''): { readonly data: string; readonly file: string } {
-    const data = tempFolder(t), file = join(data, 'inventory.db');
-    frozenDb(file);
+    const data = tempFolder(t), file = join(data, 'inventory.db'), made = join(tempFolder(t), 'inventory.db');
+    // Brought up to date elsewhere, so that the folder has no backup of that
+    frozenDb(made);
+    assert.equal(migrate(made, { mode: 'start', log: () => {} }), 0);
+    copyFileSync(made, file);
     onFile(file, (db) => db.exec(`PRAGMA journal_mode = WAL; ${change}`));
     return { data, file };
 }

@@ -42,6 +42,7 @@ export default withoutCsrf([
     post('save-module-cost-off', 'SaveModule', { key: 'cost', currency: 'X' }, { module: 'cost', offOnly: true, identities: ADMIN }),
     post('save-module-forecast-off', 'SaveModule', { key: 'forecast', windowDays: '45' }, { module: 'forecast', offOnly: true, identities: ADMIN }),
     post('save-module-kits-off', 'SaveModule', { key: 'kits', reconcileEnabled: 'true', mode: 'used' }, { module: 'kits', offOnly: true, identities: ADMIN }),
+    post('save-module-asset-number-off', 'SaveModule', { key: 'asset-number', name: 'Label' }, { module: 'asset-number', offOnly: true, identities: ADMIN }),
     post('save-module-machines-off', 'SaveModule', { key: 'machines', ask: 'true' }, { module: 'machines', offOnly: true, identities: ADMIN }),
     post('save-module-lookup-off', 'SaveModule', { key: 'lookup', openlibrary: 'true' }, { module: 'lookup', offOnly: true, identities: ADMIN }),
     post('save-module-search-off', 'SaveModule', { key: 'search', closed: 'true' }, { module: 'search', offOnly: true, identities: ADMIN }),

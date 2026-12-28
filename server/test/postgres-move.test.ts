@@ -6,13 +6,14 @@ import { existsSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { connectTo } from '../src/db/open.ts';
+import { MIGRATIONS } from '../src/db/migrations.ts';
 import { placeText } from '../src/db/place.ts';
 import { Postgres } from '../src/db/postgres/client.ts';
 import { Lost, PostgresError } from '../src/db/postgres/errors.ts';
 import { ServerLock } from '../src/db/postgres/server-lock.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { currentDb, fileHash, tempFolder } from './db-helpers.ts';
-import { ALEX_TOKEN, V2 } from './db-next-cases.ts';
+import { ALEX_TOKEN, companies } from './db-next-cases.ts';
 import { command, dataFolder, moveIt, noteOf, numbersIn, onFile, rowsAt, rowsOf, SECRET } from './postgres-move-cases.ts';
 import { inDatabase, onPostgres, placeOf, psql, testDatabase } from './postgres-helpers.ts';
 import { frozenPostgres, leftOver, numbersOf, valuesOf } from './postgres-migrate-cases.ts';
@@ -20,7 +21,8 @@ import { ownCluster } from './postgres-start-helpers.ts';
 
 const NOTHING = "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace";
 test('a file with rows in every table is moved: the same rows, numbers, sign-ins and history, and audit check says the same before and after', onPostgres, async (t) => {
-    const { data, file } = dataFolder(t), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
+    // The rows of 1.0.0, and a value in what came after it
+    const { data, file } = dataFolder(t, "UPDATE ItemUnits SET AssetNumber = 'inv-1', AssetKey = 'INV-1' WHERE Id = 1"), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
     noteOf(file);
     const before = rowsOf(file), numbers = numbersIn(file), check = await command(['audit', 'check', '--db', file]);
     const tables = new Set(before.map((line) => line.split(' ')[1]));
@@ -185,7 +187,7 @@ test('only a stopped server, an empty database and a file of this release', onPo
     refused(at('text.db'), /^the file cannot be used: /);
     writeFileSync(at('empty.db'), '');
     refused(at('empty.db'), /^the file has no tables of the app$/);
-    refused(file, /^the file has the tables of v0001_start, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: V2 });
+    refused(file, /^the file has the tables of v0002_asset_number, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: [...MIGRATIONS, companies] });
     currentDb(at('changed.db'));
     onFile(at('changed.db'), (db) => db.exec('ALTER TABLE Tags ADD COLUMN Mine TEXT'));
     refused(at('changed.db'), /^the tables of the file are not those of this release: table Tags$/);

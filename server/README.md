@@ -352,7 +352,8 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   event is `audit-triggers-repaired`; the row `audit.triggers-repaired` in `NodeState` tells the server to write the
   entry `HistoryUnprotected`.
 - **The index of the search** is made of the other tables, so it can be thrown away at any time: a restore, an update of the
-  words or of the translated sentences of the activity log (`VERSION` in `modules/search/keep.ts`) and damage of its content make it empty, and the server fills it again in small
+  words or of the translated sentences of the activity log (`VERSION` in `modules/search/keep.ts`), the switch of the module of the additional number
+  (only the index of the items: its version in `SearchState` is 1000 higher while that module is on) and damage of its content make it empty, and the server fills it again in small
   steps while bookings go on. Damage of a page counts as damage of the data, also in the index, as a table can have the same
   page. Until the index is there, and while the module is off, the search is the simple one. Every write through
   `lib/db-access.ts` brings the index up to date in the same transaction.

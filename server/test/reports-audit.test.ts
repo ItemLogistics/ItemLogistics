@@ -87,7 +87,7 @@ test('the kind of every action the app stores, about the thing it is stored with
     const table: Readonly<Record<Kind, Readonly<Record<string, string>>>> = {
         stock: {
             InventoryItem: 'CheckOut CheckIn CheckInUndone CheckStart CheckDone Lost Found WriteOff Consume Restock LocationChanged KitCheckOut KitCheckIn KitLost KitReconcile '
-                + 'MaintenanceOut MaintenanceReturn PartIn PartOut UnitLinked UnitAdded UnitRemoved UnitRenamed UnitRestored UnitMoved',
+                + 'MaintenanceOut MaintenanceReturn PartIn PartOut UnitLinked UnitAdded UnitRemoved UnitRenamed UnitRestored UnitMoved AssetNumberChanged',
         },
         items: { InventoryItem: 'Created Updated Deleted CategoryChanged TypeConverted KitComponentLinked KitComponentQuantity KitComponentUnlinked MaintenanceSchedule TagAdded TagRemoved', '': 'ItemsImported' },
         catalogue: {

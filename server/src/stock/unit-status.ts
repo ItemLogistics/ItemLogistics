@@ -4,6 +4,7 @@
 // item has pieces here; those an older release left on another item are left out.
 import { all, int, type Db } from '../db/db.ts';
 import type { Json } from '../lib/dotnet-json.ts';
+import { hasAssetNumbers } from '../modules/asset-number/name.ts';
 import { marksOf, type Mark } from './check-places.ts';
 import { RECORD_COLUMNS, recordJson, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
@@ -29,6 +30,12 @@ export function markedJson(record: RecordRow, item: StockItem, marks: ReadonlyMa
         ...(now || record.isLost ? installedJson(record, where, above) : {}),
     };
 }
+
+/** The additional number of a piece (#457), only while its module is on: null without one. */
+export const assetJson = (db: Db): ((piece: Pick<Unit, 'assetNumber'>) => { assetNumber?: string | null }) => {
+    const shown = hasAssetNumbers(db);
+    return (piece) => (shown ? { assetNumber: piece.assetNumber } : {});
+};
 
 type State = 'free' | 'out' | 'check' | 'installed' | 'lost' | 'removed';
 const stateOf = (piece: Unit, record: RecordRow | null, marks: ReadonlyMap<number, Mark>): State => (piece.retired ? 'removed'
@@ -65,7 +72,7 @@ export function unitJson(db: Db, item: StockItem, unitId: number, above: Above =
         location, ownLocation: piece.locationId !== null, maybeOut: can !== undefined,
         record: record === null ? null : markedJson(record, item, marks, above, where), history: history.map((r) => markedJson(r, item, marks, above, where)),
         ...(can === undefined ? {} : { canBe: can }), ...locationIn(above, location), ...(inside.length === 0 ? {} : { inside: insideJson(inside) }),
-        ...(piece.retired ? {} : pieceAsksJson(db, where)(record, record !== null && marks.has(record.id))),
+        ...(piece.retired ? {} : pieceAsksJson(db, where)(record, record !== null && marks.has(record.id))), ...assetJson(db)(piece),
     };
 }
 
@@ -80,7 +87,7 @@ export function itemUnits(db: Db, itemId: number): Json {
     // No piece has a number, so everything is counted as ever
     if (counts === null) return { quantity: item.quantity, withoutNumber: availableOf(item), outWithout: item.checkedOut, pieces: [] };
     const marks = marksOf(db, item.id), names = locationNames(db, item.id), above = placesAbove(db);
-    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where);
+    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where), asset = assetJson(db);
     const records = new Map(all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
         WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) -- any order`, int(item.id))
         .map(recordRow).filter((r) => r.unit !== null).map((r) => [r.unit!.id, r]));
@@ -89,7 +96,7 @@ export function itemUnits(db: Db, itemId: number): Json {
         return {
             id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks), location,
             own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks, above, where), ...locationIn(above, location),
-            ...(can === undefined ? {} : { canBe: can }), ...(parts === undefined ? {} : { parts }), ...asks(record, record !== null && marks.has(record.id)),
+            ...(can === undefined ? {} : { canBe: can }), ...(parts === undefined ? {} : { parts }), ...asks(record, record !== null && marks.has(record.id)), ...asset(piece),
         };
     });
     return { quantity: item.quantity, withoutNumber: counts.withoutNumber, outWithout: counts.outWithout, pieces };

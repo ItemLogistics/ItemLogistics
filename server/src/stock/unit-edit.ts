@@ -16,6 +16,7 @@ import { REUSABLE } from './items.ts';
 import { comesBack, machinesNow, machineText, type Where } from './machines.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { cannotBe, FreePlaces } from './unit-places.ts';
+import { assetJson } from './unit-status.ts';
 import { linkUnit, pieceOf, retire } from './unit-write.ts';
 import { cameBackSince, NOT_OUT, openRecordOf, pieceCounts, serialKey, UNIT_LOG, unitsOf, withoutAnything, type Unit } from './units.ts';
 
@@ -24,7 +25,7 @@ export const SERIAL_MAX = 100;
 
 // Control characters, the separators of lines and paragraphs, and what nobody sees: zero-width characters, soft hyphens, marks of
 // the writing direction, half a character. A number with one looks like the one on the label, and a scan does not find it
-const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
+export const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
 
 /** A number as it is stored; refused when it is none (with this text), or when a label or a CSV file could not hold it. */
 export function serialText({ t }: Pick<StockChange, 't'>, entered: string | null, none: string = t('Enter or scan a serial number.')): string {
@@ -146,8 +147,12 @@ export interface AddedSerial {
     readonly active: number;
     /** It was a removed one, and has its history again. */
     readonly restored: boolean;
+    /** The additional number it kept (#457), null without one; only while that module is on */
+    readonly assetNumber?: string | null;
     readonly outWithout: readonly OutWithout[];
 }
+
+const NO_ASSET = { assetNumber: null };
 
 /** One piece of the item gets this serial number, or a removed piece has it again. */
 export function addSerial(change: StockChange, { itemId, serialNumber, sameOnEvery = null, raise = null }: AddSerial): AddedSerial {
@@ -161,7 +166,7 @@ export function addSerial(change: StockChange, { itemId, serialNumber, sameOnEve
     const quantity = quantityWith(change, item, active, removed?.leftStock === true, raise);
 
     const id = enter(change, item, serial, removed, changeQuantity(change, item, quantity));
-    return { id, serialNumber: serial, quantity, active: active + 1, restored: removed !== undefined, outWithout: outWithout(change, itemOr(change, itemId), id) };
+    return { id, serialNumber: serial, quantity, active: active + 1, restored: removed !== undefined, ...assetJson(db)(removed ?? NO_ASSET), outWithout: outWithout(change, itemOr(change, itemId), id) };
 }
 
 export interface NumberMachine {

@@ -8,6 +8,7 @@ import { attrs, html, join, jsonData, type Html } from '../../pages/html.ts';
 import { scanKeepKey } from '../../pages/layout/flags.ts';
 import { languageScripts, pwaScript, styleSheets } from '../../pages/layout/head.ts';
 import { languageLinks, tokenField } from '../../pages/layout/nav.ts';
+import { assetNumberValue } from '../../pages/layout/tail.ts';
 import { kept, slot, slotInline } from '../../pages/parts.ts';
 import { decodeRaw } from '../../signin/csrf.ts';
 
@@ -186,7 +187,7 @@ export function terminalPage(ctx: PageContext): Html {
     </div>
 
     <div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index:1200"></div>
-    ${jsonData('app-config', { tz: ctx.shell.tz, modules: { ...ctx.modules } })}
+    ${jsonData('app-config', { tz: ctx.shell.tz, modules: { ...ctx.modules }, ...assetNumberValue(ctx) })}
     <script src="/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="${a.asset('/js/app-config.js')}"></script>
     <script src="${a.asset('/js/barcode-scanner.js')}"></script>

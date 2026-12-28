@@ -10,7 +10,7 @@ import type { Context } from 'hono';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import type { Fields, Level } from '../src/log.ts';
 import { errorPage, errorShell, markPage } from '../src/pages/error-page.ts';
-import { allOn, assets, context, fingerprintLib, shell, texts, type ContextOptions, type FingerprintRecord } from './pages-helpers.ts';
+import { assets, context, fingerprintLib, recordedModules, shell, texts, type ContextOptions, type FingerprintRecord } from './pages-helpers.ts';
 
 const KEY = 'error-test-'.padEnd(43, 'k');
 
@@ -104,7 +104,7 @@ test('the error page equals the recorded .NET error page for each role and langu
             const user = recorded.page.user;
             const options: ContextOptions = {
                 lang, path: '/Inventory', returnUrl: '%2FInventory',
-                ...(role === null ? { user: null } : { user: { displayName: user!.menu, name: user!.name ?? user!.menu }, roles: [role], modules: allOn() }),
+                ...(role === null ? { user: null } : { user: { displayName: user!.menu, name: user!.name ?? user!.menu }, roles: [role], modules: recordedModules() }),
             };
             const page = errorPage(context(options));
             assert.equal(page.status, 500);

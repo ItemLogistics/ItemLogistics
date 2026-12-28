@@ -62,7 +62,7 @@ export function nodeChecksIn(file, source, read = readCode(source)) {
     const checks = [], unread = [];
     const add = (key, at) => void checks.push({ key, at });
     const show = (from, to) => void unread.push(text.slice(from, to).replace(/\s+/g, ' ').trim());
-    const literal = (from, to) => text.slice(from, to).match(/^(['"`])(\w+)\1$/)?.[2];
+    const literal = (from, to) => text.slice(from, to).match(/^(['"`])([\w-]+)\1$/)?.[2];
 
     const takes = HELPERS[file]?.takes ?? [];
     for (const { name, at, args, end } of callsOf(code, [...Object.keys(KEY_AT), ...takes])) {
@@ -75,7 +75,7 @@ export function nodeChecksIn(file, source, read = readCode(source)) {
     // The keys a pattern such as { x, y: other, z = false } takes from the map
     const taken = brace => {
         for (const [from, to] of parts(code, brace)) {
-            const key = text.slice(from, to).match(/^(['"]?)(\w+)\1\s*(?:[:=]|$)/)?.[2];
+            const key = text.slice(from, to).match(/^(['"]?)([\w-]+)\1\s*(?:[:=]|$)/)?.[2];
             if (key) add(key, from); else show(from, to);
         }
     };
@@ -149,9 +149,9 @@ export function nodeChecksIn(file, source, read = readCode(source)) {
         if (!definition && !listed) show(m.index, m.index + m[0].length + (after.match(/^\s+as\s+\w+/)?.[0].length ?? 0));
     }
 
-    for (const m of text.matchAll(/['"`]module\.(\w+)\.enabled['"`]/g)) add(m[1], m.index);
+    for (const m of text.matchAll(/['"`]module\.([\w-]+)\.enabled['"`]/g)) add(m[1], m.index);
     for (const m of text.matchAll(/`module\.\$\{[^`]*`|['"`]module\.['"`]\s*\+/g)) show(m.index, m.index + m[0].length);
-    if (LISTS.includes(file)) for (const m of text.matchAll(/\bmodule: '(\w+)'/g)) add(m[1], m.index);
+    if (LISTS.includes(file)) for (const m of text.matchAll(/\bmodule: '([\w-]+)'/g)) add(m[1], m.index);
     return { checks, unread: unread.sort() };
 }
 

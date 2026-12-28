@@ -5,6 +5,11 @@
 // The serial number of a checkout, '' without one
 window.serialText = function (record) { return record.unit ? 'S/N ' + record.unit.serialNumber : ''; };
 
+// The additional number of a piece (#457) under the name an admin gave it, '' without one. The server sends it only while the module is on. A page
+// that was open before that, such as the Terminal, does not know the name yet and says that of the app
+window.assetText = function (unit) { return unit && unit.assetNumber ? (window.assetNumberName || t('Inventory number')) + ': ' + unit.assetNumber : ''; };
+window.assetHtml = function (unit) { return unit.assetNumber ? ' <span data-asset>' + escHtml(assetText(unit)) + '</span>' : ''; };
+
 // Whether two answers are about the same: the item and, if any, the same piece of it
 window.samePiece = function (a, b) {
     return !!a && !!b && a.id === b.id && (a.unit ? a.unit.id : 0) === (b.unit ? b.unit.id : 0);
@@ -65,6 +70,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
 
         var parts = ['<div><span class="fw-bold fs-5">' + escHtml(serialText({ unit: unit })) + '</span>' +
             (unit.state === 'removed' ? '' : ' <span class="ms-2" data-state="' + unit.state + '">' + unitState(unit) + '</span>') + '</div>'];
+        if (unit.assetNumber) parts.push('<div data-asset>' + escHtml(assetText(unit)) + '</div>');
         if (unit.state === 'removed') parts.push('<div class="mt-1">' + t('This number was removed from the item.') + '</div>');
         else if (unit.state !== 'installed') parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(usualPlace(unit)) + '</div>');
 

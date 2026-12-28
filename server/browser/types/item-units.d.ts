@@ -46,7 +46,8 @@ interface ItemUnitsEdit {
 }
 interface ItemUnitsRename {
     id: number;
-    is: 'rename';
+    /** asset: its additional number (#457) */
+    is: 'rename' | 'asset';
     /** As it is typed */
     text: string;
 }
@@ -62,7 +63,7 @@ interface ItemUnitsReading {
 /** A request about a piece. */
 interface ItemUnitsSending {
     read?: undefined;
-    path: 'add' | 'rename' | 'remove' | 'link';
+    path: 'add' | 'rename' | 'asset' | 'remove' | 'link';
     /** Not there for a new one */
     id?: number;
     /** How it is called in a message; about: in a question */
@@ -78,6 +79,8 @@ interface ItemUnitsBody {
     itemId?: number;
     id?: number;
     serialNumber?: string;
+    /** The additional number; empty clears it. */
+    number?: string;
     recordId?: number;
     /** The piece leaves the quantity, too. */
     gone?: boolean;

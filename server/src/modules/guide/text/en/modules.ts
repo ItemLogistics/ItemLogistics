@@ -24,6 +24,7 @@ ${g.table(['Module', 'What it is for', 'On at first'], [
     [g.see('installed-parts', g.w('Installed Parts')), 'Memory, disks and other parts inside machines', g.no],
     [g.see('job-numbers', g.w('Job Numbers')), 'For which job something was lent or used', g.no],
     [g.see('number-templates', g.w('Number Templates')), 'Numbers for clients and items that count up by themselves', g.no],
+    [g.see('additional-number', g.w('Additional Number')), 'One more number for a piece with a serial number, such as that of the bookkeeping', g.no],
     [g.see('maintenance', g.w('Maintenance')), 'When an item is due for service, and what is out for service', g.no],
     [g.see('password-reset', g.w('Email Delivery')), 'Emails to reset a password, and emails about the stock', g.no],
     [g.see('product-lookup', g.w('Online Product Lookup')), 'Names and pictures of products from the internet', g.yes],

@@ -15,7 +15,7 @@ import type { Assets } from '../src/pages/assets.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { accessTo } from './any-db.ts';
 import { ownHeaders } from './contract-records.ts';
-import { allOn, assets, context, fingerprintLib, shell, texts, type ContextOptions, type FingerprintRecord } from './pages-helpers.ts';
+import { allOn, assets, context, fingerprintLib, recordedModules, shell, texts, type ContextOptions, type FingerprintRecord } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
 const EXPECTED = new URL('../../tests/contract/expected/', import.meta.url);
@@ -38,7 +38,7 @@ test('the page equals the recorded one but for the text and the contents, which 
     for (const key of keys) {
         const [, identity, lang] = key.split('|') as [string, string, string];
         const recorded = records[key]!.fingerprint as FingerprintRecord & { page: { user: { menu: string; name: string }; returnUrl: string } };
-        const whole = page({ lang, user: { displayName: recorded.page.user.menu, name: recorded.page.user.name }, roles: [identity === 'admin' ? 'Admin' : 'Staff'], returnUrl: recorded.page.returnUrl, modules: allOn() });
+        const whole = page({ lang, user: { displayName: recorded.page.user.menu, name: recorded.page.user.name }, roles: [identity === 'admin' ? 'Admin' : 'Staff'], returnUrl: recorded.page.returnUrl, modules: recordedModules() });
         assert.deepEqual(fingerprintLib.fingerprint(whole).record, recorded, key);
     }
 });

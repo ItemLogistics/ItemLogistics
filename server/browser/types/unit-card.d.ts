@@ -1,5 +1,9 @@
 /** S/N FXC; '' without a piece */
 declare function serialText(record: { unit?: { serialNumber: string } | null }): string;
+/** Inventory number: 4711; '' without one, or while the module is off */
+declare function assetText(unit: { assetNumber?: string | null } | null | undefined): string;
+/** The same behind the serial number in a row of a list, as HTML */
+declare function assetHtml(unit: { assetNumber?: string | null }): string;
 /** Whether both are about the same item and the same piece of it. */
 declare function samePiece(one: ItemFigures | null, other: ItemFigures | null): boolean;
 /** Only pieces with a serial number are left on the shelf. */

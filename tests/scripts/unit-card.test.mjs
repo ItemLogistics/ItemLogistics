@@ -172,3 +172,13 @@ test('a scanned piece moves alone, from its own place; an item without one as be
     s = await moved(drill({ location: 'Shelf B', serials: undefined }));
     assert.deepEqual(plain(s.did[0]), ['/api/inventory/move', { itemId: 7, locationId: 4 }]);
 });
+
+test('the additional number of a piece: under the name of the page, or that of the app on a page that was open before the module was on', () => {
+    const unit = { assetNumber: 'INV <1>' }, says = () => [page.assetText(unit), card(piece(unit), viewer).says, text(page.assetHtml(unit))];
+    assert.deepEqual([undefined, {}, { assetNumber: null }].map(page.assetText), ['', '', '']);
+    const as = name => [`${name}: INV <1>`, `S/N FXC On the shelf ${name}: INV &lt;1&gt; Shelf A`, `${name}: INV &lt;1&gt;`];
+    assert.deepEqual(says(), as('Inventory number'));
+    page.assetNumberName = 'Asset tag';
+    assert.deepEqual(says(), as('Asset tag'));
+    delete page.assetNumberName;
+});

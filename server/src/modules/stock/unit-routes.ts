@@ -1,10 +1,13 @@
 // The serial numbers of an item's pieces (#10), for Admin and Manager; the rules are in stock/unit-edit.ts:
 //   POST /api/inventory/units/add      {itemId, serialNumber, sameOnEvery, raise}
-//        {id, serialNumber, quantity, active}, and restored: true for a removed number that is back. outWithout: the open records
+//        {id, serialNumber, quantity, active}, and restored: true for a removed number that is back. assetNumber: the additional number
+//        the piece kept, or null, only while that module is on (#457). outWithout: the open records
 //        without a serial number that may be about this piece, each {recordId, holder, quantity}, in check with check: true and
 //        the name of the place as its holder, with comesBack: true a part that a client gives back; units/link (book-routes.ts) says that one is
 //   POST /api/inventory/units/rename   {id, serialNumber, sameOnEvery}   {id, serialNumber}
 //   POST /api/inventory/units/remove   {id, gone}                        {quantity, active}
+//   POST /api/inventory/units/asset    {id, number}                      {id, assetNumber}
+//        the additional number (#457, stock/asset-number.ts), null once it is cleared; refused with a text while its module is off
 // booking.ts has what every booking checks. A question is 409 {"error": text, "ask": ..., "quantity": ...}, and nothing is
 // written. The same request with every answer given so far goes on:
 //   product    probably the number of the product                      sameOnEvery: true
@@ -13,6 +16,7 @@
 import type { Hono } from 'hono';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Log } from '../../signin/store.ts';
+import { setAssetNumber } from '../../stock/asset-number.ts';
 import { addSerial, removeSerial, renameSerial } from '../../stock/unit-edit.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { bookingRoutes, WRITERS } from './booking.ts';
@@ -21,6 +25,8 @@ const ADD = { itemId: 'int', serialNumber: 'string?', sameOnEvery: 'bool?', rais
 const RENAME = { id: 'int', serialNumber: 'string?', sameOnEvery: 'bool?' } as const;
 // Whether the piece is gone changes the quantity, so a request must say it
 const REMOVE = { id: 'int', gone: { type: 'bool', required: true } } as const;
+// An empty number clears it, so a request must say it
+const ASSET = { id: 'int', number: { type: 'string', required: true } } as const;
 
 export function registerUnitRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
     const route = bookingRoutes(app, db, texts, now, log);
@@ -33,4 +39,5 @@ export function registerUnitRoutes(app: Hono, db: DbAccess | null, texts: Texts,
     });
     route('/api/inventory/units/rename', WRITERS, RENAME, renameSerial);
     route('/api/inventory/units/remove', WRITERS, REMOVE, (change, input) => removeSerial(change, input.id, input.gone));
+    route('/api/inventory/units/asset', WRITERS, ASSET, setAssetNumber);
 }

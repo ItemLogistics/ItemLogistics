@@ -18,6 +18,7 @@ import { matchingIds } from '../../stock/list.ts';
 import { installedByItem } from '../../stock/machines.ts';
 import { ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { serialNumbers } from '../../stock/units.ts';
+import { hasAssetNumbers } from '../asset-number/name.ts';
 import type { ModuleMap } from '../registry.ts';
 import { addNames, pictogramNames } from './pictograms.ts';
 import { ROW_STATES, sortOf, sortRows, sortText, type RowState, type SortTexts } from './sort.ts';
@@ -82,7 +83,7 @@ export interface InventoryRow {
     readonly states: readonly RowState[];
     /** By their Id */
     readonly tags: readonly string[];
-    /** The serial numbers of its pieces (#10) */
+    /** The serial numbers of its pieces (#10), and their additional ones (#457) while that module is on: what the search field looks in */
     readonly serials: readonly string[];
     /** The hazards of its safety data sheets, the newest sheet first */
     readonly pictograms: readonly string[];
@@ -150,7 +151,7 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const categories = formCategories(db);
     const { items, available } = await reportItems(db);
     const tags = await itemTags(db);
-    const serials = await serialNumbers(db);
+    const serials = await serialNumbers(db, hasAssetNumbers(db));
     const matching = query.search === null ? null : await matchingIds(db, query.search);
     // What the field shows while someone types is found as well (every letter in either case, a text across two columns, both
     // forms of a product code), so that no row goes when a chip or an order sends the same text here

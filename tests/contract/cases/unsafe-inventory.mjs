@@ -1,4 +1,4 @@
-// The unsafe routes of single items (/api/inventory: move, locations/move, quick-add, checkout, checkin, checkin/undo, lost, consume, restock, units/link, units/add, units/rename, units/remove) and those of machines (/api/machines), sent
+// The unsafe routes of single items (/api/inventory: move, locations/move, quick-add, checkout, checkin, checkin/undo, lost, consume, restock, units/link, units/add, units/rename, units/asset, units/remove) and those of machines (/api/machines), sent
 // so that nothing is changed: the first case of a route goes to all seven identities (the refused ones get 401 or 403),
 // the further ones only to the roles that are let through. Every body is refused by the handler before it writes: a
 // quantity below 1, an id that does not exist, an item of the wrong kind, or a record that is already returned (see the
@@ -48,6 +48,9 @@ export default [...withoutCsrf([
     post('units-add-consumable', '/api/inventory/units/add', { itemId: item.ties, serialNumber: 'FXC' }, { identities: MANAGERS }),
     post('units-rename-empty', '/api/inventory/units/rename', {}),
     post('units-rename-missing', '/api/inventory/units/rename', { id: missing, serialNumber: 'FXC' }, { identities: MANAGERS }),
+    // The additional number (#457): its module is off in the seed
+    post('units-asset-empty', '/api/inventory/units/asset', {}),
+    post('units-asset-off', '/api/inventory/units/asset', { id: missing, number: 'INV-1' }, { identities: MANAGERS, module: 'asset-number' }),
     // Without gone: 400 with a JSON error
     post('units-remove-empty', '/api/inventory/units/remove', {}),
     post('units-remove-missing', '/api/inventory/units/remove', { id: missing, gone: true }, { identities: MANAGERS }),

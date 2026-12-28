@@ -24,7 +24,7 @@ waits for the next day (`wait-for-day.mjs`).
 `run.sh` starts the app on a fresh database with `tests/e2e/app.sh` (build the bundle first: `cd server && npm run build`),
 creates the first admin `c-admin` through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`:
 the users `c-mgr`, `c-view`, `c-staff` with the admin's password, and `c-wrong-en`, `c-wrong-de` (only for phase A's failed
-sign-ins), an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
+sign-ins), an API key, every module on but that of the additional number, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
 cases, a fixed `local-api.key`), starts it again and runs `live/contract.test.mjs`: every case, then each module switched off
 in turn (see "Modules switched off"). That is phase A, which writes nothing. Then phase B: the app is stopped,
 `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong-de` again and adds the rows of the allowed writes,
@@ -272,6 +272,11 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   an add can ask (409). Then it reads: the status of an item and of a piece in each state, the pieces of an item, the search,
   and the scan of a serial number, a shelf and a check place. Its `setUp` adds the rows of `lib/unit-fixtures.mjs`, with ids
   far above the seed's, so no list of another area shows a serial number.
+- **The additional number of a piece (#457).** The module is off in the seed, as in a new installation, so every record outside of
+  `asset-number` shows the app without it. That area switches it on for each request (`setting`): it reads a piece, a list, the
+  search and the scan, once more with the module off, then enters, changes and clears numbers, with every refusal, and enters a
+  removed serial number again, whose piece still has its number. Its `setUp`
+  adds the rows of `lib/asset-number-fixtures.mjs`.
 - **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and pieces,
   the scan of a client's machine, and the machines of a client. Then it installs parts by lists of scanned items: from the
   shelf, from a person, from another machine, into a client's machine, and what is refused, above all a machine inside
@@ -431,7 +436,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed or on no
   route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json` does not hold
   exactly the keys of the cases.
-- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units` and `machines`
+- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units`, `asset-number` and `machines`
   (`/api` writes on rows of their own), `page-stock`, `page-catalog`, `page-config`, `page-clients`, `page-auth`), then the
   writes that end a sign-in, in this order: `page-users` (each on a user of its own), the reset of the admin password through
   the local API (`writes/admin.mjs`, which ends the admin's sign-in) and the restore (`writes/restore.mjs`, which ends every

@@ -1,4 +1,8 @@
 {
+"unsafe-inventory/units-asset-off|admin|de|off:all": {"status":400,"type":"text/plain","body":"Das Modul „Zusatznummer“ ist deaktiviert."},
+"unsafe-inventory/units-asset-off|admin|en|off:all": {"status":400,"type":"text/plain","body":"The Additional Number module is disabled."},
+"unsafe-inventory/units-asset-off|manager|de|off:all": {"status":400,"type":"text/plain","body":"Das Modul „Zusatznummer“ ist deaktiviert."},
+"unsafe-inventory/units-asset-off|manager|en|off:all": {"status":400,"type":"text/plain","body":"The Additional Number module is disabled."},
 "unsafe-inventory/client-machine-add-empty|anonymous|de|off:all": {"status":401,"type":"","body":""},
 "unsafe-inventory/client-machine-add-empty|anonymous|en|off:all": {"status":401,"type":"","body":""},
 "unsafe-inventory/client-machine-add-empty|admin|de|off:all": {"status":404,"type":"","body":""},

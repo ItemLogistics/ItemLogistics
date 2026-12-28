@@ -6,4 +6,5 @@ interface AppConfigBlock {
     readonly canManage?: boolean;
     readonly modules?: Readonly<Record<string, boolean>>;
     readonly currency?: string;
+    readonly assetNumber?: string;
 }

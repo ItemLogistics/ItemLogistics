@@ -15,7 +15,7 @@ import { expand } from './cases.mjs';
 import { SEED_TIME } from './fixtures.mjs';
 
 // The modules of the app (server/src/modules/registry.ts), in the order of modules.json, which is the run order.
-export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance',
+export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'asset-number', 'maintenance',
     'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
 
 // readModules(): the records of modules.json, one per module, see modules.md.

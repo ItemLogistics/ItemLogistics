@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { SERVER } from '../src/audit/who.ts';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { loadApiDocs, serveApiDocs } from '../src/front/api-docs.ts';
 import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
@@ -29,7 +30,7 @@ import { addressesIn, API_KEY, deadEnd, HANDLER_MODULES, matrixDb, NOW, pathOf, 
 import { open } from './signin-helpers.ts';
 import { allOn, assets, shell, texts } from './pages-helpers.ts';
 import { ZONES } from './settings-helpers.ts';
-import { sentAgo } from './step7-helpers.ts';
+import { sentAgo, sql } from './step7-helpers.ts';
 
 const KEY = 'module-matrix-'.padEnd(43, 'k');
 const ROLES = ['Admin', 'Manager', 'Staff', 'Viewer'] as const;
@@ -114,7 +115,7 @@ async function matrix(t: { after(fn: () => void): void }) {
     const put = db.prepare(`INSERT INTO AppSettings ("Key", "Value", UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')
         ON CONFLICT ("Key") DO UPDATE SET "Value" = excluded."Value"`);
     return {
-        lines,
+        file, lines,
         leaks: (text: string): boolean => secrets.some((secret) => text.includes(secret)),
         turn: ({ modules }: State): void => { for (const key of KEYS) put.run(`module.${key}.enabled`, modules[key] === true ? 'true' : 'false'); },
         ask: async ({ target }: Asked, role: Role): Promise<Response> => {
@@ -202,6 +203,45 @@ test('the Barcode Sheet and the links to it are there only while labels and repo
             assert.equal((await (await ask(locations!, role)).text()).includes('?tab=barcodes'), on && role !== 'Viewer', `${at}: the printer icon`);
         }
     }
+});
+
+test('the additional number of a piece is shown where its serial number is, and while its module is off every answer is as without one', async (t) => {
+    const { file, turn, ask } = await matrix(t), NUMBER = 'ASSET-4711', PLACE = `UPDATE ItemUnits SET AssetNumber = '${NUMBER}', AssetKey = '${NUMBER}'`;
+    sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) SELECT Id, 'SN-1', 'SN-1', '2026-01-01 00:00:00', 0 FROM InventoryItems WHERE SKU = 'DRILL'");
+    sql(file, 'UPDATE CheckoutRecords SET UnitId = (SELECT Id FROM ItemUnits) WHERE JobNumber = ?', 'J-1');
+    const item = (target: string, pattern: string): Asked => ({ entry: GET.find((r) => r.pattern === pattern)!, target });
+    const asked = [...ASKED.filter(({ handler }) => handler !== 'DownloadBackup'), item('/api/inventory/status/2?unit=1', '/api/inventory/status/{id:int}'), item('/api/inventory/item/2', '/api/inventory/item/{id:int}'),
+        item('/api/inventory/units/2', '/api/inventory/units/{id:int}'),
+        item('/api/inventory/item/2/audit', '/api/inventory/item/{id:int}/audit'), item('/api/scan?code=SN-1', '/api/scan'), item(`/api/scan?code=${NUMBER}`, '/api/scan'),
+        item(`/api/inventory/search?q=${NUMBER}`, '/api/inventory/search'), item(`/api/search/items?q=${NUMBER}`, '/api/search/items')];
+    // Each answer has one of its own
+    const TOKEN = /(?<= value=")[\w-]{60,}(?=")/g;
+    /** Every answer for every role; the search index is made anew before, as its first answer says that it is not there. */
+    const answers = async (): Promise<Map<string, string>> => {
+        await accessTo(file).write(SERVER, () => undefined);
+        const all = new Map<string, string>();
+        for (const role of [...ROLES, null]) for (const one of asked.filter((a) => asks(a, role))) {
+            const res = await ask(one, role);
+            all.set(`${role ?? 'signed out'} ${one.target}`, `${res.status} ${(await res.text()).replace(TOKEN, '')}`);
+        }
+        return all;
+    };
+    const differ = (a: Map<string, string>, b: Map<string, string>): string[] => [...a].filter(([at, text]) => b.get(at) !== text).map(([at]) => at);
+    // Without the history, too: it grows by the files that are asked for here
+    turn(state('all but it', (key) => key !== 'asset-number' && key !== 'audit'));
+    await answers();    // the first use of the key is written down
+    const without = await answers();
+    assert.deepEqual(differ(without, await answers()), [], 'two answers to the same question are the same');
+    sql(file, PLACE);
+    assert.deepEqual(differ(without, await answers()), [], 'the module is off');
+    turn(ALL_ON);
+    const all = [...await answers()].filter(([at]) => !at.includes(NUMBER)), having = (what: string): string[] => all.filter(([, text]) => text.includes(what)).map(([at]) => at).sort();
+    const shown = ['/Inventory', '/Inventory?open=3', '/api/inventory/status/2?unit=1', '/api/inventory/units/2', '/api/scan?code=SN-1'];
+    assert.deepEqual(having(NUMBER), ROLES.flatMap((role) => shown.map((target) => `${role} ${target}`)).sort());
+    // These have the serial number alone: the lists of checkouts, the files and the labels
+    assert.deepEqual([...new Set(having('SN-1').filter((at) => !having(NUMBER).includes(at)).map((at) => at.replace(/^\w+ /, '')))].sort(), ['/', '/Reports?handler=ExportCheckoutsCsv',
+        '/Reports?handler=ExportCsv', '/Reports?handler=ExportJobsCsv', '/Reports?tab=barcodes&show=serials', '/Reports?tab=checkout', '/Reports?tab=jobs', '/api/clients/1/history',
+        '/api/clients/1/history.csv', '/api/inventory/item/2']);
 });
 
 test('the reader of a page finds a dead link, form, handler, tab, section and script', () => {

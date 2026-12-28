@@ -70,7 +70,7 @@
         if (client) return ['bi-person', t('Client'), client.displayName, client.number, client.phone, ''];
         if (machine) return ['bi-pc-display', t("Client's machine"), machine.name, machine.number, machine.client ? machine.client.name : '', tn(machine.parts!, '{0} part', '{0} parts')];
         if (place) return ['bi-geo-alt', t('Location'), place.name, place.code, '', ''];
-        return KINDS[item.itemType].concat([item.name, item.unit ? item.unit.serialNumber : item.sku, placeText(item), t('{0} available', item.availableQuantity)]);
+        return KINDS[item.itemType].concat([item.name, item.unit ? [item.unit.serialNumber, item.unit.assetNumber].filter(Boolean).join(' · ') : item.sku, placeText(item), t('{0} available', item.availableQuantity)]);
     }
     function row(hit: DeskHit, i: number, query: string) {
         var c = cells(hit), below = [c[4], c[3]].filter(Boolean).map(function (text) { return lit(text, query); }).join(' · ');

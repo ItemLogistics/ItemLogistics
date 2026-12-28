@@ -212,6 +212,20 @@
     ]
   },
   {
+    "module": "asset-number",
+    "node": [
+      "modules/asset-number/name.ts"
+    ],
+    "routes": [
+      "POST /Settings?handler=SaveModule",
+      "POST /api/inventory/units/asset"
+    ],
+    "pages": [
+      "settings/settings-modules",
+      "settings/settings-modules-asset-number"
+    ]
+  },
+  {
     "module": "maintenance",
     "node": [
       "modules/dashboard/routes.ts",

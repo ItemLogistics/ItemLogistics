@@ -12,6 +12,7 @@ Object.defineProperty(Element.prototype, 'id', { get() { return this.getAttribut
 Element.prototype.prepend = function (node) { this.append(node); this.nodes.unshift(this.nodes.pop()); };
 Element.prototype.after = function (node) { const up = this.parentNode; up.append(node); up.nodes.pop(); up.nodes.splice(up.nodes.indexOf(this) + 1, 0, node); };
 Element.prototype.dispatchEvent = function ({ type }) { this.tell(type); };
+Element.prototype.select = function () { this.focus(); };
 
 const PAGE = `<div id="modal-alert" class="alert d-none"></div><div id="serials-section" class="d-none"></div>
     <form id="co-form"><div id="co-row"><button type="button">-</button><input id="co-qty" value="3"></div><input id="co-by"><button type="submit">Check Out</button></form>
@@ -83,6 +84,15 @@ test('the edit window: the field and the list listen once the page is there, and
     list.tell('click', { target: list.querySelector('[data-act=only]') }); await turn();
     assert.deepEqual((await w.answer({ quantity: 5, active: 3 })).slice(1), ['/api/inventory/units/remove', { id: 41, gone: false }]);
     assert.deepEqual(list.querySelectorAll('[data-piece]').map(row => row.dataset.piece), ['44', '43', '42']);
+
+    // One that is back has the additional number it kept (#457): in its row and in the field, so that nobody clears it unseen
+    w.page.assetNumberName = 'Inventory number';
+    field.value = 'A'; field.tell('keydown', { key: 'Enter' }); await turn();
+    await w.answer({ id: 41, serialNumber: 'A', assetNumber: 'INV-1', quantity: 5, active: 4, restored: true });
+    const back = list.querySelector('[data-piece="41"]');
+    assert.match(back.innerHTML, /INV-1/);
+    list.tell('click', { target: back.querySelector('[data-act=asset]') });
+    assert.equal(w.byId('edit-serial-rename').value, 'INV-1');
 
     await w.edit(glue); w.none();
     assert.ok(w.byId('edit-units-block').classList.contains('d-none'));

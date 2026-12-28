@@ -173,7 +173,7 @@ test('the types and the scripts of the repository', () => {
 
 test('app-config.js sets the names of types/from-server.d.ts, and the frame writes the values of its block', () => {
     const block = (page: string): string => page.match(/<script type="application\/json" id="app-config">([^<]*)<\/script>/)![1]!;
-    const pageOf = (user: object | null): string => layout(context({ user }), { title: 'T', active: null, body: html`` }).toString();
+    const pageOf = (user: object | null): string => layout(context({ user, ...(user === null ? {} : { assetNumber: '' }) }), { title: 'T', active: null, body: html`` }).toString();
     const set = (textContent: string): Record<string, unknown> => {
         const window = {};
         vm.runInNewContext(plainCode(scriptSources(SERVER).get('app-config')!), { window, document: { getElementById: (id: string) => (id === 'app-config' ? { textContent } : null) } });
@@ -183,6 +183,8 @@ test('app-config.js sets the names of types/from-server.d.ts, and the frame writ
     const window = set(block(pageOf({})));
     assert.deepEqual([...Object.keys(window), 'I18N'].sort(), declared.sort());
     assert.deepEqual(['APP_TZ', 'canManage', 'modules', 'costCurrency'].map((name) => typeof window[name]), ['string', 'boolean', 'object', 'string']);
+    // Without the module of the additional number (#457) there is no name of it
+    assert.deepEqual(Object.keys(set(block(layout(context({ user: {} }), { title: 'T', active: null, body: html`` }).toString()))).sort(), declared.filter((name) => name !== 'I18N' && name !== 'assetNumberName').sort());
     // Without a sign-in there is only the time zone, so it is the only one without "| undefined"
     assert.deepEqual(Object.keys(set(block(pageOf(null)))), ['APP_TZ']);
     const fields = readFileSync(join(SERVER, 'browser/types/app-config.d.ts'), 'utf8').matchAll(/^ {4}readonly (\w+)\?:/gm);

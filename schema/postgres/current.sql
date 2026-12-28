@@ -813,4 +813,15 @@ CREATE TRIGGER "TR_Search_ActivityLogs_Delete" AFTER DELETE ON "ActivityLogs" FO
 
 INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
 
+ALTER TABLE "ItemUnits" ADD COLUMN "AssetNumber" text COLLATE "C" NULL;
+
+ALTER TABLE "ItemUnits" ADD COLUMN "AssetKey" text COLLATE "C" NULL;
+
+CREATE UNIQUE INDEX "IX_ItemUnits_AssetKey" ON "ItemUnits" ("AssetKey");
+
+CREATE FUNCTION "TR_Search_ItemUnits_Asset"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); RETURN NULL; END $$;
+
+CREATE TRIGGER "TR_Search_ItemUnits_Asset" AFTER UPDATE OF "AssetNumber" ON "ItemUnits" FOR EACH ROW EXECUTE FUNCTION "TR_Search_ItemUnits_Asset"();
+
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0001_start', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0002_asset_number', '2000-01-01 00:00:00');
