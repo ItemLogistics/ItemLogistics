@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import type { Migration } from '../src/db/migration.ts';
 import { MIGRATIONS } from '../src/db/migrations.ts';
+import { directSql } from '../src/stock/checkouts.ts';
 import { NOW as NUMBERED, OLD_COLUMNS, type Held } from './asset-number-cases.ts';
 import { V1 } from './db-next-cases.ts';
 
@@ -79,3 +80,44 @@ export function wayBack(held: Held, from: readonly Migration[] = V1, unknown = '
 
 /** A way back from the release with the additional number alone, which no one but a test server ever had. */
 export const wayBackToNumbers = (held: Held): void => wayBack(held, NUMBERED, 'v0003_conditions');
+
+/** What this release writes when a free piece and one in check are written off without being lost (stock/write-off.ts), word for word. */
+const DIRECT = [
+    `INSERT INTO "ItemUnits" ("InventoryItemId", "SerialNumber", "SerialKey", "CreatedAt") VALUES (2, 'DRL-X', 'DRL-X', '2026-12-18 08:00:00')`,
+    `INSERT INTO "CheckoutRecords" ("InventoryItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt", "IsLost", "Notes", "WrittenOffAt", "WrittenOffBy", "UnitId")
+        SELECT 2, '', 1, '2026-12-19 08:00:00', '2026-12-19 08:00:00', 0, 'burnt out', '2026-12-19 08:00:00', 'ada', "Id" FROM "ItemUnits" WHERE "SerialKey" = 'DRL-X'`,
+    `UPDATE "ItemUnits" SET "RetiredAt" = '2026-12-19 08:00:00', "LeftStock" = 1, "LocationId" = NULL WHERE "SerialKey" = 'DRL-X'`,
+    'UPDATE "InventoryItems" SET "CheckedOutCount" = 1, "Quantity" = 2 WHERE "Id" = 2',
+    `UPDATE "CheckoutRecords" SET "CheckedInAt" = '2026-12-19 09:00:00', "WrittenOffAt" = '2026-12-19 09:00:00', "WrittenOffBy" = 'ada', "Notes" = 'cracked' WHERE "Id" = 4`,
+    'UPDATE "InventoryItems" SET "CheckedOutCount" = 0, "Quantity" = 1 WHERE "Id" = 2',
+];
+/** What 1.0.0 writes then: a lost piece is written off, the check place is deleted, and the number of the free piece is entered again. */
+const THEN_1_0_0 = [
+    `UPDATE "CheckoutRecords" SET "IsLost" = 0, "WrittenOffAt" = '2026-12-20 08:00:00', "WrittenOffBy" = 'ada', "Notes" = 'not found' WHERE "Id" = 3`,
+    `UPDATE "ItemUnits" SET "RetiredAt" = '2026-12-20 08:00:00', "LeftStock" = 1, "LocationId" = NULL WHERE "Id" = 2`,
+    'UPDATE "InventoryItems" SET "LostCount" = 0, "Quantity" = 1 WHERE "Id" = 5',
+    'UPDATE "CheckRecords" SET "LocationId" = NULL WHERE "LocationId" = 3', 'DELETE FROM "CheckPlaces" WHERE "LocationId" = 3', 'DELETE FROM "Locations" WHERE "Id" = 3',
+    `UPDATE "ItemUnits" SET "RetiredAt" = NULL, "LeftStock" = 0, "CreatedAt" = '2026-12-20 08:00:00' WHERE "SerialKey" = 'DRL-X'`, 'UPDATE "InventoryItems" SET "Quantity" = 2 WHERE "Id" = 2',
+];
+/** What the report of 1.0.0 reads of what was written off, and what its check at the start compares the counters with. */
+const WRITTEN_OFF = `SELECT "i"."Id", "i"."CheckedOutBy", "i"."Quantity", "u"."SerialNumber", "l"."Name" AS "Place", "i"."Notes" FROM "CheckoutRecords" AS "i" LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "i"."UnitId"
+    LEFT JOIN "CheckRecords" AS "c" ON "c"."CheckoutRecordId" = "i"."Id" LEFT JOIN "Locations" AS "l" ON "l"."Id" = "c"."LocationId"
+    WHERE "i"."WrittenOffAt" >= '2026-12-19 00:00:00' AND "i"."WrittenOffAt" <= '2026-12-20 23:59:59' ORDER BY "i"."Id"`;
+const WRONG_COUNTERS = `SELECT "i"."Id" FROM "InventoryItems" AS "i" WHERE "i"."ItemType" = 1 AND (
+    "i"."CheckedOutCount" <> (SELECT coalesce(sum("r"."Quantity"), 0) FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = "i"."Id" AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0)
+    OR "i"."LostCount" <> (SELECT coalesce(sum("r"."Quantity"), 0) FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = "i"."Id" AND "r"."IsLost" <> 0)
+    OR "i"."Quantity" < (SELECT count(*) FROM "ItemUnits" AS "u" WHERE "u"."InventoryItemId" = "i"."Id" AND "u"."RetiredAt" IS NULL))`;
+
+/** Written off without being lost: no migration is needed for it, 1.0.0 has it in its report, and its counters fit. */
+export function wayBackWrittenOff(held: Held): void {
+    const direct = (): string[] => held.rows(`SELECT "Id" FROM "CheckoutRecords" AS "i" WHERE ${directSql('i')} ORDER BY "Id"`);
+    assert.equal(held.start(NOW).code, 0);
+    assert.deepEqual([direct(), held.rows(WRONG_COUNTERS)], [[], []], 'nothing of 1.0.0 counts as that');
+    for (const sql of DIRECT) held.run(sql);
+    assert.deepEqual([direct(), held.rows(WRONG_COUNTERS)], [['4', '5'], []]);
+    assert.deepEqual([held.start(V1).code, held.start(V1, 'check').code], [0, 0]);
+    assert.deepEqual(held.rows(WRITTEN_OFF), ['4|Sam|1||In check|cracked', '5||1|DRL-X||burnt out']);
+    for (const sql of THEN_1_0_0) held.run(sql);
+    assert.deepEqual([held.start(NOW).events, direct(), held.rows(WRONG_COUNTERS)], [['migrate-start', 'up-to-date'], ['4', '5'], []], 'what 1.0.0 wrote off was lost');
+    assert.deepEqual(held.rows(WRITTEN_OFF), ['3|Kim|1|PMP-B2||not found', '4|Sam|1|||cracked', '5||1|DRL-X||burnt out']);
+}

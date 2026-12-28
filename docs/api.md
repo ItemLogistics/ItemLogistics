@@ -34,11 +34,19 @@ A part that is installed in a machine is reported as `item.checkout`, and as `it
 the stock of a receiver stays right. `checkedOutBy` is then the machine, for example `Laptop T14 (S/N 5CG123)`, and
 `installedIn` has the same text. It is the name the machine had when the part was installed, also in the later events of that
 part, so they still belong together after the machine got another name or number. A part that goes from one machine into another sends both. `item.lost`, `item.found`
-and `item.writtenoff` have `installedIn` too when they are about a part in a machine. Without it they are about a loan.
+and `item.writtenoff` have `installedIn` too when they are about a part in a machine. Without it they are about a loan, except for what is
+written off without having been lost (see below).
 A part that is taken out and put into check has `inCheck` with the name of the check place, like any other return.
 
 This is about reusable items. A consumable that is installed is used up: it sends `item.consumed`, without `installedIn` and with
 the machine only in `notes`, and nothing when it is taken out, as it does not come back into stock.
+
+## Written off without a loss
+
+What is broken can be written off without being marked as lost first. Its `item.writtenoff` has `direct: true`, which no other
+write-off has, and it is about no loan. A piece written off in check also has `inCheck` with the name of the check place, or
+null when that place is gone, and `checkedOutBy` is the check place, for example `In check: Returns`. For a piece written off
+from the shelf there is no `inCheck`, and `checkedOutBy` is empty.
 
 ## Health check and other addresses
 

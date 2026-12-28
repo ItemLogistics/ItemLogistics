@@ -26,8 +26,11 @@ const page = { console, Date, Intl, navigator: { languages: ['en'] }, document: 
     escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 page.window = page;
 vm.createContext(page);
-for (const name of ['i18n.js', 'tag-input.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
+for (const name of ['i18n.js', 'tag-input.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'write-off.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
     vm.runInContext(webText(`js/${name}`), page);
+// Writing off has a test of its own (write-off.test.mjs): here only who has it on the card
+let offered = 0;
+page.writeOffRow = () => { offered++; return null; };
 
 const out = (id, checkedOutBy, more = {}) => ({ id, checkedOutBy, quantity: 1, checkedOutAt: `2026-12-${10 + id}T08:00:00Z`, checkedInAt: null, jobNumber: null, ...more });
 const drill = (more = {}) => ({ id: 7, name: 'Drill', itemType: 1, quantity: 5, availableQuantity: 3, location: 'Shelf A', activeCheckouts: [], lostCheckouts: [], serials: { active: 3, withoutNumber: 0, outWithout: 0 }, ...more });
@@ -62,9 +65,11 @@ test('a free piece that may be out without a number: not said to be on the shelf
 
 test('a free piece: its number and its place, nothing to press', () => {
     for (const can of [viewer, staff, manager]) {
+        offered = 0;
         const c = card(piece({ location: 'Shelf <B>' }), can);
         assert.deepEqual([c.says, c.acts], ['S/N FXC On the shelf Shelf &lt;B&gt;', []]);
         assert.equal(String(c.box.attributes['data-unit']), '1', 'the card names its piece');
+        assert.equal(offered, can.manage ? 1 : 0, 'written off by Admin and Manager only (#455)');
     }
     assert.equal(card(piece({ location: null }), staff).says, 'S/N FXC On the shelf no location yet');
     const none = piece({}, { availableQuantity: 0, serials: { active: 3, withoutNumber: 0, outWithout: 2 } });

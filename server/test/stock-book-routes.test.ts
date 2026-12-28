@@ -89,7 +89,7 @@ test('the bookings of a part in a machine answer with the machine and all places
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
     const f = fixture(t);
     const before = f.everything();
-    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'consume', 'restock', 'locations/move', 'units/link', 'units/add', 'units/rename', 'units/asset', 'units/remove']) {
+    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'writeoff/check', 'writeoff/shelf', 'consume', 'restock', 'locations/move', 'units/link', 'units/add', 'units/rename', 'units/asset', 'units/remove']) {
         const staff = ['checkout', 'checkin', 'checkin/undo', 'consume', 'locations/move'].includes(action);
         for (const [roles, allowed] of [[null, false], ['Viewer', false], ['Staff', staff], ['Manager', true], ['Admin', true]] as const) {
             const [status, , text] = await f.post(action, {}, { roles });
@@ -232,6 +232,32 @@ test('a write-off over HTTP asks which piece it was: 409 with those to choose fr
     assert.deepEqual([done, (JSON.parse(gone) as Record<string, unknown>)['notes'], f.counters(f.drill)], [200, 'river', { quantity: 4, checkedOut: 0, lost: 0 }]);
 });
 
+test('what was not lost is written off over HTTP: from check and from the shelf, each with its answer, the refusals and the question', async (t) => {
+    const f = fixture(t), free = addUnit(f.file, f.drill, 'A'), record = await taken(f, 2), at = '2026-12-15T12:00:00.000Z';
+    const place = Number(rows(f.file, "INSERT INTO Locations (Name) VALUES ('Returns') RETURNING Id")[0]!['Id']);
+    rows(f.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (?) RETURNING LocationId', place);
+    const mark = () => rows(f.file, 'INSERT INTO CheckRecords (CheckoutRecordId, LocationId) VALUES (?, ?) RETURNING LocationId', record, place);
+    const check = { recordId: record, quantity: 1, placeId: place, inCheck: 2 }, before = f.everything();
+    assert.deepEqual(await f.post('writeoff/check', check, { culture: 'de' }), [400, 'text/plain', 'Drill ist an Sam ausgeliehen und muss zurückgenommen werden, bevor es abgeschrieben werden kann.']);
+    mark();
+    const [status, type, text] = await f.post('writeoff/check', check);
+    assert.deepEqual([status, type], [409, JSON_TYPE]);
+    assert.ok(text.endsWith(`"ask":"which","pieces":[{"id":${free},"serialNumber":"A"}]}`), text);
+    assert.deepEqual(await f.post('writeoff/shelf', { unitId: free, recordId: 'x' }), [400, JSON_TYPE, '{"error":"The request is not valid."}']);
+    assert.deepEqual(await f.post('writeoff/shelf', { unitId: 999 }), [400, 'text/plain', 'This serial number no longer exists.']);
+    assert.equal(f.everything(), before);
+    const answered = async (action: string, body: unknown) => JSON.parse((await f.post(action, body))[2]) as Record<string, unknown>;
+    const one = await answered('writeoff/check', { ...check, unitId: 0, notes: 'cracked' });
+    assert.deepEqual([one['quantity'], one['isLost'], one['checkedInAt'], one['writtenOffAt'], one['writtenOffBy'], one['notes'], one['direct']], [1, false, at, at, 'kim-ü', 'cracked', true]);
+    const other = await answered('writeoff/shelf', { unitId: free, notes: null });
+    assert.deepEqual([other['checkedOutBy'], other['writtenOffAt'], other['unit'], other['direct']], ['', at, { id: free, serialNumber: 'A' }, true]);
+    assert.deepEqual(f.counters(f.drill), { quantity: 3, checkedOut: 1, lost: 0 });
+    // Sent again
+    assert.equal((await f.post('writeoff/check', { ...check, unitId: 0 }))[0], 400);
+    assert.equal((await f.post('writeoff/shelf', { unitId: free }))[0], 400);
+    assert.deepEqual(f.counters(f.drill), { quantity: 3, checkedOut: 1, lost: 0 });
+});
+
 test('a location into another one: every refusal with its text, once written, and never an item', async (t) => {
     const f = fixture(t), staff = { roles: 'Staff' };
     const [shelf, box, small, returns] = ['Shelf A', 'Box 7', 'Box 3', 'Returns'].map((name) => Number(rows(f.file, 'INSERT INTO Locations (Name) VALUES (?) RETURNING Id', name)[0]!['Id'])) as [number, number, number, number];
@@ -277,12 +303,12 @@ test('without a readable user 503, and nothing is booked', async (t) => {
 test('bodies: null is 400 empty, one that cannot be read 400 with the text; missing members are 0 or none', async (t) => {
     const f = fixture(t);
     const invalid = [400, JSON_TYPE, '{"error":"The request is not valid."}'];
-    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link']) {
+    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'writeoff/check', 'writeoff/shelf', 'consume', 'restock', 'units/link']) {
         assert.deepEqual(await f.post(action, 'null'), [400, null, ''], action);
         for (const bad of ['', '{', '[]', ...(action === 'units/link' ? [] : ['{"notes":5}']), '{"itemId":"x","recordId":"x"}', ...(['checkout', 'checkin'].includes(action) ? ['{"unitId":"x"}'] : [])]) assert.deepEqual(await f.post(action, bad), invalid, `${action} ${bad}`);
         assert.deepEqual(await f.post(action, '{}', { type: 'text/plain' }), invalid);
         assert.deepEqual(await f.post(action, '{}', { culture: 'de' }), [400, 'text/plain',
-            ['checkout', 'consume', 'restock'].includes(action) ? 'Die Menge muss mindestens 1 sein.' : 'Ausleihe nicht gefunden.'], action);
+            ['checkout', 'consume', 'restock'].includes(action) ? 'Die Menge muss mindestens 1 sein.' : action === 'writeoff/shelf' ? 'Diese Seriennummer gibt es nicht mehr.' : 'Ausleihe nicht gefunden.'], action);
     }
     assert.deepEqual(await f.post('checkout', '{"itemId":2147483648,"quantity":1}'), invalid);
 });
@@ -312,14 +338,16 @@ test('a database that stays busy: 503 with the text, nothing booked; any other e
     assert.equal(rows(s.file, 'SELECT count(*) AS n FROM CheckoutRecords')[0]!['n'], 0);
 });
 
-test('a request its caller has given up is not booked by any of the seven, also when it was waiting for the lock', async (t) => {
+test('a request its caller has given up is not booked by any of them, also when it was waiting for the lock', async (t) => {
     t.after(releaseWrites);
     const f = fixture(t);
-    const out = await taken(f), lost = await taken(f);
+    const out = await taken(f), lost = await taken(f), inCheck = await taken(f), saw = f.reusable('Saw', 1), unitId = addUnit(f.file, saw, 'S1');
     await f.post('lost', { recordId: lost });
+    rows(f.file, 'INSERT INTO CheckRecords (CheckoutRecordId, LocationId) VALUES (?, NULL) RETURNING LocationId', inCheck);
     const before = f.everything();
     const bodies = { checkout: { itemId: f.drill, checkedOutBy: 'Sam', quantity: 1 }, checkin: { recordId: out }, lost: { recordId: out }, found: { recordId: lost },
-        writeoff: { recordId: lost }, consume: { itemId: f.screws, quantity: 1 }, restock: { itemId: f.screws, quantity: 1 } };
+        writeoff: { recordId: lost }, 'writeoff/check': { recordId: inCheck, quantity: 1, placeId: null, inCheck: 1 }, 'writeoff/shelf': { unitId },
+        consume: { itemId: f.screws, quantity: 1 }, restock: { itemId: f.screws, quantity: 1 } };
     for (const [action, body] of Object.entries(bodies)) {
         assert.equal((await f.post(action, body, { signal: AbortSignal.abort() }))[0], 503, action);
         // Sent on 12 s ago or more, with the connection still open: the app may answer before it closes. Without the time too.
@@ -341,6 +369,6 @@ test('a request its caller has given up is not booked by any of the seven, also 
     releaseWrites();
     assert.equal(f.everything(), before);
     // The same bodies are booked for a request that is still there
-    for (const action of ['checkout', 'found', 'consume', 'restock'] as const)
+    for (const action of ['checkout', 'found', 'writeoff/check', 'writeoff/shelf', 'consume', 'restock'] as const)
         assert.equal((await f.post(action, bodies[action], { signal: new AbortController().signal }))[0], 200, action);
 });

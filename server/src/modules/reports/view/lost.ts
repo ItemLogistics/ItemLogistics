@@ -51,7 +51,7 @@ function lostHead(ctx: PageContext, total: number): Html {
 }
 
 function rowOf(ctx: PageContext, row: LostRow, writtenOff: boolean, asset: string | null): Html {
-    const last = row.wasIn === null ? row.lastCheckedOutBy : lastInstalledText(ctx.texts.t, row.wasIn);
+    const { t } = ctx.texts, last = row.direct && row.storedBy === '' ? t('On the shelf') : row.wasIn === null ? row.lastCheckedOutBy : lastInstalledText(t, row.wasIn);
     return html`
                     <tr data-search="${row.itemName} ${last} ${row.clientName ?? ''} ${ctx.place(row.itemLocation)} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}${asset === null || row.asset === null ? '' : ` ${row.asset}`}">
                         <td class="fw-semibold">
@@ -62,7 +62,7 @@ function rowOf(ctx: PageContext, row: LostRow, writtenOff: boolean, asset: strin
                         <td>${last}</td>
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
                         <td class="text-end fw-bold il-paper-bad">${row.quantity}</td>
-                        <td class="small">${utcTime(row.lostAt, 'date')}</td>${row.writtenOffAt === null ? '' : html`
+                        <td class="small">${row.direct ? '-' : utcTime(row.lostAt, 'date')}</td>${row.writtenOffAt === null ? '' : html`
                         <td class="small">${utcTime(row.writtenOffAt, 'date')}<div class="text-muted">${row.writtenOffBy ?? ''}</div></td>`}
                     </tr>`;
 }

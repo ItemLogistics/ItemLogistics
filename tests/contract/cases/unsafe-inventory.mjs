@@ -1,4 +1,4 @@
-// The unsafe routes of single items (/api/inventory: move, locations/move, quick-add, checkout, checkin, checkin/undo, lost, consume, restock, units/link, units/add, units/rename, units/asset, units/condition, units/remove) and those of machines (/api/machines), sent
+// The unsafe routes of single items (/api/inventory: move, locations/move, quick-add, checkout, checkin, checkin/undo, lost, writeoff/check, writeoff/shelf, consume, restock, units/link, units/add, units/rename, units/asset, units/condition, units/remove) and those of machines (/api/machines), sent
 // so that nothing is changed: the first case of a route goes to all seven identities (the refused ones get 401 or 403),
 // the further ones only to the roles that are let through. Every body is refused by the handler before it writes: a
 // quantity below 1, an id that does not exist, an item of the wrong kind, or a record that is already returned (see the
@@ -76,6 +76,12 @@ export default [...withoutCsrf([
 
     post('lost-empty', '/api/inventory/lost', {}),
     post('lost-returned', '/api/inventory/lost', { recordId: F.returnedRecord }, { identities: MANAGERS }),
+
+    // Written off without being lost (#455)
+    post('writeoff-check-empty', '/api/inventory/writeoff/check', {}),
+    post('writeoff-check-returned', '/api/inventory/writeoff/check', { recordId: F.returnedRecord, quantity: 1, placeId: 1, inCheck: 1 }, { identities: MANAGERS }),
+    post('writeoff-shelf-empty', '/api/inventory/writeoff/shelf', {}),
+    post('writeoff-shelf-missing', '/api/inventory/writeoff/shelf', { unitId: missing }, { identities: MANAGERS }),
 
     post('consume-empty', '/api/inventory/consume', {}),
     post('consume-item-missing', '/api/inventory/consume', { itemId: missing, quantity: 1 }, { identities: BOOKERS }),

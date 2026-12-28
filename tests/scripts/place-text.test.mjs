@@ -15,7 +15,7 @@ const at = locationIn => ({ location: NAME, ...(locationIn ? { locationIn } : {}
 
 // The scripts in an empty page whose elements keep what is written into them; what a card asks of the rest of the page does nothing
 function cards(...scripts) {
-    const page = load(['site.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js', ...scripts]), all = {}, first = page.document.getElementById;
+    const page = load(['site.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'write-off.js', 'scan-pieces.js', 'scan-list-core.js', ...scripts]), all = {}, first = page.document.getElementById;
     page.document.getElementById = id => all[id] ??= first(id);
     page.document.createElement = () => first('new');
     Object.assign(page, { t: filled, tn: (n, one, many, ...more) => filled(n === 1 ? one : many, n, ...more), fmtUtc: date => date.slice(0, 10), $: page.document.getElementById, esc: page.escHtml });
@@ -101,7 +101,7 @@ test('one piece: on its card and in the question whose it is', () => {
     const held = above => ({ id: 3, quantity: 1, checkedOutBy: 'In check: x', checkedOutAt: '2026-12-10T08:00:00Z', check: { id: 9, name: NAME, ...(above ? { locationIn: above } : {}) } });
     const piece = (above, unit = {}, item = {}) => ({ id: 7, name: 'Drill', itemType: 1, availableQuantity: 1, location: 'Other', activeCheckouts: [], lostCheckouts: [], serials: { active: 1, withoutNumber: 0, outWithout: 1 },
         ...item, unit: { id: 1, serialNumber: 'FXC', state: 'free', maybeOut: true, record: null, history: [], ...at(above), ...unit } });
-    const card = item => { const box = el('card'); Object.assign(box, { setAttribute() {}, addEventListener() {} }); page.document.createElement = () => box; return page.unitCard(item, { book: true }, { btn: '', risk: '' }, {}).innerHTML; };
+    const card = item => { const box = el('card'); Object.assign(box, { setAttribute() {}, addEventListener() {}, querySelector: () => null }); page.document.createElement = () => box; return page.unitCard(item, { book: true }, { btn: '', risk: '' }, {}).innerHTML; };
     reads(above => card(piece(above)), 1);
     reads(above => card(piece(above, { state: 'check', record: held(above) })), 2);
     reads(above => card(piece(null, { location: 'Shelf B' }, { activeCheckouts: [held(above)] })), 1);

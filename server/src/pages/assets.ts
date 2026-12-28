@@ -47,7 +47,7 @@ export const ASSETS = [
     '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
     '/js/settings-sds.js', '/js/settings-update.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
     '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js',
-    '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/upc-lookup.js', '/js/update-notice.js', '/js/update-wait.js',
+    '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/upc-lookup.js', '/js/update-notice.js', '/js/update-wait.js', '/js/write-off.js',
 ] as const;
 
 export type AssetPath = (typeof ASSETS)[number];

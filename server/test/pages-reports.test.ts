@@ -290,7 +290,7 @@ function manyRows(seed: Seed, count: number): void {
     seed.addAll('Tags', [1, 2, 3].map((Id) => ({ Id, Name: `t${Id}` })));
     seed.addAll('InventoryItemTags', Array.from({ length: 2 * count }, (_, i) => ({ InventoryItemId: (i >> 1) + 1, TagId: i % 2 === 0 ? 3 : 1 })));
     seed.addAll('CheckoutRecords', Array.from({ length: 2 * count }, (_, i) => ({
-        InventoryItemId: 1, JobNumber: `J-${i % 2}`, CheckedInAt: '2026-12-02 10:00:00', IsLost: i % 2,
+        InventoryItemId: 1, JobNumber: `J-${i % 2}`, CheckedInAt: '2026-12-02 09:00:00', IsLost: i % 2,
         WrittenOffAt: i % 2 === 0 ? `2026-12-0${1 + (i >> 1) % 9} 10:00:00` : null, WrittenOffBy: i % 2 === 0 ? `w${i}` : null,
     })));
     enable(seed, 'module.jobs.enabled', 'module.asset-number.enabled');

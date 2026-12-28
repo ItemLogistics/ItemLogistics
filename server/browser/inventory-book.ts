@@ -320,6 +320,35 @@ function askWhich(recordId: number, quantity: number, { error, pieces = [], must
     return true;
 }
 
+// ── Written off without being lost (#455, write-off.js) ── For Admin and Manager, what is in check beside "Mark Lost" and a free piece in the list of the pieces
+const OFF_LOOK: WriteOffLook = { open: 'btn btn-link il-link-risk', risk: 'btn il-btn', btn: 'btn il-btn il-btn-quiet', input: 'form-control' };
+async function writeOffDirectly(url: string, body: object, lock: string): Promise<UnitQuestion | boolean> {
+    let answer: UnitQuestion | boolean = false;
+    await forItem(`writeoff ${lock}`, async item => {
+        let res;
+        try { res = await sendBooking(url, body, true); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
+        if (res.status === 409) {
+            const question = await res.json() as UnitQuestion;
+            if (item.isOpen()) answer = question; else item.failed(question.error);
+            return;
+        }
+        answer = true;
+        await item.done(t('Written off.'));
+    }, { lock });
+    return answer;
+}
+function offerWriteOff(record: CheckoutRecord) {
+    const row = document.querySelector(`#active-checkouts-list [data-record="${record.id}"]`)!;
+    row.querySelector('.il-link-risk')!.after(writeOffButton(_currentItemData!, { record }, OFF_LOOK, () => row.lastElementChild!, { book: (url, body) => writeOffDirectly(url, body, `record ${record.id}`) }));
+}
+function writeOffRows(s: ItemDetails, pieces: UnitRow[]) {
+    if (!_canWrite || s.availableQuantity < 1) return;
+    for (const unit of pieces.filter(canTake)) {
+        const row = document.querySelector(`#serials-section [data-piece="${unit.id}"]`)!;
+        row.querySelector('.il-out-do')?.prepend(writeOffButton(s, { unit }, { ...OFF_LOOK, open: 'btn il-btn il-btn-sq il-btn-risk', isIcon: true }, () => row.querySelector('.il-out-say')!, { book: (url, body) => writeOffDirectly(url, body, `piece ${unit.id}`) }));
+    }
+}
+
 // Consume and refill share the quantity and the notes. The number glows red or green in place of a message that shifts the buttons;
 // used for a client the message names it.
 function adjustStock(action: string, values: object, failed: string, way: 'up' | 'down', client: ClientChosen | null = null) {
@@ -411,8 +440,7 @@ async function sendBooking(url: string, body: object, asks = false) {
     try {
         if (!asks) return await apiSend(url, body);
         keptClient.touch();    // as apiSend does for a booking (kept-client.js)
-        const res = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        return res.status === 409 && res.headers.get('Content-Type')?.includes('json') ? res : await throwIfFailed(res);
+        return await sendAsking(url, body);
     }
     finally { while (_keyAt > at && performance.now() - _keyAt < SCANNING) await new Promise(done => { setTimeout(done, SCANNING); }); }
 }

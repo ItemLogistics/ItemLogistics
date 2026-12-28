@@ -72,7 +72,7 @@ export function registerClientHistoryRoutes(app: Hono, db: DbAccess | null, text
         const number = db!.read((d) => get(d, 'SELECT Number FROM Clients WHERE Id = ?', int(id)))?.['Number'];
         // The window filters the whole list, so the file has the same order
         const shown = show === 'All' ? rows : rows.filter((r) => r.standing === standingOf(show));
-        const parts = await checkoutsCsv(shown, language(c), c.req.raw.signal);
+        const parts = await checkoutsCsv(shown, language(c), c.req.raw.signal, false);
         const about = { type: 'Client', id, name: typeof number === 'string' ? number : null };
         return await exported(c, db!, { about, values: { list: 'client', show, rows: shown.length } }) ?? csvDownload(c, `client-${id}-${day}.csv`, parts);
     });

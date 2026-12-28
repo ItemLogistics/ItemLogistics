@@ -13,6 +13,7 @@ import { all, ident, insertMany, int, run, type Db, type Row } from '../../db/db
 import { hasAssetNumbers } from '../asset-number/name.ts';
 import { displayName } from '../dashboard/summary.ts';
 import { markJoin } from '../../stock/check-places.ts';
+import { directSql } from '../../stock/checkouts.ts';
 import { idsIn } from '../../stock/in-list.ts';
 import { KIT, REUSABLE } from '../../stock/items.ts';
 import { fold } from './fold.ts';
@@ -87,12 +88,13 @@ function items(db: Db, ids: readonly number[]): void {
 
 /**
  * The checkouts that ended, as Reports > Checked Out lists them: not those that were only in check, whose return is a record of its
- * own. One that was lost in check and written off has no person, but the check place under the name it has now.
+ * own. One that was lost in check and written off has no person, but the check place under the name it has now. What was written off without being
+ * lost was no checkout: the log says it.
  */
 function checkouts(db: Db, ids: readonly number[]): void {
     write(db, 'SearchCheckouts', CHECKOUT_COLUMNS, ids, new Map(all(db, `SELECT "r"."Id", CASE WHEN "m"."CheckoutRecordId" IS NULL THEN "r"."CheckedOutBy" ELSE "p"."Name" END AS "By", "r"."JobNumber", "r"."Notes",
             "c"."FirstName", "c"."LastName", "c"."Number" FROM "CheckoutRecords" AS "r" ${markJoin('r')} LEFT JOIN "Clients" AS "c" ON "r"."ClientId" = "c"."Id"
-        WHERE "r"."Id" ${IN} AND NOT (${CURRENT}) AND ("m"."CheckoutRecordId" IS NULL OR "r"."WrittenOffAt" IS NOT NULL) -- any order`, JSON.stringify(ids))
+        WHERE "r"."Id" ${IN} AND NOT (${CURRENT}) AND ("m"."CheckoutRecordId" IS NULL OR "r"."WrittenOffAt" IS NOT NULL) AND NOT ${directSql('r')} -- any order`, JSON.stringify(ids))
         .map((r) => [Number(r['Id']), [lines([r['By'], ...client(r)]), lines([r['JobNumber']]), lines([r['Notes']])]])));
 }
 

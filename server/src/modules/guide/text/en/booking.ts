@@ -37,7 +37,7 @@ ${g.part(null, 'When something is lost')}
     <li>${g.w('Write off')}: the item stays lost. The total quantity goes down by these pieces. If the item has pieces with a serial number that are free, the app asks first which piece it is.</li>
 </ul>
 ${g.warn('Writing off cannot be undone. If the item turns up after all, raise its quantity by hand.')}
-<p>${g.path('Reports', 'Lost Items')} shows what is lost and what was written off.</p>`,
+<p>${g.path('Reports', 'Lost Items')} shows what is lost and what was written off. A broken piece is not lost: it can be written off directly, see ${g.see('broken-pieces')}.</p>`,
     },
     consumables: {
         title: 'Using up and refilling',

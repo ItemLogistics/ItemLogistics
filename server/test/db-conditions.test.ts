@@ -6,7 +6,7 @@ import test from 'node:test';
 import { headSchema } from '../src/db/migrator.ts';
 import { compareSchema, readSchema } from '../src/db/schema.ts';
 import { NOW as NUMBERED, OLD_COLUMNS } from './asset-number-cases.ts';
-import { kept, NOW, wayBack, wayBackToNumbers } from './condition-cases.ts';
+import { kept, NOW, wayBack, wayBackToNumbers, wayBackWrittenOff } from './condition-cases.ts';
 import { V1 } from './db-next-cases.ts';
 import { sqliteFile } from './held-file.ts';
 
@@ -26,6 +26,7 @@ test('back in 1.0.0 it writes on, and the conditions are there when the new rele
     assert.equal(held.start(V1, 'restore').code, 1, 'a backup with these tables is not put back into 1.0.0, as with any later release');
 });
 test('back in the release with the additional number alone the same holds', (t) => wayBackToNumbers(sqliteFile(t)));
+test('what was written off without being lost is in the report of 1.0.0, and is known as that afterwards', (t) => wayBackWrittenOff(sqliteFile(t)));
 
 for (const [name, from] of [['1.0.0', V1], ['the release with the additional number', NUMBERED]] as const) test(`a backup of ${name} is restored by this release, with its pieces and without a condition`, (t) => {
     const held = sqliteFile(t), before = held.rows(`SELECT ${OLD_COLUMNS} FROM "ItemUnits" ORDER BY "Id"`);

@@ -62,7 +62,7 @@ export interface Which {
     readonly must: boolean;
 }
 
-/** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts, records.ts writeOff). */
+/** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts, write-off.ts). */
 export class Question extends Refused {
     readonly ask: 'product' | 'quantity' | 'back' | 'where' | 'which';
     /** The quantity a yes leaves the item with; undefined when the question is not about it. */

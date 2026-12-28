@@ -3,7 +3,7 @@
 // stock change (change.ts) and answers with the record as it is stored now, and its item.
 //
 // The counters of an item follow its records: CheckedOutCount is the sum of the open ones, LostCount that of the lost
-// ones, and a piece written off leaves the quantity. A record's IsLost, CheckedInAt and WrittenOffAt say which it is.
+// ones, and a piece written off (write-off.ts) leaves the quantity. A record's IsLost, CheckedInAt and WrittenOffAt say which it is.
 // A record in check (check-places.ts) is booked like any other; only its return is a release without a message. So is one of a
 // part in a machine (#11, machines.ts): its return takes the part out. Its messages say who did it and name the machine as it
 // is called now. For a webhook the machine is who has the part, always with the name it had when the part went in: so all events
@@ -18,18 +18,17 @@
 import { get, int, run } from '../db/db.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { findBorrower, jobNumber, jobSuffix } from './borrower.ts';
-import { Question, Refused, type StockChange } from './change.ts';
+import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, isMarked, marksOf } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
-import { groupOf, meantBy } from './groups.ts';
+import { meantBy } from './groups.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
-import { refuseFilled } from './install.ts';
 import { machineText, PART_LOG } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
-import { allFit, FreePlaces, type Possible } from './unit-places.ts';
-import { linkNamed, pieceOf, refuseUnlessOnShelf, refuseUnlessTakeable, retire } from './unit-write.ts';
-import { freePieces, hasPiece, itemText, pieceCounts, unitsOf } from './units.ts';
+import { FreePlaces, type Possible } from './unit-places.ts';
+import { linkNamed, pieceOf, refuseUnlessOnShelf, refuseUnlessTakeable } from './unit-write.ts';
+import { itemText, pieceCounts } from './units.ts';
 
 /** A record as a booking left it, and its item with the counters from before. */
 export interface Booked {
@@ -68,7 +67,7 @@ export function atLeastOne(change: StockChange, quantity: number): void {
 }
 
 /** The record, refused when it was written off, which closes it for good. */
-function openRecord(change: StockChange, id: number): RecordRow {
+export function openRecord(change: StockChange, id: number): RecordRow {
     const row = get(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."Id" = ?`, int(id));
     if (row === undefined) throw new Refused(change.t('Checkout record not found.'));
     const record = recordRow(row);
@@ -77,7 +76,7 @@ function openRecord(change: StockChange, id: number): RecordRow {
     return record;
 }
 
-function reusableOf(change: StockChange, record: RecordRow): StockItem {
+export function reusableOf(change: StockChange, record: RecordRow): StockItem {
     const item = itemOr(change, record.itemId);
     if (item.type !== REUSABLE) throw new Refused(change.t('Expected a reusable item for this checkout record.'));
     return item;
@@ -95,7 +94,7 @@ export function setCounters(change: StockChange, item: StockItem, checkedOut: nu
         int(int32(Math.max(0, checkedOut), 'CheckedOutCount')), int(int32(Math.max(0, lost), 'LostCount')), change.at, int(item.id));
 }
 
-function recordEvent(change: StockChange, name: string, item: StockItem, record: RecordRow, quantity = item.quantity, more: { readonly [key: string]: Json } = {}): void {
+export function recordEvent(change: StockChange, name: string, item: StockItem, record: RecordRow, quantity = item.quantity, more: { readonly [key: string]: Json } = {}): void {
     const { checkedOutBy } = record;
     change.event(name, { item: itemPayload(item, quantity), actor: change.actor.username, checkedOutBy, quantity: record.quantity,
         ...(record.unit === null ? {} : { serialNumber: record.unit.serialNumber }), ...(record.installedIn === null ? {} : { installedIn: checkedOutBy }), ...more });
@@ -152,7 +151,7 @@ function closeRecord(change: StockChange, old: RecordRow, notes: string | null):
 }
 
 /** Several records of one booking as one: the first with the quantity of all. */
-const asOne = (records: readonly RecordRow[]): RecordRow =>
+export const asOne = (records: readonly RecordRow[]): RecordRow =>
     (records.length === 1 ? records[0]! : { ...records[0]!, quantity: records.reduce((sum, { quantity }) => sum + quantity, 0), unit: null });
 
 /** The pieces of these records of an item, all in one place, are available again; the answer is them as one record. The first one gets the note. */
@@ -222,7 +221,7 @@ export function checkIn(change: StockChange, recordId: number, notes: string | n
 }
 
 /** Books each record a button means (meantBy), the item as the one before has left it; the answer is them as one, and the item from before. */
-function bookEach(change: StockChange, item: StockItem, old: RecordRow, notes: string | null, book: (item: StockItem, record: RecordRow, notes: string | null) => RecordRow): Booked {
+export function bookEach(change: StockChange, item: StockItem, old: RecordRow, notes: string | null, book: (item: StockItem, record: RecordRow, notes: string | null) => RecordRow): Booked {
     return { record: asOne(meantBy(change, item, old).map((record, i) => book(i === 0 ? item : itemOr(change, item.id), record, i === 0 ? notes : null))), item };
 }
 
@@ -258,64 +257,6 @@ function findOne(change: StockChange, item: StockItem, old: RecordRow, notes: st
     setCounters(change, item, item.checkedOut + record.quantity, item.lost - record.quantity);
     change.log('Found', item.id, `${record.quantity}x '${itemText(item, record)}' marked as found (was checked out by '${record.checkedOutBy}')`);
     recordEvent(change, 'item.found', item, record);
-    return record;
-}
-
-/**
- * The free numbered pieces a lost record without a number can be about: first those that by the bookings can be on it, or on
- * another one of its group, then the others, as a piece is also taken by its SKU. Each in the order of their numbers.
- */
-function piecesFor(change: StockChange, item: StockItem, record: RecordRow): RecordUnit[] {
-    const free = new Set(freePieces(change.db, item.id).map(({ id }) => id));
-    if (free.size === 0) return [];
-    const pieces = unitsOf(change.db, item.id).filter(({ id }) => free.has(id)).map(({ id, serialNumber }) => ({ id, serialNumber }));
-    const places = new FreePlaces(change.db, item), records = new Set(groupOf(change.db, record).records.map(({ id }) => id));
-    const likely = new Set(pieces.filter(({ id }) => places.of(id).lost.some((lost) => records.has(lost))));
-    return [...likely, ...pieces.filter((piece) => !likely.has(piece))];
-}
-
-/**
- * Lost pieces are given up: they leave the quantity, and the record is closed for good. A numbered piece leaves with its number, but not
- * while parts are installed in it (#11). If the record names no piece and one with a number may be the lost one, it is asked first which
- * it was, or its number would stay in the list. unitId: that piece, which then leaves alone; 0: none of these, or nobody knows; null: nobody
- * said it. 0 is refused when a numbered piece can only be one of these.
- */
-export function writeOff(change: StockChange, recordId: number, notes: string | null, unitId: number | null = null): Booked {
-    const { db, t } = change;
-    let old = openRecord(change, recordId);
-    if (!old.isLost) throw new Refused(t('This item is not marked lost.'));
-    const item = reusableOf(change, old);
-    let known = hasPiece(db, old.id);
-    if (unitId === 0 && known) throw new Refused(t('This checkout already has a serial number.'));
-    if (unitId !== null && unitId !== 0 && !(known && old.unit!.id === unitId)) [old, known] = [linkNamed(change, item, old, unitId), true];
-    // Else more pieces would have a serial number than there are (#10)
-    const pieces = pieceCounts(db, item);
-    if (known) refuseFilled(change, { kind: 'own', id: old.unit!.id });
-    const offered = known ? [] : piecesFor(change, item, old);
-    const which = (): Refused => {
-        const text = t('This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.');
-        return offered.length === 0 ? new Refused(text) : new Question(text, 'which', undefined, undefined, { pieces: offered, must: true });
-    };
-    if (pieces !== null && item.quantity - old.quantity < pieces.active && !known) throw which();
-    const fitted = pieces !== null && !known && allFit(db, item), booked = bookEach(change, item, old, notes, (now, record, note) => writeOffOne(change, now, record, note, known));
-    if (fitted && !allFit(db, itemOr(change, item.id))) throw which();
-    // Asked only now, when it is certain whether 0 is an answer: what was booked above is taken back with the question
-    if (offered.length > 0 && unitId === null)
-        throw new Question(t("The lost piece may have a serial number. Say first which one it was. With 'None of these, or not known' all serial numbers stay in the list."),
-            'which', undefined, undefined, { pieces: offered, must: false });
-    return booked;
-}
-
-function writeOffOne(change: StockChange, item: StockItem, old: RecordRow, notes: string | null, known: boolean): RecordRow {
-    const record = { ...old, isLost: false, writtenOffAt: change.at, writtenOffBy: change.actor.username, notes: notes ?? old.notes };
-    run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 0, "WrittenOffAt" = ?, "WrittenOffBy" = ?, "Notes" = ? WHERE "Id" = ?',
-        record.writtenOffAt, record.writtenOffBy, record.notes, int(record.id));
-    if (known) retire(change, old.unit!.id, true);
-    const quantity = Math.max(0, item.quantity - record.quantity);
-    run(change.db, 'UPDATE "InventoryItems" SET "LostCount" = ?, "Quantity" = ?, "UpdatedAt" = ? WHERE "Id" = ?',
-        int(int32(Math.max(0, item.lost - record.quantity), 'LostCount')), int(quantity), change.at, int(item.id));
-    change.log('WriteOff', item.id, `${record.quantity}x '${itemText(item, record)}' written off (lost by '${record.checkedOutBy}'), quantity is now ${quantity}`);
-    recordEvent(change, 'item.writtenoff', item, record, quantity);
     return record;
 }
 

@@ -69,7 +69,7 @@
             ${u.parts ? `<button type="button" class="btn btn-link px-0" data-parts="${u.id}" aria-expanded="false">${tn(u.parts, '{0} part', '{0} parts')}</button>` : ''}</div>`).join('') +
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
-        window.partsInto?.rows(section(), s, rows);
+        window.partsInto?.rows(section(), s, rows); writeOffRows(s, rows);
         if (_canBook) conditionRows(section(), rows, units.conditions, (u, id, saved) => save(`condition ${u.id} ${id}`, 'units/condition', { id: u.id, conditionId: id }, { lock: `condition ${u.id}` }, saved), undefined, u => offerPlace(s, u, units.conditions!));
         section().classList.remove('d-none');
         section().querySelectorAll<HTMLElement>('[data-choose]').forEach(button => button.addEventListener('click', () => {

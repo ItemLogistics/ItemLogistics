@@ -83,12 +83,18 @@ export function recordRow(r: Row): RecordRow {
     };
 }
 
-/** CheckoutRecordDto (CheckoutService.MapRecord). Only a record of a numbered piece has unit, at the end. */
+/**
+ * Whether what was written off was never lost (#455, write-off.ts): it left from check or from the shelf, and its record ended with that. What was
+ * lost ended when it was marked so, before it was written off. Nobody had it, so it is in no list of checkouts and of people.
+ */
+export const isDirect = (r: Pick<RecordRow, 'checkedInAt' | 'writtenOffAt'>): boolean => r.writtenOffAt !== null && r.checkedInAt === r.writtenOffAt;
+
+/** CheckoutRecordDto (CheckoutService.MapRecord). Only a record of a numbered piece has unit, at the end, and only one that was written off without being lost has direct. */
 export function recordJson(record: RecordRow, itemName: string): Json {
     return {
         id: record.id, inventoryItemId: record.itemId, itemName, checkedOutBy: record.checkedOutBy, quantity: record.quantity,
         checkedOutAt: apiDate(record.checkedOutAt), checkedInAt: apiDate(record.checkedInAt), isLost: record.isLost, notes: record.notes,
         clientId: record.clientId, jobNumber: record.jobNumber, writtenOffAt: apiDate(record.writtenOffAt), writtenOffBy: record.writtenOffBy,
-        ...(record.unit === null ? {} : { unit: { ...record.unit } }),
+        ...(record.unit === null ? {} : { unit: { ...record.unit } }), ...(isDirect(record) ? { direct: true } : {}),
     };
 }

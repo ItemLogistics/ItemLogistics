@@ -292,6 +292,10 @@
 .il-take .btn { flex: 1 1 0; max-width: 100%; white-space: normal; overflow-wrap: break-word; }
 .il-out > .il-take { justify-content: flex-end; }
 .il-out > .il-take .btn { flex: none; }
+/* What is asked before something is written off (write-off.js) */
+.il-out-do.il-off .form-control { flex: 1 1 160px; }
+.il-out-do.il-off [type="number"] { flex: 0 0 84px; }
+.il-out-do.il-off select { flex: 1 1 100%; }
 /* Whether the parts of a list stay with the client or come back */
 .il-answers { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 4px 0 8px; }
 .il-answers > div { flex: 1 0 100%; }

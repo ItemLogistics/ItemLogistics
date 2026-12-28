@@ -120,7 +120,7 @@ ${g.steps([
 ${g.part(null, 'Correcting and removing a number')}
 <p>The pencil beside a number corrects it. The history of the piece stays. The cross removes the number while the piece is in stock, and asks what happened to it:</p>
 <ul>
-    <li>${g.w('Piece is gone (quantity -1)')} lowers the quantity by one.</li>
+    <li>${g.w('Piece is gone (quantity -1)')} lowers the quantity by one. This corrects a mistake, for example a piece that never was there. A real piece that leaves is ${g.see('broken-pieces', 'written off')}.</li>
     <li>${g.w('Only remove the number')} keeps the quantity. The piece then has no number.</li>
 </ul>
 <p>If the same number is entered again later, the piece is back with its history.</p>
@@ -172,6 +172,41 @@ ${g.part(null, 'Finding the pieces')}
     <li><strong>In the inventory</strong>, ${g.w('With a condition')} above the list shows the items that have such a piece.</li>
     <li><strong>In the report</strong> ${g.path('Reports', 'Serial numbers')}, choose under ${g.w('Condition')} which pieces the list shows, and click ${g.w('Apply')}. ${g.w('Print')} and ${g.w('Export CSV')} give the same pieces.</li>
 </ul>`,
+    },
+    'broken-pieces': {
+        title: 'Broken Pieces and Test Devices',
+        body: (g) => html`
+<p>A broken piece can still be useful, for example for tests or for training. Two things keep it apart from the others: its ${g.see('conditions', 'condition')} says what is wrong, and its place decides that nobody takes it. When it is of no use any more, it is written off.</p>
+
+${g.part(null, 'Keeping a broken piece')}
+${g.steps([
+    html`Once: under ${g.path('Settings', 'Conditions')}, add a condition such as "Broken". As its ${g.w('Standard location')} choose a ${g.see('check-places', 'check place')}, for example the repair shelf.`,
+    html`Scan the serial number of the piece and click ${g.w('Set condition')}.`,
+    html`Click ${g.w('Put at {0}', 'Repair shelf')} and put the piece there. It is in check then, and nobody can check it out.`,
+])}
+<p>If it is repaired, take the condition away and click ${g.w('OK, back to stock')}.</p>
+<p>A test device that people may borrow needs only the condition. Leave it on a normal shelf, or give the condition a standard location that is no check place.</p>
+<p>A piece without a serial number cannot have a condition. Put it at a check place that is only for broken pieces.</p>
+
+${g.part(null, 'Writing off without marking it lost')}
+<p>Admins and Managers write off what is of no use any more. This works for a piece with a serial number that is on the shelf, and for everything in check:</p>
+${g.steps([
+    html`Scan the piece, or open the item. ${g.w('Write off')} is on the card and beside each entry in check. In the list of the serial numbers it is the button with the minus sign.`,
+    html`Click ${g.w('Write off')}. The app shows what the quantity will be.`,
+    html`If you like, write the reason into ${g.w('Notes')}. If several pieces without a number are in check, enter how many of them go.`,
+    html`Click ${g.w('Write off')} again.`,
+])}
+<p>If somebody has the piece, it has to come back first. If it is installed, take it out first. If other parts are installed in it, take those out first. If a piece without a number is written off while the item has free pieces with a number, the app may ask which piece it is.</p>
+${g.warn('Writing off cannot be undone.')}
+<p>${g.path('Reports', 'Lost Items')} shows the piece under ${g.w('Written off')}, with the place where it was, the note and who did it. Nobody is named as the one who had it last. ${g.path('Reports', 'Checked Out')} does not list it, because it was not checked out.</p>
+
+${g.part(null, 'Which button is for what')}
+${g.table(['What happened', 'What to do'], [
+    ['It is broken and stays here', 'Give it a condition and put it at a check place'],
+    ['It is broken and gets thrown away', html`${g.w('Write off')}`],
+    ['It cannot be found', html`${g.w('Mark Lost')}. If it does not turn up, ${g.w('Write off')} under ${g.w('Lost Items')}`],
+    ['It never was there, the number was a mistake', html`${g.w('Piece is gone (quantity -1)')} in the edit window. It is not listed under ${g.w('Written off')}, only in the ${g.w('Activity Log')}`],
+])}`,
     },
     'additional-number': {
         title: 'Additional Number',

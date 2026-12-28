@@ -17,8 +17,9 @@ import { deleteClient } from '../src/stock/clients.ts';
 import { consume } from '../src/stock/consume.ts';
 import { deleteItem } from '../src/stock/item-delete.ts';
 import { itemTags, reportItems } from '../src/stock/items.ts';
-import { checkIn } from '../src/stock/records.ts';
+import { checkIn, markLost } from '../src/stock/records.ts';
 import { serialNumbers } from '../src/stock/units.ts';
+import { writeOff } from '../src/stock/write-off.ts';
 import { contract, recorded } from './contract-records.ts';
 import { installs } from './machine-helpers.ts';
 import { KIT, LANGUAGES, reportDb, reusable, textsOf, type Seed, type Values } from './report-helpers.ts';
@@ -61,7 +62,7 @@ test('a text that starts with = or @ gets an apostrophe', async () => {
 test('the lost pieces have one line for each record', async () => {
     const lost: LostRow = {
         itemId: 1, itemName: 'Drill, large', itemLocation: 'A1', sku: 'DR-1', lastCheckedOutBy: '=Sam', storedBy: '=Sam', clientName: null, quantity: 2, lostAt: '2026-03-02 09:05:00',
-        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1', asset: null, condition: null, wasIn: null,
+        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1', asset: null, condition: null, direct: false, wasIn: null,
     };
     const lamp: LostRow = { ...lost, itemId: 2, itemName: 'Lamp', itemLocation: null, sku: null, lastCheckedOutBy: 'Kai', storedBy: 'Kai', clientName: 'Acme', quantity: 1,
         jobNumber: null, notes: null, writtenOffAt: null, writtenOffBy: null, serial: null };
@@ -88,8 +89,8 @@ test('a machine is in the last column of the three lists and never in that of a 
     const lines = (parts: readonly string[]): string[] => parts.join('').trimEnd().split('\n').slice(1);
     const filter = { show: 'All', clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true } as const;
     assert.deepEqual(lines(await checkoutsCsv(await seed.read((db) => checkoutList(db, filter, { zone: 'UTC', now, unknown: '' })), 'en')).sort(), [
-        ',,RAM,,1,Installed,2026-03-02 09:00,,J,,,,Laptop (S/N L-1)', ',,RAM,,4,Returned,2026-03-02 09:00,2026-03-02 09:00,J,,,,Laptop (S/N L-1)',
-        "Acme,,RAM,,2,Installed,2026-03-02 09:00,,J,,,,'=PC (S/N P-1)", "Acme,,RAM,,3,Lost,2026-03-02 09:00,2026-03-02 09:00,J,,,,'=PC (S/N P-1)",
+        ',,RAM,,1,Installed,2026-03-02 09:00,,J,,,,Laptop (S/N L-1),', ',,RAM,,4,Returned,2026-03-02 09:00,2026-03-02 09:00,J,,,,Laptop (S/N L-1),',
+        "Acme,,RAM,,2,Installed,2026-03-02 09:00,,J,,,,'=PC (S/N P-1),", "Acme,,RAM,,3,Lost,2026-03-02 09:00,2026-03-02 09:00,J,,,,'=PC (S/N P-1),",
     ]);
     assert.deepEqual(lines(await jobsCsv(await seed.read((db) => jobReport(db, NO_JOB_FILTER, { lang: 'en', now, deleted: '' })), 'en')).sort(), [
         'J,RAM,Reusable,1,,2026-03-02 09:00,,60,Installed,,,Laptop (S/N L-1)', "J,RAM,Reusable,2,,2026-03-02 09:00,,60,Installed,Acme,,'=PC (S/N P-1)",
@@ -115,8 +116,8 @@ installs('a machine that was deleted since is no person and no client in the thr
         await s.move(list([row(ram, i + 1)], { ...J, ...into }), at(i + 1));
         const id = Number(s.recordsOf(ram).at(-1)!['Id']);
         if (i === 0) {
-            await s.lose(id);
-            await s.writeOff(id);
+            await s.book((c) => markLost(c, id, null), at(20));
+            await s.book((c) => writeOff(c, id, null), at(30));
         } else await s.book((c) => checkIn(c, id, null), at(10));
     }
     const lines = (parts: readonly string[], who: number, machine: number): string[][] => parts.join('').trimEnd().split('\n').slice(1).map((line) => line.split(','))
@@ -202,7 +203,7 @@ test('a long file comes in parts that end at line ends', async () => {
     const parts = await checkoutsCsv(Array<CheckoutRow>(2_500).fill(row), 'en');
     assert.deepEqual(parts.map((p) => p.match(/\n/g)!.length), [1_000, 1_000, 501]);
     assert.ok(parts.every((p) => p.endsWith('\n')));
-    assert.equal(parts.join('').split('\n')[2_500], ',Sam,Drill,,1,Checked out,2026-03-02 09:00,,,,,,');
+    assert.equal(parts.join('').split('\n')[2_500], ',Sam,Drill,,1,Checked out,2026-03-02 09:00,,,,,,,');
     assert.equal((await checkoutsCsv([], 'en')).length, 1);
 });
 

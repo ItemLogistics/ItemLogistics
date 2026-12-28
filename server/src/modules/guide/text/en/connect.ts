@@ -23,7 +23,7 @@ ${g.table(['Event', 'When it is sent'], [
     [html`<code>item.checkout</code>`, 'Something was checked out, or a return was undone'],
     [html`<code>item.checkin</code>`, 'Something was returned'],
     [html`<code>item.lost</code>, <code>item.found</code>`, 'Something was marked as lost or found'],
-    [html`<code>item.writtenoff</code>`, 'Something lost was written off'],
+    [html`<code>item.writtenoff</code>`, html`Something was written off. If it was not lost before, the data has <code>direct</code>, and for a piece in check the check place in <code>inCheck</code>. For a piece from the shelf <code>checkedOutBy</code> is empty`],
     [html`<code>item.consumed</code>, <code>item.restocked</code>`, 'Stock was used up or added'],
     [html`<code>item.lowstock</code>`, 'After usage, a consumable is at or below its minimum quantity. Sent again with every further usage'],
     [html`<code>kit.checkout</code>`, 'A kit was checked out'],

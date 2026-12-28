@@ -33,7 +33,12 @@ export const SENTENCES: Readonly<Record<string, readonly Sentence[]>> = {
     CheckDone: [say(N("{0}x '{1}' checked and back in stock"))],
     Lost: [say(N("{0}x '{1}' marked as lost (checked out by '{2}')"))],
     Found: [say(N("{0}x '{1}' marked as found (was checked out by '{2}')"))],
-    WriteOff: [say(N("{0}x '{1}' written off (lost by '{2}')"), 'qty')],
+    WriteOff: [
+        say(N("{0}x '{1}' written off (lost by '{2}')"), 'qty'),
+        say(N("{0}x '{1}' written off from check at '{2}'"), 'qty'),
+        say(N("{0}x '{1}' written off from check"), 'qty'),
+        say(N("{0}x '{1}' written off from the shelf"), 'qty'),
+    ],
     PartIn: [say(N("{0}x '{1}' installed in '{2}'"), 'job')],
     PartOut: [say(N("{0}x '{1}' taken out of '{2}'"))],
     Consume: [say(N("Consumed {0}x '{1}' for '{2}'"), 'job'), say(N("Consumed {0}x '{1}'"), 'job')],

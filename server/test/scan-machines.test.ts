@@ -27,7 +27,7 @@ type Entry = Record<Target, Cell> & {
 const page: Record<string, unknown> = { navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' } } };
 page['window'] = page;
 vm.createContext(page);
-for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
+for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'write-off.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
     vm.runInContext(webText(`js/${name}`), page);
 const core = page['scanListCore'] as Core, { lower } = page['scanPieces'] as { lower(rows: Row[], target: unknown): void };
 const table = JSON.parse(readFileSync(new URL('../../tests/fixtures/scan-machines.json', import.meta.url), 'utf8')) as Entry[];

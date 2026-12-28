@@ -105,6 +105,9 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/inventory/lost', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/found', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/writeoff', roles: WRITERS },
+    // The same for what was never lost (#455)
+    { method: 'POST', pattern: '/api/inventory/writeoff/check', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/writeoff/shelf', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/consume', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/inventory/restock', roles: WRITERS },
     // Which piece with a serial number a checkout is about, and the serial numbers of an item (#10)

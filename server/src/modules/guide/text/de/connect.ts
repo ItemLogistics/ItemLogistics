@@ -23,7 +23,7 @@ ${g.table(['Ereignis', 'Wann es gesendet wird'], [
     [html`<code>item.checkout</code>`, 'Etwas wurde ausgeliehen oder eine Rückgabe rückgängig gemacht'],
     [html`<code>item.checkin</code>`, 'Etwas wurde zurückgegeben'],
     [html`<code>item.lost</code>, <code>item.found</code>`, 'Etwas wurde als verloren oder gefunden gemeldet'],
-    [html`<code>item.writtenoff</code>`, 'Etwas Verlorenes wurde abgeschrieben'],
+    [html`<code>item.writtenoff</code>`, html`Etwas wurde abgeschrieben. War es vorher nicht verloren, enthalten die Daten <code>direct</code> und bei einem Stück in Prüfung den Prüfplatz in <code>inCheck</code>. Bei einem Stück aus dem Regal ist <code>checkedOutBy</code> leer`],
     [html`<code>item.consumed</code>, <code>item.restocked</code>`, 'Bestand wurde verbraucht oder aufgefüllt'],
     [html`<code>item.lowstock</code>`, 'Nach einem Verbrauch ist die Mindestmenge erreicht oder unterschritten. Kommt bei jedem weiteren Verbrauch wieder'],
     [html`<code>kit.checkout</code>`, 'Ein Kit wurde ausgeliehen'],

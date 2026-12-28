@@ -139,10 +139,10 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     };
     window.saidThere = function (box) { return box.querySelector('[data-there]:checked') ? 0 : null; };
 
-    // can: { book, manage }, what the role may do. look: { btn, risk, set, put, row }, the classes of the buttons; set: those for the condition.
+    // can: { book, manage }, what the role may do. look: { btn, risk, set, put, row, off }, the classes of the buttons; set: those for the condition; off: as in write-off.js.
     // on: what they do. With the record they are about: back(record, isLinked): it comes back; isLinked: the record does not name the piece
     // yet; found; link: this lost record is about the piece; lost: only where the card has that button. Without one: condition(id): the piece
-    // gets this condition, null for none; put(url, body, said) and scans: as for putOffer (location-card.js); open(id, unit): a part in it was chosen.
+    // gets this condition, null for none; writeOff(url, body): it is written off without being lost, as book in write-off.js; put(url, body, said) and scans: as for putOffer (location-card.js); open(id, unit): a part in it was chosen.
     window.unitCard = function (item, can, look, on) {
         var unit = item.unit!, record = unit.record, records: CheckoutRecord[] = [], box = document.createElement('div');
         function button(act: UnitCardAct, r: CheckoutRecord, text: string, icon?: string, risk?: boolean): string {
@@ -190,8 +190,11 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         }
 
         if (unit.history.length) parts.push('<details class="mt-2"><summary>' + t('Checkout History') + ' (' + unit.history.length + ')</summary>' +
-            unit.history.map(function (r) { return '<div class="small mt-1"><b>' + escHtml(holderText(r)) + '</b> <span class="text-muted">' +
-                withJob(r, [day(r.checkedOutAt) + ' – ' + day(r.checkedInAt)]) + '</span></div>'; }).join('') + '</details>');
+            unit.history.map(function (r) {
+                // Written off without being lost: nobody had it on the shelf (#455)
+                var who = r.direct ? t('Written off') : holderText(r), about = r.direct ? line([r.checkedOutBy ? holderText(r) : t('On the shelf'), day(r.writtenOffAt)]) : withJob(r, [day(r.checkedOutAt) + ' – ' + day(r.checkedInAt)]);
+                return '<div class="small mt-1"><b>' + escHtml(who) + '</b> <span class="text-muted">' + about + '</span></div>';
+            }).join('') + '</details>');
 
         box.className = 'border rounded p-3 mb-3 text-break';
         box.setAttribute('data-unit', String(unit.id));
@@ -214,6 +217,8 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             var put = putOffer(item as ItemStatus, look.put, on);
             if (put) its.after(put);
         }
+        var off = can.manage && writeOffRow(item, look.off, { book: on.writeOff }), past = box.querySelector('details');
+        if (off && past) past.before(off); else if (off) box.append(off);
         box.addEventListener('click', function (e) {
             var pressed = (e.target as Element).closest<HTMLElement>('[data-act]');
             if (!pressed) return;

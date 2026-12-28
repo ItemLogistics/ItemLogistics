@@ -3,7 +3,7 @@
         "theme", "i18n", "app-config", "site", "pwa", "phone-bar", "tag-input", "own-number", "client-pick", "kept-client",
         "item-level", "check-in-undo", "inventory-book", "inventory-edit", "inventory-detail", "item-panel",
         "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "item-units",
-        "upc-lookup", "barcode-scanner", "location-card", "parts-card", "box-card", "unit-card",
+        "upc-lookup", "barcode-scanner", "location-card", "parts-card", "box-card", "unit-card", "write-off",
         "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several", "install", "machine-form",
         "search-text", "desk-field", "desk-scan", "desk-keys", "scanner-item", "scanner-book", "scanner-add", "scanner"
     ],
@@ -58,7 +58,7 @@
     "settings-modules-webhooks": { "with": "frame", "add": ["settings-webhooks"] },
 
     "terminal": [
-        "theme", "i18n", "app-config", "barcode-scanner", "site", "tag-input", "location-card", "parts-card", "box-card", "unit-card",
+        "theme", "i18n", "app-config", "barcode-scanner", "site", "tag-input", "location-card", "parts-card", "box-card", "unit-card", "write-off",
         "item-level", "check-in-undo", "client-pick", "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several",
         "install", "machine-form", "terminal-item", "terminal-kits", "terminal", "pwa"
     ],

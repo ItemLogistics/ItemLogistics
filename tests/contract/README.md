@@ -277,7 +277,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   enters, changes and clears numbers, with every refusal and a removed serial number that comes back. Rows: `lib/asset-number-fixtures.mjs`.
 - **The condition of a piece (#455).** The seed has none, so only the records of `conditions` show one. That area adds the rows of
   `lib/condition-fixtures.mjs`, reads and changes what has a condition and the list in the settings, also with a standard location that is put into another
-  one or deleted, and removes them again. What the dashboard leaves out is in `server/test/condition-place.test.ts`: it shows the whole stock.
+  one or deleted, and removes them again. The dashboard: `server/test/condition-place.test.ts`. `write-off` does the same for what is written off without being lost.
 - **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and pieces,
   the scan of a client's machine, and the machines of a client. Then it installs parts by lists of scanned items: from the
   shelf, from a person, from another machine, into a client's machine, and what is refused, above all a machine inside
@@ -437,7 +437,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed or on no
   route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json` does not hold
   exactly the keys of the cases.
-- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units`, `asset-number`, `conditions` and `machines`
+- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units`, `asset-number`, `conditions`, `write-off` and `machines`
   (`/api` writes on rows of their own), `page-stock`, `page-catalog`, `page-config`, `page-clients`, `page-auth`), then the
   writes that end a sign-in, in this order: `page-users` (each on a user of its own), the reset of the admin password through
   the local API (`writes/admin.mjs`, which ends the admin's sign-in) and the restore (`writes/restore.mjs`, which ends every
