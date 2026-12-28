@@ -1,8 +1,8 @@
-// Settings > Categories and Settings > Tags: the windows that edit one, and the window that puts items into it. Settings > Locations
+// Settings > Categories, Settings > Tags and Settings > Conditions: the windows that edit one, and for the first two the window that puts items into it. Settings > Locations
 // has a window of that kind too, so settings-locations.js comes after this one and takes it, the pages of its list and the
-// way to send a form from here. Loaded on these three tabs only.
+// way to send a form from here. Loaded on these four tabs only.
 
-for (const kind of ['cats', 'tags', 'locs']) if (document.getElementById(`${kind}-tbody`)) pgInit(`${kind}-pg`, `${kind}-tbody`, 10);
+for (const kind of ['cats', 'tags', 'conds', 'locs']) if (document.getElementById(`${kind}-tbody`)) pgInit(`${kind}-pg`, `${kind}-tbody`, 10);
 
 function openSettingsWindow(id: string): void {
     bootstrap.Modal.getOrCreateInstance(document.getElementById(id)!).show();
@@ -149,4 +149,20 @@ if (document.getElementById('manageTagModal')) {
         settingsField('editTagName').value = name!;
         openSettingsWindow('editTagModal');
     });
+}
+
+onSettingsRow('.js-edit-condition', ({ id, name }) => {
+    settingsField('editConditionId').value = id!;
+    settingsField('editConditionName').value = name!;
+    openSettingsWindow('editConditionModal');
+});
+
+// Called by the form of a row: which pieces lose the condition, and that nothing else happens to them. Those that were removed or written off have
+// no row in the list of an item any more, but the reports show their condition
+function confirmDeleteCondition({ name, pieces, retired }: DOMStringMap): boolean {
+    const active = Number(pieces), gone = Number(retired), says = [t('Delete condition \'{0}\'?', name)];
+    if (active > 0) says.push(tn(active, '{0} piece has it and will have no condition. Nothing else about it changes.', '{0} pieces have it and will have no condition. Nothing else about them changes.'));
+    if (gone > 0) says.push(tn(gone, '{0} removed or written-off piece has it and loses it, also in the reports.', '{0} removed or written-off pieces have it and lose it, also in the reports.'));
+    if (active + gone === 0) says.push(t('No piece has it.'));
+    return confirm(says.join(' '));
 }

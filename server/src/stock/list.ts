@@ -10,6 +10,7 @@ import { hasAssetNumbers } from '../modules/asset-number/name.ts';
 import { findItems } from '../modules/search/find.ts';
 import { clientByNumber } from './borrower.ts';
 import { heldAt, isCheckPlace } from './check-places.ts';
+import { conditionJson } from './conditions.ts';
 import { inBoth, inEitherForm } from './code-forms.ts';
 import { textOrNull, type RecordUnit } from './dto.ts';
 import { idsIn, textsIn } from './in-list.ts';
@@ -173,7 +174,7 @@ function itemsBySku(db: Db, sku: string): ListedItem[] {
 /** The reusable items with one of these pieces, which each row names: unit. */
 function pieceRows(db: Db, pieces: readonly Unit[], above: Above): Json[] {
     if (pieces.length === 0) return [];
-    const asset = assetJson(db), byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber, ...asset(p) }]));
+    const asset = assetJson(db), condition = conditionJson(db), byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber, ...asset(p), ...condition(p) }]));
     const items = listed(db, `"i"."ItemType" = ${REUSABLE} AND "i"."Id" ${IN_IDS}`, JSON.stringify([...byItem.keys()]));
     return itemRows(db, items, above).map((row, i) => ({ ...(row as object), unit: byItem.get(items[i]!.id)! }));
 }

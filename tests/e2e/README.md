@@ -253,6 +253,10 @@ the settings; entered, refused, changed and cleared in the edit window, also wit
 the desk, on the Terminal and in "Scan several", where a code can also be a SKU and a serial number: then all three are there to choose
 from. Staff see it and cannot change it, it is there in German on a phone, and off and on again it is kept. The report "Serial numbers"
 lists the pieces, filtered, printed and exported, and what was lost and written off has the number on the page and in the file.
+`t-condition` covers the condition of such a piece (#455): nothing of it while the list in the settings is empty; set, changed and cleared on
+the card, in the view and in the edit window, and by Staff on the Terminal, also when the piece is out; a scan while the choice is open
+presses nothing in it. "Scan several", a location, the inventory's filter, the report "Serial numbers" and the lost list show it, a Viewer sees
+it only, and renaming and deleting a condition changes nothing else about its pieces. Once in German on a phone, with the longest name.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

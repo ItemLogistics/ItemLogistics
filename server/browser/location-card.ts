@@ -47,12 +47,12 @@ window.showLocationCard = function (box, location, item, look, on) {
     var home = location.contents.filter(function (r) { return single.indexOf(r) < 0; });
     var pieces = ([] as LocationPiece[]).concat.apply([], single.map(function (r) { return r.pieces!.map(function (piece) { return { id: r.id, name: r.name, unit: piece }; }); }));
     var pieceRows = pieces.map(function (r, i) {
-        return '<button type="button" class="' + look.row + '" data-piece="' + i + '"><span class="fw-semibold">' + escHtml(r.name) + '</span><span class="ms-2">' + escHtml(serialText(r)) + '</span>' +
+        return '<button type="button" class="' + look.row + '" data-piece="' + i + '"><span class="fw-semibold">' + escHtml(r.name) + '</span><span class="ms-2">' + escHtml(serialText(r)) + '</span>' + conditionHtml(r.unit) +
             (r.unit.installed ? '<span class="text-muted ms-2">' + escHtml(whereText(r.unit)) + '</span>' : '') + '</button>';
     }).join('');
     var rows = home.map(function (r) {
         return '<button type="button" class="' + look.row + '" data-item="' + r.id + '">' +
-            '<span class="fw-semibold">' + escHtml(r.name) + '</span>' + (r.pieces ? '<span class="ms-2">' + escHtml(r.pieces.map(function (piece) { return serialText({ unit: piece }) + (piece.installed ? ' (' + whereText(piece) + ')' : ''); }).join(', ')) + '</span>' : '') + (location.check ? '<span class="badge bg-info text-dark ms-2">×' + r.inCheck + '</span></button>' :
+            '<span class="fw-semibold">' + escHtml(r.name) + '</span>' + (r.pieces ? '<span class="ms-2">' + r.pieces.map(function (piece) { return escHtml(serialText({ unit: piece }) + (piece.installed ? ' (' + whereText(piece) + ')' : '')) + conditionHtml(piece); }).join(', ') + '</span>' : '') + (location.check ? '<span class="badge bg-info text-dark ms-2">×' + r.inCheck + '</span></button>' :
             '<span class="badge bg-' + (r.availableQuantity > 0 ? 'success' : 'secondary') + ' ms-2">' + t('{0} avail', r.availableQuantity) + '</span></button>');
     }).join('');
     var n = home.length;

@@ -127,9 +127,40 @@ ${g.part(null, 'Eine Nummer korrigieren oder entfernen')}
 
 ${g.part(null, 'Mit einem einzelnen Stück arbeiten')}
 <p>Statt der SKU die Seriennummer scannen. Das geht im Feld oben, im Scan-Fenster, am ${g.see('terminal', g.w('Terminal'))} und unter ${g.see('scan-several')}. Die Karte des Stücks zeigt, wo es ist, wer es hat und seinen ${g.w('Checkout History')}. Dort lässt es sich ausleihen und zurückgeben. Nach der Seriennummer ein Etikett scannen und auf die Schaltfläche klicken: So bekommt das Stück einen ${g.see('location-labels', 'eigenen Lagerort')} oder kommt ${g.see('check-places', 'in Prüfung')}. Administratoren und Manager können es auch als verloren oder gefunden melden.</p>
-<p>Im geöffneten Artikel stehen alle Seriennummern mit ihrem Zustand. ${g.w('Check Out')} neben einem freien Stück übernimmt es in das Formular.</p>
+<p>Im geöffneten Artikel stehen alle Seriennummern mit ihrem Status. ${g.w('Check Out')} neben einem freien Stück übernimmt es in das Formular.</p>
 <p>Hat jedes Stück auf Lager eine Nummer, reicht die SKU zum Ausleihen nicht. Dann die Seriennummer scannen oder aus der Liste wählen.</p>
 <p>Wurde ein Stück ohne Nummer verloren, können Administratoren und Manager später angeben, welches es war. Den Artikel öffnen, das Stück unter ${g.w('Which piece is it?')} wählen und auf ${g.w('Save')} klicken. Bleibt das offen, fragt die App beim Abschreiben danach.</p>`,
+    },
+    conditions: {
+        title: 'Zustände',
+        body: (g) => html`
+<p>Ein Zustand sagt über ein einzelnes Stück, was sein Status nicht sagt, zum Beispiel „Defekt“ oder „Testgerät“. Den Status setzt die App von selbst: ${g.w('Checked Out')}, ${g.w('In check')} und so weiter. Ein Zustand ist ein eigener Status mit frei gewählten Wörtern, und er ändert sich nur, wenn ihn jemand ändert.</p>
+<p>Ein Zustand ist ein Hinweis. Er verhindert keine Ausleihe. Darüber entscheidet, wo das Stück ist: Ein Stück, das niemand mitnehmen soll, gehört an ${g.see('check-places', 'einen Prüfplatz')}.</p>
+<p>Nur Stücke mit ${g.see('serial-numbers', 'einer Seriennummer')} können einen Zustand haben, jedes einen. Für Stücke ohne Nummer gibt es den Prüfplatz.</p>
+
+${g.part(null, 'Die Liste anlegen')}
+<p>Am Anfang gibt es keine Zustände, und die App zeigt nichts davon. Administratoren und Manager pflegen die Liste:</p>
+${g.steps([
+    html`${g.path('Settings', 'Conditions')} öffnen.`,
+    html`Auf ${g.w('Add Condition')} klicken und einen Namen eintragen.`,
+])}
+<p>In der Zeile eines Zustands ändert der Stift den Namen, auch bei jedem Stück, das ihn hat. Der Papierkorb löscht ihn. Die App sagt vorher, wie viele Stücke ihn haben, auch entfernte und abgeschriebene. Diese Stücke haben danach keinen Zustand, und sonst ändert sich an ihnen nichts.</p>
+
+${g.part(null, 'Den Zustand eines Stücks setzen')}
+<p>Das machen Administratoren, Manager und Mitarbeiter im Scan-Fenster, am ${g.see('terminal', g.w('Terminal'))} oder im geöffneten Artikel:</p>
+${g.steps([
+    'Die Seriennummer scannen oder das Stück in der Liste des geöffneten Artikels suchen.',
+    html`Auf ${g.w('Set condition')} oder ${g.w('Change condition')} klicken. In der Liste ist es die Schaltfläche mit dem Pflaster.`,
+    html`Den Zustand wählen. ${g.w('No condition')} entfernt ihn.`,
+])}
+<p>Dabei ist egal, wo das Stück ist: auf Lager, ausgeliehen, in Prüfung, eingebaut oder verloren. Es behält seinen Zustand, wenn es ausgeliehen, zurückgegeben, umgelagert oder aus der Prüfung freigegeben wird. Das Protokoll zeigt den alten und den neuen Zustand.</p>
+
+${g.part(null, 'Die Stücke finden')}
+<p>Wer eine Seriennummer sieht, sieht daneben auch den Zustand: auf der Karte des Stücks, im geöffneten Artikel, bei einem Lagerort und unter ${g.see('scan-several')}. Die Suche findet ein Stück nicht über seinen Zustand. Dafür gibt es diese Listen:</p>
+<ul>
+    <li><strong>Im Inventar</strong> zeigt ${g.w('With a condition')} über der Liste die Artikel, die so ein Stück haben.</li>
+    <li><strong>Im Bericht</strong> ${g.path('Reports', 'Serial numbers')} unter ${g.w('Condition')} wählen, welche Stücke die Liste zeigt, und auf ${g.w('Apply')} klicken. ${g.w('Print')} und ${g.w('Export CSV')} geben dieselben Stücke aus.</li>
+</ul>`,
     },
     'additional-number': {
         title: 'Zusatznummer',
@@ -159,7 +190,7 @@ ${g.steps([
     html`Um nur die Stücke mit so einer Nummer zu sehen, das Kästchen neben ${g.w('Search')} ankreuzen und auf ${g.w('Apply')} klicken.`,
     html`Auf ${g.w('Print')} klicken oder die Liste mit ${g.w('Export CSV')} als Datei speichern. In der Datei stehen dieselben Stücke wie in der Liste.`,
 ])}
-<p>Was verloren ist, steht unter ${g.path('Reports', 'Lost Items')}. ${g.w('Written off')} zeigt, was in einem Zeitraum abgeschrieben wurde, mit der Zusatznummer jedes Stücks. Die Nummer steht auch in der letzten Spalte der ${g.see('reports', 'gespeicherten Datei')}.</p>
+<p>Was verloren ist, steht unter ${g.path('Reports', 'Lost Items')}. ${g.w('Written off')} zeigt, was in einem Zeitraum abgeschrieben wurde, mit der Zusatznummer jedes Stücks. Die Nummer steht auch in der ${g.see('reports', 'gespeicherten Datei')}.</p>
 <p>Manche Stücke stehen in keiner dieser Listen: ein Stück, dessen Seriennummer ${g.see('serial-numbers', 'entfernt')} wurde, auch mit ${g.w('Piece is gone (quantity -1)')}, und die Stücke eines gelöschten Artikels. ${g.path('Reports', 'Activity Log')} zeigt, wann das war und wer es getan hat.</p>
 ${g.note('Beim Ausschalten des Moduls verschwinden die Nummern, und kein Scan findet sie mehr. Alle Nummern bleiben gespeichert und sind wieder da, sobald das Modul eingeschaltet ist.')}`,
     },

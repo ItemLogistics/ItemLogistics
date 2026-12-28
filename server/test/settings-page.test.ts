@@ -25,7 +25,7 @@ import { makeCa } from './tls-helpers.ts';
 const READERS = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
 const LANGS = ['en', 'de'];
 const ADMIN_TABS = ['general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules'];
-const WRITER_TABS = ['categories', 'tags', 'locations', 'numbers', 'vendors'];
+const WRITER_TABS = ['categories', 'tags', 'conditions', 'locations', 'numbers', 'vendors'];
 const ALL = ['account', ...ADMIN_TABS, ...WRITER_TABS, 'info'];
 
 interface Digest { readonly title: string; readonly h1: string[]; readonly nav: string[]; readonly tabs: string[]; readonly alerts: string[] }
@@ -46,7 +46,7 @@ test('the tabs: all of them, each for the roles and modules Index.cshtml showed 
     assert.deepEqual(visible('Manager', on), ['account', ...WRITER_TABS, 'info']);
     assert.deepEqual(visible('Viewer', on), ['account', 'info']);
     assert.deepEqual(visible('Admin', { numbers: true }), ALL.filter((tab) => tab !== 'vendors'));
-    assert.deepEqual(visible('Manager', { maintenance: true }), ['account', 'categories', 'tags', 'locations', 'vendors', 'info']);
+    assert.deepEqual(visible('Manager', { maintenance: true }), ['account', 'categories', 'tags', 'conditions', 'locations', 'vendors', 'info']);
     assert.deepEqual(visible('Admin', {}), ALL.filter((tab) => tab !== 'vendors' && tab !== 'numbers'));
 });
 

@@ -8,7 +8,7 @@ import { utcTime } from '../../../pages/utc-time.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import { lastInstalledText } from '../../../stock/where-text.ts';
 import type { Days } from '../query.ts';
-import { assetLine, placeCell, serialLine } from './marks.ts';
+import { assetLine, conditionLine, placeCell, serialLine } from './marks.ts';
 import { pager, PAGERS, periodText, zoneNote } from './pagers.ts';
 
 function writtenOffHead(ctx: PageContext, days: Days, total: number): Html {
@@ -55,7 +55,7 @@ function rowOf(ctx: PageContext, row: LostRow, writtenOff: boolean, asset: strin
     return html`
                     <tr data-search="${row.itemName} ${last} ${row.clientName ?? ''} ${ctx.place(row.itemLocation)} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}${asset === null || row.asset === null ? '' : ` ${row.asset}`}">
                         <td class="fw-semibold">
-                            ${row.itemName}${serialLine(row.serial)}${assetLine(asset, row.asset)}${writtenOff && !isBlank(row.notes) ? html`
+                            ${row.itemName}${serialLine(row.serial)}${assetLine(asset, row.asset)}${conditionLine(ctx, row.condition)}${writtenOff && !isBlank(row.notes) ? html`
                             <div class="text-muted small fw-normal text-break" style="min-width:10rem">${row.notes}</div>` : ''}
                         </td>
                         <td class="text-muted small">${placeCell(ctx, row.itemLocation)}</td>

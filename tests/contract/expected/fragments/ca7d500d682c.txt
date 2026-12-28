@@ -1,0 +1,193 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Settings"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option selected="selected" value="/Settings?tab=conditions">
+"Conditions"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Change Password"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Categories"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Tags"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=conditions">
+<i aria-hidden="true" class="bi bi-bandaid">
+</i>
+<span>
+"Conditions"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Locations"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Number Templates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Vendors"
+</span>
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<div class="il-set-head">
+<h2>
+"Conditions"
+</h2>
+<button class="btn il-btn il-btn-go" data-bs-target="#addConditionModal" data-bs-toggle="modal" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add Condition"
+</button>
+</div>
+<div class="il-sheet il-inv-none">
+<i aria-hidden="true" class="bi bi-bandaid">
+</i>
+<p>
+"No conditions yet. Add one, such as \"Broken\" or \"Test device\", and set it at a piece with a serial number."
+</p>
+</div>
+<div aria-labelledby="add-condition-title" class="modal fade il-win" id="addConditionModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="add-condition-title">
+"Add Condition"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=AddCondition" method="post">
+<div class="modal-body">
+<div class="il-form">
+<label for="add-condition-name">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<div>
+<input class="form-control" id="add-condition-name" maxlength="100" name="name" required="">
+<div class="form-text">
+"Conditions are coloured automatically from their name."
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Create"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div aria-labelledby="edit-condition-title" class="modal fade il-win" id="editConditionModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="edit-condition-title">
+"Rename Condition"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<form action="/Settings?handler=EditCondition" method="post">
+<input id="editConditionId" name="conditionId" type="hidden">
+<div class="modal-body">
+<div class="il-form">
+<label for="editConditionName">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control" id="editConditionName" maxlength="100" name="name" required="">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" type="submit">
+"Save"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>

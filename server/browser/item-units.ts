@@ -63,13 +63,14 @@
         const pieces = units.pieces.filter(u => u.id === scanned).concat(units.pieces.filter(u => u.id !== scanned));
         const rows = isAll ? pieces : pieces.slice(0, FIRST);
         section().innerHTML = `<h3>${t('Serial numbers')}</h3>` + rows.map(u => `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
-            <p><b>${esc(serialText({ unit: u }))}</b>${assetHtml(u)} <span data-state="${u.state}">${unitState(u)}</span>
+            <p><b>${esc(serialText({ unit: u }))}</b>${assetHtml(u)} <span data-state="${u.state}">${unitState(u)}</span>${conditionHtml(u)}
                 ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(usualPlace(u))}</span></p>
             ${canTake(u) && _canBook && s.availableQuantity > 0 ? `<div class="il-out-do"><button type="button" class="btn il-btn" data-choose="${u.id}">${t('Check Out')}</button></div>` : ''}</div>
             ${u.parts ? `<button type="button" class="btn btn-link px-0" data-parts="${u.id}" aria-expanded="false">${tn(u.parts, '{0} part', '{0} parts')}</button>` : ''}</div>`).join('') +
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
         window.partsInto?.rows(section(), s, rows);
+        if (_canBook) conditionRows(section(), rows, units.conditions, (u, id) => save(`condition ${u.id} ${id}`, 'units/condition', { id: u.id, conditionId: id }, { lock: `condition ${u.id}` }));
         section().classList.remove('d-none');
         section().querySelectorAll<HTMLElement>('[data-choose]').forEach(button => button.addEventListener('click', () => {
             choose(s, units.pieces.find(u => u.id === +button.dataset.choose!));
@@ -159,19 +160,18 @@
             ask.innerHTML = `<select class="form-control" id="link-unit-${lost.id}" aria-label="${esc(t('Which piece is it?'))}"><option value="" selected>${t('Which piece is it?')}</option>` +
                 free.map(u => `<option value="${u.id}">${esc(serialText({ unit: u }))}</option>`).join('') + `</select>
                 <button type="button" class="btn il-btn" disabled>${t('Save')}</button>`;
-            const pick = ask.querySelector('select')!, save = ask.querySelector('button')!;
-            pick.addEventListener('change', () => { save.disabled = !pick.value; });
-            save.addEventListener('click', () => link(lost.id, +pick.value));
+            const pick = ask.querySelector('select')!, button = ask.querySelector('button')!;
+            pick.addEventListener('change', () => { button.disabled = !pick.value; });
+            button.addEventListener('click', () => link(lost.id, +pick.value));
             row.append(ask);
         }
     }
 
-    function link(recordId: number, id: number) {
-        return forItem(`link ${recordId}`, async item => {
-            const res = await bookItem('units/link', { id, recordId });
-            if (res.success) await item.done(t('Changes saved.')); else item.failed(res.error || t('Action failed.'));
-        }, { lock: `record ${recordId}`, once: true, fields: { ['link-unit-' + recordId]: '' } });
-    }
+    const link = (recordId: number, id: number) => save(`link ${recordId}`, 'units/link', { id, recordId }, { lock: `record ${recordId}`, once: true, fields: { ['link-unit-' + recordId]: '' } });
+    const save = (what: string, path: string, body: Record<string, unknown>, options: BookingOptions) => forItem(what, async item => {
+        const res = await bookItem(path, body);
+        if (res.success) await item.done(t('Changes saved.')); else item.failed(res.error || t('Action failed.'));
+    }, options);
 }());
 
 // ── In the edit window, for Admin and Manager (inventory-edit.js) ──
@@ -213,7 +213,7 @@
     const sound = (kind: ScanSound) => window.scanFeedback?.play(kind);
 
     function push(w: ItemUnitsEdit, job: ItemUnitsReading | Omit<ItemUnitsSending, 'answers'>) {
-        if (job.id && w.jobs.some(other => other.id === job.id && other.path === job.path && other.body.serialNumber === job.body.serialNumber && other.body.number === job.body.number)) return;    // pressed twice
+        if (job.id && job.path !== 'condition' && w.jobs.some(other => other.id === job.id && other.path === job.path && other.body.serialNumber === job.body.serialNumber && other.body.number === job.body.number)) return;    // pressed twice; of a condition the last choice counts (waiting, below)
         w.jobs.push({ answers: {}, ...job });
         work(w);
     }
@@ -268,7 +268,7 @@
         try {
             const units = await apiGet<UnitList | null>(UNITS + w.item.id);
             if (w !== now) return;
-            w.pieces = units ? units.pieces : [];
+            w.pieces = units ? units.pieces : []; w.conditions = units?.conditions;
             w.problem = null;
             if (units && (units.quantity !== w.item.quantity || units.pieces.length !== (w.item.serials?.active || 0))) editPiecesChanged(units.quantity, units.pieces.length, [w.item.quantity]);
         } catch (msg) { if (w !== now) return; if (!w.pieces.length) w.problem = String(msg); }
@@ -287,17 +287,17 @@
     }
 
     function added(w: ItemUnitsEdit, answer: UnitAdded, { raise }: ItemUnitsBody) {
-        const { id, serialNumber, assetNumber } = answer, { quantity } = w.item, active = (w.item.serials?.active || 0) + 1;
+        const { id, serialNumber, assetNumber, condition } = answer, { quantity } = w.item, active = (w.item.serials?.active || 0) + 1;
         // What the server raises the quantity to when it is asked to (unit-edit.ts): to the number of numbers, or by a piece that had left it
         const own = !raise ? [quantity] : active > quantity ? [active] : answer.restored ? [quantity, quantity + 1] : [quantity];
-        w.pieces.push({ id, serialNumber, assetNumber, state: 'free', location: w.item.location, locationIn: w.item.locationIn, record: null });
+        w.pieces.push({ id, serialNumber, assetNumber, condition, state: 'free', location: w.item.location, locationIn: w.item.locationIn, record: null });
         w.added = [id, ...w.added.filter(other => other !== id)];
         w.refused.delete('S/N ' + serialNumber);
         if (answer.restored) w.said.set(id, { text: t('S/N {0} is back with its history.', serialNumber) }); else w.said.delete(id);
         if (answer.outWithout) w.offers.set(id, answer.outWithout);
         editPiecesChanged(answer.quantity, answer.active, own);
-        showRefused(w);
-        draw(w);
+        showRefused(w); draw(w);
+        if (condition !== undefined && !w.conditions) push(w, { read: true });    // the first number of the item: what its pieces can get is not known yet
     }
 
     function showRefused(w: ItemUnitsEdit) {
@@ -331,9 +331,7 @@
         if (ask !== 'product' && isYes) w.isRaising = true;
         if (!isYes && ask !== 'back') w.jobs.shift();
         showQuestion(w);
-        clearAlert('edit-alert');
-        keepField();
-        work(w);
+        clearAlert('edit-alert'); keepField(); work(w);
     }
     const firstTheQuestion = (w: ItemUnitsEdit) => t('Answer the question about {0} first.', w.asked!.job.about || w.asked!.job.name);
 
@@ -362,6 +360,10 @@
                 <p class="text-muted mb-0" data-count>${t('With a serial number: {0} of {1}', rows.length, w.item.quantity)}</p>${labelsLink(w)}</div>` : '') +
             shown.map(u => rowHtml(w, u)).join('') +
             (shown.length < rows.length ? `<button type="button" class="btn btn-link px-0" data-act="all">${t('Show all {0}', rows.length)}</button>` : '');
+        conditionRows(el('edit-serials'), shown.filter(u => u.id !== w.open?.id), w.conditions, (u, conditionId) => {
+            push(w, { path: 'condition', id: u.id, name: serialText({ unit: u }), body: { id: u.id, conditionId }, done(answer: UnitConditionSet) { Object.assign(w.pieces.find(piece => piece.id === u.id) || u, answer); w.said.delete(u.id); draw(w); } });
+            keepField();
+        }, u => w.jobs.filter(job => job.path === 'condition' && job.id === u.id).at(-1)?.body!.conditionId);
         el('edit-serials').querySelectorAll('[data-said]').forEach(line => fillAlert(line, w.said.get(+line.closest<HTMLElement>('[data-piece]')!.dataset.piece!)!.text));
         if (!cursor || !w.open) return;
         el(at)?.focus({ preventScroll: true });    // somebody is typing in it: the cursor and what is selected stay
@@ -378,7 +380,7 @@
         const offers = (u.state === 'free' && w.offers.get(u.id) || []).map(o => button('link', `${esc(o.check ? t('It was in check at {0}', o.holder) : t('This is the one from {0}', machineChoice({ machine: o.holder, comesBack: o.comesBack })))}${o.quantity > 1 ? ` (x${o.quantity})` : ''}`, ` data-record="${o.recordId}"`));
         if (offers.length && w.item.availableQuantity > 0) offers.unshift(button('shelf', t('It was on the shelf')));
         return `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
-            <p><b>${name}</b>${assetHtml(u)} <span data-state="${u.state}">${unitState(u)}</span>
+            <p><b>${name}</b>${assetHtml(u)} <span data-state="${u.state}">${unitState(u)}</span>${conditionHtml(u)}
                 ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(usualPlace(u))}</span></p>
             ${open ? '' : `<div class="il-out-do">
                 <button type="button" class="btn il-btn il-btn-sq" data-act="rename" title="${t('Edit')}" aria-label="${t('Edit')}: ${name}"><i class="bi bi-pencil"></i></button>${window.assetNumberName ? `
@@ -439,9 +441,7 @@
     }
 
     function remove(w: ItemUnitsEdit, u: UnitRow, gone: boolean) {
-        w.open = null;
-        draw(w);
-        keepField();
+        w.open = null; draw(w); keepField();
         push(w, { path: 'remove', id: u.id, name: serialText({ unit: u }), body: { id: u.id, gone }, done(answer: { quantity: number; active: number }) {
             w.pieces = w.pieces.filter(piece => piece.id !== u.id);
             w.offers.delete(u.id);

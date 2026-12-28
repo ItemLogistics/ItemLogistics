@@ -7,6 +7,8 @@ import { leftOf } from '../src/audit/erase.ts';
 import { audited } from '../src/audit/record.ts';
 import { TABLES as LISTED } from '../src/audit/tables.ts';
 import { int, isBusy, run, scalar, withImmediate, type Db } from '../src/db/db.ts';
+import { postgresOf } from '../src/db/migration.ts';
+import { MIGRATIONS } from '../src/db/migrations.ts';
 import { joined } from '../src/db/postgres/noted.ts';
 import { AUDIT_POSTGRES } from '../src/db/start/audit-triggers.ts';
 import { TABLES, type Column } from '../src/db/start/tables.ts';
@@ -165,7 +167,7 @@ test('while the module is off a changed setting leaves nothing noted, and a writ
 test('every table with an entry has its triggers, and so has the log; no other table has one', () => {
     const recorded = Object.entries(LISTED).filter(([, table]) => 'columns' in table).map(([name]) => name);
     const has = new Map<string, string[]>();
-    for (const sql of AUDIT_POSTGRES) {
+    for (const sql of [...AUDIT_POSTGRES, ...MIGRATIONS.slice(1).flatMap(postgresOf)]) {
         const [, name, events, table] = /^CREATE TRIGGER "(\w+)" AFTER (.*) ON "(\w+)" FOR EACH ROW WHEN \(.*\) EXECUTE FUNCTION "TR_Audit_Note"\(\)$/.exec(sql) ?? [];
         if (name !== undefined && !['TR_Audit_CheckoutRecords_Unlinked', 'TR_Audit_ActivityLogs_Named'].includes(name)) has.set(table!, [...has.get(table!) ?? [], ...events!.split(' OR ')]);
     }

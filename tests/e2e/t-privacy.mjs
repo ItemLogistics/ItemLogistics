@@ -9,7 +9,7 @@ const mods=Object.fromEntries(['sds','cost','forecast','webhooks','api','kits','
 set({...mods,'public.view.enabled':'true','module.lookup.enabled':'false'});
 const outside=[]; const watch=async ctx=>{await ctx.route(u=>!['localhost','127.0.0.1'].includes(u.hostname)&&/^https?:|^wss?:/.test(u.protocol),r=>{outside.push(r.request().url()+'  <- '+(r.request().frame()?.url()||'')); r.abort();});};
 const pages=['/','/Inventory','/Inventory?open=1','/Clients','/Terminal','/public','/UserGuide','/api/docs','/Auth/Login',
- ...['account','general','users','categories','tags','locations','network','modules','notifications','publicview','database','info','vendors','webhooks','api'].map(t=>'/Settings?tab='+t),
+ ...['account','general','users','categories','tags','conditions','locations','network','modules','notifications','publicview','database','info','vendors','webhooks','api'].map(t=>'/Settings?tab='+t),
  ...['stock','checkout','lost','inventory','kits','expiry','barcodes','activity','valuation','forecast','jobs','maintenance'].map(t=>'/Reports?tab='+t)];
 for(const name of ['chromium','firefox']){
  const {browser,context,page}=await open(port,{browser:name,locale:'de-DE'}); await watch(context); const errs=[],miss=[];

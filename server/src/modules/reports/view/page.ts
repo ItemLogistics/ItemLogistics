@@ -27,7 +27,7 @@ export function exportQuery({ tab, checkouts, jobs, lost, pieces, audit }: Repor
         handler, show: checkouts.show, client: checkouts.clientId === null ? null : String(checkouts.clientId), q: checkouts.text,
         from: checkouts.from, to: checkouts.to, overdue: checkouts.onlyOverdue ? 'true' : null,
     });
-    if (handler === 'ExportPiecesCsv') return queryString({ handler, q: pieces.text, numbered: pieces.onlyNumbered ? 'true' : null });
+    if (handler === 'ExportPiecesCsv') return queryString({ handler, q: pieces.text, numbered: pieces.onlyNumbered ? 'true' : null, ...(pieces.condition === null ? {} : { condition: String(pieces.condition) }) });
     return handler === 'ExportLostCsv' && lost.writtenOff
         ? queryString({ handler, show: 'writtenoff', from: lost.from, to: lost.to }) : queryString({ handler });
 }

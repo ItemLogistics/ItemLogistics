@@ -38,7 +38,7 @@ test('every handler of the page has its line in the route table, which tests/con
     const [get, post] = ['GET', 'POST'].map((method) => ROUTES.find((r) => r.method === method && r.pattern === SETTINGS_PATH)!);
     assert.deepEqual(get!.handlers, Object.keys(GET_HANDLERS).sort());
     assert.deepEqual(post!.handlers, Object.keys(POST_HANDLERS).sort());
-    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [6, 35]);
+    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [6, 38]);
     assert.deepEqual([get!.roles, post!.roles], [READERS.join(','), READERS.join(',')]);
     assert.equal(get!.upload, undefined);
     assert.deepEqual(post!.upload, { handler: 'RestoreBackup', roles: POST_HANDLERS['RestoreBackup']!.roles.join(','), maxBody: MAX_BACKUP_BYTES });

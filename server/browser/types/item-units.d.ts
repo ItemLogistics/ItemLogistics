@@ -18,6 +18,8 @@ interface ItemUnitsEdit {
     /** Its data, as inventory-edit.js keeps it up to date */
     item: EditedItem;
     pieces: UnitRow[];
+    /** What a piece can get, only while there is a condition (#455) */
+    conditions?: PieceCondition[] | undefined;
     /** The pieces added here, the newest first */
     added: number[];
     /** By piece: the checkouts without a number that may be about it, and a message */
@@ -63,7 +65,7 @@ interface ItemUnitsReading {
 /** A request about a piece. */
 interface ItemUnitsSending {
     read?: undefined;
-    path: 'add' | 'rename' | 'asset' | 'remove' | 'link';
+    path: 'add' | 'rename' | 'asset' | 'condition' | 'remove' | 'link';
     /** Not there for a new one */
     id?: number;
     /** How it is called in a message; about: in a question */
@@ -81,6 +83,8 @@ interface ItemUnitsBody {
     serialNumber?: string;
     /** The additional number; empty clears it. */
     number?: string;
+    /** null for none */
+    conditionId?: number | null;
     recordId?: number;
     /** The piece leaves the quantity, too. */
     gone?: boolean;

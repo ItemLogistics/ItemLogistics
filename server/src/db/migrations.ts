@@ -6,6 +6,7 @@ import { POSTGRES_START } from './start/postgres.ts';
 import { SQLITE_START } from './start/sqlite.ts';
 import { START_ID, type StartText } from './start/tables.ts';
 import { assetNumber } from './v0002-asset-number.ts';
+import { conditions } from './v0003-conditions.ts';
 
 /** Every statement of a start schema, in the order they run. */
 export const statementsOf = ({ tables, indexes, triggers, rows }: StartText): string[] => [...tables, ...indexes, ...triggers, ...rows];
@@ -20,4 +21,4 @@ export const start: Migration = {
     postgres: statementsOf(POSTGRES_START),
 };
 
-export const MIGRATIONS: readonly Migration[] = [start, assetNumber];
+export const MIGRATIONS: readonly Migration[] = [start, assetNumber, conditions];

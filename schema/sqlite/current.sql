@@ -134,6 +134,14 @@ CREATE TABLE "Clients" (
     "UpdatedAt" TEXT NOT NULL
 );
 
+CREATE TABLE "Conditions" (
+    "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "Name" TEXT NOT NULL,
+    "Color" TEXT NULL,
+    "LocationId" INTEGER NULL,
+    FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE SET NULL
+);
+
 CREATE TABLE "InventoryItemTags" (
     "InventoryItemId" INTEGER NOT NULL,
     "TagId" INTEGER NOT NULL,
@@ -187,7 +195,7 @@ CREATE TABLE "ItemUnits" (
     "LocationId" INTEGER NULL,
     "CreatedAt" TEXT NOT NULL,
     "RetiredAt" TEXT NULL,
-    "LeftStock" INTEGER NOT NULL DEFAULT 0, "AssetNumber" TEXT NULL, "AssetKey" TEXT NULL,
+    "LeftStock" INTEGER NOT NULL DEFAULT 0, "AssetNumber" TEXT NULL, "AssetKey" TEXT NULL, "ConditionId" INTEGER NULL REFERENCES "Conditions" ("Id") ON DELETE SET NULL,
     FOREIGN KEY ("InventoryItemId") REFERENCES "InventoryItems" ("Id") ON DELETE CASCADE,
     FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE SET NULL
 );
@@ -487,6 +495,8 @@ CREATE INDEX "IX_ClientMachines_NumberKey" ON "ClientMachines" ("NumberKey");
 
 CREATE INDEX "IX_Clients_Number" ON "Clients" ("Number" COLLATE NOCASE);
 
+CREATE UNIQUE INDEX "IX_Conditions_Name" ON "Conditions" ("Name");
+
 CREATE INDEX "IX_InventoryItemTags_TagId" ON "InventoryItemTags" ("TagId");
 
 CREATE INDEX "IX_InventoryItems_CategoryId" ON "InventoryItems" ("CategoryId");
@@ -498,6 +508,8 @@ CREATE INDEX "IX_InventoryItems_SelectedMetadataId" ON "InventoryItems" ("Select
 CREATE UNIQUE INDEX "IX_ItemCosts_InventoryItemId" ON "ItemCosts" ("InventoryItemId");
 
 CREATE UNIQUE INDEX "IX_ItemUnits_AssetKey" ON "ItemUnits" ("AssetKey");
+
+CREATE INDEX "IX_ItemUnits_ConditionId" ON "ItemUnits" ("ConditionId");
 
 CREATE UNIQUE INDEX "IX_ItemUnits_InventoryItemId_SerialKey" ON "ItemUnits" ("InventoryItemId", "SerialKey");
 
@@ -665,3 +677,4 @@ INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
 
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0001_start', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0002_asset_number', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0003_conditions', '2000-01-01 00:00:00');

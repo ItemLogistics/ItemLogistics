@@ -6,6 +6,7 @@ import { all, int, type Db } from '../db/db.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { hasAssetNumbers } from '../modules/asset-number/name.ts';
 import { marksOf, type Mark } from './check-places.ts';
+import { choicesJson, conditionJson } from './conditions.ts';
 import { RECORD_COLUMNS, recordJson, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
@@ -13,7 +14,7 @@ import { insideJson, installedJson, pieceAsksJson } from './machine-status.ts';
 import { machinesLater, partCounts, partsIn, type Where } from './machines.ts';
 import { locationIn, placesAbove, type Above } from './place-tree.ts';
 import { FreePlaces } from './unit-places.ts';
-import { openRecordOf, pieceCounts, unitById, unitsOf, type Unit } from './units.ts';
+import { CONDITION, conditionOf, openRecordOf, pieceCounts, unitById, unitsOf, WITH_CONDITION, type Unit } from './units.ts';
 
 /** How many ended records the history of a piece has, the newest ones. */
 const HISTORY = 20;
@@ -57,7 +58,7 @@ function canBe(places: FreePlaces, piece: Unit): Json | undefined {
 
 /**
  * One piece of an item, also a removed one, whose history stays; null when the item has no piece with this Id. inside: what is
- * installed in it, only when there is something. asks: parts that go into it now need the answer whether they come back. canBe: only of a free piece that may be somewhere else than on the shelf.
+ * installed in it, only when there is something. conditions: what it can get (#455), while there is one. asks: parts that go into it now need the answer whether they come back. canBe: only of a free piece that may be somewhere else than on the shelf.
  */
 export function unitJson(db: Db, item: StockItem, unitId: number, above: Above = placesAbove(db), where: Where = machinesLater(db)): Json {
     const piece = unitById(db, unitId);
@@ -73,12 +74,13 @@ export function unitJson(db: Db, item: StockItem, unitId: number, above: Above =
         record: record === null ? null : markedJson(record, item, marks, above, where), history: history.map((r) => markedJson(r, item, marks, above, where)),
         ...(can === undefined ? {} : { canBe: can }), ...locationIn(above, location), ...(inside.length === 0 ? {} : { inside: insideJson(inside) }),
         ...(piece.retired ? {} : pieceAsksJson(db, where)(record, record !== null && marks.has(record.id))), ...assetJson(db)(piece),
+        ...conditionJson(db)(piece), ...(piece.retired ? {} : choicesJson(db)),
     };
 }
 
 /**
  * Every piece of an item that is not removed, by serial number, with the counts of those that have none; null without the item.
- * parts: how many pieces are directly in a filled one; canBe as in unitJson.
+ * parts: how many pieces are directly in a filled one; canBe and conditions as in unitJson.
  */
 export function itemUnits(db: Db, itemId: number): Json {
     const item = itemById(db, itemId);
@@ -87,7 +89,7 @@ export function itemUnits(db: Db, itemId: number): Json {
     // No piece has a number, so everything is counted as ever
     if (counts === null) return { quantity: item.quantity, withoutNumber: availableOf(item), outWithout: item.checkedOut, pieces: [] };
     const marks = marksOf(db, item.id), names = locationNames(db, item.id), above = placesAbove(db);
-    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where), asset = assetJson(db);
+    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where), asset = assetJson(db), condition = conditionJson(db);
     const records = new Map(all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
         WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) -- any order`, int(item.id))
         .map(recordRow).filter((r) => r.unit !== null).map((r) => [r.unit!.id, r]));
@@ -96,19 +98,22 @@ export function itemUnits(db: Db, itemId: number): Json {
         return {
             id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks), location,
             own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks, above, where), ...locationIn(above, location),
-            ...(can === undefined ? {} : { canBe: can }), ...(parts === undefined ? {} : { parts }), ...asks(record, record !== null && marks.has(record.id)), ...asset(piece),
+            ...(can === undefined ? {} : { canBe: can }), ...(parts === undefined ? {} : { parts }), ...asks(record, record !== null && marks.has(record.id)), ...asset(piece), ...condition(piece),
         };
     });
-    return { quantity: item.quantity, withoutNumber: counts.withoutNumber, outWithout: counts.outWithout, pieces };
+    return { quantity: item.quantity, withoutNumber: counts.withoutNumber, outWithout: counts.outWithout, pieces, ...choicesJson(db) };
 }
 
+/** A piece in the list of a location; condition: only while there is one (#455). */
+type PieceNamed = RecordUnit & { readonly condition?: Json };
+
 /** Numbered pieces by the Id of their item, by serial number; from: the rest of the query, with one location bound. */
-function piecesByItem(db: Db, from: string, location: number): Map<number, RecordUnit[]> {
-    const found = new Map<number, RecordUnit[]>();
-    for (const r of all(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber" FROM "ItemUnits" AS "u"
-        INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+function piecesByItem(db: Db, from: string, location: number): Map<number, PieceNamed[]> {
+    const found = new Map<number, PieceNamed[]>(), condition = conditionJson(db);
+    for (const r of all(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", ${CONDITION} FROM "ItemUnits" AS "u"
+        INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE} ${WITH_CONDITION}
         ${from} AND "u"."RetiredAt" IS NULL ORDER BY "u"."SerialKey", "u"."Id"`, int(location))) {
-        const item = int32(r['InventoryItemId'], 'InventoryItemId'), piece = { id: int32(r['Id'], 'Id'), serialNumber: String(r['SerialNumber']) };
+        const item = int32(r['InventoryItemId'], 'InventoryItemId'), piece = { id: int32(r['Id'], 'Id'), serialNumber: String(r['SerialNumber']), ...condition({ condition: conditionOf(r) }) };
         const known = found.get(item);
         if (known === undefined) found.set(item, [piece]);
         else known.push(piece);
@@ -117,9 +122,9 @@ function piecesByItem(db: Db, from: string, location: number): Map<number, Recor
 }
 
 /** The pieces with their own shelf at a location, also while they are out, as an item is listed at its place. */
-export const shelvedAt = (db: Db, location: number): Map<number, RecordUnit[]> => piecesByItem(db, 'WHERE "u"."LocationId" = ?', location);
+export const shelvedAt = (db: Db, location: number): Map<number, PieceNamed[]> => piecesByItem(db, 'WHERE "u"."LocationId" = ?', location);
 
 /** The numbered pieces in check at a location. */
-export const checkedAt = (db: Db, location: number): Map<number, RecordUnit[]> =>
+export const checkedAt = (db: Db, location: number): Map<number, PieceNamed[]> =>
     piecesByItem(db, `INNER JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" AND "r"."CheckedInAt" IS NULL
         INNER JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id" WHERE "m"."LocationId" = ?`, location);

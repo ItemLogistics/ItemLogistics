@@ -105,11 +105,12 @@ function showPiece(item: ItemStatus) {
     stepper.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(function (el) { el.disabled = !!unit; });
     if (unit) {
         var id = unit.id;
-        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', row: 'btn btn-outline-secondary term-btn' }, {
+        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', set: 'btn btn-outline-secondary term-btn px-3', row: 'btn btn-outline-secondary term-btn' }, {
             open: termPick,
             back: function (r, isLinked) { termCheckin(r.id, !!r.check, isLinked ? id : null); },
             found: function (r) { termOnPiece('/api/inventory/found', { recordId: r.id, notes: null }, t('Marked as found.')); },
-            link: function (r) { termOnPiece('/api/inventory/units/link', { id: id, recordId: r.id }, t('Changes saved.')); }
+            link: function (r) { termOnPiece('/api/inventory/units/link', { id: id, recordId: r.id }, t('Changes saved.')); },
+            condition: function (condition) { termCondition(item, id, condition); }
         }));
         return;
     }
@@ -121,6 +122,19 @@ function showPiece(item: ItemStatus) {
     box.prepend(note);
     if (window.matchMedia('(pointer: fine)').matches) { searchInput.focus(); searchInput.select(); }
     if (cameraScan.no === lookupNo) termStartScan(cameraScan.code);
+}
+
+// The condition of the piece on the card (#455). It is no booking: what was typed stays, and the piece still waits for the client scanned next
+function termCondition(item: ItemStatus, id: number, conditionId: number | null) {
+    const no = lookupNo, before = unbooked, sent = bookOne('/api/inventory/units/condition', { id, conditionId });
+    const now = sent.then(() => itemStatus(item.id, item.unit));
+    unbooked = unbookedStill(before, item, now);
+    sent.then(() => { picked.touch(); showAlert(t('Changes saved.'), 'success'); }, (message) => showAlert(message || t('Action failed.')));
+    now.then((is) => {
+        if (!is?.id) return;
+        if (no === lookupNo && samePiece(currentItem, item)) loadItemKeepingTyped(is);
+        else if (cardItem === item) cardItem = is;    // the client was scanned meanwhile, who brings the card back with what was typed
+    }).catch(() => { /* the card stays as it is */ });
 }
 
 /** The form that hands the item out, without what was typed for the one before. */

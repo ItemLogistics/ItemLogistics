@@ -27,6 +27,7 @@ import { pageTexts } from '../../pages/texts.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
 import { partsResponse, renderParts, type Html } from '../../pages/html.ts';
 import { holderIn, inCheckByItem, type Holder } from '../../stock/check-places.ts';
+import { anyCondition, conditions } from '../../stock/conditions.ts';
 import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
 import { installedByItem } from '../../stock/machines.ts';
@@ -38,7 +39,7 @@ import { historyExport, historyReport, type HistoryQuery, type Refusal } from '.
 import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
-import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, piecesCsv, type AuditFile, type Place } from './csv.ts';
+import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, piecesCsv, type AuditFile, type PieceColumns, type Place } from './csv.ts';
 import { activityReport } from './data/activity.ts';
 import { checkoutList, inMachines, installedPieces, offersExpected } from './data/checkout-list.ts';
 import { jobReport } from './data/jobs.ts';
@@ -96,7 +97,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
             return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed, expected: await offersExpected(db, installed.all, machines) });
         }
         case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }), assetName());
-        case 'pieces': return piecesTab(ctx, { filter: query.pieces, rows: await pieceList(db, query.pieces, lang), name: assetName()! });
+        case 'pieces': return piecesTab(ctx, { filter: query.pieces, rows: await pieceList(db, query.pieces, lang), name: assetName(), conditions: conditions(db) });
         case 'inventory': {
             const above = placesAbove(db);
             return inventoryTab(ctx, await takeInventory(await reportItems(db), lang, above), heldPieces(db), await ownShelves(db), above);
@@ -122,7 +123,9 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
 }
 
 const gatesOf = (db: Db, c: Context): Gates =>
-    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: read(db, kits.form.reconcileEnabled) });
+    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: read(db, kits.form.reconcileEnabled), conditions: conditions(db) });
+
+const columnsOf = (db: Db): PieceColumns => ({ asset: assetNumberName(db), conditions: anyCondition(db) });
 
 async function page(c: Context, deps: PageDeps, access: DbAccess, now: number): Promise<Response> {
     markPage(c, (failed) => pageContext(failed, deps));
@@ -227,17 +230,17 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
             return sendFile('jobs', await jobsCsv(jobs, lang, signal), rows, filtersOf({ show }, { jobNumber, item, client }));
         }
         case 'ExportLostCsv': {
-            const { rows, asset, filter: { writtenOff, from, to } } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, { unknown, holder })).rows, asset: assetNumberName(db), filter: query.lost }));
-            return sendFile(writtenOff ? 'written-off' : 'lost', await lostCsv(rows, lang, signal, asset), rows.length, filtersOf({ from, to }));
+            const { rows, columns, filter: { writtenOff, from, to } } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, { unknown, holder })).rows, columns: columnsOf(db), filter: query.lost }));
+            return sendFile(writtenOff ? 'written-off' : 'lost', await lostCsv(rows, lang, signal, columns), rows.length, filtersOf({ from, to }));
         }
         case 'ExportPiecesCsv': {
             const found = await read(async (db, { pieces: filter }) => {
-                const asset = assetNumberName(db);
-                return asset === null ? null : { asset, filter, rows: await pieceList(db, filter, lang) };
+                const columns = columnsOf(db);
+                return columns.asset === null && !columns.conditions ? null : { columns, filter, rows: await pieceList(db, filter, lang) };
             });
             if (found === null) return empty(c, 404);
-            const { asset, rows, filter: { text, onlyNumbered } } = found;
-            return sendFile('serial-numbers', await piecesCsv(rows, lang, asset, signal), rows.length, filtersOf({ onlyNumbered }, { text }));
+            const { columns, rows, filter: { text, onlyNumbered, condition } } = found;
+            return sendFile('serial-numbers', await piecesCsv(rows, lang, columns, signal), rows.length, filtersOf({ onlyNumbered, condition }, { text }));
         }
     }
 }

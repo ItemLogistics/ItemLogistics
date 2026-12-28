@@ -1,4 +1,4 @@
-// Reports > Serial numbers (#457): every piece with a serial number, for whoever compares the stock with the books. A row says where the
+// Reports > Serial numbers (#457): every piece with a serial number, for whoever compares the stock with the books or looks for the pieces with a condition (#455). A row says where the
 // piece belongs, how it stands, and who has it or in which machine it is, as its open or lost record says it (stock/checkouts.ts).
 //
 // Of a piece without such a record maintenance and the checkouts without a number may have it, as they take pieces by count: it is said by
@@ -17,8 +17,9 @@ import { machineAt } from '../../../stock/machine-status.ts';
 import { allInMaintenance, comesBack, machinesLater } from '../../../stock/machines.ts';
 import { placesAbove } from '../../../stock/place-tree.ts';
 import { freePlacesOf } from '../../../stock/unit-places.ts';
-import { itemsGoneWithout } from '../../../stock/units.ts';
+import { CONDITION, conditionOf, itemsGoneWithout, WITH_CONDITION, type Condition } from '../../../stock/units.ts';
 import type { Installed } from '../../../stock/where-text.ts';
+import { hasAssetNumbers } from '../../asset-number/name.ts';
 import { machinePlace } from './checkout-list.ts';
 import { clientIdOf, clientNames } from './lookups.ts';
 
@@ -26,6 +27,8 @@ export interface PieceFilter {
     readonly text: string | null;
     /** Only those with an additional number */
     readonly onlyNumbered: boolean;
+    /** Only those with a condition, those without one, or those with this one, by its Id; null: all */
+    readonly condition: 'any' | 'none' | number | null;
 }
 
 /** How a piece stands, the untranslated text: as its record does or, without one, as far as anybody knows. */
@@ -35,7 +38,10 @@ export interface PieceRow {
     readonly itemName: string;
     readonly sku: string | null;
     readonly serial: string;
+    /** Its additional number, null too while that module is off */
     readonly asset: string | null;
+    /** The name of its condition */
+    readonly condition: string | null;
     /** Where it belongs: its own shelf, else where the item is */
     readonly location: string | null;
     readonly state: PieceState;
@@ -60,18 +66,19 @@ interface Piece {
     readonly serial: string;
     readonly key: string;
     readonly asset: string | null;
+    readonly condition: Condition | null;
     readonly shelf: string | null;
 }
 
 /** Those that are not removed. One an older release left on another item than a reusable one is none (unit-status.ts). */
 async function activePieces(db: Db): Promise<Piece[]> {
-    const items = await allItems(db), pieces: Piece[] = [];
-    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."SerialKey", "u"."AssetNumber", "i"."SKU", "l"."Name" AS "Shelf"
+    const items = await allItems(db), pieces: Piece[] = [], assets = hasAssetNumbers(db);
+    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."SerialKey", "u"."AssetNumber", "i"."SKU", "l"."Name" AS "Shelf", ${CONDITION}
         FROM "ItemUnits" AS "u" INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
-        LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
+        LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id" ${WITH_CONDITION}
         WHERE "u"."Id" > ? AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id" LIMIT ?`, (r) => void pieces.push({
         id: int32(r['Id'], 'Id'), item: items.get(int32(r['InventoryItemId'], 'InventoryItemId'))!, sku: textColumn(r['SKU']),
-        serial: String(r['SerialNumber']), key: String(r['SerialKey']), asset: textColumn(r['AssetNumber']), shelf: textColumn(r['Shelf']),
+        serial: String(r['SerialNumber']), key: String(r['SerialKey']), asset: assets ? textColumn(r['AssetNumber']) : null, condition: conditionOf(r), shelf: textColumn(r['Shelf']),
     }));
     return pieces;
 }
@@ -117,17 +124,20 @@ async function withoutRecord(db: Db, pieces: readonly Piece[]): Promise<Map<numb
     return states;
 }
 
+const hasIt = (asked: PieceFilter['condition'], condition: Condition | null): boolean =>
+    asked === null || (asked === 'any' ? condition !== null : asked === 'none' ? condition === null : condition?.id === asked);
+
 /** The pieces the filter leaves, by the name of their item in the language and then the serial number. */
-export async function pieceList(db: Db, { text, onlyNumbered }: PieceFilter, lang: string): Promise<PieceRow[]> {
+export async function pieceList(db: Db, { text, onlyNumbered, condition: asked }: PieceFilter, lang: string): Promise<PieceRow[]> {
     const pieces = await activePieces(db), records = new Map<number, CheckoutRecord>();
     for (const record of await pieceCheckouts(db)) records.set(record.unitId!, record);
     const free = await withoutRecord(db, pieces.filter(({ id }) => !records.has(id)));
     const clients = clientNames(db), above = placesAbove(db), where = machinesLater(db);
     const around = (place: string | null): string[] => (place === null ? [] : above.get(place) ?? []).map(({ name }) => name);
     const byName = cultureCompareIgnoreCase(lang), listed: { row: PieceRow; item: number; key: string }[] = [];
-    await inTurns(pieces, ({ id, item, sku, serial, key, asset, shelf }) => {
-        if (onlyNumbered && asset === null) return;
-        const about = { itemName: item.name, sku, serial, asset, location: shelf ?? item.location }, r = records.get(id);
+    await inTurns(pieces, ({ id, item, sku, serial, key, asset, condition, shelf }) => {
+        if (onlyNumbered && asset === null || !hasIt(asked, condition)) return;
+        const about = { itemName: item.name, sku, serial, asset, condition: condition?.name ?? null, location: shelf ?? item.location }, r = records.get(id);
         let row: PieceRow, words: (string | null)[] = [];
         if (r === undefined) row = { ...about, state: free.get(id)!, person: null, clientName: null, check: null, installed: null, machine: null, expectedBack: false };
         else {

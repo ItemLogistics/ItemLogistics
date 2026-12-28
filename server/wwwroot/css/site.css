@@ -326,6 +326,13 @@ body.bg-body-tertiary { background-color: var(--il-ground) !important; }
     --bs-pagination-active-border-color: var(--il-fill);
 }
 
+/* ── The condition of a piece (#455), and what it can get. A long name goes on in the next line ─── */
+.il-condition .badge, .il-conditions .badge, td[data-condition] .badge { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; text-align: start; --bs-border-radius-pill: 0.7rem; }
+td[data-condition] .badge { overflow-wrap: break-word; }    /* a column is as wide as the longest word */
+.il-conditions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.il-conditions > .btn { max-width: 100%; }
+.il-conditions > [aria-pressed="true"] { border-color: var(--il-ink); box-shadow: inset 0 0 0 1px var(--il-ink); }
+
 /* ── Movement: a short fade, and for whoever wants none, nothing moves ─── */
 .fade { transition: opacity .12s linear; }
 .modal.fade .modal-dialog { transform: none; transition: none; }

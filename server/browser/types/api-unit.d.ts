@@ -1,5 +1,11 @@
-// What the server says about the pieces of an item with a serial number (server/src/stock/unit-status.ts, unit-edit.ts and
-// asset-number.ts). The other types of an item are in api-item.d.ts.
+// What the server says about the pieces of an item with a serial number (server/src/stock/unit-status.ts, unit-edit.ts,
+// asset-number.ts and unit-condition.ts). The other types of an item are in api-item.d.ts.
+
+/** What an admin or a manager calls the state of a piece (#455), such as "Broken". */
+interface PieceCondition {
+    id: number;
+    name: string;
+}
 
 /** A piece with a serial number, as far as a list or a checkout names it. */
 interface UnitName {
@@ -7,6 +13,8 @@ interface UnitName {
     serialNumber: string;
     /** Its additional number (#457): in a scan, its card and the list, only while the module is on */
     assetNumber?: string | null;
+    /** In a scan, its card, the lists of an item and of a location: only while there is a condition at all */
+    condition?: PieceCondition | null;
 }
 
 /** Where a numbered piece is. */
@@ -35,6 +43,8 @@ interface ItemUnit extends UnitName {
     inside?: MachinePart[];
     /** What goes into it is asked whether it comes back. */
     asks?: true;
+    /** What it can get, only while there is a condition; not for a removed one */
+    conditions?: PieceCondition[];
 }
 
 /** How many pieces have a serial number. */
@@ -65,6 +75,8 @@ interface UnitList {
     withoutNumber: number;
     outWithout: number;
     pieces: UnitRow[];
+    /** What they can get, only while there is a condition */
+    conditions?: PieceCondition[];
 }
 
 /** A checkout without a number that a new number may belong to. */
@@ -89,6 +101,12 @@ interface UnitAdded extends UnitName {
 interface UnitAssetSet {
     id: number;
     assetNumber: string | null;
+}
+
+/** POST /api/inventory/units/condition */
+interface UnitConditionSet {
+    id: number;
+    condition: PieceCondition | null;
 }
 
 /** 409 of the requests about pieces: a question instead of an answer when ask is there. */

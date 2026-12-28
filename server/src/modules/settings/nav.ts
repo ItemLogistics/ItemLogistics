@@ -44,6 +44,7 @@ function groups({ t }: PageTexts, visitor: Visitor, modules: ModuleMap): Group[]
         ...(isWriter(visitor) ? [{ title: t('Inventory'), links: [
             link('categories', 'bi-tags', t('Categories')),
             link('tags', 'bi-tag', t('Tags')),
+            link('conditions', 'bi-bandaid', t('Conditions')),
             link('locations', 'bi-geo-alt', t('Locations')),
             ...(modules['numbers'] === true ? [link('numbers', 'bi-123', t('Number Templates'))] : []),
             ...(modules['maintenance'] === true ? [link('vendors', 'bi-truck', t('Vendors'))] : []),

@@ -18,7 +18,7 @@ ${g.table(['Bericht', 'Was er zeigt'], [
     [g.w('Checked Out'), 'Wer was hat und seit wann. Auch frühere Ausleihen stehen hier, siehe unten.'],
     [g.w('Lost Items'), html`Was verloren ist und wer es zuletzt hatte. ${g.w('Written off')} zeigt, was wann und von wem abgeschrieben wurde.`],
     [g.w('Take Inventory'), 'Eine Liste zum Ausdrucken für die Zählung im Lager, siehe unten.'],
-    [g.w('Serial numbers'), html`Jedes Stück mit einer Seriennummer: wohin es gehört, sein Status und wer es hat. Den Bericht gibt es nur, solange das Modul ${g.see('additional-number')} eingeschaltet ist.`],
+    [g.w('Serial numbers'), html`Jedes Stück mit einer Seriennummer: wohin es gehört, sein Status und wer es hat. Den Bericht gibt es nur, solange das Modul ${g.see('additional-number')} eingeschaltet ist oder es ${g.see('conditions')} gibt.`],
     [g.w('Incomplete Kits'), html`Welche ${g.see('kits', 'Kits sich gerade nicht zusammenstellen lassen')} und was dafür fehlt.`],
     [g.w('Reconciliation'), html`Zurückgegebene Kits, deren Verbrauchsartikel noch nicht gezählt sind. Administratoren und Manager zählen sie mit ${g.w('Reconcile')}. Den Bericht gibt es nur, solange ${g.see('kits', 'das Zählen')} eingeschaltet ist.`],
     [g.w('Expiry'), 'Was abgelaufen ist und was in den nächsten 90 Tagen abläuft.'],
@@ -100,7 +100,7 @@ ${g.part(null, 'Wie lange Einträge bleiben')}
 
 ${g.part(null, 'Exportieren')}
 <p>Administratoren, Manager und Betrachter öffnen ${g.w('Reports')} und klicken auf ${g.w('Export inventory (CSV)')}. In der Datei stehen alle Artikel. Manche Berichte haben stattdessen ${g.w('Export CSV')}. Damit wird die Liste des Berichts gespeichert. Die Ausleihen eines Kunden lassen sich im Fenster des Kunden speichern, auch von Mitarbeitern.</p>
-<p>Die Überschriften in den Dateien sind immer englisch. Nur die Spalte der ${g.see('additional-number')} heißt so, wie ein Administrator die Nummer genannt hat. Zwischen den Spalten stehen Kommas. In den Listen der Berichte und eines Kunden sind es Semikolons, wenn die App auf Deutsch angezeigt wird.</p>
+<p>Die Überschriften in den Dateien sind immer englisch. Nur die Spalte der ${g.see('additional-number')} heißt so, wie ein Administrator die Nummer genannt hat. Solange es ${g.see('conditions')} gibt, steht der Zustand jedes Stücks bei ${g.w('Serial numbers')} und ${g.w('Lost Items')} in der letzten Spalte. Zwischen den Spalten stehen Kommas. In den Listen der Berichte und eines Kunden sind es Semikolons, wenn die App auf Deutsch angezeigt wird.</p>
 ${g.note(html`Beginnt eine Zelle mit <code>=</code>, <code>+</code>, <code>-</code> oder <code>@</code>, steht in der Datei ein Apostroph davor. So hält keine Tabellenkalkulation sie für eine Formel. Der Import entfernt ihn wieder.`)}
 
 ${g.part(null, 'Importieren')}

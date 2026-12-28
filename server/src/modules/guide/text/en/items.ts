@@ -131,6 +131,37 @@ ${g.part(null, 'Working with one piece')}
 <p>If every piece on the shelf has a number, the SKU is not enough to hand one out. Scan the serial number or choose it from the list.</p>
 <p>If a piece was lost without a number, Admins and Managers can say later which one it was. Open the item, choose it under ${g.w('Which piece is it?')} and click ${g.w('Save')}. If this is not done, the app asks when the piece is written off.</p>`,
     },
+    conditions: {
+        title: 'Conditions',
+        body: (g) => html`
+<p>A condition says about a single piece what its status does not, for example "Broken" or "Test device". The app sets the status by itself: ${g.w('Checked Out')}, ${g.w('In check')} and so on. A condition is a status of your own. You choose the words, and it only changes when somebody changes it.</p>
+<p>A condition is a hint. It does not stop anybody from checking the piece out. Where the piece is decides that: a piece that nobody should take belongs at a ${g.see('check-places', 'check place')}.</p>
+<p>Only pieces with a ${g.see('serial-numbers', 'serial number')} can have a condition, one each. For pieces without a number, use a check place.</p>
+
+${g.part(null, 'Making the list')}
+<p>At first there are no conditions, and the app shows nothing of them. Admins and Managers keep the list:</p>
+${g.steps([
+    html`Open ${g.path('Settings', 'Conditions')}.`,
+    html`Click ${g.w('Add Condition')} and enter a name.`,
+])}
+<p>In the row of a condition, the pencil changes the name, also at every piece that has it. The bin deletes it. The app says before how many pieces have it, also removed and written-off ones. They have no condition then, and nothing else about them changes.</p>
+
+${g.part(null, 'Setting the condition of a piece')}
+<p>Admins, Managers and Staff do this in the scan window, on the ${g.see('terminal', g.w('Terminal'))} or in the opened item:</p>
+${g.steps([
+    'Scan the serial number, or find the piece in the list of the opened item.',
+    html`Click ${g.w('Set condition')} or ${g.w('Change condition')}. In the list it is the button with the plaster.`,
+    html`Choose the condition. ${g.w('No condition')} takes it away.`,
+])}
+<p>It does not matter where the piece is: it can be on the shelf, checked out, in check, installed or lost. It keeps its condition when it is handed out, comes back, moves or is released from check. The activity log shows the old and the new condition.</p>
+
+${g.part(null, 'Finding the pieces')}
+<p>Everybody who sees a serial number sees the condition beside it: on the card of the piece, in the opened item, at a location and in ${g.see('scan-several')}. The search does not find a piece by its condition. These lists do:</p>
+<ul>
+    <li><strong>In the inventory</strong>, ${g.w('With a condition')} above the list shows the items that have such a piece.</li>
+    <li><strong>In the report</strong> ${g.path('Reports', 'Serial numbers')}, choose under ${g.w('Condition')} which pieces the list shows, and click ${g.w('Apply')}. ${g.w('Print')} and ${g.w('Export CSV')} give the same pieces.</li>
+</ul>`,
+    },
     'additional-number': {
         title: 'Additional Number',
         body: (g) => html`
@@ -159,7 +190,7 @@ ${g.steps([
     html`To see only the pieces that have such a number, tick the box beside ${g.w('Search')} and click ${g.w('Apply')}.`,
     html`Click ${g.w('Print')}, or save the list as a file with ${g.w('Export CSV')}. The file has the same pieces as the list.`,
 ])}
-<p>What was lost is under ${g.path('Reports', 'Lost Items')}. ${g.w('Written off')} shows what was written off in a period, with the additional number of each piece. The number is also in the last column of the ${g.see('reports', 'saved file')}.</p>
+<p>What was lost is under ${g.path('Reports', 'Lost Items')}. ${g.w('Written off')} shows what was written off in a period, with the additional number of each piece. The ${g.see('reports', 'saved file')} has the number too.</p>
 <p>Some pieces are in none of these lists: a piece whose serial number was ${g.see('serial-numbers', 'removed')}, also with ${g.w('Piece is gone (quantity -1)')}, and the pieces of a deleted item. ${g.path('Reports', 'Activity Log')} shows when that was and who did it.</p>
 ${g.note('Switching the module off hides the numbers, and no scan finds them any more. They stay stored and are back when the module is switched on again.')}`,
     },

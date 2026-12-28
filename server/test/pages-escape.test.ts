@@ -125,10 +125,10 @@ const checkoutRow = (v: string): CheckoutRow => ({
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
-    writtenOffAt: TIME, writtenOffBy: v, serial: v, asset: v, wasIn: null,
+    writtenOffAt: TIME, writtenOffBy: v, serial: v, asset: v, condition: v, wasIn: null,
 });
 const pieceRow = (v: string): PieceRow => ({
-    itemName: v, sku: v, serial: v, asset: v, location: v, state: 'Checked out', person: v, clientName: `${v}2`, check: null, installed: null, machine: null, expectedBack: false,
+    itemName: v, sku: v, serial: v, asset: v, condition: v, location: v, state: 'Checked out', person: v, clientName: `${v}2`, check: null, installed: null, machine: null, expectedBack: false,
 });
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, { inCheck: new Map([[1, 1]]), installed: new Map([[1, 2]]) }),
@@ -160,11 +160,11 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
         reusables: [{ itemName: v, checkouts: [{ who: v, inMachine: true, quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Lost', expectedBack: true, client: v, serial: v }] }],
     }]),
     lost: (v) => lostTab(ctx, { writtenOff: true, from: DAY, to: DAY }, { rows: [lostRow(v), { ...lostRow(v), wasIn: { machine: v, in: [v] } }], total: 2 }, v),
-    pieces: (v) => piecesTab(ctx, { filter: { text: v, onlyNumbered: true }, name: v, rows: [pieceRow(v), { ...pieceRow(v), state: 'Lost' }, { ...pieceRow(v), state: 'In check', person: null, clientName: null, check: { place: v } },
+    pieces: (v) => piecesTab(ctx, { filter: { text: v, onlyNumbered: true, condition: 1 }, name: v, conditions: [{ id: 1, name: v }], rows: [pieceRow(v), { ...pieceRow(v), state: 'Lost' }, { ...pieceRow(v), state: 'In check', person: null, clientName: null, check: { place: v } },
         { ...pieceRow(v), state: 'Installed', person: null, installed: { machine: v, in: [v], state: 'out', holder: v }, machine: v, expectedBack: true },
         { ...pieceRow(v), state: 'Lost', person: null, installed: { machine: v, in: [v], state: 'free', location: v }, machine: v }] }),
 };
-const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true };
+const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true, conditions: [] };
 
 test('the Reports page (#65 step 9): no text of a tab, a filter or the export link adds structure, and each reads back', () => {
     for (const [tab, rows] of Object.entries(REPORT_TABS)) {
@@ -222,7 +222,7 @@ test('the Inventory page (#65 step 10h): no text of an item, a category, a tag, 
     const page = (more: Partial<typeof VALUES>): string => {
         const v = { ...VALUES, ...more };
         const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, states: ['low', 'lost', 'check'] as const, tags: [v.tag], serials: [v.serial], pictograms: ['Flammable'] };
-        const list = { asked: [row], categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, similar: true, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true, hasInstalled: true };
+        const list = { asked: [row], categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, similar: true, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true, hasInstalled: true, hasCondition: true };
         const query = { search: v.search, category: 1, state: 'low', type: 'kit', sort: '-qty', item: null, open: 1, row: null, message: `ok:${v.message}` } as const;
         return join([...inventoryBody(ctx, { query, list, canWrite: true }), rowAnswer(ctx, { query, list, canWrite: true })]).toString();
     };

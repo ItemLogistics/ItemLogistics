@@ -8,7 +8,7 @@ let failures = 0;
 const check = (ok, what, extra = '') => { console.log(`${ok ? '  ok' : 'FAIL'} ${what}${extra ? ' — ' + extra : ''}`); if (!ok) { failures++; process.exitCode = 1; } };
 const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Public', '/UserGuide', '/Inventory?open=1',
   ...['stock', 'checkout', 'activity', 'inventory', 'expiry', 'lost', 'kits', 'reconcile', 'maintenance', 'jobs', 'valuation', 'forecast', 'barcodes'].map(t => '/Reports?tab=' + t),
-  ...['account', 'general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'locations', 'vendors'].map(t => '/Settings?tab=' + t),
+  ...['account', 'general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'conditions', 'locations', 'vendors'].map(t => '/Settings?tab=' + t),
   '/Offline'];
 const shotPages = ['/', '/Inventory', '/Clients', '/Terminal', '/Reports?tab=stock', '/Settings?tab=general', '/Offline'];
 const sizes = [[360, 780], [390, 844], [507, 900], [768, 1024], [1024, 768], [1180, 820]];

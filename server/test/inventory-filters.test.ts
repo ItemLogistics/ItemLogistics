@@ -36,7 +36,7 @@ function database(t: TestContext): At {
     item('expires on day 31', CONSUMABLE, { ExpiryDate: '2027-01-15' });
     item('expired, no stock', CONSUMABLE, { ExpiryDate: '2026-12-01', Quantity: 0 });
     item('expired, reusable', REUSABLE, { ExpiryDate: '2026-12-01' });
-    item('lost', REUSABLE, { LostCount: 1, CategoryId: 1 });
+    const lostOne = item('lost', REUSABLE, { LostCount: 1, CategoryId: 1 });
     const check = item('check', REUSABLE, { CheckedOutCount: 1 });
     add(file, 'CheckRecords', { CheckoutRecordId: out(check, { CheckedOutAt: LATE }) });
     const both = item('check and late', REUSABLE, { CheckedOutCount: 2, CategoryId: 1 });
@@ -74,6 +74,10 @@ function database(t: TestContext): At {
     out(mixed);
     out(item('was installed', REUSABLE), { CheckedOutAt: LATE, CheckedInAt: '2026-12-14 12:00:00', InstalledInUnitId: machine });
     out(item('lost in a machine', REUSABLE, { LostCount: 1 }), { CheckedOutAt: LATE, IsLost: 1, InstalledInUnitId: machine });
+    // A piece of each with a condition, one of them lost; not one that was removed, and not one whose condition is gone
+    add(file, 'Conditions', { Id: 1, Name: 'Broken' });
+    for (const [of, serial, more] of [[mixed, 'C-1', { ConditionId: 1 }], [lostOne, 'C-2', { ConditionId: 1 }], [back, 'C-3', { ConditionId: 1, RetiredAt: LATE }], [away, 'C-4', { ConditionId: 9 }]] as const)
+        add(file, 'ItemUnits', { InventoryItemId: of, SerialNumber: serial, SerialKey: serial, CreatedAt: LATE, ...more });
     addTag(file, 1, 'red', 1, 7, 9, 13);
     return file;
 }
@@ -95,6 +99,7 @@ const BY_STATE: Record<State, string[]> = {
     free: [], // below: all but the three with nothing available
     late: ['check and late', 'kit late'],
     maint: ['maintenance on day 14', 'maintenance over'],
+    cond: ['installed and out', 'lost'],
 };
 
 test('every ?state=: its items and no other', async (t) => {
@@ -194,7 +199,7 @@ test('the number on every chip is the number of rows it leads to', async (t) => 
     }
 });
 
-test('the chips: the chosen one is marked and leads back, three show only while they are chosen, the kits only with some or with the module, installed only with some', async (t) => {
+test('the chips: the chosen one is marked and leads back, three show only while they are chosen, the kits only with some or with the module, installed only with some, a condition too', async (t) => {
     const file = database(t);
     const chips = async (address: string, modules = MODULES) => {
         const { query, list } = await read(file, address, modules);
@@ -204,7 +209,7 @@ test('the chips: the chosen one is marked and leads back, three show only while 
     };
     assert.deepEqual(await chips(''), [
         'All 24 * /Inventory', 'Low Stock 1 /Inventory?state=low', 'Expired or expiring soon 2 /Inventory?state=exp', 'Lost 3 /Inventory?state=lost',
-        'In check 2 /Inventory?state=check', 'Installed 2 /Inventory?state=inst', 'Checked Out 5 /Inventory?state=out',
+        'In check 2 /Inventory?state=check', 'Installed 2 /Inventory?state=inst', 'With a condition 2 /Inventory?state=cond', 'Checked Out 5 /Inventory?state=out',
         'Reusable 16 /Inventory?type=reusable', 'Consumable 5 /Inventory?type=consumable', 'Kit 3 /Inventory?type=kit',
     ]);
     const some = await chips('?q=red&category=1&state=late&type=reusable&sort=-qty');
@@ -225,8 +230,12 @@ test('the chips: the chosen one is marked and leads back, three show only while 
     const page = async (address: string) => { const found = await read(plain, address); return join([...inventoryBody(context({ user: {} }), { ...found, canWrite: true })]).toString(); };
     const none = await page('');
     assert.match(none, /<a class="il-chip" href="\/Inventory\?state=out"/);
-    assert.doesNotMatch(none, />Installed \d|state=inst/);
+    assert.doesNotMatch(none, />Installed \d|state=inst|condition|state=cond/);
+    // Nor with a condition that no piece has
+    add(plain, 'Conditions', { Id: 1, Name: 'Broken' });
+    assert.equal(await page(''), none);
     assert.match(await page('?state=inst'), /<a class="il-chip" href="\/Inventory" data-keep-search aria-current="true">Installed 0<\/a>/);
+    assert.match(await page('?state=cond'), /<a class="il-chip" href="\/Inventory" data-keep-search aria-current="true">With a condition 0<\/a>/);
 });
 
 test('every ?sort=, both ways: numbers by value, nothing at the end, the same by name', async (t) => {

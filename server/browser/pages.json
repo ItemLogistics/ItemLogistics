@@ -41,6 +41,7 @@
     "settings-notifications": { "with": "frame", "body": ["notifications"] },
     "settings-categories": { "with": "frame", "add": ["settings-catalog"] },
     "settings-tags": { "with": "frame", "add": ["settings-catalog"] },
+    "settings-conditions": { "with": "frame", "add": ["settings-catalog"] },
     "settings-locations": { "with": "frame", "add": ["settings-catalog", "settings-locations"] },
     "settings-numbers": { "with": "frame", "add": ["settings-numbers"] },
     "settings-vendors": { "with": "frame", "add": ["settings-vendors"] },

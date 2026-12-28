@@ -28,7 +28,7 @@ function open() {
         fetch: (url, options = {}) => new Promise(done => asked.push({ call: [options.method ?? 'GET', url, options.body && JSON.parse(options.body)], done })) });
     fill(page, PAGE);
     page.document.addEventListener = (name, work) => { if (name === 'DOMContentLoaded') ready.push(work); };
-    for (const name of ['location-card.js', 'parts-card.js', 'unit-card.js', 'item-units.js']) run(page, name);
+    for (const name of ['tag-input.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'item-units.js']) run(page, name);
     ready.forEach(work => work());
     const the = text => vm.runInContext(text, page), byId = id => page.document.getElementById(id);
     the('_canBook = _canWrite = true; showEditType = showEditStock = () => {}');    // the other fields of the edit window are not on this page
@@ -94,9 +94,91 @@ test('the edit window: the field and the list listen once the page is there, and
     list.tell('click', { target: back.querySelector('[data-act=asset]') });
     assert.equal(w.byId('edit-serial-rename').value, 'INV-1');
 
+    // Without a condition in the answers there is none to set (#455)
+    assert.equal(list.querySelector('[data-set-condition]'), null);
+
     await w.edit(glue); w.none();
     assert.ok(w.byId('edit-units-block').classList.contains('d-none'));
     field.value = 'E'; field.tell('keydown', { key: 'Enter' }); await turn(); w.none();
+});
+
+const BROKEN = { id: 1, name: 'Broken' }, DEVICE = { id: 2, name: 'Test device' }, conditions = [BROKEN, DEVICE];
+const choices = row => row.parentNode.querySelectorAll('.il-conditions [data-set]').map(button => [button.said, button.getAttribute('aria-pressed')]);
+
+test('the condition of a piece in the view: its buttons open below the row, and one of them asks the server for its piece (#455)', async () => {
+    const w = open(), said = [];
+    w.page.showAlert = (id, text, type) => said.push([text, type]);
+    await w.view(drill);
+    await w.answer({ quantity: 5, withoutNumber: 0, outWithout: 0, conditions, pieces: [piece(41, 'A', { condition: BROKEN }), piece(42, 'B', { state: 'out', record: null, condition: null })] });
+    const row = id => w.byId('serials-section').querySelector(`[data-piece="${id}"]`), button = id => row(id).querySelector('[data-set-condition]');
+    assert.deepEqual([row(41).querySelector('[data-condition]').said, row(42).querySelector('[data-condition]')], ['Broken', null]);
+    assert.deepEqual([41, 42].map(id => button(id).getAttribute('aria-label')), ['Change condition: S/N A', 'Set condition: S/N B']);
+    button(41).click(); button(42).click();
+    assert.deepEqual([choices(button(41).closest('.il-out').querySelector('.il-out-say')), button(42).getAttribute('aria-expanded')],
+        [[['Broken', 'true'], ['Test device', 'false'], ['No condition', 'false']], 'true']);
+    assert.deepEqual(row(42).querySelectorAll('[data-set]').map(b => b.said), ['Broken', 'Test device'], 'nothing to take away');
+    // The one it has only closes the row
+    const press = async (id, nth) => { const box = row(id).querySelector('.il-conditions'); box.tell('click', { target: box.querySelectorAll('[data-set]')[nth] }); await turn(); };
+    await press(41, 0); w.none();
+    assert.deepEqual([row(41).querySelector('.il-conditions'), button(41).getAttribute('aria-expanded')], [null, 'false']);
+    button(41).click(); await press(41, 2);
+    assert.deepEqual(await w.answer({ id: 41, condition: null }), ['POST', '/api/inventory/units/condition', { id: 41, conditionId: null }]);
+    await press(42, 1);
+    assert.deepEqual((await w.answer({ id: 42, condition: DEVICE }))[2], { id: 42, conditionId: 2 });
+    // Who books nothing sees it and has no button
+    w.the('_canBook = false');
+    await w.view(drill);
+    await w.answer({ quantity: 5, withoutNumber: 0, outWithout: 0, conditions, pieces: [piece(41, 'A', { condition: BROKEN })] });
+    assert.deepEqual([row(41).querySelector('[data-condition]').said, button(41)], ['Broken', null]);
+});
+
+test('the condition of a piece in the edit window: set in its row, kept open when the list is drawn anew, and there for the first number of an item (#455)', async () => {
+    const w = open(), field = w.byId('edit-serial'), list = w.byId('edit-serials'), row = id => list.querySelector(`[data-piece="${id}"]`), button = id => row(id).querySelector('[data-set-condition]');
+    const press = async (id, nth) => { const box = row(id).querySelector('.il-conditions'); box.tell('click', { target: box.querySelectorAll('[data-set]')[nth] }); await turn(); };
+    await w.edit({ ...drill, serials: undefined }); w.none();
+    field.value = 'A'; field.tell('keydown', { key: 'Enter' }); await turn();
+    await w.answer({ id: 41, serialNumber: 'A', condition: null, quantity: 5, active: 1 });
+    // What a piece can get is read now, as the item had none before
+    assert.deepEqual(await w.answer({ quantity: 5, withoutNumber: 4, outWithout: 0, conditions, pieces: [piece(41, 'A', { condition: null })] }), ['GET', '/api/inventory/units/7', undefined]);
+    button(41).click();
+    field.value = 'B'; field.tell('keydown', { key: 'Enter' }); await turn();
+    await w.answer({ id: 42, serialNumber: 'B', condition: null, quantity: 5, active: 2 }); w.none();
+    assert.ok(row(41).querySelector('.il-conditions'), 'still open');
+    await press(41, 1);
+    await press(41, 1);
+    assert.deepEqual(await w.answer({ id: 41, condition: DEVICE }), ['POST', '/api/inventory/units/condition', { id: 41, conditionId: 2 }]); w.none();
+    assert.deepEqual([row(41).querySelector('[data-condition]').said, row(41).querySelector('.il-conditions'), row(42).querySelector('[data-condition]')], ['Test device', null, null]);
+    // Refused: the reason stays at the piece, and the list is read again
+    button(42).click(); await press(42, 0);
+    w.asked().done(new Response('This condition no longer exists.', { status: 400 })); await turn();
+    await w.answer({ quantity: 5, withoutNumber: 3, outWithout: 0, conditions: [DEVICE], pieces: [piece(41, 'A', { condition: DEVICE }), piece(42, 'B', { condition: null })] });
+    assert.equal(row(42).querySelector('[data-said]').said, 'This condition no longer exists.');
+    // Not while its number is typed: the row has a field then
+    list.tell('click', { target: row(41).querySelector('[data-act=rename]') });
+    assert.deepEqual([button(41), button(42) !== null], [null, true]);
+});
+
+test('the condition in the edit window while requests wait: the last choice counts, also the one the piece had before (#455)', async () => {
+    const w = open(), field = w.byId('edit-serial'), list = w.byId('edit-serials'), row = id => list.querySelector(`[data-piece="${id}"]`);
+    const press = async (id, nth) => {
+        if (!row(id).querySelector('.il-conditions')) row(id).querySelector('[data-set-condition]').click();
+        const box = row(id).querySelector('.il-conditions'); box.tell('click', { target: box.querySelectorAll('[data-set]')[nth] }); await turn();
+    };
+    const set = async (id, condition) => assert.deepEqual(await w.answer({ id, condition }), ['POST', '/api/inventory/units/condition', { id, conditionId: condition && condition.id }]);
+    await w.edit(drill);
+    await w.answer({ quantity: 5, withoutNumber: 3, outWithout: 0, conditions, pieces: [piece(41, 'A', { condition: BROKEN }), piece(42, 'B', { condition: null })] });
+    // Another one before the first answer
+    await press(42, 0); await press(42, 1);
+    await set(42, BROKEN); await set(42, DEVICE); w.none();
+    assert.equal(row(42).querySelector('[data-condition]').said, 'Test device');
+    // Behind a question of the server: changed and taken back, and the same twice
+    field.value = 'C'; field.tell('keydown', { key: 'Enter' }); await turn();
+    w.asked().done(Response.json({ error: 'More numbers than pieces.', ask: 'quantity' }, { status: 409 })); await turn();
+    await press(41, 1); await press(41, 0); await press(41, 0);
+    await press(42, 0); await press(42, 1); await press(42, 0); w.none();
+    w.press('[data-no]'); await turn();
+    await set(41, DEVICE); await set(41, BROKEN); await set(42, BROKEN); await set(42, DEVICE); await set(42, BROKEN); w.none();
+    assert.deepEqual([41, 42].map(id => row(id).querySelector('[data-condition]').said), ['Broken', 'Broken']);
 });
 
 test('a write-off that asks: the box below the row, one answer for each piece, and nothing is booked without one', async () => {

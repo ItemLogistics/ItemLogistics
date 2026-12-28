@@ -16,7 +16,7 @@ import { reportDb, reusable, rounds, type Seed } from './report-helpers.ts';
 import { list, row } from './scan-helpers.ts';
 import { rows as rowsOf, sql } from './stock-helpers.ts';
 
-const KEY = 'reports-pieces-'.padEnd(43, 'k'), NOW = Date.UTC(2026, 11, 28, 12), ALL: PieceFilter = { text: null, onlyNumbered: false };
+const KEY = 'reports-pieces-'.padEnd(43, 'k'), NOW = Date.UTC(2026, 11, 28, 12), ALL: PieceFilter = { text: null, onlyNumbered: false, condition: null };
 const NAME = 'module.asset-number.name';
 /** Each answer has tokens of its own. */
 const TOKENS = /(?<=")[\w-]{60,}(?=")/g;
@@ -65,6 +65,7 @@ const listOf = (s: Fixture, filter: Partial<PieceFilter> = {}): Promise<PieceRow
 const brief = ({ serial, state, person, clientName, machine, check }: PieceRow): unknown[] => [serial, state, person, clientName, machine, check?.place ?? null];
 
 installs('each piece once, where it belongs, how it stands and who has it: one in check has a place, one in a machine that machine, and nobody has them', async (s) => {
+    on(s.file);
     await everyState(s);
     const rows = await listOf(s);
     assert.deepEqual(rows.map(brief), [
@@ -220,6 +221,7 @@ installs('the page and the file say every state in words: maybe, not, in mainten
 });
 
 installs('the filter finds the item, both numbers, the places with those around them, the person, the client and the machine; and only what has the number', async (s) => {
+    on(s.file);
     await everyState(s);
     const house = s.shelf('House 2');
     for (const place of ['Shelf B', 'Returns']) sql(s.file, 'UPDATE Locations SET ParentId = ? WHERE Name = ?', house, place);
