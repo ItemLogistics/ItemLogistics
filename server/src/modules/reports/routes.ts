@@ -1,4 +1,4 @@
-// GET /Reports (alias /Reports/Index, HEAD by Hono), the Reports page and its five files (#65 step 9; Index.cshtml.cs
+// GET /Reports (alias /Reports/Index, HEAD by Hono), the Reports page and its six files (#65 step 9; Index.cshtml.cs
 // before): for Admin, Manager and Viewer, read only. ?handler= names a file (tabs.ts HANDLERS); with none, or with a
 // name the page does not have, the page answers, showing the tab of ?tab=. While the Reports module is off, the page and
 // its files are an empty 404 (lib/module-guard.ts).
@@ -33,11 +33,12 @@ import { installedByItem } from '../../stock/machines.ts';
 import { placesAbove } from '../../stock/place-tree.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
 import { language, roles, user } from '../../visitor.ts';
+import { assetNumberName, shownAssetNumberName } from '../asset-number/name.ts';
 import { historyExport, historyReport, type HistoryQuery, type Refusal } from '../audit/report.ts';
 import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
-import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, type AuditFile, type Place } from './csv.ts';
+import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, piecesCsv, type AuditFile, type Place } from './csv.ts';
 import { activityReport } from './data/activity.ts';
 import { checkoutList, inMachines, installedPieces, offersExpected } from './data/checkout-list.ts';
 import { jobReport } from './data/jobs.ts';
@@ -45,6 +46,7 @@ import { itemLabels, locationLabels, serialLabels, sheetSizes } from './data/lab
 import { clientNames } from './data/lookups.ts';
 import { lostReport, writtenOffReport } from './data/lost.ts';
 import { maintenanceReport } from './data/maintenance.ts';
+import { pieceList } from './data/pieces.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from './data/stock.ts';
 import { auditAsk, reportQuery, type ReportQuery } from './query.ts';
 import { HANDLERS, readersOf, type Gates, type Handler } from './tabs.ts';
@@ -61,6 +63,7 @@ import { maintenanceTab } from './view/maintenance.ts';
 import { forecastTab, valuationTab } from './view/money.ts';
 import { queryString, reportsBody, reportsFrame } from './view/page.ts';
 import type { Held } from './view/pagers.ts';
+import { piecesTab } from './view/pieces.ts';
 import { reconcileTab } from './view/reconcile.ts';
 import { stockTab } from './view/stock.ts';
 
@@ -83,6 +86,8 @@ const heldPieces = (db: Db): Held => ({ inCheck: inCheckByItem(db), installed: i
 async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone, today: day, viewer }: Moment, signal: AbortSignal): Promise<Iterable<Html>> {
     const { lang, texts } = ctx;
     const unknown = texts.t('Unknown'), holder = holderIn(texts.t);
+    // Read here with the rows, so that it is the name while they were read
+    const assetName = (): string | null => shownAssetNumberName(texts.t, assetNumberName(db));
     switch (query.tab.name) {
         case 'stock': return stockTab(ctx, stockReport(await reportItems(db)), day, heldPieces(db));
         case 'checkout': {
@@ -90,7 +95,8 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
             const installed = await installedPieces(db, query.checkouts.clientId, machines);
             return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed, expected: await offersExpected(db, installed.all, machines) });
         }
-        case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }));
+        case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }), assetName());
+        case 'pieces': return piecesTab(ctx, { filter: query.pieces, rows: await pieceList(db, query.pieces, lang), name: assetName()! });
         case 'inventory': {
             const above = placesAbove(db);
             return inventoryTab(ctx, await takeInventory(await reportItems(db), lang, above), heldPieces(db), await ownShelves(db), above);
@@ -221,8 +227,17 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
             return sendFile('jobs', await jobsCsv(jobs, lang, signal), rows, filtersOf({ show }, { jobNumber, item, client }));
         }
         case 'ExportLostCsv': {
-            const { rows, filter: { writtenOff, from, to } } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, { unknown, holder })).rows, filter: query.lost }));
-            return sendFile(writtenOff ? 'written-off' : 'lost', await lostCsv(rows, lang, signal), rows.length, filtersOf({ from, to }));
+            const { rows, asset, filter: { writtenOff, from, to } } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, { unknown, holder })).rows, asset: assetNumberName(db), filter: query.lost }));
+            return sendFile(writtenOff ? 'written-off' : 'lost', await lostCsv(rows, lang, signal, asset), rows.length, filtersOf({ from, to }));
+        }
+        case 'ExportPiecesCsv': {
+            const found = await read(async (db, { pieces: filter }) => {
+                const asset = assetNumberName(db);
+                return asset === null ? null : { asset, filter, rows: await pieceList(db, filter, lang) };
+            });
+            if (found === null) return empty(c, 404);
+            const { asset, rows, filter: { text, onlyNumbered } } = found;
+            return sendFile('serial-numbers', await piecesCsv(rows, lang, asset, signal), rows.length, filtersOf({ onlyNumbered }, { text }));
         }
     }
 }

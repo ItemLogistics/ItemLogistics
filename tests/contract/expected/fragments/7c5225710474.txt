@@ -1,0 +1,183 @@
+<link href="/css/reports.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Berichte"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=nothing%20at%20all&numbered=">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"CSV exportieren"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Berichte" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option selected="selected" value="/Reports?tab=pieces">
+"Seriennummern"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<nav aria-label="Berichte" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Bestände"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Ausgeliehen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Verlorene Artikel"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Inventur"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=pieces">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Seriennummern"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Unvollständige Kits"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Abgleich"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Ablaufdatum"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode-Bogen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Protokoll"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Fällige Wartungen"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Aufträge"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Seriennummern -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<form class="il-sheet il-rep-form mb-3 no-print" method="get">
+<input name="tab" type="hidden" value="pieces">
+<div>
+<label for="pc-text">
+"Suche"
+</label>
+<input autocomplete="off" class="form-control" id="pc-text" name="q" type="search" value="nothing at all">
+</div>
+<div class="form-check">
+<input autocomplete="off" class="form-check-input" id="pc-numbered" name="numbered" type="checkbox" value="true">
+<label class="form-check-label text-break" for="pc-numbered">
+"Nur mit Inventarnummer"
+</label>
+</div>
+<div class="il-rep-go">
+<button class="btn il-btn il-btn-go" type="submit">
+"Anwenden"
+</button>
+<a class="btn il-btn" href="/Reports?tab=pieces">
+"Zurücksetzen"
+</a>
+</div>
+</form>
+<p class="d-none d-print-block small mb-2">
+"Filter: Suche: nothing at all"
+</p>
+<p class="text-muted">
+"Nichts passt zum Filter."
+</p>
+</div>
+</div>

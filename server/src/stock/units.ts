@@ -195,6 +195,19 @@ export function goneWithout(db: Db, item: StockItem): number {
     return int32(row['Out'], 'Out') + int32(row['Lost'], 'Lost');
 }
 
+/** How many such records each item has that has one: only of these a free piece can be somewhere else than on the shelf or in maintenance (unit-places.ts). Read in pages. */
+export async function itemsGoneWithout(db: Db): Promise<Map<number, number>> {
+    const found = new Map<number, number>();
+    await pagedRows(db, `SELECT "r"."Id", "r"."InventoryItemId" FROM "CheckoutRecords" AS "r"
+        LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
+        WHERE "r"."Id" > ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) AND "u"."Id" IS NULL ORDER BY "r"."Id" LIMIT ?`,
+        (r) => {
+            const item = int32(r['InventoryItemId'], 'InventoryItemId');
+            found.set(item, (found.get(item) ?? 0) + 1);
+        });
+    return found;
+}
+
 /** How many pieces have neither a serial number nor a record that is open or lost: they are on the shelf or in maintenance. */
 export const withoutAnything = (db: Db, item: StockItem, active: number): number => Math.max(0, item.quantity - active - goneWithout(db, item));
 

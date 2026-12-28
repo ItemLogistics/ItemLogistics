@@ -278,5 +278,19 @@
 "export-lost-csv|apikey|de": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
 "export-lost-csv|apikey|en": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
 "export-lost-csv|tray|de": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
-"export-lost-csv|tray|en": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""}
+"export-lost-csv|tray|en": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
+"export-pieces-csv|anonymous|de": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"export-pieces-csv|anonymous|en": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"export-pieces-csv|admin|de": {"status":404,"type":""},
+"export-pieces-csv|admin|en": {"status":404,"type":""},
+"export-pieces-csv|manager|de": {"status":404,"type":""},
+"export-pieces-csv|manager|en": {"status":404,"type":""},
+"export-pieces-csv|viewer|de": {"status":404,"type":""},
+"export-pieces-csv|viewer|en": {"status":404,"type":""},
+"export-pieces-csv|staff|de": {"status":302,"type":"","location":"/Auth/Login"},
+"export-pieces-csv|staff|en": {"status":302,"type":"","location":"/Auth/Login"},
+"export-pieces-csv|apikey|de": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"export-pieces-csv|apikey|en": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"export-pieces-csv|tray|de": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"export-pieces-csv|tray|en": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"}
 }

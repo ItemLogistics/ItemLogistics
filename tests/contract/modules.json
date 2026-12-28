@@ -214,13 +214,17 @@
   {
     "module": "asset-number",
     "node": [
-      "modules/asset-number/name.ts"
+      "modules/asset-number/name.ts",
+      "modules/reports/tabs.ts"
     ],
     "routes": [
+      "GET /Reports",
+      "GET /Reports?handler=ExportPiecesCsv",
       "POST /Settings?handler=SaveModule",
       "POST /api/inventory/units/asset"
     ],
     "pages": [
+      "reports/reports",
       "settings/settings-modules",
       "settings/settings-modules-asset-number"
     ]
@@ -361,6 +365,7 @@
       "GET /Reports?handler=ExportCsv",
       "GET /Reports?handler=ExportJobsCsv",
       "GET /Reports?handler=ExportLostCsv",
+      "GET /Reports?handler=ExportPiecesCsv",
       "GET /Reports/Index",
       "HEAD /Reports",
       "HEAD /Reports/Index",
@@ -378,6 +383,7 @@
       "reports/export-checkouts-csv",
       "reports/export-jobs-csv",
       "reports/export-lost-csv",
+      "reports/export-pieces-csv",
       "reports-odd/reports-index",
       "reports-odd/path-lower",
       "reports-odd/path-slash",

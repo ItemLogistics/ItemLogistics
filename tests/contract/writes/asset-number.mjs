@@ -1,6 +1,7 @@
 // Phase B, the additional number of a piece with a serial number (#457). Its module is off in the seed, as in a new installation, so every
 // other record of the contract test shows the app without it; here it is on for each request (`setting`), but for those that say so.
 // The rows are those of lib/asset-number-fixtures.mjs. A refusal writes nothing, so it is sent in both languages.
+import { REPORT_FINGERPRINT } from '../cases/fingerprints.mjs';
 import { B, setUpAssetNumbers } from '../lib/asset-number-fixtures.mjs';
 
 const { unit } = B;
@@ -13,6 +14,19 @@ const off = c => ({ ...c, name: `${c.name}-off`, setting: undefined });
 const scan = (name, code) => get(name, `/api/scan?code=${code}`);
 
 export const setUp = setUpAssetNumbers;
+
+// The Reports page: the list of the pieces, what was written off on a day of this area alone, and the files of both, in both languages
+const OFF = `show=writtenoff&from=${B.day}&to=${B.day}`, NAMED = { ...ON, 'module.asset-number.name': 'Nr; "x"' };
+const report = (name, query, more = {}) => both({ ...get(name, `/Reports?${query}`), fingerprint: REPORT_FINGERPRINT, ...more });
+const file = (name, query, more = {}) => both({ ...get(name, `/Reports?${query}`), bytes: true, ...more });
+const reports = [
+    ...report('asset-pieces', 'tab=pieces&q=b+books'),
+    ...report('asset-pieces-numbered', 'tab=pieces&q=b+books&numbered=true', { setting: NAMED }),
+    ...report('asset-pieces-nothing', 'tab=pieces&q=nothing+at+all'),
+    ...file('asset-pieces-csv', 'handler=ExportPiecesCsv&q=b+books'),
+    ...file('asset-pieces-csv-numbered', 'handler=ExportPiecesCsv&q=b+books&numbered=true', { setting: NAMED }),
+];
+const written = [...report('asset-written-off', `tab=lost&${OFF}`), ...file('asset-written-off-csv', `handler=ExportLostCsv&${OFF}`)];
 
 const reads = [
     get('asset-status', `/api/inventory/status/${B.read}?unit=${unit.read}`, '/api/inventory/status/{id:int}'),
@@ -28,6 +42,10 @@ const reads = [
 export default [
     ...reads,
     ...reads.map(off),
+    ...reports,
+    ...written,
+    ...written.map(off),
+    { ...off(get('asset-pieces-csv', '/Reports?handler=ExportPiecesCsv')), statusOnly: true },
     enter('asset-set', unit.set, ' B-new '),
     enter('asset-change', unit.change, 'B-changed'),
     enter('asset-clear', unit.clear, '', { identity: 'admin' }),

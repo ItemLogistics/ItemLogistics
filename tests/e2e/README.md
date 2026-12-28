@@ -251,7 +251,8 @@ the label of a shelf with only single pieces; Staff, a Viewer, German, and a pho
 `t-asset-number` covers the additional number of such a piece (#457): nothing of it while its module is off; switched on and named in
 the settings; entered, refused, changed and cleared in the edit window, also with the window's own Save; scanned in the scan window, at
 the desk, on the Terminal and in "Scan several", where a code can also be a SKU and a serial number: then all three are there to choose
-from. Staff see it and cannot change it, it is there in German on a phone, and off and on again it is kept.
+from. Staff see it and cannot change it, it is there in German on a phone, and off and on again it is kept. The report "Serial numbers"
+lists the pieces, filtered, printed and exported, and what was lost and written off has the number on the page and in the file.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

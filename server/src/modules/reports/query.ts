@@ -1,6 +1,6 @@
 // The query of the Reports page and its exports (#65 step 9), read once, so the page, its print and its file show the
 // same. Each key is read as the .NET app read it: ?tab= counts by its first value; the filters by all values joined
-// with commas, empty ones left out; and a switch (show=writtenoff, overdue=true) only as the one value of its key.
+// with commas, empty ones left out; and a switch (show=writtenoff, overdue=true, numbered=true) only as the one value of its key.
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { parseDateInput } from '../../lib/date-input.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../../lib/dotnet-case.ts';
@@ -12,6 +12,7 @@ import { FROMS, type By } from '../audit/read.ts';
 import { REFUSALS, type HistoryQuery } from '../audit/report.ts';
 import type { CheckoutFilter } from './data/checkout-list.ts';
 import type { JobFilter } from './data/jobs.ts';
+import type { PieceFilter } from './data/pieces.ts';
 import { tabOf, type Gates, type Tab } from './tabs.ts';
 
 /** The states of a checkout list, in the order of .NET's enum, whose numbers a query may name too. */
@@ -55,6 +56,8 @@ export interface ReportQuery {
     readonly jobs: JobFilter;
     /** Lost Items: what was written off, in a period, instead of what is lost */
     readonly lost: Days & { readonly writtenOff: boolean };
+    /** Serial numbers (#457) */
+    readonly pieces: PieceFilter;
     /** Barcode Sheet: what it has labels of, and the Id to tick: of a location, or of the item whose pieces are ticked (serials) */
     readonly labels: { readonly show: LabelKind; readonly pick: string };
     readonly activity: Days;
@@ -119,6 +122,7 @@ export function reportQuery(url: string, gates: Gates, today: string): ReportQue
             show: reportChoice(joined(url, 'show'), JOB_LINES, 'All'),
         },
         lost: { writtenOff, ...(writtenOff ? days(url) : { from: null, to: null }) },
+        pieces: { text: text(url, 'q'), onlyNumbered: exact(url, 'numbered', 'true') },
         labels: { show: LABEL_KINDS.find((kind) => exact(url, 'show', kind)) ?? 'items', pick: joined(url, 'pick') },
         activity: days(url),
         audit: audit(url),

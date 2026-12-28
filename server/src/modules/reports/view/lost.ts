@@ -8,7 +8,7 @@ import { utcTime } from '../../../pages/utc-time.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import { lastInstalledText } from '../../../stock/where-text.ts';
 import type { Days } from '../query.ts';
-import { placeCell, serialLine } from './marks.ts';
+import { assetLine, placeCell, serialLine } from './marks.ts';
 import { pager, PAGERS, periodText, zoneNote } from './pagers.ts';
 
 function writtenOffHead(ctx: PageContext, days: Days, total: number): Html {
@@ -50,12 +50,12 @@ function lostHead(ctx: PageContext, total: number): Html {
 </div>`;
 }
 
-function rowOf(ctx: PageContext, row: LostRow, writtenOff: boolean): Html {
+function rowOf(ctx: PageContext, row: LostRow, writtenOff: boolean, asset: string | null): Html {
     const last = row.wasIn === null ? row.lastCheckedOutBy : lastInstalledText(ctx.texts.t, row.wasIn);
     return html`
-                    <tr data-search="${row.itemName} ${last} ${row.clientName ?? ''} ${ctx.place(row.itemLocation)} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}">
+                    <tr data-search="${row.itemName} ${last} ${row.clientName ?? ''} ${ctx.place(row.itemLocation)} ${row.writtenOffBy ?? ''}${row.serial === null ? '' : ` ${row.serial}`}${asset === null || row.asset === null ? '' : ` ${row.asset}`}">
                         <td class="fw-semibold">
-                            ${row.itemName}${serialLine(row.serial)}${writtenOff && !isBlank(row.notes) ? html`
+                            ${row.itemName}${serialLine(row.serial)}${assetLine(asset, row.asset)}${writtenOff && !isBlank(row.notes) ? html`
                             <div class="text-muted small fw-normal text-break" style="min-width:10rem">${row.notes}</div>` : ''}
                         </td>
                         <td class="text-muted small">${placeCell(ctx, row.itemLocation)}</td>
@@ -67,7 +67,8 @@ function rowOf(ctx: PageContext, row: LostRow, writtenOff: boolean): Html {
                     </tr>`;
 }
 
-export function* lostTab(ctx: PageContext, view: Days & { readonly writtenOff: boolean }, report: LostReport): Generator<Html> {
+/** asset: what the additional number of a piece is called (#457), null while its module is off. */
+export function* lostTab(ctx: PageContext, view: Days & { readonly writtenOff: boolean }, report: LostReport, asset: string | null = null): Generator<Html> {
     const { t } = ctx.texts;
     const { writtenOff } = view;
     yield html`
@@ -83,5 +84,5 @@ export function* lostTab(ctx: PageContext, view: Days & { readonly writtenOff: b
             <span id="f-lost-count"></span>
         </div>`;
     yield* tableSheet([[t('Item')], [t('Location')], [t('Last With')], [t('Client'), FROM_MD], [t('Qty'), NUMBER], [t('Date Lost')], ...(writtenOff ? [[t('Written off')]] as const : [])],
-        report.rows.values().map((row) => rowOf(ctx, row, writtenOff)), { id: 'lost-table', rows: 'rlost-tbody', bar, foot: pager(ctx, PAGERS.lost) });
+        report.rows.values().map((row) => rowOf(ctx, row, writtenOff, asset)), { id: 'lost-table', rows: 'rlost-tbody', bar, foot: pager(ctx, PAGERS.lost) });
 }

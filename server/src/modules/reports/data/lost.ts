@@ -32,6 +32,8 @@ export interface LostRow {
     readonly writtenOffBy: string | null;
     /** The serial number of the lost piece; null: none is known. */
     readonly serial: string | null;
+    /** The additional number of that piece (#457), which is shown only while its module is on. */
+    readonly asset: string | null;
     /** The machine it was in, and while it is lost those that one is in now; null: it was in none. */
     readonly wasIn: MachineNames | null;
 }
@@ -61,7 +63,7 @@ async function report(db: Db, records: readonly CheckoutRecord[], { unknown, hol
             itemId: r.itemId, itemName: item?.name ?? unknown, itemLocation: r.shelf ?? item?.location ?? null, sku: item?.sku ?? null,
             lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, clientName: clientId === null ? null : clients.get(clientId)?.name ?? null,
             quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt, jobNumber: r.jobNumber, notes: r.notes,
-            writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, serial: r.serial,
+            writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, serial: r.serial, asset: r.asset,
             wasIn: !r.inMachine ? null : { machine, in: r.lost ? around : [] },
         };
         rows.push({ row, at: efTicks(newest(row)) });

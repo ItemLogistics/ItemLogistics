@@ -20,4 +20,6 @@ export default [
     // For an admin alone. Its lines are those of the run (server/test/reports-audit-files.test.ts has them)
     { name: 'export-audit-csv', module: 'audit', path: '/Reports?handler=ExportAuditCsv', statusOnly: true },
     { name: 'export-lost-csv', path: '/Reports?handler=ExportLostCsv', bytes: true },
+    // Off in the seed; the file is in writes/asset-number.mjs
+    { name: 'export-pieces-csv', module: 'asset-number', path: '/Reports?handler=ExportPiecesCsv', statusOnly: true },
 ];

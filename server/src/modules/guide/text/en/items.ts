@@ -151,6 +151,16 @@ ${g.steps([
 
 ${g.part(null, 'Finding a piece')}
 <p>A scan of the number finds the piece, just as its serial number does. If the same code is also a SKU or a serial number, the app shows everything that was found, and you choose. The search finds the item by the number too. In the ${g.see('search', 'full-text search')} it belongs to ${g.w('Serial numbers')}.</p>
+
+${g.part(null, 'Lists for the bookkeeping')}
+<p>Admins, Managers and Viewers can compare the stock with the list of the bookkeeping:</p>
+${g.steps([
+    html`Open ${g.path('Reports', 'Serial numbers')}. The list has a row for each piece, with its additional number.`,
+    html`To see only the pieces that have such a number, tick the box beside ${g.w('Search')} and click ${g.w('Apply')}.`,
+    html`Click ${g.w('Print')}, or save the list as a file with ${g.w('Export CSV')}. The file has the same pieces as the list.`,
+])}
+<p>What was lost is under ${g.path('Reports', 'Lost Items')}. ${g.w('Written off')} shows what was written off in a period, with the additional number of each piece. The number is also in the last column of the ${g.see('reports', 'saved file')}.</p>
+<p>Some pieces are in none of these lists: a piece whose serial number was ${g.see('serial-numbers', 'removed')}, also with ${g.w('Piece is gone (quantity -1)')}, and the pieces of a deleted item. ${g.path('Reports', 'Activity Log')} shows when that was and who did it.</p>
 ${g.note('Switching the module off hides the numbers, and no scan finds them any more. They stay stored and are back when the module is switched on again.')}`,
     },
     'installed-parts': {

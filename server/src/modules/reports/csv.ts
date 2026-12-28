@@ -1,22 +1,26 @@
 // The files of the Reports page (#65 step 9) as text, in parts of at most 1,000 rows with the event loop free between
-// them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, and the inventory.
+// them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, the pieces with a serial number, and the inventory.
 // A request given up (signal) stops them there. Their headers, types and states are English in every language. The
 // inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only around a comma,
 // a quote or a line end. The import takes the apostrophe of a guarded cell off again. The inventory ends with
 // SerialNumbers, which the import reads (#10). The three lists end with SerialNumber, the piece a line is about, and Machine, the
 // one a part is in or was in (#11). A machine is only there and never in the column of who had it, and the client is the one who
-// has the machine. A part expected back from that client has its own state in the files of the checkouts and the jobs. The audit history (#236) has a line for each value that changed, and at its end the
-// number and the check value of the last entry.
+// has the machine. A part expected back from that client has its own state in the files of the checkouts, the jobs and the pieces.
+// The additional number of a piece (#457) is there only while its module is on, under the name an admin gave it: in the list of the pieces
+// behind their serial numbers, and at the end of the lost ones.
+// The audit history (#236) has a line for each value that changed, and at its end the number and the check value of the last entry.
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
 import { endedAt } from '../../stock/checkouts.ts';
 import { type ReportItem } from '../../stock/items.ts';
 import { turn } from '../../lib/event-loop.ts';
 import type { Head } from '../../audit/chain.ts';
+import { headedAssetNumberName } from '../asset-number/name.ts';
 import type { WholeEntry } from '../audit/describe.ts';
 import type { CheckoutRow } from './data/checkout-list.ts';
 import type { JobSummary } from './data/jobs.ts';
 import type { LostRow } from './data/lost.ts';
+import type { PieceRow } from './data/pieces.ts';
 import { typeName } from './data/stock.ts';
 
 /** A part ends after so many lines, or so many characters. */
@@ -38,7 +42,7 @@ async function* inParts(header: string, lines: Iterable<string>, signal?: AbortS
 const parts = (header: string, lines: Iterable<string>, signal?: AbortSignal): Promise<string[]> => Array.fromAsync(inParts(header, lines, signal));
 
 /** A part expected back has a state of its own. */
-const stateOf = ({ expectedBack, standing }: Pick<CheckoutRow, 'expectedBack' | 'standing'>): string => (expectedBack ? 'Expected back' : standing);
+const stateOf = ({ expectedBack, standing }: { readonly expectedBack: boolean; readonly standing: string }): string => (expectedBack ? 'Expected back' : standing);
 
 export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
@@ -64,11 +68,20 @@ export function jobsCsv(jobs: readonly JobSummary[], lang: string, signal?: Abor
         jobLines(jobs).map((cells) => csvLine(cells, separator)), signal);
 }
 
-export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
+/** asset: what the additional number of a piece is called (assetNumberName); null while its module is off: the file has no such column. */
+export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSignal, asset: string | null = null): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber', 'Machine'], separator),
+    return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber', 'Machine', ...(asset === null ? [] : [headedAssetNumberName(asset)])], separator),
         rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.wasIn === null ? r.storedBy : '', r.clientName, r.jobNumber,
-            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null], separator)), signal);
+            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset])], separator)), signal);
+}
+
+/** The pieces with a serial number. What is in check, or was lost there, has its place in a column of its own and nobody in that of a person. */
+export function piecesCsv(rows: readonly PieceRow[], lang: string, asset: string, signal?: AbortSignal): Promise<string[]> {
+    const separator = csvSeparator(lang);
+    return parts(csvLine(['Item', 'SKU', 'SerialNumber', headedAssetNumberName(asset), 'Location', 'Status', 'Person', 'Client', 'Machine', 'CheckPlace'], separator),
+        rows.values().map((r) => csvLine([r.itemName, r.sku, r.serial, r.asset, r.location, stateOf({ expectedBack: r.expectedBack, standing: r.state }), r.person, r.clientName,
+            r.machine, r.check?.place ?? null], separator)), signal);
 }
 
 function inventoryCell(text: string | null): string {
@@ -157,4 +170,4 @@ export async function auditCsv(entries: Iterable<WholeEntry>, end: Head | null, 
 }
 
 /** The name of a file with the day it was made. */
-export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off' | 'audit', day: string): string => `${kind}-${day}.csv`;
+export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off' | 'serial-numbers' | 'audit', day: string): string => `${kind}-${day}.csv`;

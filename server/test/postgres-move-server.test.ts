@@ -24,7 +24,7 @@ const ODD = `UPDATE InventoryItems SET Quantity = 5.5, MinimumQuantity = ' 2 pie
     UPDATE MaintenanceSchedules SET IntervalValue = 12.7; UPDATE MaintenanceVisits SET Quantity = 1.2; UPDATE NumberTemplates SET NextNumber = 12.5, Digits = '4 digits'; UPDATE StockMovements SET Quantity = 12.5 WHERE Id = 1;`;
 
 const PAGES = ['/', '/Inventory', '/Terminal', ...['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs'].map((tab) => `/Reports?tab=${tab}`),
-    ...['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'].map((handler) => `/Reports?handler=${handler}`),
+    ...['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv'].map((handler) => `/Reports?handler=${handler}`),
     ...['cost/valuation', 'forecast', 'inventory/available', 'inventory/form-data', 'inventory/kit/reconcile/pending', 'vendors', 'webhooks', 'apikeys', 'number-templates'].map((path) => `/api/${path}`)];
 /**
  * The server with a clock that stands at NOW when it starts and goes on from there. Many pages say how long ago something was, so the servers before and

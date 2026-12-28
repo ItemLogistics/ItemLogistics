@@ -26,7 +26,7 @@ test('the tab counts by its first value, in any case; none or an unknown one is 
 
 test('a tab the visitor does not have falls back to stock, whatever case it is written in', () => {
     const without = (key: string): Gates => ({ ...ADMIN, modules: { ...EVERY, [key]: false } });
-    for (const [name, key] of [['jobs', 'jobs'], ['kits', 'kits'], ['reconcile', 'kits'], ['maintenance', 'maintenance'], ['valuation', 'cost'], ['forecast', 'forecast'], ['barcodes', 'labels']] as const)
+    for (const [name, key] of [['jobs', 'jobs'], ['kits', 'kits'], ['reconcile', 'kits'], ['maintenance', 'maintenance'], ['valuation', 'cost'], ['forecast', 'forecast'], ['barcodes', 'labels'], ['pieces', 'asset-number']] as const)
         for (const written of [name, name.toUpperCase()]) assert.equal(tab(`?tab=${written}`, without(key)), 'stock', written);
     assert.equal(tab('?tab=reconcile', { ...ADMIN, reconcile: false }), 'stock');
     assert.equal(tab('?tab=kits', { ...ADMIN, reconcile: false }), 'kits');
@@ -42,11 +42,11 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
 });
 
 test('the tabs are in the order of the navigation, with their titles and exports', () => {
-    assert.deepEqual(TABS.map((x) => x.name), ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs']);
+    assert.deepEqual(TABS.map((x) => x.name), ['stock', 'checkout', 'lost', 'inventory', 'pieces', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs']);
     assert.deepEqual(TABS.filter((x) => x.export !== 'ExportCsv').map((x) => [x.name, x.export]),
-        [['checkout', 'ExportCheckoutsCsv'], ['lost', 'ExportLostCsv'], ['audit', 'ExportAuditCsv'], ['jobs', 'ExportJobsCsv']]);
+        [['checkout', 'ExportCheckoutsCsv'], ['lost', 'ExportLostCsv'], ['pieces', 'ExportPiecesCsv'], ['audit', 'ExportAuditCsv'], ['jobs', 'ExportJobsCsv']]);
     const titles = (lang: string, state: { onlyOut: boolean; writtenOff: boolean; installed?: boolean }): string[] => TABS.map((x) => x.title(textsOf(lang), { installed: false, ...state }));
-    assert.deepEqual(titles('en', { onlyOut: true, writtenOff: false }), ['Stock Levels Report', 'Checked Out Items', 'Lost Items Report', 'Take Inventory', 'Incomplete Kits',
+    assert.deepEqual(titles('en', { onlyOut: true, writtenOff: false }), ['Stock Levels Report', 'Checked Out Items', 'Lost Items Report', 'Take Inventory', 'Serial numbers', 'Incomplete Kits',
         'Kit Reconciliation', 'Expiry Report', 'Barcode Sheet', 'Activity Log', 'Audit history', 'Inventory Valuation', 'Consumption Forecast', 'Maintenance Due Report', 'Jobs Report']);
     assert.deepEqual(titles('en', { onlyOut: false, writtenOff: true }).slice(1, 3), ['Checkouts', 'Written-Off Items']);
     assert.equal(titles('en', { onlyOut: true, installed: true, writtenOff: false })[1], 'Installed Parts');

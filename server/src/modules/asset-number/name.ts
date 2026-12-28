@@ -14,3 +14,6 @@ export const assetNumberName = (db: Db): string | null => (hasAssetNumbers(db) ?
 
 /** That name as a page shows it: a chosen one as it is, the one of the app in the language of the page. */
 export const shownAssetNumberName = (t: Translate, name: string | null): string | null => (name === '' ? t('Inventory number') : name);
+
+/** The heading of its column in a CSV file: a chosen name as it is, else an English one, as every other heading has. The file quotes it. */
+export const headedAssetNumberName = (name: string): string => name || 'InventoryNumber';

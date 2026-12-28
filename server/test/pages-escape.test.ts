@@ -13,6 +13,7 @@ import { loginPage } from '../src/signin/pages/views.ts';
 import { clientRows, clientsPage, type ClientsView } from '../src/modules/clients/view.ts';
 import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
 import type { LostRow } from '../src/modules/reports/data/lost.ts';
+import type { PieceRow } from '../src/modules/reports/data/pieces.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
 import { activityTab } from '../src/modules/reports/view/activity.ts';
 import { barcodesTab } from '../src/modules/reports/view/barcodes.ts';
@@ -24,6 +25,7 @@ import { kitsTab } from '../src/modules/reports/view/kits.ts';
 import { lostTab } from '../src/modules/reports/view/lost.ts';
 import { maintenanceTab } from '../src/modules/reports/view/maintenance.ts';
 import { reportsBody } from '../src/modules/reports/view/page.ts';
+import { piecesTab } from '../src/modules/reports/view/pieces.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
 import { stockTab } from '../src/modules/reports/view/stock.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
@@ -123,7 +125,10 @@ const checkoutRow = (v: string): CheckoutRow => ({
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
-    writtenOffAt: TIME, writtenOffBy: v, serial: v, wasIn: null,
+    writtenOffAt: TIME, writtenOffBy: v, serial: v, asset: v, wasIn: null,
+});
+const pieceRow = (v: string): PieceRow => ({
+    itemName: v, sku: v, serial: v, asset: v, location: v, state: 'Checked out', person: v, clientName: `${v}2`, check: null, installed: null, machine: null, expectedBack: false,
 });
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, { inCheck: new Map([[1, 1]]), installed: new Map([[1, 2]]) }),
@@ -154,7 +159,10 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
         jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],
         reusables: [{ itemName: v, checkouts: [{ who: v, inMachine: true, quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Lost', expectedBack: true, client: v, serial: v }] }],
     }]),
-    lost: (v) => lostTab(ctx, { writtenOff: true, from: DAY, to: DAY }, { rows: [lostRow(v), { ...lostRow(v), wasIn: { machine: v, in: [v] } }], total: 2 }),
+    lost: (v) => lostTab(ctx, { writtenOff: true, from: DAY, to: DAY }, { rows: [lostRow(v), { ...lostRow(v), wasIn: { machine: v, in: [v] } }], total: 2 }, v),
+    pieces: (v) => piecesTab(ctx, { filter: { text: v, onlyNumbered: true }, name: v, rows: [pieceRow(v), { ...pieceRow(v), state: 'Lost' }, { ...pieceRow(v), state: 'In check', person: null, clientName: null, check: { place: v } },
+        { ...pieceRow(v), state: 'Installed', person: null, installed: { machine: v, in: [v], state: 'out', holder: v }, machine: v, expectedBack: true },
+        { ...pieceRow(v), state: 'Lost', person: null, installed: { machine: v, in: [v], state: 'free', location: v }, machine: v }] }),
 };
 const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true };
 

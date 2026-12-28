@@ -1,5 +1,5 @@
 // GET /Reports in Node (#65 step 9, modules/reports): every tab for each role that may read, a tab behind a module or a
-// role falling back to the stock report in any spelling, the handlers of the four files with their headers, HEAD, the
+// role falling back to the stock report in any spelling, the handlers of the files with their headers, HEAD, the
 // titles, export links and scripts, 403, 503, an empty 500 for a file and the error page for the page. Each request
 // reads only what it shows. A request given up stops. What the tabs write is in pages-reports-tabs.test.ts. The contract test compares the whole pages and files with those recorded of the .NET app.
 import assert from 'node:assert/strict';
@@ -22,8 +22,8 @@ const headers = JSON.parse(readFileSync(new URL('../../tests/contract/expected/h
 const KEY = 'reports-test-'.padEnd(43, 'k');
 // 23:30 UTC: already the next day in Berlin
 const NOW = Date.UTC(2026, 11, 21, 23, 30);
-const GATED = ['audit', 'cost', 'forecast', 'kits', 'maintenance', 'jobs'];
-const FILES = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'];
+const GATED = ['audit', 'cost', 'forecast', 'kits', 'maintenance', 'jobs', 'asset-number'];
+const FILES = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv'];
 
 interface Ask { readonly lang?: string; readonly roles?: string | null; readonly shell?: ShellOptions | null; readonly method?: string; readonly signal?: AbortSignal }
 function request(query: string, { lang = 'en', roles = 'Admin', shell: options = {}, method = 'GET', signal }: Ask = {}): Request {
@@ -48,7 +48,7 @@ const titleOf = (page: string): string => page.match(/<title>(.*?) - ItemLogisti
 const activeOf = (page: string): string[] => [...page.matchAll(/<a href="\/Reports\?tab=(\w+)" class="nav-link il-line active" aria-current="page">/g)].map((m) => m[1]!);
 
 const TITLES: Readonly<Record<string, string>> = {
-    stock: 'Stock Levels Report', checkout: 'Checked Out Items', lost: 'Lost Items Report', inventory: 'Take Inventory', kits: 'Incomplete Kits',
+    stock: 'Stock Levels Report', checkout: 'Checked Out Items', lost: 'Lost Items Report', inventory: 'Take Inventory', pieces: 'Serial numbers', kits: 'Incomplete Kits',
     reconcile: 'Kit Reconciliation', expiry: 'Expiry Report', barcodes: 'Barcode Sheet', activity: 'Activity Log', audit: 'Audit history', valuation: 'Inventory Valuation',
     forecast: 'Consumption Forecast', maintenance: 'Maintenance Due Report', jobs: 'Jobs Report',
 };
@@ -81,7 +81,7 @@ test('a tab whose module is off, or that does not exist, is the stock report, in
     const seed = reportDb(t);
     seed.run("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.enabled', 'false', '2026-01-01')");
     const get = serve(seed);
-    for (const tab of ['audit', 'kits', 'KITS', 'reconcile', 'Reconcile', 'valuation', 'FORECAST', 'maintenance', 'Maintenance', 'jobs', 'JOBS', 'checkouts', '', '%20', 'nope']) {
+    for (const tab of ['audit', 'kits', 'KITS', 'reconcile', 'Reconcile', 'valuation', 'FORECAST', 'maintenance', 'Maintenance', 'jobs', 'JOBS', 'pieces', 'Pieces', 'checkouts', '', '%20', 'nope']) {
         const page = await (await get(`?tab=${tab}`)).text();
         assert.deepEqual([titleOf(page), activeOf(page)], ['Stock Levels Report', ['stock']], tab);
         assert.ok(page.includes('id="stock-tbody"'), tab);
@@ -102,7 +102,7 @@ test('the page has the recorded headers, its length, and HEAD has the same witho
     assert.deepEqual([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-frame-options')],
         ['text/html; charset=utf-8', recorded.cacheControl, 'SAMEORIGIN']);
     assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(await res.text()));
-    for (const query of ['', '?tab=activity', ...FILES.filter((f) => !['ExportAuditCsv', 'ExportJobsCsv'].includes(f)).map((f) => `?handler=${f}`)]) {
+    for (const query of ['', '?tab=activity', ...FILES.filter((f) => !['ExportAuditCsv', 'ExportJobsCsv', 'ExportPiecesCsv'].includes(f)).map((f) => `?handler=${f}`)]) {
         const [head, full] = [await get(query, { method: 'HEAD' }), await get(query)];
         assert.deepEqual([head.status, await head.text(), [...head.headers.keys()]], [200, '', [...full.headers.keys()]], query);
     }
@@ -110,12 +110,12 @@ test('the page has the recorded headers, its length, and HEAD has the same witho
 
 test('the files: name, type and headers; the day of the site\'s zone', async (t) => {
     const seed = reportDb(t);
-    enable(seed, 'module.jobs.enabled');
+    enable(seed, 'module.jobs.enabled', 'module.asset-number.enabled');
     const get = serve(seed);
     const names: Record<string, string> = {
         '?handler=ExportCsv': 'inventory-2026-12-22.csv', '?handler=ExportCheckoutsCsv': 'checkouts-2026-12-22.csv',
         '?handler=ExportJobsCsv': 'jobs-2026-12-22.csv', '?handler=ExportLostCsv': 'lost-2026-12-22.csv',
-        '?handler=ExportLostCsv&show=writtenoff': 'written-off-2026-12-22.csv',
+        '?handler=ExportLostCsv&show=writtenoff': 'written-off-2026-12-22.csv', '?handler=ExportPiecesCsv': 'serial-numbers-2026-12-22.csv',
         // The name counts in any case, the first of two, and before the tab
         '?tab=jobs&handler=exportCSV': 'inventory-2026-12-22.csv', '?handler=ExportLostCsv&handler=ExportCsv': 'lost-2026-12-22.csv',
     };
@@ -136,10 +136,12 @@ test('the files: name, type and headers; the day of the site\'s zone', async (t)
     assert.equal(titleOf(await (await get('?handler=Nope')).text()), 'Stock Levels Report');
 });
 
-test('the jobs file is an empty 404 while the module is off', async (t) => {
+test('the files of the jobs and of the serial numbers are an empty 404 while their module is off', async (t) => {
     const get = serve(reportDb(t));
-    const res = await get('?handler=ExportJobsCsv');
-    assert.deepEqual([res.status, await res.text(), res.headers.get('content-type')], [404, '', null]);
+    for (const handler of ['ExportJobsCsv', 'ExportPiecesCsv']) {
+        const res = await get(`?handler=${handler}`);
+        assert.deepEqual([res.status, await res.text(), res.headers.get('content-type')], [404, '', null], handler);
+    }
 });
 
 test('the export link holds the filter as .NET writes it, and the print names it', async (t) => {
@@ -290,16 +292,18 @@ function manyRows(seed: Seed, count: number): void {
         InventoryItemId: 1, JobNumber: `J-${i % 2}`, CheckedInAt: '2026-12-02 10:00:00', IsLost: i % 2,
         WrittenOffAt: i % 2 === 0 ? `2026-12-0${1 + (i >> 1) % 9} 10:00:00` : null, WrittenOffBy: i % 2 === 0 ? `w${i}` : null,
     })));
-    enable(seed, 'module.jobs.enabled');
+    enable(seed, 'module.jobs.enabled', 'module.asset-number.enabled');
 }
 const WRITTEN_OFF = 'show=writtenoff&from=2026-11-01&to=2026-12-31';
 
 test('a request given up after the read: the markup and the lines of every file stop at the next part', async (t) => {
     const seed = reportDb(t);
     manyRows(seed, 1_500);
+    seed.add('InventoryItems', reusable('Drill', { Id: 9_999, Quantity: 1_500 }));
+    seed.addAll('ItemUnits', Array.from({ length: 1_500 }, (_, i) => ({ InventoryItemId: 9_999, SerialNumber: `S${i}`, SerialKey: `S${i}` })));
     const real = accessTo(seed.file);
-    const files = ['ExportCsv', 'ExportCheckoutsCsv&show=All&from=', 'ExportJobsCsv&show=All', 'ExportLostCsv', `ExportLostCsv&${WRITTEN_OFF}`];
-    for (const query of ['', '?tab=inventory', '?tab=lost', ...files.map((f) => `?handler=${f}`)]) {
+    const files = ['ExportCsv', 'ExportCheckoutsCsv&show=All&from=', 'ExportJobsCsv&show=All', 'ExportLostCsv', `ExportLostCsv&${WRITTEN_OFF}`, 'ExportPiecesCsv'];
+    for (const query of ['', '?tab=inventory', '?tab=lost', '?tab=pieces', ...files.map((f) => `?handler=${f}`)]) {
         const stop = new AbortController();
         const server = app({
             ...real,
@@ -316,7 +320,7 @@ test('a request given up after the read: the markup and the lines of every file 
     }
 });
 
-test('no statement of a large report reads more than 1,000 rows, and none is lost between two pages', async (t) => {
+test('no statement of a large report reads more than 1,000 rows but that for what is gone of one item without a number, and none is lost between two pages', async (t) => {
     const seed = reportDb(t);
     manyRows(seed, 2_500);
     seed.run('UPDATE InventoryItems SET ItemType = 1, CheckedOutCount = 0, LostCount = 0, OutForMaintenanceCount = 0');
@@ -340,11 +344,11 @@ test('no statement of a large report reads more than 1,000 rows, and none is los
             return body(db);
         }),
     });
-    const file = async (query: string): Promise<string[]> => {
+    const file = async (query: string, wanted = 1_000): Promise<string[]> => {
         most = 0;
         const res = await server.request(request(query));
         const rows = (await res.text()).trimEnd().split('\n').slice(1);
-        assert.deepEqual([res.status, most], [200, 1_000], query);
+        assert.deepEqual([res.status, most], [200, wanted], query);
         return rows;
     };
     const items = await file('?handler=ExportCsv');
@@ -360,6 +364,13 @@ test('no statement of a large report reads more than 1,000 rows, and none is los
     assert.equal((await file('?handler=ExportCheckoutsCsv&show=All&from=')).length, 5_000);
     assert.equal((await (await server.request(request('?handler=ExportLostCsv&show=writtenoff&from=2026-12-03&to=2026-12-03'))).text()).trimEnd().split('\n').length, 1 + 278);
     for (const query of ['?handler=ExportLostCsv', '?handler=ExportJobsCsv&show=All']) await file(query);
+    // Where the pieces of an item can be depends on all that is gone of it without a number, so that is read at once, as for each booking of it:
+    // here the 2,500 lost records of the first item
+    const pieces = async (wanted?: number): Promise<number> => new Set((await file('?handler=ExportPiecesCsv', wanted)).map((line) => line.split(',')[2])).size;
+    assert.equal(await pieces(2_500), 5_000);
+    // Of several items it is read in parts: here 125 records of each of 20
+    seed.run('UPDATE CheckoutRecords SET InventoryItemId = 1 + (Id / 2) % 20 WHERE IsLost = 1');
+    assert.equal(await pieces(), 5_000);
 });
 
 test('the rows: marked, escaped and with the dates of the site\'s zone', async (t) => {

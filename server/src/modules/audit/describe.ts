@@ -115,7 +115,7 @@ const SECRETS: Readonly<Record<string, string | null>> = {
 
 /** The names of the values of an event (audit/events.ts). */
 const VALUES: Readonly<Record<string, string>> = {
-    list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'),
+    list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'), onlyNumbered: N('Additional number'),
     text: N('Search'), jobNumber: N('Job number'), item: N('Item'), file: N('File'), saved: N('Rows saved'), refused: N('Rows refused'), version: N('Version'),
     before: N('Version before'), migrations: N('State of the database'), added: N('New database changes'), channel: N('Channel'), status: N('Status'), change: N('Change'),
     user: N('User'), apiKey: N('API key'), kind: N('Kind'), origin: N('From where'), batch: N('Change'), names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
@@ -300,6 +300,7 @@ export class Describer {
                 case 'jobs': return t('Jobs');
                 case 'lost': return t('Lost Items');
                 case 'written-off': return t('Written-Off Items');
+                case 'serial-numbers': return t('Serial numbers');
                 case 'audit': return t('Audit history');
                 case 'client': return t('Checkouts of the client');
                 case 'summary': return t('Summary');
@@ -315,7 +316,7 @@ export class Describer {
                 case 'Returned': case 'Lost': case 'Used': case 'Reusable': return t(String(value));
             }
             if (name === 'change' && (value === 'saved' || value === 'removed')) return value === 'saved' ? t('Saved') : t('Removed');
-            if (name === 'onlyOverdue') return t('yes');
+            if (name === 'onlyOverdue' || name === 'onlyNumbered') return t('yes');
             if (name === 'until' || name === 'from' || name === 'to') return this.#day(value);
             if (name === 'clientId' && Number.isSafeInteger(value)) return entry.taken ? `#${String(value)}` : names.client(value as number);
             // What the audit history itself was narrowed down to

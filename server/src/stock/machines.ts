@@ -20,7 +20,7 @@ import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
 import { flag, intOrNull, linkOf, RECORD_COLUMNS, recordRow, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
 import { idsIn } from './in-list.ts';
 import { byCulture, itemById } from './item-row.ts';
-import { Availability, int32, ITEM_COLUMNS, stockItem } from './items.ts';
+import { Availability, int32, ITEM_COLUMNS, stockItem, type StockItem } from './items.ts';
 import { itemText, openRecordOf, PART_LOG, serialKey, unitById, type Unit } from './units.ts';
 
 export { PART_LOG };
@@ -129,17 +129,15 @@ interface OwnMachine {
 const FREE: Standing = { state: 'free', holder: null, client: null, location: null, since: null };
 
 /**
- * Maintenance takes pieces by count and does not say which. It has this one for certain when the piece has no record of its own,
- * nothing of its item is available, and nothing of it is out or lost without a number.
+ * Maintenance takes pieces by count and does not say which. It has a numbered one without a record of its own for certain when nothing of
+ * its item is available, and it cannot be one of those that are out or lost without a number (elsewhere).
  */
-const inMaintenance = (r: Row): boolean => {
-    const item = stockItem(r);
-    return item.maintenance > 0 && !flag(r['Unknown']) && new Availability(new Map(), []).of(item) === 0;
-};
+export const allInMaintenance = (item: StockItem, elsewhere: boolean): boolean =>
+    item.maintenance > 0 && !elsewhere && new Availability(new Map(), []).of(item) === 0;
 
 function standingOf(r: Row): Standing {
     if (r['RecordId'] === null)
-        return inMaintenance(r) ? { ...FREE, state: 'maintenance' } : { ...FREE, location: textOrNull(r['Shelf'] ?? r['Location']) };
+        return allInMaintenance(stockItem(r), flag(r['Unknown'])) ? { ...FREE, state: 'maintenance' } : { ...FREE, location: textOrNull(r['Shelf'] ?? r['Location']) };
     if (flag(r['IsLost'])) return { ...FREE, state: 'lost' };
     if (r['Marked'] !== null) return { ...FREE, state: 'check', location: textOrNull(r['CheckName']) };
     // Also of a piece in a machine: it stands when that machine is gone, as an older release shows it

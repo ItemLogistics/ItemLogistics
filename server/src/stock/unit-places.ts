@@ -15,10 +15,11 @@
 //
 // An older release, or a hand, can leave a file that cannot be put together so. Then a piece can be on every record it did not come
 // back from since, wherever the others are, so it is asked for. Only a piece that came back since the last of them began is there.
-import { all, int, type Db } from '../db/db.ts';
+import { all, int, type Db, type Value } from '../db/db.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';
+import { idsIn } from './in-list.ts';
 import { availableOf, type StockItem } from './item-row.ts';
-import { int32 } from './items.ts';
+import { int32, type StockItem as CountedItem } from './items.ts';
 import { circles, fill, missingOf, put, REST, slot, type Kind, type Slot } from './matching.ts';
 import { machinesAround } from './machines.ts';
 import { RecordChoice } from './record-choice.ts';
@@ -53,14 +54,29 @@ interface Piece { readonly id: number; readonly serial: string; readonly created
 /** loan: null for the shelf and maintenance, undefined for nowhere. others: not for the pieces of the list. */
 interface Place { readonly loan: Loan | null | undefined; readonly others: boolean }
 
-/** The records without a number that ended when another one of the item began: their pieces went on to it. By the time of that. */
-function wentOn(db: Db, itemId: number): Map<string, (Start & { readonly id: number })[]> {
+/** Behind the column of the item: one of them, or those of a list. The value of either is the first one of the statement. */
+const ONE = '= ?1', SEVERAL = `IN ${idsIn('?1')}`;
+/** Rows by the Id of their item, in their order. */
+type OfItem<T> = ReadonlyMap<number, readonly T[]>;
+
+function byItem<T>(rows: Iterable<readonly [item: number, of: T]>): Map<number, T[]> {
+    const found = new Map<number, T[]>();
+    for (const [item, of] of rows) {
+        const same = found.get(item);
+        if (same === undefined) found.set(item, [of]);
+        else same.push(of);
+    }
+    return found;
+}
+
+/** The records without a number that ended when another one of these items began: if it was one of the same item, their pieces went on to it. By item and the time of that. */
+function wentOn(db: Db, is: string, items: Value): Map<string, (Start & { readonly id: number })[]> {
     const found = new Map<string, (Start & { readonly id: number })[]>();
-    for (const r of all(db, `SELECT "r"."Id", "r"."CheckedOutAt", "r"."CheckedInAt", "r"."KitCheckoutId" FROM "CheckoutRecords" AS "r"
+    for (const r of all(db, `SELECT "r"."Id", "r"."InventoryItemId", "r"."CheckedOutAt", "r"."CheckedInAt", "r"."KitCheckoutId" FROM "CheckoutRecords" AS "r"
         LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
-        WHERE "r"."InventoryItemId" = ?1 AND "r"."IsLost" = 0 AND "r"."WrittenOffAt" IS NULL AND "u"."Id" IS NULL
-            AND "r"."CheckedInAt" IN (SELECT "CheckedOutAt" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1) ORDER BY "r"."Id"`, int(itemId))) {
-        const at = String(r['CheckedInAt']), ended = { id: int32(r['Id'], 'Id'), since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null };
+        WHERE "r"."InventoryItemId" ${is} AND "r"."IsLost" = 0 AND "r"."WrittenOffAt" IS NULL AND "u"."Id" IS NULL
+            AND "r"."CheckedInAt" IN (SELECT "CheckedOutAt" FROM "CheckoutRecords" WHERE "InventoryItemId" ${is}) ORDER BY "r"."Id"`, items)) {
+        const at = `${String(r['InventoryItemId'])} ${String(r['CheckedInAt'])}`, ended = { id: int32(r['Id'], 'Id'), since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null };
         const same = found.get(at);
         if (same === undefined) found.set(at, [ended]);
         else same.push(ended);
@@ -69,36 +85,38 @@ function wentOn(db: Db, itemId: number): Map<string, (Start & { readonly id: num
 }
 
 /** What is out, installed or lost without a number, the oldest first; not what was written off, as only a piece that had none can be. */
-function loansOf(db: Db, itemId: number): Loan[] {
-    const rows = all(db, `SELECT "r"."Id", "r"."Quantity", "r"."CheckedOutAt", "r"."KitCheckoutId", "r"."IsLost", "r"."InstalledInUnitId"
+function loansOf(db: Db, is: string, items: Value): OfItem<Loan> {
+    const rows = all(db, `SELECT "r"."Id", "r"."InventoryItemId", "r"."Quantity", "r"."CheckedOutAt", "r"."KitCheckoutId", "r"."IsLost", "r"."InstalledInUnitId"
         FROM "CheckoutRecords" AS "r" LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "r"."UnitId" AND "u"."RetiredAt" IS NULL
-        WHERE "r"."InventoryItemId" = ? AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) AND "u"."Id" IS NULL ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId));
-    if (rows.length === 0) return [];
-    const before = wentOn(db, itemId);
-    return rows.map((r) => {
-        const id = int32(r['Id'], 'Id'), first = { id, since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null }, chain = new Map([[id, first]]);
-        for (const one of chain.values()) for (const ended of before.get(one.since) ?? []) if (ended.id < one.id) chain.set(ended.id, ended);
-        return { ...first, quantity: int32(r['Quantity'], 'Quantity'), lost: flag(r['IsLost']), inside: intOrNull(r['InstalledInUnitId'], 'InstalledInUnitId'), starts: [...chain.values()] };
-    });
+        WHERE "r"."InventoryItemId" ${is} AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) AND "u"."Id" IS NULL ORDER BY "r"."CheckedOutAt", "r"."Id"`, items);
+    if (rows.length === 0) return new Map();
+    const before = wentOn(db, is, items);
+    return byItem(rows.map((r) => {
+        const item = int32(r['InventoryItemId'], 'InventoryItemId'), id = int32(r['Id'], 'Id'), first = { id, since: String(r['CheckedOutAt']), kit: r['KitCheckoutId'] !== null }, chain = new Map([[id, first]]);
+        for (const one of chain.values()) for (const ended of before.get(`${item} ${one.since}`) ?? []) if (ended.id < one.id) chain.set(ended.id, ended);
+        return [item, { ...first, quantity: int32(r['Quantity'], 'Quantity'), lost: flag(r['IsLost']), inside: intOrNull(r['InstalledInUnitId'], 'InstalledInUnitId'), starts: [...chain.values()] }];
+    }));
 }
 
 /** The pieces that are not out, in check, installed or lost, as far as their records say, and when each last came back. */
-const freeOf = (db: Db, itemId: number): Piece[] => all(db, `SELECT "u"."Id", "u"."SerialNumber", "u"."CreatedAt", "l"."Id" AS "Own", max("r"."CheckedInAt") AS "Back"
+const freeOf = (db: Db, is: string, items: Value): OfItem<Piece> => byItem(all(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."CreatedAt", "l"."Id" AS "Own", max("r"."CheckedInAt") AS "Back"
     FROM "ItemUnits" AS "u" LEFT JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "u"."Id" LEFT JOIN "Locations" AS "l" ON "l"."Id" = "u"."LocationId"
-    WHERE "u"."InventoryItemId" = ? AND "u"."RetiredAt" IS NULL
-    GROUP BY "u"."Id", "l"."Id" HAVING max(CASE WHEN "r"."Id" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) THEN 1 ELSE 0 END) = 0 ORDER BY "u"."Id"`, int(itemId))
-    .map((r) => ({ id: int32(r['Id'], 'Id'), serial: String(r['SerialNumber']), created: String(r['CreatedAt']), back: textOrNull(r['Back']), own: r['Own'] !== null }));
+    WHERE "u"."InventoryItemId" ${is} AND "u"."RetiredAt" IS NULL
+    GROUP BY "u"."Id", "l"."Id" HAVING max(CASE WHEN "r"."Id" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) THEN 1 ELSE 0 END) = 0 ORDER BY "u"."Id"`, items).map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'),
+    { id: int32(r['Id'], 'Id'), serial: String(r['SerialNumber']), created: String(r['CreatedAt']), back: textOrNull(r['Back']), own: r['Own'] !== null }]));
 
 /** The pieces of which was said that they are on no checkout when they got their number: the log line of that booking has the same time. */
-function saidNotOut(db: Db, itemId: number, pieces: readonly Piece[]): ReadonlySet<number> {
-    const said = new Map<string, string[]>();
-    for (const r of all(db, `SELECT "Timestamp", "Details" FROM "ActivityLogs" WHERE "Timestamp" IN (SELECT "CreatedAt" FROM "ItemUnits" WHERE "InventoryItemId" = ?1)
-        AND "EntityType" = 'InventoryItem' AND "EntityId" = ?1 AND "Action" IN (?2, ?3) -- any order`, int(itemId), UNIT_LOG.added, UNIT_LOG.restored)) {
-        const at = String(r['Timestamp']), text = String(r['Details']);
+function saidNotOut(db: Db, is: string, items: Value, pieces: OfItem<Piece>): ReadonlySet<number> {
+    const said = new Map<string, string[]>(), found = new Set<number>();
+    for (const r of all(db, `SELECT "Timestamp", "EntityId", "Details" FROM "ActivityLogs" WHERE "Timestamp" IN (SELECT "CreatedAt" FROM "ItemUnits" WHERE "InventoryItemId" ${is})
+        AND "EntityType" = 'InventoryItem' AND "EntityId" ${is} AND "Action" IN (?2, ?3) -- any order`, items, UNIT_LOG.added, UNIT_LOG.restored)) {
+        const at = `${String(r['EntityId'])} ${String(r['Timestamp'])}`, text = String(r['Details']);
         if (text.endsWith(NOT_OUT)) said.set(at, [...said.get(at) ?? [], text]);
     }
     // A number can have quotes in it, so it is looked for and not cut out
-    return new Set(pieces.filter(({ created, serial }) => said.get(created)?.some((text) => text.includes(`serial number '${serial}' to '`)) === true).map(({ id }) => id));
+    for (const [item, of] of pieces) for (const { id, created, serial } of of)
+        if (said.get(`${item} ${created}`)?.some((text) => text.includes(`serial number '${serial}' to '`)) === true) found.add(id);
+    return found;
 }
 
 /** The pieces that cannot be on a record because the machine it is in is this piece, or inside it. */
@@ -107,6 +125,20 @@ function insideItself(db: Db, loans: readonly Loan[], pieces: readonly Piece[]):
     for (const { inside } of loans) if (inside !== null && !found.has(inside)) found.set(inside, new Set([...machinesAround(db, inside)].filter((id) => free.has(id))));
     return found;
 }
+
+/** What the rows of an item say: its loans, its free pieces, and what is known about these. */
+interface Facts { readonly loans: readonly Loan[]; readonly pieces: readonly Piece[]; readonly itself: ReadonlyMap<number, ReadonlySet<number>>; readonly notOut: ReadonlySet<number> }
+
+/** The same few statements for one item and for several; the machines something is in are looked at one by one. */
+function* factsOf(db: Db, is: string, items: Value, itemIds: Iterable<number>): Generator<Facts> {
+    const loans = loansOf(db, is, items), pieces: OfItem<Piece> = loans.size === 0 ? new Map() : freeOf(db, is, items), notOut = pieces.size === 0 ? new Set<number>() : saidNotOut(db, is, items, pieces);
+    for (const id of itemIds) {
+        const out = loans.get(id) ?? [], free = out.length === 0 ? [] : pieces.get(id) ?? [];
+        yield { loans: out, pieces: free, itself: insideItself(db, out, free), notOut };
+    }
+}
+
+const factsOfOne = (db: Db, itemId: number): Facts => factsOf(db, ONE, int(itemId), [itemId]).next().value as Facts;
 
 /** Each piece as one of its kind. strict: with the rules about when it got its number. */
 function kindsOf(pieces: readonly Piece[], loans: readonly Loan[], places: readonly Slot<Place>[], said: Said, notOut: ReadonlySet<number>,
@@ -149,6 +181,7 @@ function possible(at: readonly (Loan | null)[]): Possible {
 }
 
 type Records = RecordChoice<Kind<Place>>;
+type CountedOnly = CountedItem & Pick<StockItem, 'members'>;
 
 /** The free pieces of an item, and every place each of them can be at. */
 export class FreePlaces {
@@ -160,11 +193,12 @@ export class FreePlaces {
     /** Every piece has one by the rules. Else nothing is certain. */
     readonly isByRules: boolean;
     private readonly groups = new Map<number, Records>();
+    /** What of() said of a kind: its places never change. */
+    private readonly known = new Map<Kind<Place>, Possible>();
 
-    /** strict: only by the rules (true), or only as a file is read that breaks them (false); else the first that fits. */
-    constructor(db: Db, item: StockItem, said: Said = NOTHING, strict?: boolean) {
-        const loans = loansOf(db, item.id), pieces = loans.length === 0 ? [] : freeOf(db, item.id);
-        const itself = insideItself(db, loans, pieces), notOut = saidNotOut(db, item.id, pieces);
+    /** strict: only by the rules (true), or only as a file is read that breaks them (false); else the first that fits. facts: when they were read with those of other items. */
+    constructor(db: Db, item: CountedOnly, said: Said = NOTHING, strict?: boolean, facts?: Facts) {
+        const { loans, pieces, itself, notOut } = facts ?? factsOfOne(db, item.id);
         const places = (): Slot<Place>[] => [null, ...loans].flatMap((loan) => {
             const room = loan === null ? availableOf(item) + item.maintenance : loan.quantity, taken = Math.min(room, said.taken.get(loan?.id ?? 0) ?? 0);
             return [slot({ loan, others: false }, room - taken), ...(taken > 0 ? [slot({ loan, others: true }, taken)] : [])];
@@ -192,15 +226,20 @@ export class FreePlaces {
         [this.kinds, this.slots, this.parts] = [of, slots, circles(kinds, slots, slots.filter(({ place }) => place.loan !== undefined))];
     }
 
-    private slotsOf(piece: number): readonly Slot<Place>[] | null {
-        const kind = this.kinds.get(piece);
-        return kind === undefined ? null : kind.slots.filter((at) => this.parts[at.no] === this.parts[kind.no] || at.held.has(kind));
+    private slotsOf(kind: Kind<Place>): readonly Slot<Place>[] {
+        return kind.slots.filter((at) => this.parts[at.no] === this.parts[kind.no] || at.held.has(kind));
     }
 
     /** Where this piece can be. One that has no place counts as there: booked from the shelf it is refused, as nothing is left there. */
     of(piece: number): Possible {
-        const at = (this.isByRules ? this.slotsOf(piece) : this.kinds.get(piece)?.slots.filter(({ place }) => place.loan !== undefined)) ?? [];
-        return possible(at.length === 0 ? [null] : at.map(({ place }) => place.loan ?? null));
+        const kind = this.kinds.get(piece);
+        if (kind === undefined) return possible([null]);
+        const known = this.known.get(kind);
+        if (known !== undefined) return known;
+        const at = this.isByRules ? this.slotsOf(kind) : kind.slots.filter(({ place }) => place.loan !== undefined);
+        const found = possible(at.length === 0 ? [null] : at.map(({ place }) => place.loan ?? null));
+        this.known.set(kind, found);
+        return found;
     }
 
     /** Where a piece without a number can be. */
@@ -211,7 +250,8 @@ export class FreePlaces {
 
     /** The machines this piece can be in, null for any other place; none: the item cannot be put together. */
     machines(piece: number): (number | null)[] {
-        return this.isSound ? this.slotsOf(piece)?.map(({ place }) => place.loan?.inside ?? null) ?? [null] : [];
+        const kind = this.kinds.get(piece);
+        return !this.isSound ? [] : kind === undefined ? [null] : this.slotsOf(kind).map(({ place }) => place.loan?.inside ?? null);
     }
 
     /** The records of one group and the pieces that may be on them. */
@@ -261,6 +301,12 @@ export class FreePlaces {
         }
         return parts;
     }
+}
+
+/** The same for several items, read together: one after the other, so that the caller can leave the event loop free in between. */
+export function* freePlacesOf<T extends CountedOnly>(db: Db, items: readonly T[]): Generator<readonly [T, FreePlaces]> {
+    const ids = items.map(({ id }) => id), facts = factsOf(db, SEVERAL, JSON.stringify(ids), ids);
+    for (const item of items) yield [item, new FreePlaces(db, item, NOTHING, undefined, facts.next().value as Facts)];
 }
 
 /** Whether every free piece of an item has a place by the rules. */

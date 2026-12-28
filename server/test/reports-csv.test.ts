@@ -61,7 +61,7 @@ test('a text that starts with = or @ gets an apostrophe', async () => {
 test('the lost pieces have one line for each record', async () => {
     const lost: LostRow = {
         itemId: 1, itemName: 'Drill, large', itemLocation: 'A1', sku: 'DR-1', lastCheckedOutBy: '=Sam', storedBy: '=Sam', clientName: null, quantity: 2, lostAt: '2026-03-02 09:05:00',
-        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1', wasIn: null,
+        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1', asset: null, wasIn: null,
     };
     const lamp: LostRow = { ...lost, itemId: 2, itemName: 'Lamp', itemLocation: null, sku: null, lastCheckedOutBy: 'Kai', storedBy: 'Kai', clientName: 'Acme', quantity: 1,
         jobNumber: null, notes: null, writtenOffAt: null, writtenOffBy: null, serial: null };

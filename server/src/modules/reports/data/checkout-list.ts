@@ -108,7 +108,7 @@ function uses(movements: readonly StockMovement[]): { first: StockMovement; used
 }
 
 /** What the text finds a part by, besides its machine: the machines that one is in, and who has it or where it stands. Not one that came out. */
-const machinePlace = ({ installed, standing: state }: CheckoutRow): (string | null)[] => (installed === null || !isInside(state) ? []
+export const machinePlace = ({ installed, standing: state }: Pick<CheckoutRow, 'installed' | 'standing'>): (string | null)[] => (installed === null || !isInside(state) ? []
     : [...installed.in, installed.holder ?? null, installed.location ?? null, ...installed.locationIn ?? []]);
 
 /** Where the machines are and what is in them or was lost there, for the reads of one page: each is read once, when it is asked for first. */

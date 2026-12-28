@@ -222,5 +222,19 @@
 "reports/export-lost-csv|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
 "reports/export-lost-csv|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
 "reports/export-lost-csv|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
-"reports/export-lost-csv|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""}
+"reports/export-lost-csv|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportLostCsv","body":""},
+"reports/export-pieces-csv|anonymous|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"reports/export-pieces-csv|anonymous|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"reports/export-pieces-csv|admin|de|off:all": {"status":404,"type":""},
+"reports/export-pieces-csv|admin|en|off:all": {"status":404,"type":""},
+"reports/export-pieces-csv|manager|de|off:all": {"status":404,"type":""},
+"reports/export-pieces-csv|manager|en|off:all": {"status":404,"type":""},
+"reports/export-pieces-csv|viewer|de|off:all": {"status":404,"type":""},
+"reports/export-pieces-csv|viewer|en|off:all": {"status":404,"type":""},
+"reports/export-pieces-csv|staff|de|off:all": {"status":302,"type":"","location":"/Auth/Login"},
+"reports/export-pieces-csv|staff|en|off:all": {"status":302,"type":"","location":"/Auth/Login"},
+"reports/export-pieces-csv|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"reports/export-pieces-csv|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"reports/export-pieces-csv|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"reports/export-pieces-csv|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"}
 }

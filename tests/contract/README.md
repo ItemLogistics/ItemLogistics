@@ -274,7 +274,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   far above the seed's, so no list of another area shows a serial number.
 - **The additional number of a piece (#457).** The module is off in the seed, as in a new installation, so every record outside of
   `asset-number` shows the app without it. That area switches it on for each request (`setting`): it reads a piece, a list, the
-  search and the scan, once more with the module off, then enters, changes and clears numbers, with every refusal, and enters a
+  search, the scan and the lists of the Reports page with their files, once more with the module off, then enters, changes and clears numbers, with every refusal, and enters a
   removed serial number again, whose piece still has its number. Its `setUp`
   adds the rows of `lib/asset-number-fixtures.mjs`.
 - **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and pieces,
