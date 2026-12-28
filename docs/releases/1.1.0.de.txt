@@ -1,0 +1,9 @@
+Stücke mit Seriennummer können eine zweite Nummer bekommen, zum Beispiel die Inventarnummer der Buchhaltung.
+
+- Neues Modul „Zusatznummer“ in den Einstellungen unter „Module“, zuerst ausgeschaltet. Wie die Nummer heißt, legt ein Administrator fest.
+- Administratoren und Manager tragen sie beim Bearbeiten eines Artikels neben der Seriennummer ein. Jede Nummer gibt es nur einmal.
+- Ein Scan und die Suche finden das Stück damit.
+- Neuer Bericht „Seriennummern“: jedes Stück mit beiden Nummern, Lagerort, Status und wer es hat, auch als CSV-Datei.
+- Auch die Liste der verlorenen und abgeschriebenen Artikel zeigt die Nummer.
+
+Solange das Modul aus ist, bleibt alles wie bisher. Die Datenbank wird beim Update erweitert. Eine Sicherung aus 1.1.0 lässt sich nicht in 1.0.0 wiederherstellen.

@@ -1,0 +1,9 @@
+Pieces with a serial number can have a second number, for example the inventory number of the bookkeeping.
+
+- New module "Additional Number" in the settings, under Modules, off at first. An admin chooses what the number is called.
+- Admins and managers enter it in the edit window of an item, beside the serial number. Each number exists only once.
+- A scan and the search find the piece by it.
+- New report "Serial numbers": every piece with both numbers, its location, its status and who has it, also as a CSV file.
+- The list of lost and written-off items shows the number too.
+
+While the module is off, everything stays as it was. The database is extended during the update. A backup made with 1.1.0 cannot be restored in 1.0.0.
