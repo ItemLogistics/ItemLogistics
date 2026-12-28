@@ -33,6 +33,10 @@ export const expectedBack = (ctx: PageContext): Html => html`
 export const serialLine = (serial: string | null): Html | string => (serial === null ? '' : html`
                             <div class="text-muted small fw-normal text-break">S/N ${serial}</div>`);
 
+/** Below that, the additional number of the piece (#457) under its name; nothing without one, and while the module is off (name: null). */
+export const assetLine = (name: string | null, asset: string | null): Html | string => (name === null || asset === null ? '' : html`
+                            <div class="text-muted small fw-normal text-break">${name}: ${asset}</div>`);
+
 /** Where something is, with the places that place is in (#23), in a cell of a table; a dash without a place. */
 export const placeCell = (ctx: PageContext, name: string | null): string => (name === null ? '-' : ctx.place(name));
 

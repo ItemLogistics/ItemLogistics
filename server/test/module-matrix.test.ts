@@ -138,9 +138,9 @@ async function matrix(t: { after(fn: () => void): void }) {
 
 const isPage = (res: Response): boolean => (res.headers.get('content-type') ?? '').startsWith('text/html');
 
-test('five handlers belong to a module (the routes: module-off.test.ts)', () => {
+test('six handlers belong to a module (the routes: module-off.test.ts)', () => {
     assert.deepEqual(HANDLER_MODULES, {
-        ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
+        ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs', ExportPiecesCsv: 'asset-number', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
     });
     const handlers = ROUTES.flatMap((r) => r.handlers ?? []);
     assert.deepEqual(Object.keys(HANDLER_MODULES).filter((name) => !handlers.includes(name)), []);
@@ -236,9 +236,9 @@ test('the additional number of a piece is shown where its serial number is, and 
     assert.deepEqual(differ(without, await answers()), [], 'the module is off');
     turn(ALL_ON);
     const all = [...await answers()].filter(([at]) => !at.includes(NUMBER)), having = (what: string): string[] => all.filter(([, text]) => text.includes(what)).map(([at]) => at).sort();
-    const shown = ['/Inventory', '/Inventory?open=3', '/api/inventory/status/2?unit=1', '/api/inventory/units/2', '/api/scan?code=SN-1'];
-    assert.deepEqual(having(NUMBER), ROLES.flatMap((role) => shown.map((target) => `${role} ${target}`)).sort());
-    // These have the serial number alone: the lists of checkouts, the files and the labels
+    const shown = ['/Inventory', '/Inventory?open=3', '/api/inventory/status/2?unit=1', '/api/inventory/units/2', '/api/scan?code=SN-1', '/Reports?tab=pieces', '/Reports?handler=ExportPiecesCsv'];
+    assert.deepEqual(having(NUMBER), ROLES.flatMap((role) => shown.filter((target) => role !== 'Staff' || !target.startsWith('/Reports')).map((target) => `${role} ${target}`)).sort());
+    // These have the serial number alone: the lists of checkouts, their files and that of the inventory, and the labels
     assert.deepEqual([...new Set(having('SN-1').filter((at) => !having(NUMBER).includes(at)).map((at) => at.replace(/^\w+ /, '')))].sort(), ['/', '/Reports?handler=ExportCheckoutsCsv',
         '/Reports?handler=ExportCsv', '/Reports?handler=ExportJobsCsv', '/Reports?tab=barcodes&show=serials', '/Reports?tab=checkout', '/Reports?tab=jobs', '/api/clients/1/history',
         '/api/clients/1/history.csv', '/api/inventory/item/2']);

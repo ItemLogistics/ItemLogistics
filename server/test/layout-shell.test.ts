@@ -25,18 +25,20 @@ const ACTIVE: Readonly<Record<string, Active>> = {
 const HOSTILE_FRAMES = new Set(['hostile-frame', 'hostile-dashboard']);
 
 // The write cases whose page shows another state than the seed's, by "<file>|<key of the record>": a module switched off
-// for the case, and the display zone the last save that was not refused left (the area reports-zones)
-interface WriteCase { readonly path: string; readonly moduleOff?: string; readonly form?: Readonly<Record<string, string>> }
+// for the case, the additional number (#457) switched on for it and what it is called then, and the display zone the last save that was not refused left (the area reports-zones)
+interface WriteCase { readonly path: string; readonly moduleOff?: string; readonly setting?: Readonly<Record<string, string>>; readonly form?: Readonly<Record<string, string>> }
 const { loadWrites, writeKey, writesArea } = (await import(new URL('../lib/writes.mjs', EXPECTED).href)) as {
     loadWrites(): Promise<{ area: string; cases: WriteCase[] }[]>; writeKey(c: WriteCase): string; writesArea(area: string): string;
 };
-const STATES = new Map<string, { readonly off: string | null; readonly tz: string }>();
+const STATES = new Map<string, { readonly off: string | null; readonly tz: string; readonly assetNumber?: string }>();
 for (const { area, cases: writes } of await loadWrites()) {
     let tz = 'Europe/Berlin';
     const saved = area === 'reports-zones' ? JSON.parse(readFileSync(new URL(`${writesArea(area)}.json`, EXPECTED), 'utf8')) as Record<string, { answer: { location?: string } }> : {};
     for (const c of writes) {
         if (c.path === '/Settings?handler=SaveGeneral' && saved[writeKey(c)]?.answer.location?.includes('&success=') === true) tz = c.form!['timeZoneId']!;
-        STATES.set(`${writesArea(area)}.json|${writeKey(c)}`, { off: c.moduleOff ?? null, tz });
+        STATES.set(`${writesArea(area)}.json|${writeKey(c)}`, {
+            off: c.moduleOff ?? null, tz, ...(c.setting?.['module.asset-number.enabled'] === 'true' ? { assetNumber: c.setting['module.asset-number.name'] ?? '' } : {}),
+        });
     }
 }
 
@@ -91,7 +93,9 @@ function contextOf({ file, key, record }: Case) {
         ctx: context({
             lang, user, roles: role === null ? [] : [role], returnUrl: page.returnUrl ?? '%2F',
             // off:all, every module (tests/contract/lib/modules.mjs)
-            modules: off === 'off:all' ? Object.fromEntries(MODULES.map((m) => [m.key, false])) : recordedModules(off?.replace(/^off:/, '') ?? state?.off ?? null),
+            modules: off === 'off:all' ? Object.fromEntries(MODULES.map((m) => [m.key, false]))
+                : { ...recordedModules(off?.replace(/^off:/, '') ?? state?.off ?? null), ...(state?.assetNumber === undefined ? {} : { 'asset-number': true }) },
+            ...(state?.assetNumber === undefined ? {} : { assetNumber: state.assetNumber }),
             currency: HOSTILE_FRAMES.has(name) ? HOSTILE_CURRENCY['module.cost.currency']! : '$',
             tz: file === 'first-run.json' ? '' : state?.tz ?? 'Europe/Berlin',
         }),

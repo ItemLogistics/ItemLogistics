@@ -151,6 +151,16 @@ ${g.steps([
 
 ${g.part(null, 'Ein Stück finden')}
 <p>Ein Scan der Nummer findet das Stück, genau wie seine Seriennummer. Ist derselbe Code auch eine SKU oder eine Seriennummer, zeigt die App alles, was dazu passt, zur Auswahl. Auch die Suche findet den Artikel mit dieser Nummer. In der ${g.see('search')} gehört sie zu ${g.w('Serial numbers')}.</p>
+
+${g.part(null, 'Listen für die Buchhaltung')}
+<p>Administratoren, Manager und Betrachter können den Bestand mit der Liste der Buchhaltung vergleichen:</p>
+${g.steps([
+    html`${g.path('Reports', 'Serial numbers')} öffnen. Die Liste hat für jedes Stück eine Zeile mit seiner Zusatznummer.`,
+    html`Um nur die Stücke mit so einer Nummer zu sehen, das Kästchen neben ${g.w('Search')} ankreuzen und auf ${g.w('Apply')} klicken.`,
+    html`Auf ${g.w('Print')} klicken oder die Liste mit ${g.w('Export CSV')} als Datei speichern. In der Datei stehen dieselben Stücke wie in der Liste.`,
+])}
+<p>Was verloren ist, steht unter ${g.path('Reports', 'Lost Items')}. ${g.w('Written off')} zeigt, was in einem Zeitraum abgeschrieben wurde, mit der Zusatznummer jedes Stücks. Die Nummer steht auch in der letzten Spalte der ${g.see('reports', 'gespeicherten Datei')}.</p>
+<p>Manche Stücke stehen in keiner dieser Listen: ein Stück, dessen Seriennummer ${g.see('serial-numbers', 'entfernt')} wurde, auch mit ${g.w('Piece is gone (quantity -1)')}, und die Stücke eines gelöschten Artikels. ${g.path('Reports', 'Activity Log')} zeigt, wann das war und wer es getan hat.</p>
 ${g.note('Beim Ausschalten des Moduls verschwinden die Nummern, und kein Scan findet sie mehr. Alle Nummern bleiben gespeichert und sind wieder da, sobald das Modul eingeschaltet ist.')}`,
     },
     'installed-parts': {

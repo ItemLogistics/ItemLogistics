@@ -100,7 +100,7 @@ export function itemById(db: Db, id: number): StockItem | null {
 }
 
 /** InventoryItem.AvailableQuantity: what is on the shelf; for a kit, how many whole kits its members give. */
-export function availableOf(item: StockItem): number {
+export function availableOf(item: CountedItem & Pick<StockItem, 'members'>): number {
     return new Availability(new Map(item.members.map((m) => [m.item.id, m.item])),
         item.members.map((m) => ({ kit: item.id, item: m.item.id, perKit: m.perKit }))).of(item);
 }

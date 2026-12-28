@@ -195,7 +195,7 @@ test('labels of locations and of serial numbers keep filters of their own', () =
 test('a tab without filters has its pages, and nothing is kept', () => {
     const w = open(['reports.js'], page('expiry', 'items', '', table('', 'rexp-tbody', ['<tr><td>a</td></tr>']) + table('', 'rexpiring-tbody', ['<tr><td>b</td></tr>'])));
     assert.deepEqual([[...w.pagers], w.page.sessionStorage.kept, w.page.none], [[['rexp-pg', { list: 'rexp-tbody', size: 50 }], ['rexpiring-pg', { list: 'rexpiring-tbody', size: 50 }]], {}, null]);
-    assert.deepEqual([...open(['reports.js'], page('checkout', 'items', '', table('', 'rco-tbody', []))).pagers.keys()], ['rco-pg']);
+    for (const [tab, list] of [['checkout', 'rco'], ['pieces', 'rpc']]) assert.deepEqual([...open(['reports.js'], page(tab, 'items', '', table('', `${list}-tbody`, []))).pagers.keys()], [`${list}-pg`]);
 });
 
 // ── On paper ─────────────────────────────────────────────────────────────────

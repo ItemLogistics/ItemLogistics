@@ -18,7 +18,7 @@ export const queryString = (values: Readonly<Record<string, string | null>>): st
     Object.entries(values).map(([name, value]) => `${urlEncode(name)}=${urlEncode(value ?? '')}`).join('&');
 
 /** The query of the export link: the file shows the same rows as the tab. */
-export function exportQuery({ tab, checkouts, jobs, lost, audit }: ReportQuery): string {
+export function exportQuery({ tab, checkouts, jobs, lost, pieces, audit }: ReportQuery): string {
     const handler = tab.export;
     if (handler === 'ExportAuditCsv') return queryString({ handler, ...auditAsk(audit) });
     if (handler === 'ExportJobsCsv')
@@ -27,6 +27,7 @@ export function exportQuery({ tab, checkouts, jobs, lost, audit }: ReportQuery):
         handler, show: checkouts.show, client: checkouts.clientId === null ? null : String(checkouts.clientId), q: checkouts.text,
         from: checkouts.from, to: checkouts.to, overdue: checkouts.onlyOverdue ? 'true' : null,
     });
+    if (handler === 'ExportPiecesCsv') return queryString({ handler, q: pieces.text, numbered: pieces.onlyNumbered ? 'true' : null });
     return handler === 'ExportLostCsv' && lost.writtenOff
         ? queryString({ handler, show: 'writtenoff', from: lost.from, to: lost.to }) : queryString({ handler });
 }

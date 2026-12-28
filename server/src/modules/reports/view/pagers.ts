@@ -43,6 +43,10 @@ export const PAGERS = {
         select: html`<select class="form-select" onchange="pgSz('rlost-pg',this.value)">`,
         prev: html`<button type="button" class="btn il-btn il-btn-sq" id="rlost-pg-prev" onclick="pgGo('rlost-pg',-1)">`,
         next: html`<button type="button" class="btn il-btn il-btn-sq" id="rlost-pg-next" onclick="pgGo('rlost-pg',1)">` },
+    pieces: { id: 'rpc-pg',
+        select: html`<select class="form-select" onchange="pgSz('rpc-pg',this.value)">`,
+        prev: html`<button type="button" class="btn il-btn il-btn-sq" id="rpc-pg-prev" onclick="pgGo('rpc-pg',-1)">`,
+        next: html`<button type="button" class="btn il-btn il-btn-sq" id="rpc-pg-next" onclick="pgGo('rpc-pg',1)">` },
 } as const satisfies Record<string, PagerTags>;
 
 /** By the Id of the item, the pieces that are neither available nor with anybody: those in check (#9) and those installed in machines (#11). */

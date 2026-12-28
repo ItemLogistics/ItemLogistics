@@ -1,8 +1,9 @@
 // t-asset-number.mjs <port>: the additional number of a piece with a serial number (#457). While its module is off nothing shows or finds
 // one; switched on in the settings and given a name; entered, refused, changed and cleared in the edit window; scanned in the scan window,
 // at the desk, on the Terminal and in "Scan several", alone and with a code that is also a SKU and a serial number; in the view of the item
-// and the filter of the inventory; Staff see it and change nothing; the module off and on again. Once in German, on a phone.
-import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds, dbFile } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
+// and the filter of the inventory; Staff see it and change nothing; the list of the pieces in the reports with its filter,
+// print and file, and what was lost and written off; the module off and on again. Once in German, on a phone.
+import { open, ok, summary, until, settled, watchCalls, addUsers, signIn, apiPost, out, holds, dbFile } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs'; import { readFileSync } from 'node:fs';
 const port = +process.argv[2], shots = out(port), flat = text => text.replace(/\s+/g, ' ').trim();
 const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const add = (name, sku, quantity) => {
@@ -115,8 +116,36 @@ await g.open(); await g.scan('INV-9'); ok(flat(await g.card.innerText()).startsW
 await page.goto('/Settings?tab=modules&section=asset-number'); await page.fill('form[action*=SaveModule] input[type=text]', ''); await Promise.all([page.waitForNavigation(), page.click('form[action*=SaveModule] button[type=submit]')]);
 await d.open(drill); ok(await d.row('AD-2').locator('[data-asset]').innerText() === 'Inventarnummer: INV-9', 'German: without a name of its own it has the one of the app', await d.row('AD-2').innerText());
 
+// ── In the reports: the list of the pieces with its filter, print and file; the number of what was written off ──
+const list = q => ({ rows: async () => (await q.locator('#rpc-tbody tr:visible').allInnerTexts()).map(flat), all: () => q.locator('#rpc-tbody tr').count(),
+  file: async () => { const [got] = await Promise.all([q.waitForEvent('download'), q.click('a[href*="handler=Export"]')]); return [got.suggestedFilename(), readFileSync(await got.path(), 'utf8').replace(/^\ufeff/, '').trimEnd().split('\n')]; },
+  filter: async (text, only) => { await q.fill('#pc-text', text); await q.locator('#pc-numbered').setChecked(only); await Promise.all([q.waitForNavigation(), q.click('.il-rep-form button[type=submit]')]); await settled(q); } });
+const pieces = list(page), many = add('Asset Many', 'AST-9', 60); for (let i = 1; i <= 60; i++) db("insert into ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) values (?, ?, ?, '2026-01-01 00:00:00', 0)", many, `M-${i}`, `M-${i}`);
+await page.goto('/Reports'); await Promise.all([page.waitForNavigation(), page.click('.page-sidenav a[href="/Reports?tab=pieces"]')]); await settled(page);
+ok(await page.locator('#pieces-table thead').innerText().then(flat) === 'Item SKU Serial number Inventory number Location Status With' && await pieces.all() === 64, 'Reports, Serial numbers: a row for each piece, under the name of the number', `${await pieces.all()} ${flat(await page.locator('#pieces-table thead').innerText())}`);
+ok((await pieces.rows()).length === 50 && (await pieces.rows())[0].includes('AD-1 INV-0815 Asset Shelf Checked out Anna'), 'the first 50 of them, with who has a piece', (await pieces.rows())[0]);
+await page.click('#rpc-pg-next'); ok((await pieces.rows()).length === 14, 'and the other 14 on the next page', String((await pieces.rows()).length)); await page.screenshot({ path: shots + 'pieces.png' });
+await page.emulateMedia({ media: 'print' }); await page.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); ok((await pieces.rows()).length === 64 && !await page.locator('.il-rep-form').isVisible(), 'printed are all of them, without the form', String((await pieces.rows()).length));
+await page.evaluate(() => window.dispatchEvent(new Event('afterprint'))); await page.emulateMedia({ media: null });
+await pieces.filter('', true); ok((await pieces.rows()).length === 3 && new URL(page.url()).searchParams.get('numbered') === 'true' && flat(await page.innerText('.page-content')).includes('3 pieces'), 'only those with the number', (await pieces.rows()).join(' | ')); await page.screenshot({ path: shots + 'pieces-numbered.png' });
+let [name, lines] = await pieces.file(); ok(/^serial-numbers-\d{4}-\d\d-\d\d\.csv$/.test(name) && lines[0] === 'Item,SKU,SerialNumber,InventoryNumber,Location,Status,Person,Client,Machine,CheckPlace' && lines.length === 4 && lines[1] === 'Asset Drill,AST-1,AD-1,INV-0815,Asset Shelf,Checked out,Anna,,,', 'Export CSV: the same three', `${name} ${lines.join(' | ')}`);
+await pieces.filter('m-6', false); ok((await pieces.rows()).length === 2, 'a text finds a serial number by a part of it', (await pieces.rows()).join(' | ')); [name, lines] = await pieces.file(); ok(lines.length === 3 && lines[1].startsWith('Asset Many,AST-9,M-6,'), 'and the file has these', lines.join(' | '));
+// A piece that was lost and written off, in German on the phone, under a name that is a formula
+const post = async (path, body) => { const r = await apiPost(page, path, body); ok(r.ok(), path, r.ok() ? '' : await r.text()); }, unitOf = serial => db('select Id from ItemUnits where SerialNumber=?', serial)[0].Id;
+await post('/api/inventory/checkout', { itemId: drill, unitId: unitOf('AD-2'), checkedOutBy: 'Kim', quantity: 1 }); const gone = db('select Id from CheckoutRecords where UnitId=?', unitOf('AD-2'))[0].Id; await post('/api/inventory/lost', { recordId: gone });
+await page.goto('/Settings?tab=modules&section=asset-number'); await page.fill('form[action*=SaveModule] input[type=text]', '=Büro; 1'); await Promise.all([page.waitForNavigation(), page.click('form[action*=SaveModule] button[type=submit]')]);
+await p.goto('/Reports?tab=lost'); await settled(p); ok(flat(await p.locator('#rlost-tbody tr', { hasText: 'AD-2' }).innerText()).includes('S/N AD-2 =Büro; 1: INV-9'), 'German: what is lost has the number below its serial number', flat(await p.innerText('#rlost-tbody')));
+await p.fill('#f-lost-q', 'inv-9'); ok(await until(async () => await p.locator('#rlost-tbody tr:visible').count() === 1), 'and is found by it'); await post('/api/inventory/writeoff', { recordId: gone });
+await p.goto('/Reports?tab=lost&show=writtenoff'); await settled(p); const phone = list(p); [name, lines] = await phone.file();
+ok(name.startsWith('written-off-') && lines.length === 2 && lines[0].endsWith(`;SerialNumber;Machine;"'=Büro; 1"`) && lines[1].endsWith(';AD-2;;INV-9'), 'German: the file of what was written off has it last, under the chosen name, guarded', lines.join(' | '));
+await p.goto('/Reports?tab=pieces&numbered=true'); await settled(p); ok((await phone.rows()).length === 2 && (await phone.rows())[0].includes('AD-1 INV-0815') && (await phone.rows())[0].includes('Ausgeliehen Anna') && await p.locator('label[for=pc-numbered]').innerText() === 'Nur mit =Büro; 1', 'German: the list, without the piece that is gone', (await phone.rows()).join(' | '));
+ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page is not wider than the phone'); await p.screenshot({ path: shots + 'pieces-phone-de.png', fullPage: true });
+[name, lines] = await phone.file(); ok(lines[0] === `Item;SKU;SerialNumber;"'=Büro; 1";Location;Status;Person;Client;Machine;CheckPlace` && lines.length === 3, 'German: its file', lines.join(' | '));
+await page.goto('/Settings?tab=modules&section=asset-number'); await page.fill('form[action*=SaveModule] input[type=text]', ''); await Promise.all([page.waitForNavigation(), page.click('form[action*=SaveModule] button[type=submit]')]);
+
 // ── Off again: gone everywhere and kept; on again: there ──
 const kept = numbers(); await turn(false);
+await page.goto('/Reports?tab=pieces'); ok(await page.locator('#stock-tbody').count() === 1 && await page.locator('a[href*="tab=pieces"]').count() === 0, 'off: no such report');
 await w.open(); await w.scan('INV-0815'); ok(await until(() => w.none.isVisible()) && await w.card.count() === 0, 'off: a scan finds nothing');
 await w.scan('AD-1'); ok(await w.card.locator('[data-asset]').count() === 0 && !flat(await w.card.innerText()).includes('INV-0815'), 'off: the card of the piece is as before', flat(await w.card.innerText()));
 await e.open(drill); ok(await page.locator('[data-act=asset], [data-asset]').count() === 0 && numbers() === kept, 'off: nothing in the edit window, and the numbers are kept', numbers());

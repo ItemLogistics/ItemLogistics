@@ -39,6 +39,10 @@ export interface CheckoutRecord {
     readonly serial: string | null;
     /** The shelf that piece has of its own, by name; null: it belongs where its item is. */
     readonly shelf: string | null;
+    /** The Id of that piece */
+    readonly unitId: number | null;
+    /** Its additional number (#457), which is shown only while that module is on. */
+    readonly asset: string | null;
 }
 
 /** Where a checkout stands, the untranslated text. */
@@ -55,7 +59,7 @@ function record(r: Row): CheckoutRecord {
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
         check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : Boolean(r['ComesBack']), installedFor: idColumn(r['InstalledForClientId'], 'InstalledForClientId'), inMachine: Boolean(r['InMachine']),
-        serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']),
+        serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']), unitId: idColumn(r['UnitId'], 'UnitId'), asset: textColumn(r['AssetNumber']),
     };
 }
 
@@ -64,7 +68,7 @@ function record(r: Row): CheckoutRecord {
 const IN_MACHINE = `CASE WHEN "i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL THEN 1 WHEN "i"."CheckedInAt" IS NULL THEN 0
     WHEN EXISTS (SELECT 1 FROM "ActivityLogs" AS "a" WHERE "a"."Timestamp" = "i"."CheckedOutAt" AND "a"."Action" = '${PART_LOG.in}'
         AND "a"."EntityType" = 'InventoryItem' AND "a"."EntityId" = "i"."InventoryItemId") THEN 1 ELSE 0 END`;
-const SELECT = `SELECT "i".*, "u"."SerialNumber", "s"."Name" AS "OwnShelf", ${IN_MACHINE} AS "InMachine", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
+const SELECT = `SELECT "i".*, "u"."SerialNumber", "u"."AssetNumber", "s"."Name" AS "OwnShelf", ${IN_MACHINE} AS "InMachine", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "i"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" ${markJoin('i')}`;
 
 async function byId(db: Db, where = '', ...params: string[]): Promise<CheckoutRecord[]> {
@@ -80,6 +84,9 @@ export const jobCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db, ' AN
 /** What is out, the newest first (ORDER BY "CheckedOutAt" DESC, sorted here so that the read goes in pages). */
 export const activeCheckouts = async (db: Db): Promise<CheckoutRecord[]> =>
     sortInTurns(await byId(db, ' AND "i"."CheckedInAt" IS NULL AND "i"."IsLost" = 0'), (a, b) => descending(a.checkedOutAt, b.checkedOutAt));
+/** What is out, in check, installed or lost with a serial number, by Id: at most one record of each piece. */
+export const pieceCheckouts = (db: Db): Promise<CheckoutRecord[]> =>
+    byId(db, ' AND "i"."UnitId" IS NOT NULL AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost" <> 0)');
 /** What is in a machine (#11) or was lost there, by Id. */
 export const installedCheckouts = (db: Db): Promise<CheckoutRecord[]> =>
     byId(db, ' AND ("i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL) AND ("i"."CheckedInAt" IS NULL OR "i"."IsLost" <> 0)');

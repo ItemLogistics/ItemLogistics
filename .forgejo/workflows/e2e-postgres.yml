@@ -60,6 +60,7 @@ on:
       - 'server/src/modules/reports/data/labels.ts'
       - 'server/src/modules/reports/data/lookups.ts'
       - 'server/src/modules/reports/data/maintenance.ts'
+      - 'server/src/modules/reports/data/pieces.ts'
       - 'server/src/modules/sds/routes.ts'
       - 'server/src/modules/search/documents.ts'
       - 'server/src/modules/search/find.ts'

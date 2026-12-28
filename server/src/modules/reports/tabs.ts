@@ -3,14 +3,14 @@
 import type { ModuleMap } from '../registry.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 
-export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity' | 'audit'
+export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'pieces' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity' | 'audit'
     | 'valuation' | 'forecast' | 'maintenance' | 'jobs';
 
 /** The roles that may open the page. */
 export const REPORT_READERS = ['Admin', 'Manager', 'Viewer'] as const;
 
 /** The names of ?handler= on the page (routes/table.ts). */
-export const HANDLERS = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'] as const;
+export const HANDLERS = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv'] as const;
 export type Handler = (typeof HANDLERS)[number];
 /** Who gets a file: who changed what is for an admin alone (#236). */
 export const readersOf = (handler: Handler | null): readonly string[] => (handler === 'ExportAuditCsv' ? ['Admin'] : REPORT_READERS);
@@ -59,6 +59,8 @@ export const TABS: readonly Tab[] = [
         icon: 'bi-x-circle', shown: always, export: 'ExportLostCsv',
     },
     { name: 'inventory', title: ({ t }) => t('Take Inventory'), label: ({ t }) => t('Take Inventory'), icon: 'bi-clipboard-check', shown: always, export: 'ExportCsv' },
+    // One row for each piece with a serial number (#457): what the bookkeeping compares with its own list
+    { name: 'pieces', title: ({ t }) => t('Serial numbers'), label: ({ t }) => t('Serial numbers'), icon: 'bi-tag', shown: withModule('asset-number'), export: 'ExportPiecesCsv' },
     { name: 'kits', title: ({ t }) => t('Incomplete Kits'), label: ({ t }) => t('Incomplete Kits'), icon: 'bi-box-seam', shown: withModule('kits'), export: 'ExportCsv' },
     {
         name: 'reconcile', title: ({ t }) => t('Kit Reconciliation'), label: ({ t }) => t('Reconciliation'), icon: 'bi-clipboard-check',
