@@ -3,11 +3,11 @@
 // off on Node's connections (db/sqlite.ts), so what the database would do with a location that goes is done here.
 import { get, int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
-import { isMarked } from './check-places.ts';
+import { isMarked, orderOf, type OrderRef } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
 import { groupOf, recordFor } from './groups.ts';
 import { refuseCircle } from './install.ts';
-import type { StockItem as FullItem } from './item-row.ts';
+import { itemById, type StockItem as FullItem } from './item-row.ts';
 import type { StockItem } from './items.ts';
 import { machineText } from './machines.ts';
 import { splitOff } from './record-rows.ts';
@@ -42,9 +42,24 @@ export function pieceOf(change: StockChange, itemId: number | null, unitId: numb
     return piece;
 }
 
+/** What is set aside in a prepared order (#454) is booked only by the order itself (order-book.ts). what: the name of the pieces. */
+export const setAsideIn = ({ t }: StockChange, what: string, { id }: OrderRef): Refused => new Refused(t('{0} belongs to prepared order {1}. Open it to book it.', what, id));
+
+/**
+ * Refuses every other booking of a record that is set aside in one. Each function that books a record asks this itself, before it gives the record a
+ * number. Giving it one is no booking, as the piece stays in the order: linkUnit, linkNamed and whoever calls only these do not ask.
+ */
+export function refuseSetAside(change: StockChange, item: { readonly name: string }, record: Pick<RecordRow, 'id' | 'unit'>): void {
+    const order = orderOf(change.db, record.id);
+    if (order !== null) throw setAsideIn(change, itemText(item, record), order);
+}
+
 /** Why a piece that is on this record cannot leave the shelf. */
-function heldBy({ db, t }: StockChange, { serialNumber }: Unit, record: RecordRow): string {
+function heldBy(change: StockChange, piece: Unit, record: RecordRow): string {
+    const { db, t } = change, { serialNumber } = piece;
     if (record.isLost) return t('S/N {0} is marked as lost. Mark it as found first.', serialNumber);
+    const order = orderOf(db, record.id);
+    if (order !== null) return setAsideIn(change, itemText({ name: itemById(db, record.itemId)?.name ?? '' }, { unit: piece }), order).message;
     if (isMarked(db, record.id)) return t('S/N {0} is in check. Release it first.', serialNumber);
     const machine = machineText(db, record);
     return machine !== null ? t('S/N {0} is installed in {1}. Take it out first.', serialNumber, machine)
@@ -78,7 +93,10 @@ export function refuseUnlessOnShelf(change: StockChange, item: { readonly id: nu
 }
 
 /** A free piece cannot come from the shelf, as nothing of its item is there. */
-export function notOnShelf({ db, t }: StockChange, item: StockItem & { readonly name: string }, piece: Unit): Refused {
+export function notOnShelf(change: StockChange, item: StockItem & { readonly name: string }, piece: Unit): Refused {
+    const { db, t } = change, can = new FreePlaces(db, itemById(db, item.id)!).of(piece.id), [order, ...others] = can.records.map((id) => orderOf(db, id));
+    // It is in a prepared order for certain
+    if (order != null && !can.there && can.lost.length === 0 && others.every((other) => other?.id === order.id)) return setAsideIn(change, itemText(item, { unit: piece }), order);
     // Returning helps only if something is out that may be this piece; not after maintenance or a loss
     return new Refused((pieceCounts(db, item)?.outWithout ?? 0) > 0
         ? t('S/N {0} cannot be handed out: nothing of {1} is available. Return the piece first.', piece.serialNumber, item.name)

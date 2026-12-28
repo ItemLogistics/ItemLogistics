@@ -87,7 +87,7 @@ export interface WholeEntry {
 const THINGS: Readonly<Record<string, string>> = {
     InventoryItem: N('Item'), Location: N('Location'), Category: N('Category'), Tag: N('Tag'), Condition: N('Condition'), NumberTemplate: N('Number template'), Client: N('Client'),
     ClientMachine: N('Machine'), Vendor: N('Vendor'), ProductMetadata: N('Product Metadata'), User: N('Account'), ApiKey: N('API key'),
-    WebhookEndpoint: N('Webhook'), AppSetting: N('Setting'), Server: N('Server'),
+    WebhookEndpoint: N('Webhook'), AppSetting: N('Setting'), PreparedOrder: N('Prepared order'), Server: N('Server'),
 };
 const ORIGINS: Readonly<Record<From, string>> = {
     page: N('Page'), terminal: N('Terminal'), api: N('Public API'), cli: N('Command line'), server: N('Server'), taken: N('Taken over from other data'),
@@ -110,7 +110,7 @@ export function kindText({ t }: PageTexts, kind: Kind): string {
 
 /** The secret columns that a person has a word for. A stamp goes with a password or a role, and an old key with the new one. */
 const SECRETS: Readonly<Record<string, string | null>> = {
-    PasswordHash: N('Password'), SecurityStamp: null, KeyHash: N('Key'), PreviousKeyHash: null, Secret: N('Secret'),
+    PasswordHash: N('Password'), SecurityStamp: null, KeyHash: N('Key'), PreviousKeyHash: null, Secret: N('Secret'), ForName: N('For'), Wanted: N('Wanted'),
 };
 
 /** The names of the values of an event (audit/events.ts). */
@@ -122,7 +122,7 @@ const VALUES: Readonly<Record<string, string>> = {
 };
 
 const YES_NO = new Set(['LocationRequired', 'IsPublic', 'IsMetadataMatched', 'AllowPartial', 'IsLost', 'ComesBack', 'NeedsReconciliation', 'Enabled', 'IsActive', 'LeftStock']);
-const DAYS = new Set(['ExpiryDate', 'PurchaseDate', 'DateOfBirth', 'LastMaintainedDate']);
+const DAYS = new Set(['ExpiryDate', 'PurchaseDate', 'DateOfBirth', 'LastMaintainedDate', 'ReviewOn']);
 const TIME = /(?:[a-z]At|^Timestamp)$/;
 /** The columns with a number for each of these words, all of them kept in English (modules/texts/stored.ts). */
 const WORDS: Readonly<Record<string, readonly string[]>> = {
@@ -132,11 +132,11 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
 /** The rows that only tie two things together: without the row the other thing is "removed" from this one. */
 const LINKS = new Set(['InventoryItemTags.TagId', 'KitComponents.ComponentItemId', 'CheckPlaces.LocationId']);
 /** The Id of another row without a name beside it. */
-const NUMBERS = new Set(['KitCheckoutId']);
+const NUMBERS = new Set(['KitCheckoutId', 'CheckoutRecordId']);
 /** The things behind the numbers of an event. */
 const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', condition: 'Condition', batch: '' };
 /** The columns with the login name of an account. */
-const LOGINS = new Set(['Username', 'WrittenOffBy']);
+const LOGINS = new Set(['Username', 'WrittenOffBy', 'ReadyBy', 'CreatedBy', 'EndedBy']);
 
 /** The line the app writes about a movement of the stock repeats what the entry says itself. */
 const isRepeated = ({ action, username, at }: EntryHead, name: string, value: unknown): boolean =>
@@ -386,11 +386,13 @@ export class Describer {
         const word = id === null ? undefined : WORDS[`${table}.${name}`]?.[id];
         if (word !== undefined) return t(word);
         if (name === 'ChangeType' || name === 'SignalWord') return t(String(value));
+        if (name === 'Outcome') return value === 'HandedOver' ? t('Handed over') : value === 'Cancelled' ? t('Cancelled') : this.#plain(value);
         if (name === 'Pictograms' && typeof value === 'string') return this.#short(pictogramNames(value).map((each) => t(each)).join('; '));
         if (DAYS.has(name)) return this.#day(value);
         if (TIME.test(name)) return this.#time(value);
         if (name in NAMED || NUMBERS.has(name)) return `#${String(value)}`;
         if (id !== null && (name === 'ClientId' || name === 'InstalledForClientId')) return taken ? `#${id}` : names.client(id);
+        if (id !== null && name === 'InventoryItemId') return (taken ? null : names.everKnown('InventoryItem', id)) || `#${id}`;
         if (id !== null && name === 'InstalledInClientMachineId') return (taken ? null : names.today('ClientMachine', id)) || `#${id}`;
         if (id !== null && (name === 'UserId' || name === 'CreatedByUserId')) return (taken ? null : names.account(null, id)) ?? `#${id}`;
         if (LOGINS.has(name) && typeof value === 'string') return names.account(value)!;

@@ -1,9 +1,11 @@
 // A consumable item made reusable and back (#65 step 10i), with the rules of the .NET app's InventoryService: not a kit, and
-// not while pieces are out, lost or in maintenance, because a consumable has no counters for them, nor serial numbers (#10).
+// not while pieces are out, lost or in maintenance, because a consumable has no counters for them, nor serial numbers (#10), and not
+// while a prepared order (#454) has some of it, as they would come back as something else.
 import { int, run } from '../db/db.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CONSUMABLE, KIT, REUSABLE } from './items.ts';
 import { checkedOutOf } from './machines.ts';
+import { consumableIn } from './order-lines.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { pieceCounts } from './units.ts';
 
@@ -14,9 +16,10 @@ export function convertItem(change: StockChange, id: number): 'Consumable' | 'Re
     const item = itemOr(change, id);
     if (item.type === KIT) throw new Refused(t('Kits cannot be converted to another item type.'));
     // The counters of a consumable are read as 0
-    const { out, inCheck, installed } = checkedOutOf(change.db, item);
+    const { out, inCheck, installed, orders } = checkedOutOf(change.db, item), order = orders[0] ?? consumableIn(change.db, id)[0]?.order.id;
     if (out > 0) throw new Refused(tn(out, 'Cannot convert: {0} unit is currently checked out.', 'Cannot convert: {0} units are currently checked out.'));
     if (inCheck > 0) throw new Refused(tn(inCheck, 'Cannot convert: {0} unit is in check.', 'Cannot convert: {0} units are in check.'));
+    if (order !== undefined) throw new Refused(t('Cannot convert: prepared order {0} has pieces of it. Put them back first.', order));
     if (installed > 0)
         throw new Refused(tn(installed, 'Cannot convert: {0} piece is installed in a machine.', 'Cannot convert: {0} pieces are installed in machines.'));
     if (item.lost > 0) throw new Refused(tn(item.lost, 'Cannot convert: {0} unit is marked as lost.', 'Cannot convert: {0} units are marked as lost.'));

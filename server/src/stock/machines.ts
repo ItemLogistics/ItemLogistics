@@ -16,7 +16,7 @@ import { displayName } from '../modules/dashboard/summary.ts';
 import { machines } from '../modules/machines/module.ts';
 import { read } from '../modules/manifest.ts';
 import { isOn } from '../modules/registry.ts';
-import { inCheckOf, MARK_COLUMNS, markJoin } from './check-places.ts';
+import { inCheckOf, MARK_COLUMNS, markJoin, setAsideOf } from './check-places.ts';
 import { flag, intOrNull, linkOf, RECORD_COLUMNS, recordRow, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
 import { idsIn } from './in-list.ts';
 import { byCulture, itemById } from './item-row.ts';
@@ -438,10 +438,11 @@ export const installedByItem = (db: Db): Map<number, number> => new Map(all(db, 
     WHERE ${INSTALLED} GROUP BY "r"."InventoryItemId" -- any order`)
     .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
 
-/** The pieces an item counts as checked out, for a refusal: what people have, what is in check, and what is installed. */
-export function checkedOutOf(db: Db, item: { readonly id: number; readonly checkedOut: number }): { out: number; inCheck: number; installed: number } {
-    const inCheck = Math.min(item.checkedOut, inCheckOf(db, item.id)), installed = Math.min(item.checkedOut - inCheck, installedOf(db, item.id));
-    return { out: item.checkedOut - inCheck - installed, inCheck, installed };
+/** The pieces an item counts as checked out, for a refusal: what people have, what is in check, what is installed, and what is set aside, with the numbers of those prepared orders. */
+export function checkedOutOf(db: Db, item: { readonly id: number; readonly checkedOut: number }): { out: number; inCheck: number; installed: number; prepared: number; orders: number[] } {
+    const held = Math.min(item.checkedOut, inCheckOf(db, item.id)), installed = Math.min(item.checkedOut - held, installedOf(db, item.id)), aside = setAsideOf(db, item.id);
+    const prepared = Math.min(held, aside.reduce((sum, { quantity }) => sum + quantity, 0));
+    return { out: item.checkedOut - held - installed, inCheck: held - prepared, installed, prepared, orders: aside.map(({ order }) => order.id) };
 }
 
 /** Joins a checkout record ("i" is its alias) to its machine, whose name and number installedText reads. */

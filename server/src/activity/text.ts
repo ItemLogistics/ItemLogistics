@@ -154,9 +154,13 @@ function read(action: string, details: string): Reading & { readonly note: strin
     return best === undefined ? null : { ...best, note: details.slice(at) };
 }
 
-const IN_CHECK = 'In check: ';
-/** Who has something can be a check place (stock/check-places.ts storedHolder). */
-const shownValue = (t: Translate, value: string): string => (value.startsWith(IN_CHECK) ? t('In check: {0}', value.slice(IN_CHECK.length)) : value);
+const IN_CHECK = 'In check: ', IN_ORDER = /^Prepared order (\d{1,10})$/;
+/** Who has something can be a check place, or a prepared order (stock/check-places.ts storedHolder, storedOrder). */
+function shownValue(t: Translate, value: string): string {
+    if (value.startsWith(IN_CHECK)) return t('In check: {0}', value.slice(IN_CHECK.length));
+    const order = IN_ORDER.exec(value);
+    return order === null ? value : t('Prepared order {0}', order[1]!);
+}
 
 /** The details of an entry of the log in the language of t; null stays null. */
 export function shownDetails(t: Translate, action: string, details: string): string;

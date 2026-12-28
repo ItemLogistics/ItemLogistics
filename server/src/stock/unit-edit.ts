@@ -109,7 +109,7 @@ function changeQuantity(change: StockChange, item: StockItem, quantity: number):
 /** An open record without a piece, which may be about the one that just got its number. */
 export interface OutWithout {
     readonly recordId: number;
-    /** Who has it; in check the name of the place. */
+    /** Who has it; in check the name of the place, and the prepared order it is set aside in. */
     readonly holder: string;
     readonly quantity: number;
     readonly check: boolean;
@@ -119,16 +119,19 @@ export interface OutWithout {
 /** Whether the parts of a group are expected back from the client who has their machine: apart from those that stay in the same one. */
 const isBack = ({ records, machine }: Group, at: Where): boolean => machine !== null && comesBack(records[0]!, at(machine));
 
+/** The prepared order a group is set aside in, as an answer names it; null: in none. */
+const orderText = ({ t }: StockChange, { mark }: Group): string | null => (mark?.order === undefined ? null : t('Prepared order {0}', mark.order.id));
+
 /** The open records linkRecord would take for this piece: not one that another numbered piece needs (unit-places.ts). */
-function outWithout({ db }: StockChange, item: StockItem, unitId: number): OutWithout[] {
-    const at = machinesNow(db, [item.id]), open = openGroups(db, item.id, at).filter(groupWithout)
+function outWithout(change: StockChange, item: StockItem, unitId: number): OutWithout[] {
+    const { db } = change, at = machinesNow(db, [item.id]), open = openGroups(db, item.id, at).filter(groupWithout)
         .flatMap((of) => of.records.filter((r) => !cameBackSince(db, unitId, r.checkedOutAt)).map((r) => ({ r, of })));
     if (open.length === 0) return [];
     // All of them at once, as an item can have hundreds
     const said = { listed: new Set([unitId]), at: new Map([[unitId, open.map(({ r }) => r.id)]]), taken: new Map<number, number>() }, places = new FreePlaces(db, item, said);
     const can = new Set(cannotBe(db, item, places, said) ? [] : places.of(unitId).records);
     return open.filter(({ of }) => of.records.some((r) => can.has(r.id))).map(({ r, of }) => ({
-        recordId: r.id, holder: of.mark === null ? r.checkedOutBy : of.mark.name ?? '-', quantity: r.quantity, check: of.mark !== null,
+        recordId: r.id, holder: orderText(change, of) ?? (of.mark === null ? r.checkedOutBy : of.mark.name ?? '-'), quantity: r.quantity, check: of.mark !== null && of.mark.order === undefined,
         ...(isBack(of, at) ? { comesBack: true as const } : {}),
     }));
 }
@@ -191,9 +194,9 @@ interface Place {
 }
 
 /** An open checkout as an answer; its machine has the name of today. */
-const placeOf = ({ db }: StockChange, of: Group, records: readonly RecordRow[], at: Where): Place => ({ records, group: of.records, choice: {
-    recordId: records[0]!.id, holder: of.mark !== null ? of.mark.name ?? '-' : machineText(db, records[0]!) ?? records[0]!.checkedOutBy,
-    quantity: records.reduce((sum, r) => sum + r.quantity, 0), ...(of.mark === null ? {} : { check: true as const }),
+export const placeOf = (change: StockChange, of: Group, records: readonly RecordRow[], at: Where): Place => ({ records, group: of.records, choice: {
+    recordId: records[0]!.id, holder: orderText(change, of) ?? (of.mark !== null ? of.mark.name ?? '-' : machineText(change.db, records[0]!) ?? records[0]!.checkedOutBy),
+    quantity: records.reduce((sum, r) => sum + r.quantity, 0), ...(of.mark === null || of.mark.order !== undefined ? {} : { check: true as const }),
     ...(isBack(of, at) ? { comesBack: true as const } : {}),
 } });
 

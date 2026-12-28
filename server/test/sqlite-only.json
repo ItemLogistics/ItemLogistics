@@ -12,6 +12,7 @@
     "db-migrate.test.ts": "the migrator of a SQLite file",
     "db-next-cases.ts": "the cases of db-next-migration.test.ts",
     "db-next-migration.test.ts": "the next migrations on a SQLite file; PostgreSQL has its own way with them (G6)",
+    "db-orders.test.ts": "the migration of the prepared orders on a SQLite file; postgres-orders.test.ts has PostgreSQL",
     "db-pieces.test.ts": "the migrator checks the rows of a SQLite file before it starts",
     "db-queue.test.ts": "the migrator brings the messages of a SQLite file in order",
     "db-rebuild.test.ts": "makes a table of a SQLite file again",

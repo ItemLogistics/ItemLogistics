@@ -21,14 +21,13 @@ import { anyInstalled, machinesNow, type Where } from './machines.ts';
 import { endAnswers, install, machineTarget, type MachineTarget } from './move-install.ts';
 import { beforeList, bookingOrder, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
-import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
+import { checkId, savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
 import { whereWas } from './unit-write.ts';
 import { pieceCounts, unitById } from './units.ts';
 
 export const MAX_ROWS = 200;
 /** Of one row. */
 export const MAX_QUANTITY = 1_000_000;
-const MAX_ID = 100;
 
 export interface ScanRow {
     readonly itemId: number;
@@ -81,11 +80,6 @@ interface Target {
     readonly into: MachineTarget | null;
 }
 const NOWHERE: Target = { shelf: null, check: false, person: null, clientId: null, into: null };
-
-function checkId(t: Translate, requestId: string | null): string {
-    if (requestId === null || isBlank(requestId) || requestId.length > MAX_ID) throw new Refused(t('The request has no valid id.'));
-    return requestId;
-}
 
 function problemOf(t: Translate, row: ScanRow | null): string | null {
     if (row === null) return t('This row is empty.');

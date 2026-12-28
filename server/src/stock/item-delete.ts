@@ -6,6 +6,7 @@ import { Refused, type StockChange } from './change.ts';
 import { refuseFilled } from './install.ts';
 import { KIT } from './items.ts';
 import { checkedOutOf, overAtHome } from './machines.ts';
+import { consumableIn } from './order-lines.ts';
 import { endAnswer } from './record-rows.ts';
 import { itemOr, itemPayload } from './records.ts';
 import { unitsOf } from './units.ts';
@@ -18,6 +19,7 @@ export const ITEM_TABLES: Readonly<Record<string, string>> = {
     KitConsumableAllocations: `"KitCheckoutId" IN (${ITS_CHECKOUTS})`,
     KitCheckouts: '"KitItemId" = ?1',
     KitComponents: '"KitItemId" = ?1 OR "ComponentItemId" = ?1',
+    PreparedRecords: '"CheckoutRecordId" IN (SELECT "Id" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1)',
     CheckRecords: '"CheckoutRecordId" IN (SELECT "Id" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1)',
     CheckoutRecords: '"InventoryItemId" = ?1',
     ItemUnits: '"InventoryItemId" = ?1',
@@ -27,12 +29,13 @@ export const ITEM_TABLES: Readonly<Record<string, string>> = {
     MaintenanceVisits: '"InventoryItemId" = ?1',
     SafetyDataSheets: '"InventoryItemId" = ?1',
     StockMovements: '"InventoryItemId" = ?1',
+    PreparedConsumables: '"InventoryItemId" = ?1',
 };
 
 /**
  * Deletes an item with everything that hangs on it. A kit that is out is refused: its members would stay checked out with no
  * way to return them. An item with pieces out is refused too, as their checkouts would go with it, and one with parts in
- * a piece of it (#11). The records of a kit's
+ * a piece of it (#11), or with pieces in an open prepared order (#454). The records of a kit's
  * members stay, as some may still be lost and the members' counters include them.
  */
 export function deleteItem(change: StockChange, id: number): void {
@@ -40,11 +43,12 @@ export function deleteItem(change: StockChange, id: number): void {
     const item = itemOr(change, id);
     if (item.type === KIT && get(db, 'SELECT "Id" FROM "KitCheckouts" WHERE "KitItemId" = ? AND "CheckedInAt" IS NULL AND "IsLost" = 0 -- any order', int(id)) !== undefined)
         throw new Refused(change.t('This kit is currently checked out. Check it in before deleting.'));
-    const { out, inCheck, installed } = checkedOutOf(db, item);
+    const { out, inCheck, installed, orders } = checkedOutOf(db, item), order = orders[0] ?? consumableIn(db, id)[0]?.order.id;
     if (out === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is checked out. Check it in first.', out));
     if (out > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are checked out. Check them in first.', out));
     if (inCheck === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is in check. Release it first.', inCheck));
     if (inCheck > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are in check. Release them first.', inCheck));
+    if (order !== undefined) throw new Refused(change.t('This item cannot be deleted: prepared order {0} has pieces of it. Put them back first.', order));
     if (installed === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is installed in a machine. Take it out first.', installed));
     if (installed > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are installed in machines. Take them out first.', installed));
     for (const piece of unitsOf(db, id)) refuseFilled(change, { kind: 'own', id: piece.id });

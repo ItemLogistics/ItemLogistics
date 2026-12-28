@@ -13,13 +13,13 @@ import { tooMany } from './check.ts';
 import type { RecordRow, RecordUnit } from './dto.ts';
 import { groupOf, takeFrom } from './groups.ts';
 import { refuseFilled } from './install.ts';
-import type { StockItem } from './item-row.ts';
+import { itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
 import { machineText } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
 import { asOne, atLeastOne, bookEach, itemOr, openRecord, recordEvent, reusableOf, type Booked } from './records.ts';
 import { allFit, FreePlaces } from './unit-places.ts';
-import { linkNamed, pieceOf, refuseUnlessOnShelf, retire } from './unit-write.ts';
+import { linkNamed, pieceOf, refuseSetAside, refuseUnlessOnShelf, retire } from './unit-write.ts';
 import { cameBackSince, freeAndAvailable, freePieces, hasPiece, itemText, openRecordOf, pieceCounts, unitsOf, type Unit } from './units.ts';
 
 /**
@@ -67,8 +67,12 @@ function giveUp(change: StockChange, item: StockItem, record: RecordRow, unitId:
 
 /** Lost pieces are given up. unitId: as for giveUp. */
 export function writeOff(change: StockChange, recordId: number, notes: string | null, unitId: number | null = null): Booked {
-    const { t } = change, old = openRecord(change, recordId);
-    if (!old.isLost) throw new Refused(t('This item is not marked lost.'));
+    const { db, t } = change, old = openRecord(change, recordId);
+    if (!old.isLost) {
+        const item = itemById(db, old.itemId);
+        if (item !== null) refuseSetAside(change, item, old);
+        throw new Refused(t('This item is not marked lost.'));
+    }
     const item = reusableOf(change, old);
     return giveUp(change, item, old, unitId, old.quantity, {
         may: t("The lost piece may have a serial number. Say first which one it was. With 'None of these, or not known' all serial numbers stay in the list."),
@@ -117,6 +121,7 @@ export function writeOffInCheck(change: StockChange, { recordId, quantity, notes
     if (old.isLost) throw new Refused(t('This item is already marked lost.'));
     if (old.checkedInAt !== null) throw new Refused(t('This item is already checked in.'));
     const item = reusableOf(change, old), group = groupOf(db, old), { mark } = group;
+    refuseSetAside(change, item, old);
     if (mark === null) {
         const machine = machineText(db, old);
         throw new Refused(machine === null ? t('{0} is checked out to {1}. It has to come back before it can be written off.', itemText(item, old), old.checkedOutBy)
@@ -143,9 +148,10 @@ export function writeOffInCheck(change: StockChange, { recordId, quantity, notes
 }
 
 /** Why a piece that is somewhere else than on the shelf cannot be written off from there. */
-function refuseUnlessThere({ db, t }: StockChange, { id, serialNumber }: Unit): void {
-    const record = openRecordOf(db, id);
+function refuseUnlessThere(change: StockChange, item: StockItem, { id, serialNumber }: Unit): void {
+    const { db, t } = change, record = openRecordOf(db, id);
     if (record === null) return;
+    refuseSetAside(change, item, record);
     if (record.isLost) throw new Refused(t('S/N {0} is marked as lost. It is written off with the lost pieces of the item.', serialNumber));
     if (isMarked(db, record.id)) throw new Refused(t('S/N {0} is in check now. Look at it again, then write it off.', serialNumber));
     const machine = machineText(db, record);
@@ -157,7 +163,7 @@ function refuseUnlessThere({ db, t }: StockChange, { id, serialNumber }: Unit): 
 export function writeOffFromShelf(change: StockChange, { unitId, recordId, notes }: { readonly unitId: number; readonly recordId: number | null; readonly notes: string | null }): Booked {
     const { db, t } = change, piece = pieceOf(change, null, unitId), { id, serialNumber } = piece, item = itemOr(change, piece.itemId);
     if (item.type !== REUSABLE) throw new Refused(t('This serial number no longer exists.'));
-    refuseUnlessThere(change, piece);
+    refuseUnlessThere(change, item, piece);
     if (!freeAndAvailable(db, item, piece)) throw new Refused(t('S/N {0} cannot be written off: nothing of {1} is available. What is out with a kit or in maintenance has to come back first.', serialNumber, item.name));
     refuseUnlessOnShelf(change, item, piece, recordId, new FreePlaces(db, item).of(id));
     refuseFilled(change, { kind: 'own', id });

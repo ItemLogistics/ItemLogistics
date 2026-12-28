@@ -21,7 +21,8 @@ import { nameOf, rawRows, type Cells, type CopiedTable } from './copy.ts';
 const AMOUNTS: Readonly<Record<string, readonly string[]>> = {
     CheckoutRecords: ['Quantity'], InventoryItems: ['Quantity', 'MinimumQuantity', 'CheckedOutCount', 'LostCount', 'OutForMaintenanceCount'],
     ItemCosts: ['UsefulLifeMonths'], KitCheckouts: ['Quantity'], KitComponents: ['Quantity'], KitConsumableAllocations: ['AllocatedQuantity', 'UsedQuantity'],
-    MaintenanceSchedules: ['IntervalValue'], MaintenanceVisits: ['Quantity'], NumberTemplates: ['NextNumber', 'Digits'], StockMovements: ['Quantity'],
+    MaintenanceSchedules: ['IntervalValue'], MaintenanceVisits: ['Quantity'], NumberTemplates: ['NextNumber', 'Digits'],
+    PreparedConsumables: ['Quantity', 'HandedOver'], StockMovements: ['Quantity'],
 };
 /** What the app works off or lets run out. */
 const WORKING: ReadonlySet<string> = new Set(['NotificationDeliveries', 'Notifications', 'Sessions']);
