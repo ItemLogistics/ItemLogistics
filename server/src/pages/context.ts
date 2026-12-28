@@ -10,6 +10,7 @@
 import type { Context } from 'hono';
 import { accentOf, type Accent } from '../accounts/accent.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
+import { assetNumberName, shownAssetNumberName } from '../modules/asset-number/name.ts';
 import { cost } from '../modules/cost/module.ts';
 import { read } from '../modules/manifest.ts';
 import { enabledMap, type ModuleMap } from '../modules/registry.ts';
@@ -137,6 +138,8 @@ export interface PageContext {
     readonly modules: ModuleMap;
     /** The currency of the cost module, "$" when it is not set; the frame tells it to signed-in visitors only */
     readonly currency: string;
+    /** What the additional number of a piece (#457) is called on the page; null while its module is off */
+    readonly assetNumber: string | null;
     readonly assets: Assets;
     /** A location as a person reads it, with the places it is in: "Box 7, on Shelf A"; '' for none (null) */
     place(name: string | null): string;
@@ -146,9 +149,9 @@ export const signedIn = (ctx: PageContext): boolean => ctx.shell.user !== null;
 /** ClaimsPrincipal.IsInRole: the role names compared exactly. */
 export const isInRole = (ctx: PageContext, role: string): boolean => ctx.roles.includes(role);
 
-/** The modules and the currency a signed-in visitor's frame shows, and which location is in which, read on one connection. */
-export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: string; above: Above } {
-    return db.read((d) => ({ modules: enabledMap(d), currency: read(d, cost.form.currency), above: placesAbove(d) }));
+/** The modules, the currency and the name of the additional number (assetNumberName) a signed-in visitor's frame shows, and which location is in which, read on one connection. */
+export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: string; assetNumber: string | null; above: Above } {
+    return db.read((d) => ({ modules: enabledMap(d), currency: read(d, cost.form.currency), assetNumber: assetNumberName(d), above: placesAbove(d) }));
 }
 
 /**
@@ -168,15 +171,18 @@ export interface ContextValues {
     readonly shell: ShellContext;
     readonly modules: ModuleMap;
     readonly currency: string;
+    /** As assetNumberName has it; left out: the module is off */
+    readonly assetNumber?: string | null;
     /** The places each location is in; none when it is left out */
     readonly above?: Above;
 }
 
 /** The context from its values, as buildContext reads them from a request (and the tests give them). */
 export function makeContext(deps: Pick<PageDeps, 'texts' | 'assets'>, values: ContextValues): PageContext {
-    const { above, ...rest } = values, { lang } = rest, texts = pageTexts(deps.texts, lang);
+    const { above, assetNumber = null, ...rest } = values, { lang } = rest, texts = pageTexts(deps.texts, lang);
     return {
         ...rest, texts, textsVersion: deps.texts.version(lang) ?? '', assets: deps.assets,
+        assetNumber: shownAssetNumberName(texts.t, assetNumber),
         place: (name) => (name === null ? '' : placeText(texts.t, name, above?.get(name) ?? [])),
     };
 }

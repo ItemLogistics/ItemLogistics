@@ -63,7 +63,7 @@
         const pieces = units.pieces.filter(u => u.id === scanned).concat(units.pieces.filter(u => u.id !== scanned));
         const rows = isAll ? pieces : pieces.slice(0, FIRST);
         section().innerHTML = `<h3>${t('Serial numbers')}</h3>` + rows.map(u => `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
-            <p><b>${esc(serialText({ unit: u }))}</b> <span data-state="${u.state}">${unitState(u)}</span>
+            <p><b>${esc(serialText({ unit: u }))}</b>${assetHtml(u)} <span data-state="${u.state}">${unitState(u)}</span>
                 ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(usualPlace(u))}</span></p>
             ${canTake(u) && _canBook && s.availableQuantity > 0 ? `<div class="il-out-do"><button type="button" class="btn il-btn" data-choose="${u.id}">${t('Check Out')}</button></div>` : ''}</div>
             ${u.parts ? `<button type="button" class="btn btn-link px-0" data-parts="${u.id}" aria-expanded="false">${tn(u.parts, '{0} part', '{0} parts')}</button>` : ''}</div>`).join('') +
@@ -197,9 +197,7 @@
         el<HTMLInputElement>('edit-serial').value = '';
         now = { item, pieces: [], added: [], offers: new Map(), said: new Map(), refused: new Map(), open: null, isAll: false,
             jobs: [], asked: null, isBusy: false, waiting: [], isRaising: false, isUsed: false, isClosing: false, failed: [] };
-        showQuestion(now);
-        showRefused(now);
-        draw(now);
+        showQuestion(now); showRefused(now); draw(now);
         if (item.serials) push(now, { read: true });
     }
 
@@ -215,7 +213,7 @@
     const sound = (kind: ScanSound) => window.scanFeedback?.play(kind);
 
     function push(w: ItemUnitsEdit, job: ItemUnitsReading | Omit<ItemUnitsSending, 'answers'>) {
-        if (job.id && w.jobs.some(other => other.id === job.id && other.path === job.path && other.body.serialNumber === job.body.serialNumber)) return;    // pressed twice
+        if (job.id && w.jobs.some(other => other.id === job.id && other.path === job.path && other.body.serialNumber === job.body.serialNumber && other.body.number === job.body.number)) return;    // pressed twice
         w.jobs.push({ answers: {}, ...job });
         work(w);
     }
@@ -245,7 +243,7 @@
             if (res.status === 409) {
                 const question = await res.json() as UnitQuestion;
                 if (!question.ask) throw question.error;
-                if (job.path === 'rename' && w.open?.id === job.id && w.open!.text !== job.body.serialNumber) return;    // typed anew meanwhile
+                if (job.path === 'rename' && w.open?.id === job.id && w.open!.is === 'rename' && w.open!.text !== job.body.serialNumber) return;    // typed anew meanwhile
                 w.asked = { ...question, job } as ItemUnitsAsked;
                 if (isAdd) sound('bad');
                 showQuestion(w);
@@ -289,10 +287,10 @@
     }
 
     function added(w: ItemUnitsEdit, answer: UnitAdded, { raise }: ItemUnitsBody) {
-        const { id, serialNumber } = answer, { quantity } = w.item, active = (w.item.serials?.active || 0) + 1;
+        const { id, serialNumber, assetNumber } = answer, { quantity } = w.item, active = (w.item.serials?.active || 0) + 1;
         // What the server raises the quantity to when it is asked to (unit-edit.ts): to the number of numbers, or by a piece that had left it
         const own = !raise ? [quantity] : active > quantity ? [active] : answer.restored ? [quantity, quantity + 1] : [quantity];
-        w.pieces.push({ id, serialNumber, state: 'free', location: w.item.location, locationIn: w.item.locationIn, record: null });
+        w.pieces.push({ id, serialNumber, assetNumber, state: 'free', location: w.item.location, locationIn: w.item.locationIn, record: null });
         w.added = [id, ...w.added.filter(other => other !== id)];
         w.refused.delete('S/N ' + serialNumber);
         if (answer.restored) w.said.set(id, { text: t('S/N {0} is back with its history.', serialNumber) }); else w.said.delete(id);
@@ -380,33 +378,30 @@
         const offers = (u.state === 'free' && w.offers.get(u.id) || []).map(o => button('link', `${esc(o.check ? t('It was in check at {0}', o.holder) : t('This is the one from {0}', machineChoice({ machine: o.holder, comesBack: o.comesBack })))}${o.quantity > 1 ? ` (x${o.quantity})` : ''}`, ` data-record="${o.recordId}"`));
         if (offers.length && w.item.availableQuantity > 0) offers.unshift(button('shelf', t('It was on the shelf')));
         return `<div class="il-out" data-piece="${u.id}"><div class="il-out-say">
-            <p><b>${name}</b> <span data-state="${u.state}">${unitState(u)}</span>
+            <p><b>${name}</b>${assetHtml(u)} <span data-state="${u.state}">${unitState(u)}</span>
                 ${u.record ? `<span>${esc(holderText(u.record))}</span>` : ''} <span class="text-muted">${esc(usualPlace(u))}</span></p>
             ${open ? '' : `<div class="il-out-do">
-                <button type="button" class="btn il-btn il-btn-sq" data-act="rename" title="${t('Edit')}" aria-label="${t('Edit')}: ${name}"><i class="bi bi-pencil"></i></button>
+                <button type="button" class="btn il-btn il-btn-sq" data-act="rename" title="${t('Edit')}" aria-label="${t('Edit')}: ${name}"><i class="bi bi-pencil"></i></button>${window.assetNumberName ? `
+                <button type="button" class="btn il-btn il-btn-sq" data-act="asset" title="${esc(assetNumberName)}" aria-label="${t('Edit')}: ${esc(assetNumberName)}, ${name}"><i class="bi bi-tag"></i></button>` : ''}
                 ${u.state === 'free' ? `<button type="button" class="btn il-btn il-btn-sq" data-act="remove" title="${t('Remove')}" aria-label="${esc(t('Remove {0}', serialText({ unit: u })))}"><i class="bi bi-x-lg"></i></button>` : ''}</div>`}</div>
             ${said ? `<p class="${said.isBad ? 'il-err' : 'text-muted'} mb-1" data-said role="status"></p>` : ''}
             ${offers.length ? `<div class="il-out-do justify-content-start" data-offers>${offers.join('')}</div>` : ''}
-            ${open?.is === 'rename' ? `<div class="il-out-do mt-1"><input type="text" id="edit-serial-rename" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(open.text)}" aria-label="${t('Serial number')}">
+            ${open && open.is !== 'remove' ? `<div class="il-out-do mt-1"><input type="text" id="edit-serial-rename" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(open.text)}" aria-label="${open.is === 'asset' ? esc(assetNumberName) : t('Serial number')}">
                 ${button('save', t('Save'))}${button('cancel', t('Cancel'))}</div>` : ''}
             ${open?.is === 'remove' ? `<div class="il-out-do mt-1">${button('gone', t('Piece is gone (quantity -1)'))}${button('only', t('Only remove the number'))}${button('cancel', t('Cancel'))}</div>` : ''}</div>`;
     }
 
     const act = {
         all(w: ItemUnitsEdit) { w.isAll = true; draw(w); el('edit-serials').querySelectorAll('[data-piece]')[FIRST]!.querySelector('button')?.focus(); },
-        rename(w: ItemUnitsEdit, u: UnitRow) {
-            w.open = { id: u.id, is: 'rename', text: u.serialNumber };
-            w.said.delete(u.id);
-            draw(w);
-            el<HTMLInputElement>('edit-serial-rename').select();
-        },
+        rename(w: ItemUnitsEdit, u: UnitRow) { type(w, { id: u.id, is: 'rename', text: u.serialNumber }); },
+        asset(w: ItemUnitsEdit, u: UnitRow) { type(w, { id: u.id, is: 'asset', text: u.assetNumber || '' }); },
         remove(w: ItemUnitsEdit, u: UnitRow) {
             w.open = { id: u.id, is: 'remove' };
             w.said.delete(u.id);
             draw(w);
             el('edit-serials').querySelector<HTMLElement>('[data-act=cancel]')!.focus();
         },
-        cancel(w: ItemUnitsEdit, u: { id: number }) { w.open = null; draw(w); keepField(); withdraw(w, u.id); },
+        cancel(w: ItemUnitsEdit, u: { id: number }) { const isAsset = w.open?.is === 'asset'; w.open = null; draw(w); keepField(); if (!isAsset) withdraw(w, u.id); },
         save(w: ItemUnitsEdit) { saveRename(w); },
         gone(w: ItemUnitsEdit, u: UnitRow) { remove(w, u, true); },
         only(w: ItemUnitsEdit, u: UnitRow) { remove(w, u, false); },
@@ -426,12 +421,15 @@
         },
     };
 
+    // A number of a piece in a field of its row: its serial number, or its additional one (#457)
+    function type(w: ItemUnitsEdit, open: ItemUnitsRename) { w.open = open; w.said.delete(open.id); draw(w); el<HTMLInputElement>('edit-serial-rename').select(); }
+
     function saveRename(w: ItemUnitsEdit) {
-        const { id, text } = w.open as ItemUnitsRename, piece = w.pieces.find(u => u.id === id)!, name = serialText({ unit: piece });
-        push(w, { path: 'rename', id, name, about: `${name} → ${text.trim()}`, body: { id, serialNumber: text }, done(answer: UnitName) {
-            piece.serialNumber = answer.serialNumber;
+        const { id, is, text } = w.open as ItemUnitsRename, piece = w.pieces.find(u => u.id === id)!, name = serialText({ unit: piece });
+        push(w, { path: is, id, name, about: `${name} → ${text.trim()}`, body: is === 'asset' ? { id, number: text } : { id, serialNumber: text }, done(answer: UnitName | UnitAssetSet) {
+            Object.assign(piece, answer);
             w.said.delete(id);
-            const isDone = w.open?.id === id && w.open.text === text;    // not when it was typed anew in the meantime
+            const isDone = w.open?.id === id && w.open.is === is && w.open.text === text;    // not when it was typed anew in the meantime
             if (isDone) w.open = null;
             draw(w);
             if (isDone) keepField();
@@ -457,7 +455,8 @@
     async function beforeSave() {
         const w = now;
         if (!w) return;
-        if (w.open?.is === 'rename' && w.open.text !== w.pieces.find(u => u.id === w.open!.id)?.serialNumber) saveRename(w);
+        const piece = w.pieces.find(u => u.id === w.open?.id), stored = w.open?.is === 'asset' ? piece?.assetNumber || '' : piece?.serialNumber;
+        if (w.open && w.open.is !== 'remove' && w.open.text !== stored) saveRename(w);
         if (el<HTMLInputElement>('edit-serial').value.trim()) enter();
         const problem = await problemOf(w);
         if (problem) throw problem;
@@ -479,7 +478,7 @@
             const button = (e.target as Element).closest<HTMLElement>('[data-act]'), row = button?.closest<HTMLElement>('[data-piece]');
             if (button && now) (act as Record<string, ItemUnitsAct>)[button.dataset.act!]!(now, (row && now.pieces.find(u => u.id === +row.dataset.piece!))!, +button.dataset.record!);
         });
-        list.addEventListener('input', e => { if (!now?.open || (e.target as Element).id !== 'edit-serial-rename') return; now.open.text = (e.target as HTMLInputElement).value; withdraw(now, now.open.id); });
+        list.addEventListener('input', e => { if (!now?.open || (e.target as Element).id !== 'edit-serial-rename') return; now.open.text = (e.target as HTMLInputElement).value; if (now.open.is !== 'asset') withdraw(now, now.open.id); });
         list.addEventListener('keydown', e => {
             if ((e.target as Element).id !== 'edit-serial-rename' || e.isComposing) return;
             if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) saveRename(now!); }

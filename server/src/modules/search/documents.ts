@@ -1,6 +1,7 @@
 // What the full-text search (#237) knows of a row, folded (fold.ts): a text for each column of its index (db/start/search.ts), the values of
 // one column on lines of their own, so that no word is found across two of them. All columns are always filled; which of them a
-// search looks into is decided when it is asked (find.ts), so a switch of the module counts at once.
+// search looks into is decided when it is asked (find.ts), so a switch of the module counts at once. The additional numbers of the pieces
+// (#457) stand beside the serial numbers only while their module is on; the version of the index says which (keep.ts versionOf).
 //
 // An entry of the log is in it in every language (activity/text.ts), so that it is found with the words the page shows, and with the
 // English ones that are stored.
@@ -9,6 +10,7 @@
 import { inOthers } from '../../activity/text.ts';
 import { rowIdOf, type SearchIndex } from '../../db/search-names.ts';
 import { all, ident, insertMany, int, run, type Db, type Row } from '../../db/db.ts';
+import { hasAssetNumbers } from '../asset-number/name.ts';
 import { displayName } from '../dashboard/summary.ts';
 import { markJoin } from '../../stock/check-places.ts';
 import { idsIn } from '../../stock/in-list.ts';
@@ -51,11 +53,12 @@ function items(db: Db, ids: readonly number[]): void {
     const [more, serials, hazard, who, job, notes]: Texts[] = [new Map(), new Map(), new Map(), new Map(), new Map(), new Map()] as Texts[];
     collect(more!, all(db, `SELECT "it"."InventoryItemId" AS "Of", "t"."Name" FROM "InventoryItemTags" AS "it" INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id"
         WHERE "it"."InventoryItemId" ${IN} ORDER BY "it"."InventoryItemId", "it"."TagId"`, these), (r) => [r['Name']]);
-    const pieces = all(db, `SELECT "u"."InventoryItemId" AS "Of", "u"."SerialNumber", "l"."Name" FROM "ItemUnits" AS "u"
+    const pieces = all(db, `SELECT "u"."InventoryItemId" AS "Of", "u"."SerialNumber", "u"."AssetNumber", "l"."Name" FROM "ItemUnits" AS "u"
         INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE} LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"
         WHERE "u"."InventoryItemId" ${IN} AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id"`, these);
     collect(more!, pieces, (r) => [r['Name']]);
-    collect(serials!, pieces, (r) => [r['SerialNumber']]);
+    const assets = hasAssetNumbers(db);
+    collect(serials!, pieces, (r) => [r['SerialNumber'], assets ? r['AssetNumber'] : null]);
     collect(hazard!, all(db, `SELECT "InventoryItemId" AS "Of", "ChemicalName", "CasNumber" FROM "SafetyDataSheets" WHERE "InventoryItemId" ${IN} ORDER BY "Id"`, these),
         (r) => [r['ChemicalName'], r['CasNumber']]);
     const out = [

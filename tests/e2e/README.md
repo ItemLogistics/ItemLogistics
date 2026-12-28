@@ -230,7 +230,7 @@ Barcode Sheet and the links to it are gone and the other reports stay. Controls 
 `onclick`, `onchange` or `oninput`; one that a script binds with `addEventListener` is not seen. At the end the edit
 window saves a kit without a change to what is in it, and a kit that is out comes back in the item window. The same tour
 with every module on comes first and has to meet an address of each module but reports and labels, whose scripts are on
-the Reports page only, and the audit history, which is asked only with a click; a control that is there then and gone with the modules off must be one the test knows as a
+the Reports page only, and the audit history and the additional number, which are asked only with a click; a control that is there then and gone with the modules off must be one the test knows as a
 module's. It puts back the switches.
 `t-serial` enters serial numbers in the edit window (#10): ten with Enter only, with and without the question about the quantity; the
 number of a product, answered by no scan; refused numbers, a corrected one, both ways to remove one, one that comes back; which of them
@@ -248,6 +248,10 @@ else's; into check and out of it with the labels of the places; lost, found, and
 the item, also while that list cannot be read; the label of an item whose pieces all have a number asks for it, also
 from a camera with a replaced barcode detector, which goes on past the label it has read; a serial number in the mode "Name";
 the label of a shelf with only single pieces; Staff, a Viewer, German, and a phone, where no keyboard opens.
+`t-asset-number` covers the additional number of such a piece (#457): nothing of it while its module is off; switched on and named in
+the settings; entered, refused, changed and cleared in the edit window, also with the window's own Save; scanned in the scan window, at
+the desk, on the Terminal and in "Scan several", where a code can also be a SKU and a serial number: then all three are there to choose
+from. Staff see it and cannot change it, it is there in German on a phone, and off and on again it is kept.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

@@ -9,13 +9,15 @@
 // pieces on a consumable or of an item that is gone, and a shelf that is gone: these are clamped or left out here.
 import { all, get, int, type Db, type Row } from '../db/db.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
-import { flag, intOrNull, RECORD_COLUMNS, recordRow, type RecordRow, type RecordUnit } from './dto.ts';
+import { flag, intOrNull, RECORD_COLUMNS, recordRow, textOrNull, type RecordRow, type RecordUnit } from './dto.ts';
 import { Availability, int32, pagedRows, REUSABLE, type StockItem } from './items.ts';
 
 export interface Unit {
     readonly id: number;
     readonly itemId: number;
     readonly serialNumber: string;
+    /** Its additional number (#457, asset-number.ts), which is shown only while its module is on. */
+    readonly assetNumber: string | null;
     /** Its own shelf; null: it is where its item is. */
     readonly locationId: number | null;
     /** The number was removed, or the piece is gone. */
@@ -37,6 +39,7 @@ const N = (text: string): string => text;
 /** What the activity log calls a change of a piece, translated where it is shown. */
 export const UNIT_LOG = {
     added: N('UnitAdded'), renamed: N('UnitRenamed'), removed: N('UnitRemoved'), restored: N('UnitRestored'), linked: N('UnitLinked'), moved: N('UnitMoved'),
+    asset: N('AssetNumberChanged'),
 };
 /** What it calls a part that goes into a machine (#11, machines.ts) or comes out of one. */
 export const PART_LOG = { in: N('PartIn'), out: N('PartOut') };
@@ -51,12 +54,12 @@ export const namesPiece = (text: string): boolean => / \(S\/N .+\)$/s.test(text)
 export const serialKey = (text: string): string => upperOrdinal(text);
 
 // A piece of an item that is gone is none; a shelf that is gone is no shelf
-const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "l"."Id" AS "LocationId", "u"."RetiredAt", "u"."LeftStock" FROM "ItemUnits" AS "u"
+const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."AssetNumber", "l"."Id" AS "LocationId", "u"."RetiredAt", "u"."LeftStock" FROM "ItemUnits" AS "u"
     INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"`;
 
 const unit = (r: Row): Unit => ({
     id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), serialNumber: String(r['SerialNumber']),
-    locationId: intOrNull(r['LocationId'], 'LocationId'), retired: r['RetiredAt'] !== null, leftStock: flag(r['LeftStock']),
+    assetNumber: textOrNull(r['AssetNumber']), locationId: intOrNull(r['LocationId'], 'LocationId'), retired: r['RetiredAt'] !== null, leftStock: flag(r['LeftStock']),
 });
 
 export function unitById(db: Db, id: number): Unit | null {
@@ -68,6 +71,12 @@ export function unitById(db: Db, id: number): Unit | null {
 export const unitsBySerial = (db: Db, text: string): Unit[] =>
     all(db, `${UNITS} WHERE "u"."SerialKey" = ? ORDER BY "u"."RetiredAt" IS NOT NULL, "u"."Id"`, serialKey(text)).map(unit);
 
+/** The piece with this additional number (#457), also a removed one; null: none has it. */
+export function unitByAsset(db: Db, text: string): Unit | null {
+    const row = get(db, `${UNITS} WHERE "u"."AssetKey" = ?`, serialKey(text));
+    return row === undefined ? null : unit(row);
+}
+
 /** The pieces of an item by serial number, the removed ones too. */
 export const unitsOf = (db: Db, itemId: number): Unit[] =>
     all(db, `${UNITS} WHERE "u"."InventoryItemId" = ? ORDER BY "u"."SerialKey"`, int(itemId)).map(unit);
@@ -76,15 +85,19 @@ export const unitsOf = (db: Db, itemId: number): Unit[] =>
 export const anyPiece = (db: Db): boolean => get(db, `SELECT 1 FROM "ItemUnits" AS "u"
     INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE} WHERE "u"."RetiredAt" IS NULL LIMIT 1`) !== undefined;
 
-/** The serial numbers of every reusable item in the order they were entered, for the Inventory page and its file; an item without one is not in it. Read in pages. */
-export async function serialNumbers(db: Db): Promise<Map<number, string[]>> {
+/**
+ * The serial numbers of every reusable item in the order they were entered, for the Inventory page and its file; an item without one is not in it.
+ * assets: the additional number (#457) of a piece behind its serial number. Read in pages.
+ */
+export async function serialNumbers(db: Db, assets = false): Promise<Map<number, string[]>> {
     const found = new Map<number, string[]>();
-    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber" FROM "ItemUnits" AS "u"
+    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."AssetNumber" FROM "ItemUnits" AS "u"
         INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
         WHERE "u"."Id" > ? AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id" LIMIT ?`, (r) => {
-        const item = int32(r['InventoryItemId'], 'InventoryItemId'), serial = String(r['SerialNumber']), known = found.get(item);
-        if (known === undefined) found.set(item, [serial]);
-        else known.push(serial);
+        const item = int32(r['InventoryItemId'], 'InventoryItemId'), numbers = [String(r['SerialNumber'])], known = found.get(item);
+        if (assets && r['AssetNumber'] !== null) numbers.push(String(r['AssetNumber']));
+        if (known === undefined) found.set(item, numbers);
+        else known.push(...numbers);
     });
     return found;
 }

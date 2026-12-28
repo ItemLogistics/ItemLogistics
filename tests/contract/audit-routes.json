@@ -92,6 +92,7 @@
 "POST /api/inventory/quick-add": "rows",
 "POST /api/inventory/restock": "rows",
 "POST /api/inventory/units/add": "rows",
+"POST /api/inventory/units/asset": "rows",
 "POST /api/inventory/units/link": "rows",
 "POST /api/inventory/units/remove": "rows",
 "POST /api/inventory/units/rename": "rows",

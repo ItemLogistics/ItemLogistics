@@ -74,6 +74,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         'forecast.windowDays number module.forecast.windowdays 30 1..3650',
         'kits.reconcileEnabled switch module.kits.reconcile false',
         'kits.mode choice module.kits.reconcile.mode "used" used|remain',
+        'asset-number.name text module.asset-number.name "" ..40',
         'machines.ask switch module.machines.ask false',
         'email.host text module.email.smtpHost "" ..253',
         'email.port number module.email.smtpPort 587 1..65535',
@@ -183,7 +184,7 @@ test('the connections: their hosts are those the lookups ask, their switch is on
 });
 
 /** A text as a page shows it */
-const escaped = (text: string): string => text.replaceAll('&', '&amp;');
+const escaped = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 const quoted = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('the forms: each label, hint and option stands at its field on the screen of its module', async (t) => {

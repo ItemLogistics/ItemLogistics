@@ -20,6 +20,9 @@ export const CLAIM = 'buwGImTZlGwaBbFimjb5WkQz0SB2b_LXB26FVzQVP50';
 
 export const allOn = (off: string | null = null): ModuleMap => Object.fromEntries(MODULES.map((m) => [m.key, m.key !== off]));
 
+/** The modules as the contract test records a page: all but the additional number (#457), which is off there as in a new installation. */
+export const recordedModules = (off: string | null = null): ModuleMap => ({ ...allOn(off), 'asset-number': false });
+
 export interface ShellOptions {
     readonly user?: Partial<ShellUser> | null;
     readonly returnUrl?: string;
@@ -50,6 +53,8 @@ export interface ContextOptions extends ShellOptions {
     readonly roles?: readonly string[];
     readonly modules?: ModuleMap;
     readonly currency?: string;
+    /** The name an admin gave the additional number (#457), '' for that of the app; left out: its module is off */
+    readonly assetNumber?: string;
     /** The places each location is in (#23) */
     readonly above?: Above;
 }
@@ -58,7 +63,7 @@ export function context(options: ContextOptions = {}): PageContext {
     const signed = options.user !== undefined && options.user !== null;
     return makeContext({ texts, assets }, {
         lang: options.lang ?? 'en', roles: signed ? options.roles ?? ['Admin'] : [], shell: shell(options),
-        modules: signed ? options.modules ?? allOn() : {}, currency: options.currency ?? '$', above: options.above,
+        modules: signed ? options.modules ?? allOn() : {}, currency: options.currency ?? '$', assetNumber: options.assetNumber, above: options.above,
     });
 }
 

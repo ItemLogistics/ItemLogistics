@@ -187,7 +187,7 @@ CREATE TABLE "ItemUnits" (
     "LocationId" INTEGER NULL,
     "CreatedAt" TEXT NOT NULL,
     "RetiredAt" TEXT NULL,
-    "LeftStock" INTEGER NOT NULL DEFAULT 0,
+    "LeftStock" INTEGER NOT NULL DEFAULT 0, "AssetNumber" TEXT NULL, "AssetKey" TEXT NULL,
     FOREIGN KEY ("InventoryItemId") REFERENCES "InventoryItems" ("Id") ON DELETE CASCADE,
     FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE SET NULL
 );
@@ -497,6 +497,8 @@ CREATE INDEX "IX_InventoryItems_SelectedMetadataId" ON "InventoryItems" ("Select
 
 CREATE UNIQUE INDEX "IX_ItemCosts_InventoryItemId" ON "ItemCosts" ("InventoryItemId");
 
+CREATE UNIQUE INDEX "IX_ItemUnits_AssetKey" ON "ItemUnits" ("AssetKey");
+
 CREATE UNIQUE INDEX "IX_ItemUnits_InventoryItemId_SerialKey" ON "ItemUnits" ("InventoryItemId", "SerialKey");
 
 CREATE INDEX "IX_ItemUnits_LocationId" ON "ItemUnits" ("LocationId");
@@ -621,6 +623,8 @@ CREATE TRIGGER "TR_Search_InventoryItems_Insert" AFTER INSERT ON "InventoryItems
 
 CREATE TRIGGER "TR_Search_InventoryItems_Update" AFTER UPDATE OF "Name", "SKU", "Location", "Description", "CategoryId", "SelectedMetadataId", "ItemType" ON "InventoryItems" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."Id" FROM "SearchState" WHERE "Part" IN ('items'); END;
 
+CREATE TRIGGER "TR_Search_ItemUnits_Asset" AFTER UPDATE OF "AssetNumber" ON "ItemUnits" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
+
 CREATE TRIGGER "TR_Search_ItemUnits_Delete" AFTER DELETE ON "ItemUnits" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', OLD."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
 
 CREATE TRIGGER "TR_Search_ItemUnits_Insert" AFTER INSERT ON "ItemUnits" BEGIN INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT "Part", 'item', NEW."InventoryItemId" FROM "SearchState" WHERE "Part" IN ('items'); END;
@@ -660,3 +664,4 @@ CREATE TRIGGER "TR_Search_Tags_Update" AFTER UPDATE OF "Name" ON "Tags" BEGIN IN
 INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
 
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0001_start', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0002_asset_number', '2000-01-01 00:00:00');

@@ -49,6 +49,7 @@ const LIST = [
         { id: 'editing-items', icon: 'bi-pencil' },
         { id: 'expiry-dates', icon: 'bi-calendar-x' },
         { id: 'serial-numbers', icon: 'bi-upc' },
+        { id: 'additional-number', icon: 'bi-tag', modules: ['asset-number'] },
         { id: 'installed-parts', icon: 'bi-pc-display', modules: ['machines'] },
     ] },
     { key: 'places', sections: [

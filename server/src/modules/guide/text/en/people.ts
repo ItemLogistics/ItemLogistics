@@ -55,7 +55,7 @@ ${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
     ['Restock', g.yes, g.yes, g.no, g.no],
     ['Mark as lost or found, write off', g.yes, g.yes, g.no, g.no],
     ['Add, change and delete items', g.yes, g.yes, g.no, g.no],
-    ['Enter and remove serial numbers', g.yes, g.yes, g.no, g.no],
+    ['Enter and remove serial numbers and additional numbers', g.yes, g.yes, g.no, g.no],
     ['Change and delete clients', g.yes, g.yes, g.no, g.no],
     ['Import items and clients', g.yes, g.yes, g.no, g.no],
     ['Categories, tags, locations, number templates, vendors', g.yes, g.yes, g.no, g.no],

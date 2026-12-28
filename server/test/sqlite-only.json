@@ -4,6 +4,7 @@
     "audit-restore.test.ts": "the history goes along when a SQLite file is put back",
     "audit-tables.test.ts": "the lists of the recorded tables against schema/sqlite/current.sql and what SQLite notes by itself; postgres-history.test.ts has the noting triggers of PostgreSQL",
     "carry-helpers.ts": "makes the SQLite files of db-carry.test.ts",
+    "db-asset-number.test.ts": "the migration of the additional number on a SQLite file; postgres-asset-number.test.ts has PostgreSQL",
     "db-audit-triggers.test.ts": "the triggers of the history in a SQLite file, also one with its protection off, and the migrator that puts them back",
     "db-carry.test.ts": "takes the history over from one SQLite file into another",
     "db-imports.test.ts": "reads the imports of the source, where db/sqlite.ts is named, and opens no database",

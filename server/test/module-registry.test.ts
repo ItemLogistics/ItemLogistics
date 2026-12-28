@@ -5,9 +5,9 @@ import { hasScreen } from '../src/modules/manifest.ts';
 import { enabledMap, isOn, MODULES } from '../src/modules/registry.ts';
 import { openDb, testPlace } from './any-db.ts';
 
-test('sixteen modules, each key once in lower case, with a name, a description and an icon; five are on by default', () => {
+test('seventeen modules, each key once in lower case, with a name, a description and an icon; five are on by default', () => {
     assert.deepEqual(MODULES.map((m) => m.key),
-        ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit']);
+        ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'asset-number', 'maintenance', 'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit']);
     for (const m of MODULES) {
         assert.ok(m.name.trim() !== '' && m.description.trim() !== '', m.key);
         assert.match(m.icon, /^bi-[a-z0-9-]+$/, m.key);

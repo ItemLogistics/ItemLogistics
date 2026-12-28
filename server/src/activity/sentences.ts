@@ -60,6 +60,11 @@ export const SENTENCES: Readonly<Record<string, readonly Sentence[]>> = {
     UnitRemoved: [say(N("Removed serial number '{0}' from '{1}'"), 'gone', 'qty')],
     UnitLinked: [say(N("'{0}' is the piece held by '{1}'"), 'until'), say(N("'{0}' is the piece lost by '{1}'"), 'until')],
     UnitMoved: [say(N("'{0}' moved from 'none' to '{1}'")), say(N("'{0}' moved from '{1}' to '{2}'"))],
+    AssetNumberChanged: [
+        say(N("Added additional number '{0}' to '{1}'")),
+        say(N("Changed additional number '{0}' of '{1}' to '{2}'")),
+        say(N("Removed additional number '{0}' from '{1}'")),
+    ],
     LocationCreated: [say(N("Location '{0}' created"))],
     LocationRenamed: [say(N("Location '{0}' renamed to '{1}'"))],
     LocationMerged: [say(N("Location '{0}' merged into '{1}'"))],

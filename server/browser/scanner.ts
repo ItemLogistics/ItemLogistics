@@ -363,7 +363,7 @@ function showPickDialog(results: FoundChoices, query: string, before: Promise<It
             '<i class="bi bi-pc-display"></i><span>' + escHtml(r.machine.name) + '</span><span class="il-pick-say">' + escHtml(machineSays(r.machine)) + '</span></button>';
         const item = r as FoundAs<ItemRow>;
         return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + item.id + (item.unit ? ', { id: ' + item.unit.id + ' }' : '') + ')">' +
-            '<span>' + escHtml(item.name) + '</span>' + (item.unit ? '<span class="il-pick-say">' + escHtml(serialText(item)) + '</span>' : '') + (item.location ? '<span class="il-pick-say">' + escHtml(placeText(item)) + '</span>' : '') +
+            '<span>' + escHtml(item.name) + '</span>' + (item.unit ? '<span class="il-pick-say">' + escHtml([serialText(item), assetText(item.unit)].filter(Boolean).join(' · ')) + '</span>' : '') + (item.location ? '<span class="il-pick-say">' + escHtml(placeText(item)) + '</span>' : '') +
             '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, item.availableQuantity)) + '</span></button>';
     }).join('') + (results.first ? '<p class="small text-muted mt-2 mb-0">' + escHtml(t('These are the first {0} hits. More words narrow the search down.', results.first)) + '</p>' : '');
 }

@@ -30,7 +30,7 @@ const OWN: Readonly<Record<string, Shown>> = {
     [SERVER_REQUEST]: 'value',
 };
 /** The switches of the modules, those of the pushes, and what an account turned off for itself. */
-const SWITCHES = /^(?:module\.[a-z]+\.enabled|ntfy\.notify\.[a-z]+|email\.off\.\d+)$/;
+const SWITCHES = /^(?:module\.[a-z-]+\.enabled|ntfy\.notify\.[a-z]+|email\.off\.\d+)$/;
 
 const KNOWN: ReadonlyMap<string, Shown> = new Map([
     ...MODULES.flatMap(({ form = {}, own = {} }) => [...Object.values<Setting>(form), ...Object.values<Setting>(own)])

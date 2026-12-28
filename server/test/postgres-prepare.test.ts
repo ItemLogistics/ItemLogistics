@@ -1,19 +1,17 @@
-// Every statement of the source is one PostgreSQL takes on the tables of version 1.0.0 (#50), but for those that are not for both databases
+// Every statement of the source is one PostgreSQL takes on the tables of this release (#50), but for those that are not for both databases
 // (tests/scripts/sql-both.mjs). Run with tests/postgres/run.sh.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NAMES } from '../src/db/postgres/client.ts';
 import { translate } from '../src/db/postgres/translate.ts';
-import { POSTGRES_START } from '../src/db/start/postgres.ts';
-import { headNames, onPostgres, sourceTexts, testServer } from './postgres-helpers.ts';
+import { headDatabase, headNames, onPostgres, sourceTexts } from './postgres-helpers.ts';
 
 test('the translator knows the names of every table and column', () => {
     assert.deepEqual([...headNames()].filter((name) => !NAMES.has(name)), []);
 });
 
 test('PostgreSQL prepares every statement of the source', onPostgres, async (t) => {
-    const db = testServer(t).server.open({ limits: 'command' }), { tables, indexes, triggers, rows } = POSTGRES_START;
-    db.own([...tables, ...indexes, ...triggers, ...rows].join(';\n')).run();
+    const db = headDatabase(t).open({ limits: 'command' });
     const version = String(db.own('SHOW server_version').get()!['server_version']);
     // Two parts of the source can give the same text; it counts as soon as one of them is ready
     const texts = new Map((await sourceTexts()).sort((a, b) => Number(b.other) - Number(a.other)).map((s) => [s.sql, s])), refused: string[] = [], left = { other: 0, open: 0, words: 0 };

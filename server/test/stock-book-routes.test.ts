@@ -89,7 +89,7 @@ test('the bookings of a part in a machine answer with the machine and all places
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
     const f = fixture(t);
     const before = f.everything();
-    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'consume', 'restock', 'locations/move', 'units/link', 'units/add', 'units/rename', 'units/remove']) {
+    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'consume', 'restock', 'locations/move', 'units/link', 'units/add', 'units/rename', 'units/asset', 'units/remove']) {
         const staff = ['checkout', 'checkin', 'checkin/undo', 'consume', 'locations/move'].includes(action);
         for (const [roles, allowed] of [[null, false], ['Viewer', false], ['Staff', staff], ['Manager', true], ['Admin', true]] as const) {
             const [status, , text] = await f.post(action, {}, { roles });

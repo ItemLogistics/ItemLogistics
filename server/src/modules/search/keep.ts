@@ -2,7 +2,7 @@
 // change concerns, and refreshSearch, which every write of the app ends with (lib/db-access.ts), makes those rows of the index
 // anew before the same COMMIT. So the index is right for whoever reads it, also for a second server on the same file.
 //
-// The rule that makes everything else simple: an index counts only while SearchState has a row for it with this VERSION and the
+// The rule that makes everything else simple: an index counts only while SearchState has a row for it with this version (versionOf) and the
 // queue has none (isReady). Else the search of before answers (stock/list.ts). There are more rows to make than one write
 // should wait for when the module or one of its switches is turned on, after an import, a restore or an update, or when a
 // category with thousands of items gets another name: then they stay in the queue, and a few hundred at a time are made in
@@ -16,6 +16,7 @@ import { all, get, hasTable, int, run, scalar, type Db } from '../../db/db.ts';
 import { isThere, placeAt } from '../../db/place.ts';
 import { errorText, log as writeLog } from '../../log.ts';
 import { textsIn } from '../../stock/in-list.ts';
+import { hasAssetNumbers } from '../asset-number/name.ts';
 import { read } from '../manifest.ts';
 import { isOn } from '../registry.ts';
 import { PARTS, type Part, type PartName } from './documents.ts';
@@ -23,7 +24,10 @@ import { search } from './module.ts';
 
 /** The version of what the index holds: of fold.ts, documents.ts and the translated sentences of the log, which test/activity-text.test.ts
     knows for each VERSION. A database with another one gets a new index. */
-export const VERSION = 2;
+export const VERSION = 3;
+/** Added for the items while the index has the additional numbers of the pieces (#457): so it is made anew when their module is switched. */
+const WITH_ASSETS = 1_000;
+const versionOf = (db: Db, part: PartName): number => (part === 'items' && hasAssetNumbers(db) ? VERSION + WITH_ASSETS : VERSION);
 /** The most rows a write makes besides its own work, and those of a write in the background. */
 export const AT_ONCE = 200, IN_BACKGROUND = 250;
 const PAUSE_MS = 15;
@@ -41,19 +45,19 @@ const waiting = (db: Db, part: PartName): boolean => get(db, 'SELECT 1 FROM "Sea
 
 /** Whether the index of a part is complete and right in what this connection reads. The module must be on. */
 export const isReady = (db: Db, part: PartName): boolean =>
-    scalar(db, 'SELECT "Version" FROM "SearchState" WHERE "Part" = ?', part) === VERSION && !waiting(db, part);
+    scalar(db, 'SELECT "Version" FROM "SearchState" WHERE "Part" = ?', part) === versionOf(db, part) && !waiting(db, part);
 
 /** Begins or ends the parts as the settings say: a new one is empty, and everything that belongs into it is in the queue. */
 function settle(db: Db): PartName[] {
     const wants = wanted(db), has = new Map(all(db, 'SELECT "Part", "Version" FROM "SearchState" -- any order').map((r) => [String(r['Part']), r['Version']]));
     for (const name of NAMES) {
-        const { index, own, all: everything } = PARTS[name];
-        if (wants.has(name) ? has.get(name) === VERSION : !has.has(name)) continue;
+        const { index, own, all: everything } = PARTS[name], version = versionOf(db, name);
+        if (wants.has(name) ? has.get(name) === version : !has.has(name)) continue;
         run(db, 'DELETE FROM "SearchQueue" WHERE "Part" = ?', name);
         run(db, 'DELETE FROM "SearchState" WHERE "Part" = ?', name);
         emptyIndex(db, index);
         if (!wants.has(name)) continue;
-        run(db, 'INSERT INTO "SearchState" ("Part", "Version") VALUES (?, ?)', name, int(VERSION));
+        run(db, 'INSERT INTO "SearchState" ("Part", "Version") VALUES (?, ?)', name, int(version));
         run(db, `INSERT INTO "SearchQueue" ("Part", "Kind", "Of") SELECT ?, ?, "e"."Id" FROM (${everything}) AS "e" ORDER BY "e"."Id"`, name, own);
     }
     return NAMES.filter((name) => wants.has(name));

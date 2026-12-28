@@ -101,7 +101,7 @@ test('what is not stored, or not always', () => {
     assert.deepEqual(named((column) => column === 'skip'), [
         'ApiKeys.LastUsedAt', 'AppSettings.UpdatedAt', 'ClientMachines.NumberKey', 'Clients.UpdatedAt', 'InventoryItems.CreatedAt', 'InventoryItems.UpdatedAt',
         'InventoryItems.CheckedOutCount', 'InventoryItems.LostCount', 'InventoryItems.OutForMaintenanceCount', 'ItemCosts.UpdatedAt',
-        'ItemUnits.SerialKey', 'MaintenanceSchedules.UpdatedAt', 'ProductMetadata.FetchedAt', 'Users.LastLoginAt', 'Users.AccentColor', 'Vendors.UpdatedAt',
+        'ItemUnits.SerialKey', 'ItemUnits.AssetKey', 'MaintenanceSchedules.UpdatedAt', 'ProductMetadata.FetchedAt', 'Users.LastLoginAt', 'Users.AccentColor', 'Vendors.UpdatedAt',
         'WebhookEndpoints.LastStatus', 'WebhookEndpoints.LastSentAt']);
     assert.deepEqual(Object.fromEntries(columns.flatMap(([name, column]) => (typeof column === 'object' && column.only !== undefined ? [[name, column.only]] : []))), {
         'AppSettings.Value': 'known-key', 'CheckoutRecords.CheckedOutBy': 'own-booking', 'KitCheckouts.CheckedOutBy': 'without-client',

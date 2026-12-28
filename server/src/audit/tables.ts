@@ -134,6 +134,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
         columns: {
             Id: 'key', InventoryItemId: 'key', SerialNumber: { label: N('Serial number') }, SerialKey: 'skip', LocationId: { label: N('Location') },
             CreatedAt: { label: N('Created on') }, RetiredAt: { label: N('Removed on') }, LeftStock: { label: N('Taken out of the stock') },
+            AssetNumber: { label: N('Additional number') }, AssetKey: 'skip',
         },
     },
     KitCheckouts: {

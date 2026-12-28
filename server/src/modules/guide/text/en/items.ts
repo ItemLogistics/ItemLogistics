@@ -131,6 +131,28 @@ ${g.part(null, 'Working with one piece')}
 <p>If every piece on the shelf has a number, the SKU is not enough to hand one out. Scan the serial number or choose it from the list.</p>
 <p>If a piece was lost without a number, Admins and Managers can say later which one it was. Open the item, choose it under ${g.w('Which piece is it?')} and click ${g.w('Save')}. If this is not done, the app asks when the piece is written off.</p>`,
     },
+    'additional-number': {
+        title: 'Additional Number',
+        body: (g) => html`
+<p>Each piece with a ${g.see('serial-numbers', 'serial number')} can have one more number, for example the inventory number of the bookkeeping. Everybody who sees the serial number sees it too.</p>
+
+${g.part(null, 'Switching it on')}
+<p>An Admin switches the module on under ${g.path('Settings', 'Modules', 'Additional Number')} and can enter there what the number is called. The app shows this name in every language. If the field ${g.w('Name of the number')} is empty, the number is called ${g.w('Inventory number')}.</p>
+
+${g.part(null, 'Entering, changing and clearing the number')}
+<p>Admins and Managers do this at the piece:</p>
+${g.steps([
+    html`Open the item and click ${g.w('Edit')}.`,
+    'Click the button with the tag beside the serial number.',
+    html`Scan or type the number and press <kbd>Enter</kbd>. An empty field clears the number.`,
+])}
+<p>A number can be there only once in the whole inventory. If another piece already has it, the app names that piece. A piece that has left the stock keeps its number. If only the serial number was removed from a piece, its additional number can be given to another piece.</p>
+<p>The activity log shows the old and the new number.</p>
+
+${g.part(null, 'Finding a piece')}
+<p>A scan of the number finds the piece, just as its serial number does. If the same code is also a SKU or a serial number, the app shows everything that was found, and you choose. The search finds the item by the number too. In the ${g.see('search', 'full-text search')} it belongs to ${g.w('Serial numbers')}.</p>
+${g.note('Switching the module off hides the numbers, and no scan finds them any more. They stay stored and are back when the module is switched on again.')}`,
+    },
     'installed-parts': {
         title: 'Parts in a Machine',
         body: (g) => html`

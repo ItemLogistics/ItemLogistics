@@ -112,6 +112,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/inventory/units/add', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/units/rename', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/units/remove', roles: WRITERS },
+    // Its additional number (#457). It says itself that the module is off (stock/asset-number.ts)
+    { method: 'POST', pattern: '/api/inventory/units/asset', roles: WRITERS },
     // The machines of clients, and the missing number of an own one (#11). What is there can be changed and deleted while the module is off
     { method: 'POST', pattern: '/api/machines/client/add', roles: 'Admin,Manager,Staff', module: 'machines' },
     { method: 'POST', pattern: '/api/machines/client/change', roles: WRITERS },

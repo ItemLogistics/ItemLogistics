@@ -28,7 +28,7 @@ const BY_CODE = 100;
 /** The most characters in every text that is in an index. A new one needs a limit where it comes in, and its line here. */
 const LIMITS: Readonly<Record<string, number>> = {
     'ActivityLogs.Timestamp': BY_CODE, 'ApiKeys.KeyHash': BY_CODE, 'AppSettings.Key': BY_CODE, 'AuditEntries.At': BY_CODE, 'AuditEntries.EntityType': BY_CODE,
-    'Categories.Name': INDEXED_MAX, 'ClientMachines.NumberKey': SERIAL_MAX, 'Clients.Number': INDEXED_MAX, 'InventoryItems.SKU': INDEXED_MAX, 'ItemUnits.SerialKey': SERIAL_MAX,
+    'Categories.Name': INDEXED_MAX, 'ClientMachines.NumberKey': SERIAL_MAX, 'Clients.Number': INDEXED_MAX, 'InventoryItems.SKU': INDEXED_MAX, 'ItemUnits.AssetKey': SERIAL_MAX, 'ItemUnits.SerialKey': SERIAL_MAX,
     'Locations.Name': INDEXED_MAX, 'LookupCache.ExpiresAt': BY_CODE, 'LookupCache.Query': Math.floor(MAX_QUERY_BYTES / 3), 'LookupCache.Service': 20, 'NodeState.Key': BY_CODE,
     // The number of a webhook, or an address of a mail (isAddress)
     'NotificationDeliveries.Channel': 20, 'NotificationDeliveries.State': 20, 'NotificationDeliveries.Target': MAX_ADDRESS, 'PasswordResetTokens.TokenHash': BY_CODE,

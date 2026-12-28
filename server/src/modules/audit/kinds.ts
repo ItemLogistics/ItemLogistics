@@ -15,7 +15,7 @@ const THINGS: Readonly<Record<Thing | 'Server', Kind>> = {
 const BOOKINGS: ReadonlySet<string> = new Set([
     'CheckOut', 'CheckIn', 'CheckInUndone', 'CheckStart', 'CheckDone', 'Lost', 'Found', 'WriteOff', 'Consume', 'Restock', 'LocationChanged',
     'KitCheckOut', 'KitCheckIn', 'KitLost', 'KitReconcile', 'MaintenanceOut', 'MaintenanceReturn', 'PartIn', 'PartOut',
-    'UnitLinked', 'UnitAdded', 'UnitRemoved', 'UnitRenamed', 'UnitRestored', 'UnitMoved',
+    'UnitLinked', 'UnitAdded', 'UnitRemoved', 'UnitRenamed', 'UnitRestored', 'UnitMoved', 'AssetNumberChanged',
 ]);
 const EVENTS: ReadonlyMap<string, Kind> = new Map([
     ...['Login', 'SignedOut', 'SignInFailed', 'PasswordResetRequested'].map((action) => [action, 'accounts'] as const),

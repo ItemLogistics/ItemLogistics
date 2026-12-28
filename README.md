@@ -79,6 +79,7 @@ Full-text search and Audit History.
 | Kits & Bundles | items grouped into kits that are checked out, used or restocked at once | |
 | Job Numbers | a job number on checkouts and usage, job reports | |
 | Number Templates | the next number of a template, such as `K-0100`, for new items and clients | |
+| Additional Number | one more number for each piece with a serial number, such as the inventory number of the bookkeeping, under a name of your choice; a scan and the search find the piece by it | |
 | Maintenance | service schedules, due and overdue items, vendors and sending items to them | |
 | Email Delivery | password reset mails, mails about events and a summary, through a mail server (SMTP) | only with a provider's mail server |
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |

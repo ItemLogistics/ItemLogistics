@@ -131,6 +131,28 @@ ${g.part(null, 'Mit einem einzelnen Stück arbeiten')}
 <p>Hat jedes Stück auf Lager eine Nummer, reicht die SKU zum Ausleihen nicht. Dann die Seriennummer scannen oder aus der Liste wählen.</p>
 <p>Wurde ein Stück ohne Nummer verloren, können Administratoren und Manager später angeben, welches es war. Den Artikel öffnen, das Stück unter ${g.w('Which piece is it?')} wählen und auf ${g.w('Save')} klicken. Bleibt das offen, fragt die App beim Abschreiben danach.</p>`,
     },
+    'additional-number': {
+        title: 'Zusatznummer',
+        body: (g) => html`
+<p>Jedes Stück mit ${g.see('serial-numbers', 'einer Seriennummer')} kann noch eine weitere Nummer haben, zum Beispiel die Inventarnummer der Buchhaltung. Wer die Seriennummer sieht, sieht auch diese Nummer.</p>
+
+${g.part(null, 'Das Modul einschalten')}
+<p>Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Additional Number')} ein und kann dort eintragen, wie die Nummer heißt. Die App zeigt diesen Namen in jeder Sprache. Ist das Feld ${g.w('Name of the number')} leer, heißt die Nummer ${g.w('Inventory number')}.</p>
+
+${g.part(null, 'Die Nummer eintragen, ändern oder leeren')}
+<p>Das machen Administratoren und Manager beim Stück:</p>
+${g.steps([
+    html`Den Artikel öffnen und auf ${g.w('Edit')} klicken.`,
+    'Neben der Seriennummer auf die Schaltfläche mit dem Schild klicken.',
+    html`Die Nummer scannen oder eintippen und <kbd>Enter</kbd> drücken. Ein leeres Feld entfernt die Nummer.`,
+])}
+<p>Jede Nummer gibt es im ganzen Inventar nur einmal. Hat schon ein anderes Stück diese Nummer, nennt die App das Stück. Ein Stück, das nicht mehr im Bestand ist, behält seine Nummer. Wurde bei einem Stück nur die Seriennummer entfernt, kann ein anderes Stück seine Zusatznummer bekommen.</p>
+<p>Das Protokoll zeigt die alte und die neue Nummer.</p>
+
+${g.part(null, 'Ein Stück finden')}
+<p>Ein Scan der Nummer findet das Stück, genau wie seine Seriennummer. Ist derselbe Code auch eine SKU oder eine Seriennummer, zeigt die App alles, was dazu passt, zur Auswahl. Auch die Suche findet den Artikel mit dieser Nummer. In der ${g.see('search')} gehört sie zu ${g.w('Serial numbers')}.</p>
+${g.note('Beim Ausschalten des Moduls verschwinden die Nummern, und kein Scan findet sie mehr. Alle Nummern bleiben gespeichert und sind wieder da, sobald das Modul eingeschaltet ist.')}`,
+    },
     'installed-parts': {
         title: 'Teile in einem Gerät',
         body: (g) => html`

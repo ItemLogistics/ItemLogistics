@@ -1,5 +1,5 @@
-// What the server says about items: their status, checkouts, pieces with a serial number, machines and kits
-// (server/src/stock, server/src/modules/stock). A time is ISO text in UTC, a date without a time is yyyy-MM-dd.
+// What the server says about items: their status, checkouts, machines and kits (server/src/stock, server/src/modules/stock); their
+// pieces with a serial number are in api-unit.d.ts. A time is ISO text in UTC, a date without a time is yyyy-MM-dd.
 
 /** 0 consumable, 1 reusable, 2 kit: in the status, in lists and in what a scan finds. */
 type ItemTypeNumber = 0 | 1 | 2;
@@ -9,12 +9,6 @@ type ItemTypeName = 'Consumable' | 'Reusable' | 'Kit';
 interface ItemTag {
     id: number;
     name: string;
-}
-
-/** A piece with a serial number, as far as a list or a checkout names it. */
-interface UnitName {
-    id: number;
-    serialNumber: string;
 }
 
 /** Where something is: its place and the ones around that, the nearest first. */
@@ -91,93 +85,6 @@ interface MachinePart {
     lost?: true;
     comesBack?: true;
     inside?: MachinePart[];
-}
-
-/** Where a numbered piece is. */
-type UnitState = 'free' | 'out' | 'check' | 'installed' | 'lost' | 'removed';
-
-/** What a piece can be booked back from that does not name it: checkouts without a number. */
-interface UnitCanBe {
-    /** It can be one of those that are on the shelf. */
-    there: boolean;
-    records: number[];
-    lost: boolean;
-}
-
-/** One piece with everything about it: only when the status was asked for with it. */
-interface ItemUnit extends UnitName {
-    state: UnitState;
-    location: string | null;
-    /** Its own shelf, not that of the item */
-    ownLocation: boolean;
-    maybeOut: boolean;
-    record: CheckoutRecord | null;
-    history: CheckoutRecord[];
-    canBe?: UnitCanBe;
-    locationIn?: string[];
-    /** What is in it, when it is a machine */
-    inside?: MachinePart[];
-    /** What goes into it is asked whether it comes back. */
-    asks?: true;
-}
-
-/** How many pieces have a serial number. */
-interface ItemSerials {
-    active: number;
-    /** On the shelf without a number */
-    withoutNumber: number;
-    /** Out without a number */
-    outWithout: number;
-}
-
-/** A piece in the list of all numbered pieces of an item. */
-interface UnitRow extends UnitName {
-    state: UnitState;
-    location: string | null;
-    own?: boolean;
-    record: CheckoutRecord | null;
-    locationIn?: string[];
-    canBe?: UnitCanBe;
-    /** How many parts are in it */
-    parts?: number;
-    asks?: true;
-}
-
-/** GET /api/inventory/units/{id}; null for an item without numbers. */
-interface UnitList {
-    quantity: number;
-    withoutNumber: number;
-    outWithout: number;
-    pieces: UnitRow[];
-}
-
-/** A checkout without a number that a new number may belong to. */
-interface UnitChoice {
-    recordId: number;
-    holder: string;
-    quantity: number;
-    check?: true;
-    comesBack?: true;
-}
-
-/** POST /api/inventory/units/add */
-interface UnitAdded extends UnitName {
-    quantity: number;
-    active: number;
-    /** The number was there before and has its history back. */
-    restored?: true;
-    outWithout?: UnitChoice[];
-}
-
-/** 409 of the requests about pieces: a question instead of an answer when ask is there. */
-interface UnitQuestion {
-    error: string;
-    ask?: 'product' | 'quantity' | 'back' | 'where' | 'which';
-    quantity?: number;
-    choices?: UnitChoice[];
-    /** To 'which', of a write-off: the pieces it can be; must: only one of them is an answer */
-    pieces?: UnitName[];
-    must?: boolean;
 }
 
 /** An item in a kit. */

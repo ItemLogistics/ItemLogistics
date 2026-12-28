@@ -39,6 +39,7 @@ const ALWAYS: Readonly<Record<string, string>> = {
     'POST /api/inventory/create': 'a route of the items: only a new item of the type Kit is refused, with a text',
     'GET /': PARTS, 'GET /Inventory': PARTS, 'GET /Clients': PARTS, 'GET /Terminal': PARTS, 'GET /Settings': PARTS,
     'POST /Settings': 'its handlers: each has its module in modules/settings/handlers.ts, and SaveModule checks the one its form names (module-screen.test.ts)',
+    'POST /api/inventory/units/asset': 'refused with a text while the module is off, as a page opened before may still have its button (asset-number.test.ts)',
     'GET /api/inventory/search': 'the search is there in any case: the full-text search only finds more',
     'GET /Auth/Login': 'shows the link to the forgotten password only with mail',
     'GET /Auth/ForgotPassword': FORGOT, 'POST /Auth/ForgotPassword': FORGOT,
@@ -76,7 +77,7 @@ const isGone = ({ res, text }: { res: Response; text: string }): boolean => res.
 test('58 routes name their module', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
     assert.deepEqual(Object.fromEntries(MODULES.map(({ key }) => [key, GATED.filter((r) => r.module === key).length])),
-        { sds: 5, cost: 3, forecast: 1, webhooks: 5, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, machines: 2, email: 6, lookup: 5, reports: 1, labels: 1, search: 2, audit: 2 });
+        { sds: 5, cost: 3, forecast: 1, webhooks: 5, api: 5, kits: 8, jobs: 1, numbers: 1, 'asset-number': 0, maintenance: 11, machines: 2, email: 6, lookup: 5, reports: 1, labels: 1, search: 2, audit: 2 });
     assert.deepEqual(GATED.filter((r) => r.roles === null).map(name), [], 'each needs a sign-in, so nobody else learns whether the module is on');
 });
 

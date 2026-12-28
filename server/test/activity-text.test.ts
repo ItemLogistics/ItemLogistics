@@ -292,6 +292,7 @@ test('every line the source writes is in the list of the sentences', () => {
     out there has an index with those words, which only another VERSION makes anew. */
 const LOG_TEXTS: Readonly<Record<number, string>> = {
     2: 'b90654b595dc',
+    3: '41be4610717e',
 };
 test('the full-text search has the languages it was told, and gets a new index when one of their texts changes', () => {
     const line = "'Max' checked out 2x 'Bohrer'";

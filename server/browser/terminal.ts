@@ -165,7 +165,7 @@ function showPicker(results: FoundChoices, before: Promise<ItemStatus | null> | 
         const there = Math.max(r.availableQuantity, 0), pills = (r.tags || []).map((tag) => tagPillHtml(typeof tag === 'string' ? tag : tag.name));
         return [
             bold(r.name),
-            r.unit ? `<span>${esc(serialText(r))}</span>` : '',
+            r.unit ? `<span>${esc([serialText(r), assetText(r.unit)].filter(Boolean).join(' · '))}</span>` : '',
             `<span class="badge bg-${there ? 'success' : 'secondary'}">${t('{0} avail', there)}</span>`,
             r.location ? muted(placeText(r)) : '',
             pills.length ? `<div class="d-flex flex-wrap gap-1 mt-1">${pills.join('')}</div>` : ''

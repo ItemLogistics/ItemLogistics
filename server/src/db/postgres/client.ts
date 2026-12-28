@@ -22,8 +22,10 @@ import { write } from './writer.ts';
 
 export { ConnectError, Lost, NotKnown, PostgresError } from './errors.ts';
 
+/** The names that came with a migration after the first (migrations.ts); test/postgres-prepare.test.ts finds one that is missing. */
+const ADDED = ['AssetNumber', 'AssetKey'];
 /** Every table and column, for the translator. */
-export const NAMES: ReadonlySet<string> = new Set([...TABLES.flatMap((t) => [t.name, ...t.columns.map((c) => c.name)]), ...Object.entries(SEARCH_TABLES).flatMap(([name, columns]) => [name, ...columns])]);
+export const NAMES: ReadonlySet<string> = new Set([...ADDED, ...TABLES.flatMap((t) => [t.name, ...t.columns.map((c) => c.name)]), ...Object.entries(SEARCH_TABLES).flatMap(([name, columns]) => [name, ...columns])]);
 
 export const MOST = 20, MOST_PAGED = 16;
 /** The longest sleep for an answer. A statement of a request ends a second earlier, so that its own error comes back. */

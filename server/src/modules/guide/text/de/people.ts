@@ -55,7 +55,7 @@ ${g.table(['Was', 'Admin', 'Manager', 'Mitarbeiter', 'Betrachter'], [
     ['Auffüllen', g.yes, g.yes, g.no, g.no],
     ['Als verloren oder gefunden melden, abschreiben', g.yes, g.yes, g.no, g.no],
     ['Artikel anlegen, ändern und löschen', g.yes, g.yes, g.no, g.no],
-    ['Seriennummern eintragen und entfernen', g.yes, g.yes, g.no, g.no],
+    ['Seriennummern und Zusatznummern eintragen und entfernen', g.yes, g.yes, g.no, g.no],
     ['Kunden ändern und löschen', g.yes, g.yes, g.no, g.no],
     ['Artikel und Kunden importieren', g.yes, g.yes, g.no, g.no],
     ['Kategorien, Schlagwörter, Lagerorte, Nummernvorlagen, Dienstleister', g.yes, g.yes, g.no, g.no],
