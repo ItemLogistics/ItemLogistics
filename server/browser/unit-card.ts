@@ -19,7 +19,7 @@ window.conditionHtml = function (unit) {
 // The button that opens what the piece can get, right behind the element after(), and closes it again. They are buttons and no list to choose from: a code that is
 // scanned while such a list has the cursor would choose in it. set(id): one was pressed, null for "No condition". The one the piece has only closes it.
 // kept: an element with the note which piece is open, so that a list that is drawn anew shows it again. waiting(): what was chosen last and is not stored yet,
-// undefined without such: that is what one more press is compared with, or the old condition could not be chosen again
+// undefined without such: that is the chosen one of the box and what one more press is compared with, or the old condition, also none, could not be chosen again
 function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { btn: string; choice: string; isIcon?: boolean }, after: () => Element, set: (id: number | null) => void, kept?: HTMLElement, waiting?: () => number | null | undefined): HTMLButtonElement {
     var button = document.createElement('button'), box: HTMLElement | null = null, now = unit.condition ? unit.condition.id : null;
     var words = now === null ? t('Set condition') : t('Change condition');
@@ -28,6 +28,7 @@ function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { 
     button.setAttribute('data-set-condition', '');
     button.innerHTML = '<i class="bi bi-bandaid' + (look.isIcon ? '' : ' me-1') + '" aria-hidden="true"></i>' + (look.isIcon ? '' : escHtml(words));
     if (look.isIcon) { button.title = words; button.setAttribute('aria-label', words + ': ' + serialText({ unit: unit })); }
+    function chosen(): number | null { var waits = waiting && waiting(); return waits === undefined ? now : waits; }
     function isKept(): boolean { return !!kept && kept.getAttribute('data-condition-of') === String(unit.id); }
     function show(isOpen: boolean): void {
         button.setAttribute('aria-expanded', String(isOpen));
@@ -36,21 +37,25 @@ function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { 
         box = null;
         if (!isOpen) return;
         var choices: { id: number | null; html: string }[] = conditions.map(function (c) { return { id: c.id, html: tagPillHtml(c.name) }; });
-        if (now !== null) choices.push({ id: null, html: escHtml(t('No condition')) });
+        var is = chosen();
+        if (now !== null || is !== null) choices.push({ id: null, html: escHtml(t('No condition')) });
         box = document.createElement('div');
         box.className = 'il-conditions';
         box.setAttribute('role', 'group');
         box.setAttribute('aria-label', t('Condition') + ': ' + serialText({ unit: unit }));
         box.innerHTML = choices.map(function (choice, i) {
-            return '<button type="button" class="' + look.choice + '" data-set="' + i + '" aria-pressed="' + (choice.id === now) + '">' + choice.html + '</button>';
+            return '<button type="button" class="' + look.choice + '" data-set="' + i + '" aria-pressed="' + (choice.id === is) + '">' + choice.html + '</button>';
         }).join('');
         box.addEventListener('click', function (e) {
             var pressed = (e.target as Element).closest<HTMLElement>('[data-set]');
             if (!pressed) return;
-            var id = choices[+pressed.dataset.set!]!.id, chosen = waiting && waiting();
-            if (id === (chosen === undefined ? now : chosen)) { show(false); button.focus(); return; }
+            var id = choices[+pressed.dataset.set!]!.id;
+            if (id === chosen()) { show(false); button.focus(); return; }
             if (kept) kept.removeAttribute('data-condition-of');
             set(id);
+            if (!waiting || !box) return;
+            show(true);    // with what was chosen: the list is drawn anew only with the answer, and the box is closed then
+            if (kept) kept.removeAttribute('data-condition-of');
         });
         after().after(box);
     }

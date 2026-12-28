@@ -35,7 +35,7 @@
     function askBox(item: ItemFigures, what: WriteOffWhat, look: WriteOffLook, on: WriteOffHandlers, close: () => void): HTMLElement {
         var record = what.record, unit = record ? isNumbered(record) ? record.unit! : null : what.unit!, most = record ? record.quantity : 1;
         var box = element('div', 'il-note il-note-alarm mt-2'), inner = element('div', 'flex-fill'), says = element('p', 'mb-2'), row = element('div', 'il-out-do il-off');
-        var note = element('input', look.input) as HTMLInputElement, count = most > 1 ? element('input', look.input) as HTMLInputElement : null, which: HTMLSelectElement | null = null, asked = '';
+        var note = element('input', look.input) as HTMLInputElement, count = most > 1 ? element('input', look.input) as HTMLInputElement : null, which: HTMLSelectElement | null = null, asked = '', askedFor = 0;
         var go = button(look.risk, 'data-write-off-go', t('Write off')), no = button(look.btn, 'data-write-off-no', t('Cancel'));
         box.tabIndex = -1;
         box.setAttribute('role', 'group');
@@ -52,8 +52,8 @@
             count.max = String(most);
             count.setAttribute('value', '1');
             count.setAttribute('aria-label', t('Quantity'));
-            count.addEventListener('input', say);
-            count.addEventListener('change', function () { count!.value = String(Math.min(piecesFrom(count!.value) || 1, most)); say(); });
+            count.addEventListener('input', changed);
+            count.addEventListener('change', function () { count!.value = String(Math.min(piecesFrom(count!.value) || 1, most)); changed(); });
         }
 
         function quantity(): number { return count ? Math.min(piecesFrom(count.value) || 1, most) : 1; }
@@ -61,6 +61,16 @@
             var pieces = quantity(), left = Math.max(0, item.quantity - pieces);
             says.textContent = (unit ? t('Write off {0} for good? The quantity goes from {1} to {2}. This cannot be undone.', serialText({ unit: unit }), item.quantity, left)
                 : tn(pieces, 'Write off {0} piece for good? The quantity goes from {1} to {2}. This cannot be undone.', 'Write off {0} pieces for good? The quantity goes from {1} to {2}. This cannot be undone.', item.quantity, left)) + asked;
+        }
+        // What the server asked was about the quantity that was sent: for another one it is asked again, as it can have another answer
+        function changed(): void {
+            if (which && quantity() !== askedFor) {
+                which.remove();
+                which = null;
+                asked = '';
+                go.disabled = false;
+            }
+            say();
         }
         // Which one it is, asked by the server because it may have a serial number. Of several pieces only the one that is named leaves then
         function ask(question: UnitQuestion): void {
@@ -81,8 +91,10 @@
             });
             row.prepend(which);
             asked = ' ' + question.error;
+            askedFor = quantity();
             say();
             go.disabled = true;
+            if (count) count.disabled = false;
             box.focus({ preventScroll: true });
             box.scrollIntoView({ block: 'nearest' });
         }

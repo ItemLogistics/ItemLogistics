@@ -101,9 +101,7 @@ test('pieces in check: how many, one at first and never more than the record has
     const which = w.the('-which');
     assert.deepEqual([which.querySelectorAll('option').map(o => [o.getAttribute('value'), o.textContent]), w.the('-go').disabled], [[['', 'Which piece is it?'], ['5', 'S/N <b>"x"'], ['0', 'None of these, or not known']], true]);
     assert.match(w.says(), /This cannot be undone\. What is written off may have a serial number\.$/);
-    // Another quantity while it is asked: the reason for the question stays
-    w.type(count, '3');
-    assert.equal(w.says(), 'Write off 3 pieces for good? The quantity goes from 9 to 6. This cannot be undone. What is written off may have a serial number.');
+    // The one that is named leaves alone, and the reason for the question stays
     w.type(which, '5', 'change');
     assert.equal(w.says(), 'Write off 1 piece for good? The quantity goes from 9 to 8. This cannot be undone. What is written off may have a serial number.');
     assert.deepEqual([count.value, count.disabled, w.the('-go').disabled], ['1', true, false]);
@@ -113,6 +111,30 @@ test('pieces in check: how many, one at first and never more than the record has
     await w.answer({ error: 'Say first which piece it is.', ask: 'which', pieces: [{ id: 5, serialNumber: 'A' }], must: true });
     assert.deepEqual(w.place.querySelectorAll('[data-write-off-which] option').map(o => o.getAttribute('value')), ['', '5']);
     assert.match(w.says(), /This cannot be undone\. Say first which piece it is\.$/, 'only what is asked now');
+});
+
+test('another quantity while the question is open: it was about the one that was sent, so it goes and the server is asked again', async () => {
+    const w = open(), some = out(1, { quantity: 3 });
+    w.button(drill({ activeCheckouts: [some] }), { record: some });
+    const count = w.place.querySelector('[type="number"]'), pieces = [{ id: 5, serialNumber: 'A' }], sent = () => w.sent.at(-1).body;
+    w.type(count, '3'); count.tell('change');
+    w.the('-go').click();
+    await w.answer({ error: 'Say first which piece it is.', ask: 'which', pieces, must: true });
+    // The same quantity again is no other one
+    count.tell('change');
+    assert.deepEqual([w.the('-which') !== null, w.the('-go').disabled, count.disabled], [true, true, false]);
+    w.type(count, '2');
+    assert.deepEqual([w.the('-which'), w.the('-go').disabled, w.says()], [null, false, 'Write off 2 pieces for good? The quantity goes from 5 to 3. This cannot be undone.']);
+    w.the('-go').click();
+    assert.deepEqual([w.sent.length, sent().quantity, sent().unitId], [2, 2, null]);
+    // For two there is the answer that three did not have; a choice made for them does not count for another quantity either
+    await w.answer({ error: 'It may have a serial number.', ask: 'which', pieces });
+    w.type(w.the('-which'), '0', 'change');
+    assert.deepEqual([w.the('-go').disabled, count.value, count.disabled], [false, '2', false]);
+    w.type(count, '1');
+    assert.equal(w.the('-which'), null);
+    w.the('-go').click();
+    assert.deepEqual([sent().quantity, sent().unitId], [1, null]);
 });
 
 test('a piece with a number in check goes alone, and no check place any more is said as none', () => {
