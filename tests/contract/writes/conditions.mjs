@@ -67,6 +67,12 @@ export default [
     post('condition-edit-place', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', location: String(C.shelf) }),
     post('condition-edit-place-none', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', location: '' }),
     ...both(post('condition-edit-place-gone', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', location: String(F.missing) })),
+    // The colour: one of the list, or that of the name; a form without the field leaves it as it is (condition-edit)
+    post('condition-add-color', 'AddCondition', { name: 'C yellow', color: '#ffc107' }),
+    ...both(post('condition-add-color-unknown', 'AddCondition', { name: 'C nowhere', color: '#123456' })),
+    post('condition-edit-color', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', color: '#198754' }),
+    post('condition-edit-color-none', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', color: '' }),
+    ...both(post('condition-edit-color-unknown', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', color: 'red' })),
     // A location that is the standard one: deleted only by a form that knows how many conditions have it, and put into another one
     ...both(post('condition-place-delete-changed', 'DeleteLocation', { id: String(C.shelf + 2), items: '0' })),
     post('condition-place-delete', 'DeleteLocation', { id: String(C.shelf + 2), items: '0', conditions: '1' }),

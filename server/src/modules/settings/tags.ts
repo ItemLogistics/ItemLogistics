@@ -3,6 +3,7 @@
 // is browser/settings-catalog.ts.
 import { all, int } from '../../db/db.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
+import { PALETTE, paletteColor } from '../../lib/color.ts';
 import { toLowerNet, trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import type { PageContext } from '../../pages/context.ts';
@@ -12,6 +13,7 @@ import { emptyList, tabHead, windowFoot, windowHead } from '../../pages/sheet.ts
 import { setItemTag as tagItem } from '../../stock/item-fields.ts';
 import { int32 } from '../../stock/items.ts';
 import * as tags from '../../stock/tags.ts';
+import type { Condition } from '../../stock/units.ts';
 import { flag, jsonAnswer, number, textOrNull } from './answer.ts';
 import { bookClick, bookForm } from './booking.ts';
 import { itemWindow, pager, PAGERS, twoLists } from './item-list.ts';
@@ -25,21 +27,30 @@ interface TagRow {
 }
 
 // A tag has no colour of its own: it comes from its name, by the same palette and sum as tagColor() in browser/tag-input.ts
-const PALETTE = ['#0d6efd', '#198754', '#dc3545', '#ffc107', '#fd7e14', '#6f42c1', '#d63384', '#0dcaf0', '#20c997', '#6c757d', '#212529'];
 const DARK_TEXT = new Set(['#ffc107', '#0dcaf0', '#20c997']);
+// On a colour that was chosen the text is the one with more contrast (test/condition-color.test.ts); below a white one css/site.css puts a shade, as for a tag
+const DARK_TEXT_CHOSEN = new Set([...DARK_TEXT, '#fd7e14']);
 
 export function tagColor(name: string): { readonly color: string; readonly darkText: boolean } {
     const lower = toLowerNet(name);
     let sum = 0;
     for (let i = 0; i < lower.length; i++) sum = (Math.imul(sum, 31) + lower.charCodeAt(i)) | 0;
-    const color = PALETTE[Math.abs(sum) % PALETTE.length]!;
+    const [color] = PALETTE[Math.abs(sum) % PALETTE.length]!;
     return { color, darkText: DARK_TEXT.has(color) };
 }
 
-/** The name in its colour, for a tag and for the condition of a piece (#455). */
+const pill = (name: string, color: string, darkText: boolean): Html => html`<span class="badge rounded-pill ${darkText ? 'text-dark' : ''}" style="background:${color}">${name}</span>`;
+
+/** The name of a tag in its colour. */
 export function tagPill(name: string): Html {
     const { color, darkText } = tagColor(name);
-    return html`<span class="badge rounded-pill ${darkText ? 'text-dark' : ''}" style="background:${color}">${name}</span>`;
+    return pill(name, color, darkText);
+}
+
+/** The condition of a piece (#455) in the colour that was chosen for it, else as a tag with its name; conditionPillHtml() in browser/tag-input.ts does the same. */
+export function conditionPill({ name, color }: Pick<Condition, 'name' | 'color'>): Html {
+    const chosen = paletteColor(color);
+    return chosen === null ? tagPill(name) : pill(name, chosen, DARK_TEXT_CHOSEN.has(chosen));
 }
 
 function row({ texts: { t } }: PageContext, raw: Uint8Array | null, { id, name }: TagRow): Html {

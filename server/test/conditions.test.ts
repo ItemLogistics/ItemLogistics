@@ -79,8 +79,8 @@ test('the route: Admin, Manager and Staff set, change and clear; a request that 
     assert.deepEqual(await post({ id: a, conditionId: null }), [200, JSON_TYPE, `{"id":${a},"condition":null}`]);
     sql(s.file, 'INSERT INTO Conditions (Id, Name) VALUES (1, ?), (2, ?)', 'Broken', 'Nr; "x"');
     for (const roles of ['Admin', 'Manager', 'Staff']) {
-        assert.deepEqual(await post({ id: a, conditionId: 1 }, roles), [200, JSON_TYPE, `{"id":${a},"condition":{"id":1,"name":"Broken"}}`], roles);
-        assert.deepEqual(JSON.parse((await post({ id: a, conditionId: 2 }, roles))[2]), { id: a, condition: { id: 2, name: 'Nr; "x"' } }, roles);
+        assert.deepEqual(await post({ id: a, conditionId: 1 }, roles), [200, JSON_TYPE, `{"id":${a},"condition":{"id":1,"name":"Broken","color":null}}`], roles);
+        assert.deepEqual(JSON.parse((await post({ id: a, conditionId: 2 }, roles))[2]), { id: a, condition: { id: 2, name: 'Nr; "x"', color: null } }, roles);
         assert.deepEqual(await post({ id: a, conditionId: null }, roles), [200, JSON_TYPE, `{"id":${a},"condition":null}`], roles);
     }
     await post({ id: a, conditionId: 1 });
@@ -97,10 +97,10 @@ test('shown to everybody who sees the serial number: a scan, the card, the piece
     sql(s.file, 'UPDATE InventoryItems SET IsPublic = 1 WHERE Id = ?', drill);
     await s.place(drill, b, shelf);
     await s.move(list([row(drill, 1, { unitId: c })], { locationId: s.returns }));
-    sql(s.file, 'INSERT INTO Conditions (Id, Name) VALUES (1, ?), (2, ?)', 'Broken', HOSTILE);
+    sql(s.file, 'INSERT INTO Conditions (Id, Name, Color) VALUES (1, ?, ?), (2, ?, NULL)', 'Broken', '#dc3545', HOSTILE);
     sql(s.file, 'UPDATE ItemUnits SET ConditionId = 1 WHERE Id <> ?', a);
     const json = async (path: string, roles: string): Promise<any> => JSON.parse((await get(path, { roles })).slice(4)); // eslint-disable-line
-    const BROKEN = { id: 1, name: 'Broken' }, CHOICES = [{ id: 2, name: HOSTILE }, BROKEN];
+    const BROKEN = { id: 1, name: 'Broken', color: '#dc3545' }, CHOICES = [{ id: 2, name: HOSTILE, color: null }, BROKEN];
     for (const roles of ROLES) {
         const units = await json(`/api/inventory/units/${drill}`, roles);
         assert.deepEqual([units.pieces.map((u: { condition: unknown }) => u.condition), units.conditions], [[null, BROKEN, BROKEN], CHOICES], roles);
@@ -109,8 +109,8 @@ test('shown to everybody who sees the serial number: a scan, the card, the piece
         const scanned = await json('/api/scan?code=B', roles);
         assert.deepEqual(scanned.items[0].unit.condition, BROKEN, `${roles} scan`);
         const at = await json(`/api/scan?code=${label(shelf)}`, roles), check = await json(`/api/scan?code=${label(s.returns)}`, roles);
-        assert.match(JSON.stringify(at.location), /"serialNumber":"B","condition":\{"id":1,"name":"Broken"\}/, `${roles} shelf`);
-        assert.match(JSON.stringify(check.location), /"serialNumber":"C","condition":\{"id":1,"name":"Broken"\}/, `${roles} check place`);
+        assert.match(JSON.stringify(at.location), /"serialNumber":"B","condition":\{"id":1,"name":"Broken","color":"#dc3545"\}/, `${roles} shelf`);
+        assert.match(JSON.stringify(check.location), /"serialNumber":"C","condition":\{"id":1,"name":"Broken","color":"#dc3545"\}/, `${roles} check place`);
     }
     // The page of the public, the search by its name, and the answers of what does not say it
     assert.doesNotMatch(await get('/Public'), /Broken/);

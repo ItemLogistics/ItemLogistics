@@ -143,9 +143,10 @@ ${g.part(null, 'Making the list')}
 ${g.steps([
     html`Open ${g.path('Settings', 'Conditions')}.`,
     html`Click ${g.w('Add Condition')} and enter a name.`,
+    html`Choose a color if wanted, for example red for "Broken". With ${g.w('Automatic, from the name')} the app gives the condition its color.`,
     html`If the pieces with this condition have a place of their own, choose it under ${g.w('Standard location')}. It can stay empty.`,
 ])}
-<p>In the row of a condition, the pencil changes the name, also at every piece that has it, and the standard location. The bin deletes it. The app says before how many pieces have it, also removed and written-off ones. They have no condition then, and nothing else about them changes.</p>
+<p>In the row of a condition, the pencil changes the name, also at every piece that has it, the color and the standard location. The bin deletes it. The app says before how many pieces have it, also removed and written-off ones. They have no condition then, and nothing else about them changes.</p>
 
 ${g.part(null, 'Setting the condition of a piece')}
 <p>Admins, Managers and Staff do this in the scan window, on the ${g.see('terminal', g.w('Terminal'))} or in the opened item:</p>

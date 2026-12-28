@@ -40,8 +40,7 @@ export interface PieceRow {
     readonly serial: string;
     /** Its additional number, null too while that module is off */
     readonly asset: string | null;
-    /** The name of its condition */
-    readonly condition: string | null;
+    readonly condition: Condition | null;
     /** Where it belongs: its own shelf, else where the item is */
     readonly location: string | null;
     readonly state: PieceState;
@@ -137,7 +136,7 @@ export async function pieceList(db: Db, { text, onlyNumbered, condition: asked }
     const byName = cultureCompareIgnoreCase(lang), listed: { row: PieceRow; item: number; key: string }[] = [];
     await inTurns(pieces, ({ id, item, sku, serial, key, asset, condition, shelf }) => {
         if (onlyNumbered && asset === null || !hasIt(asked, condition)) return;
-        const about = { itemName: item.name, sku, serial, asset, condition: condition?.name ?? null, location: shelf ?? item.location }, r = records.get(id);
+        const about = { itemName: item.name, sku, serial, asset, condition, location: shelf ?? item.location }, r = records.get(id);
         let row: PieceRow, words: (string | null)[] = [];
         if (r === undefined) row = { ...about, state: free.get(id)!, person: null, clientName: null, check: null, installed: null, machine: null, expectedBack: false };
         else {

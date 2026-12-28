@@ -56,7 +56,7 @@ books('at a piece: set, changed and cleared, each said once with the old and the
     const drill = s.drill('Drill', 3), a = s.add(drill, 'A'), [broken, test] = [idOf(s, 'Broken'), idOf(s, 'Test device')];
     s.fresh();
     const updated = s.item(drill)['UpdatedAt'];
-    assert.deepEqual(await set(s, a, broken), { id: a, condition: { id: broken, name: 'Broken' } });
+    assert.deepEqual(await set(s, a, broken), { id: a, condition: { id: broken, name: 'Broken', color: null } });
     await set(s, a, broken);
     assert.deepEqual((await set(s, a, test)).condition?.name, 'Test device');
     assert.deepEqual(await set(s, a, null), { id: a, condition: null });

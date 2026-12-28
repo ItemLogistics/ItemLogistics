@@ -1,4 +1,4 @@
-// The tab "Conditions" of the Settings page (#455), built like that of the tags: the list with the standard location of each and the number of
+// The tab "Conditions" of the Settings page (#455), built like that of the tags: the list with the colour and the standard location of each and the number of
 // pieces that have it, the windows that add and change a condition, and their handlers. The rules are in stock/conditions.ts, the script is browser/settings-catalog.ts.
 import { isBlank } from '../../lib/dotnet-case.ts';
 import type { PageContext } from '../../pages/context.ts';
@@ -9,20 +9,21 @@ import * as stock from '../../stock/conditions.ts';
 import { locationRows, type LocationRow } from '../../stock/locations.ts';
 import { number, textOrNull } from './answer.ts';
 import { bookForm } from './booking.ts';
+import { colorField } from './color-field.ts';
 import { pager, PAGERS } from './item-list.ts';
-import { tagPill } from './tags.ts';
+import { conditionPill } from './tags.ts';
 import type { Request, Run, TabContent } from './types.ts';
 
 const TAB = 'conditions';
 
-function row({ texts: { t }, place: named }: PageContext, raw: Uint8Array | null, { id, name, place }: stock.PlacedCondition, { active, retired }: stock.ConditionPieces): Html {
+function row({ texts: { t }, place: named }: PageContext, raw: Uint8Array | null, { id, name, color, place }: stock.PlacedCondition, { active, retired }: stock.ConditionPieces): Html {
     return html`
                     <tr>
-                        <td data-condition>${tagPill(name)}${place === null ? '' : html`
+                        <td data-condition>${conditionPill({ name, color })}${place === null ? '' : html`
                             <small>${t('Standard location: {0}', named(place.name))}${place.check ? ` (${t('Check place')})` : ''}</small>`}</td>
                         <td class="text-end">${active}</td>
                         <td class="il-set-acts">
-                            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="${id}" data-name="${name}" data-place="${place?.id ?? ''}" title="${t('Edit')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                            <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="${id}" data-name="${name}" data-color="${color ?? ''}" data-place="${place?.id ?? ''}" title="${t('Edit')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                             <form method="post" data-name="${name}" data-pieces="${active}" data-retired="${retired}"
                                   onsubmit="return confirmDeleteCondition(this.dataset)" action="/Settings?handler=DeleteCondition">
                                 <input type="hidden" name="conditionId" value="${id}">
@@ -71,6 +72,12 @@ const placeField = ({ texts: { t }, place: named }: PageContext, id: string, pla
                                 <div class="form-text">${t('Scanning such a piece offers to put it there. Any other place stays possible.')}</div>
                             </div>`;
 
+/** The choice of the colour, the same as for a category; without one it comes from the name. */
+const colors = (ctx: PageContext, form: 'addCondition' | 'editCondition'): Html => {
+    const { t } = ctx.texts;
+    return colorField(ctx, form, t('Automatic, from the name'), t('The first choice takes the color from the name.'));
+};
+
 const windows = (ctx: PageContext, raw: Uint8Array | null, places: readonly LocationRow[]): Html => {
     const { texts } = ctx, { t } = texts;
     return html`
@@ -82,10 +89,7 @@ const windows = (ctx: PageContext, raw: Uint8Array | null, places: readonly Loca
                     <div class="modal-body">
                         <div class="il-form">
                             <label for="add-condition-name">${t('Name')} <span class="text-danger">*</span></label>
-                            <div>
-                                <input name="name" id="add-condition-name" class="form-control" required maxlength="100">
-                                <div class="form-text">${t('Conditions are coloured automatically from their name.')}</div>
-                            </div>${placeField(ctx, 'add-condition-place', places)}
+                            <input name="name" id="add-condition-name" class="form-control" required maxlength="100">${colors(ctx, 'addCondition')}${placeField(ctx, 'add-condition-place', places)}
                         </div>
                     </div>${windowFoot(texts, t('Create'))}
                     ${tokenField(raw)}
@@ -102,7 +106,7 @@ const windows = (ctx: PageContext, raw: Uint8Array | null, places: readonly Loca
                     <div class="modal-body">
                         <div class="il-form">
                             <label for="editConditionName">${t('Name')} <span class="text-danger">*</span></label>
-                            <input name="name" id="editConditionName" class="form-control" required maxlength="100">${placeField(ctx, 'editConditionPlace', places)}
+                            <input name="name" id="editConditionName" class="form-control" required maxlength="100">${colors(ctx, 'editCondition')}${placeField(ctx, 'editConditionPlace', places)}
                         </div>
                     </div>${windowFoot(texts, t('Save'))}
                     ${tokenField(raw)}
@@ -130,11 +134,14 @@ function placeOf({ form }: Request): number | null | undefined {
     return entered === undefined ? undefined : isBlank(entered) ? null : number(form, 'location') ?? 0;
 }
 
+/** The colour a form names, null for the first choice; undefined when it has no such field, as that of a page from before the update. */
+const colorOf = ({ form }: Request): string | null | undefined => (form('color').length === 0 ? undefined : textOrNull(form, 'color'));
+
 export const addCondition: Run = (r) =>
-    bookForm(r, TAB, (change) => r.t("Condition '{0}' created.", stock.addCondition(change, textOrNull(r.form, 'name'), placeOf(r) ?? null)));
+    bookForm(r, TAB, (change) => r.t("Condition '{0}' created.", stock.addCondition(change, textOrNull(r.form, 'name'), placeOf(r) ?? null, colorOf(r) ?? null)));
 
 export const editCondition: Run = (r) => bookForm(r, TAB, (change) => {
-    stock.editCondition(change, number(r.form, 'conditionId') ?? 0, textOrNull(r.form, 'name'), placeOf(r));
+    stock.editCondition(change, number(r.form, 'conditionId') ?? 0, textOrNull(r.form, 'name'), placeOf(r), colorOf(r));
     return r.t('Condition updated.');
 });
 

@@ -8,6 +8,7 @@
 // An older release books by count and knows nothing of all this. So there may be more numbered pieces than the quantity,
 // pieces on a consumable or of an item that is gone, and a shelf that is gone: these are clamped or left out here.
 import { all, get, int, type Db, type Row } from '../db/db.ts';
+import { paletteColor } from '../lib/color.ts';
 import { upperOrdinal } from '../lib/dotnet-case.ts';
 import { flag, intOrNull, RECORD_COLUMNS, recordRow, textOrNull, type RecordRow, type RecordUnit } from './dto.ts';
 import { Availability, int32, pagedRows, REUSABLE, type StockItem } from './items.ts';
@@ -16,6 +17,8 @@ import { Availability, int32, pagedRows, REUSABLE, type StockItem } from './item
 export interface Condition {
     readonly id: number;
     readonly name: string;
+    /** The colour somebody chose for it, one of the palette; null: the one of its name, as a tag has it */
+    readonly color: string | null;
 }
 
 export interface Unit {
@@ -61,8 +64,9 @@ export const namesPiece = (text: string): boolean => / \(S\/N .+\)$/s.test(text)
 export const serialKey = (text: string): string => upperOrdinal(text);
 
 /** Joined to the pieces "u", CONDITION reads what conditionOf makes the condition of a piece from. One that is gone is none. */
-export const CONDITION = '"c"."Id" AS "ConditionId", "c"."Name" AS "Condition"', WITH_CONDITION = 'LEFT JOIN "Conditions" AS "c" ON "u"."ConditionId" = "c"."Id"';
-export const conditionOf = (r: Row): Condition | null => (r['ConditionId'] === null ? null : { id: int32(r['ConditionId'], 'ConditionId'), name: String(r['Condition']) });
+export const CONDITION = '"c"."Id" AS "ConditionId", "c"."Name" AS "Condition", "c"."Color" AS "ConditionColor"', WITH_CONDITION = 'LEFT JOIN "Conditions" AS "c" ON "u"."ConditionId" = "c"."Id"';
+export const conditionOf = (r: Row): Condition | null => (r['ConditionId'] === null ? null
+    : { id: int32(r['ConditionId'], 'ConditionId'), name: String(r['Condition']), color: paletteColor(textOrNull(r['ConditionColor'])) });
 
 // A piece of an item that is gone is none; a shelf that is gone is no shelf
 const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."AssetNumber", "l"."Id" AS "LocationId", "u"."RetiredAt", "u"."LeftStock", ${CONDITION} FROM "ItemUnits" AS "u"

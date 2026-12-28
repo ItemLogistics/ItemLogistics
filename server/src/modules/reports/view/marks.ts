@@ -3,7 +3,9 @@
 import type { PageContext } from '../../../pages/context.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
 import type { Standing } from '../../../stock/checkouts.ts';
+import type { Condition } from '../../../stock/units.ts';
 import { KIND_ICON } from '../../inventory/view/filters.ts';
+import { conditionPill } from '../../settings/tags.ts';
 import type { TypeName } from '../data/stock.ts';
 import { standingText, typeText } from './pagers.ts';
 
@@ -37,9 +39,9 @@ export const serialLine = (serial: string | null): Html | string => (serial === 
 export const assetLine = (name: string | null, asset: string | null): Html | string => (name === null || asset === null ? '' : html`
                             <div class="text-muted small fw-normal text-break">${name}: ${asset}</div>`);
 
-/** Below that, the condition of the piece (#455); nothing without one. */
-export const conditionLine = (ctx: PageContext, condition: string | null): Html | string => (condition === null ? '' : html`
-                            <div class="text-muted small fw-normal text-break">${ctx.texts.t('Condition')}: ${condition}</div>`);
+/** Below that, the condition of the piece (#455); nothing without one. Paper has the word alone (print.css). */
+export const conditionLine = (ctx: PageContext, condition: Condition | null): Html | string => (condition === null ? '' : html`
+                            <div class="text-muted small fw-normal text-break">${ctx.texts.t('Condition')}: <span class="il-condition">${conditionPill(condition)}</span></div>`);
 
 /** Where something is, with the places that place is in (#23), in a cell of a table; a dash without a place. */
 export const placeCell = (ctx: PageContext, name: string | null): string => (name === null ? '-' : ctx.place(name));

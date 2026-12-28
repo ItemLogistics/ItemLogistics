@@ -10,6 +10,8 @@ const REUSABLE = 1, FIRST = 68001;
 
 // Which pieces have which: the first five are of the item the reads are about, and no write touches them
 const CONDITIONS = ['broken', 'demo', 'edit', 'editDe', 'remove', 'removeDe', 'kept', 'moved'];
+// Those with a colour of their own (null: that of the name), the last one with a text that is none
+const COLOR = { broken: '#dc3545', edit: '#ffc107', kept: 'red' };
 // Their standard locations, by what is added to the Id of the first location: the check place, and two shelves that a write deletes and puts into the first one
 const AT = { broken: 1, kept: 2, moved: 3 }, PLACES = { 0: 'C shelf', 1: 'C check', 2: 'C kept', 3: 'C moved' };
 const PIECES = {
@@ -32,7 +34,7 @@ export function setUpConditions({ dataDir }) {
     const file = dbFile(dataDir);
     inWrite(file, db => {
         const { add, item } = adder(db);
-        for (const name of CONDITIONS) add('Conditions', { Id: C.condition[name], Name: { broken: 'C Broken', demo: '=C <b>demo</b>; "x"' }[name] ?? `C ${name}`, LocationId: name in AT ? C.shelf + AT[name] : null });
+        for (const name of CONDITIONS) add('Conditions', { Id: C.condition[name], Name: { broken: 'C Broken', demo: '=C <b>demo</b>; "x"' }[name] ?? `C ${name}`, Color: COLOR[name] ?? null, LocationId: name in AT ? C.shelf + AT[name] : null });
         for (const [i, Name] of Object.entries(PLACES)) add('Locations', { Id: C.shelf + Number(i), Name });
         add('CheckPlaces', { LocationId: C.shelf + 1 });
         item(C.read, 'C read', REUSABLE, 4, { SKU: 'C-READ', Location: 'C shelf', CheckedOutCount: 2, LostCount: 1 });

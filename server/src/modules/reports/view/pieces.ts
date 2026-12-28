@@ -7,7 +7,7 @@ import { FROM_LG, FROM_MD, tableSheet } from '../../../pages/table.ts';
 import { holderIn } from '../../../stock/check-places.ts';
 import { lastInstalledText, namesText, withText } from '../../../stock/where-text.ts';
 import type { Condition } from '../../../stock/units.ts';
-import { tagPill } from '../../settings/tags.ts';
+import { conditionPill } from '../../settings/tags.ts';
 import type { PieceFilter, PieceRow } from '../data/pieces.ts';
 import { expectedBack, mark, nothingYet, placeCell, standing } from './marks.ts';
 import { pager, PAGERS } from './pagers.ts';
@@ -88,7 +88,7 @@ const rowOf = (ctx: PageContext, row: PieceRow, index: number, { name, condition
                         <td class="text-break">${row.asset ?? '-'}</td>`}
                         <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, row.location)}</td>
                         <td class="small">${stateCell(ctx, row)}</td>${conditions.length === 0 ? '' : html`
-                        <td data-condition>${row.condition === null ? '-' : tagPill(row.condition)}</td>`}
+                        <td data-condition>${row.condition === null ? '-' : conditionPill(row.condition)}</td>`}
                         <td>${holderCell(ctx, row)}</td>
                     </tr>`;
 

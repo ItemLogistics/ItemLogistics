@@ -193,6 +193,12 @@ test('the condition of a piece (#455): in the words of whoever keeps the list, f
     assert.equal(card(piece(unit), viewer).says, 'S/N FXC On the shelf Shelf A Condition: &lt;b&gt;Broken');
     for (const none of [{}, { condition: null }, { condition: null, conditions: unit.conditions }]) assert.ok(!card(piece(none), viewer).box.innerHTML.includes('ondition'));
     assert.deepEqual([{}, { condition: null }].map(page.conditionHtml), ['', '']);
+    // The colour that was chosen for it, in the card, at the pieces of a list and in what there is to choose; an answer from before there were any has none
+    const red = { id: 1, name: '<b>Broken', color: '#dc3545' }, pill = '<span class="badge rounded-pill" style="background:#dc3545">&lt;b&gt;Broken</span>', automatic = page.tagPillHtml('<b>Broken');
+    assert.ok(!automatic.includes('#dc3545') && page.conditionHtml(unit).includes(automatic) && page.conditionHtml({ condition: { ...red, color: null } }).includes(automatic));
+    assert.ok(page.conditionHtml({ condition: red }).includes(pill) && card(piece({ condition: red, conditions: [red] }), viewer).box.innerHTML.includes(pill));
+    assert.ok(page.conditionHtml({ condition: { ...red, color: '#ffc107' } }).includes('class="badge rounded-pill text-dark" style="background:#ffc107"'));
+    assert.ok(page.conditionHtml({ condition: { ...red, color: '#dc3545" onclick="x' } }).includes(automatic), 'what is no colour of the palette is none');
     // At a location, below another shelf as well as at its own
     const broken = { id: 1, serialNumber: 'LP', condition: { id: 1, name: 'Broken' } }, fine = { id: 2, serialNumber: 'FXD', condition: null };
     assert.equal(shelf(shelfA([{ id: 8, name: 'Lamp', location: 'Shelf A', availableQuantity: 1, pieces: [broken, fine] }, { id: 7, name: 'Drill', location: null, availableQuantity: 1, pieces: [{ ...broken, serialNumber: 'FXC' }] }]), null).says,

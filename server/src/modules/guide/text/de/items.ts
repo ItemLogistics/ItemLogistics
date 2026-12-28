@@ -143,9 +143,10 @@ ${g.part(null, 'Die Liste anlegen')}
 ${g.steps([
     html`${g.path('Settings', 'Conditions')} öffnen.`,
     html`Auf ${g.w('Add Condition')} klicken und einen Namen eintragen.`,
+    html`Bei Bedarf eine Farbe wählen, zum Beispiel Rot für „Defekt“. Bei ${g.w('Automatic, from the name')} vergibt die App die Farbe.`,
     html`Haben die Stücke mit diesem Zustand einen eigenen Lagerort, ihn unter ${g.w('Standard location')} wählen. Das Feld kann leer bleiben.`,
 ])}
-<p>In der Zeile eines Zustands ändert der Stift den Namen, auch bei jedem Stück, das ihn hat, und den Standard-Lagerort. Der Papierkorb löscht ihn. Die App sagt vorher, wie viele Stücke ihn haben, auch entfernte und abgeschriebene. Diese Stücke haben danach keinen Zustand, und sonst ändert sich an ihnen nichts.</p>
+<p>In der Zeile eines Zustands ändert der Stift den Namen, auch bei jedem Stück, das ihn hat, die Farbe und den Standard-Lagerort. Der Papierkorb löscht ihn. Die App sagt vorher, wie viele Stücke ihn haben, auch entfernte und abgeschriebene. Diese Stücke haben danach keinen Zustand, und sonst ändert sich an ihnen nichts.</p>
 
 ${g.part(null, 'Den Zustand eines Stücks setzen')}
 <p>Das machen Administratoren, Manager und Mitarbeiter im Scan-Fenster, am ${g.see('terminal', g.w('Terminal'))} oder im geöffneten Artikel:</p>

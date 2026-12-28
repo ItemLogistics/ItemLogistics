@@ -4,7 +4,7 @@
 "Reports"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportLostCsv&show=writtenoff&from=<date>&to=<date>">
+<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=c%20read&numbered=&condition=any">
 <i aria-hidden="true" class="bi bi-download">
 </i>
 "Export CSV"
@@ -24,13 +24,13 @@
 <option value="/Reports?tab=checkout">
 "Checked Out"
 </option>
-<option selected="selected" value="/Reports?tab=lost">
+<option value="/Reports?tab=lost">
 "Lost Items"
 </option>
 <option value="/Reports?tab=inventory">
 "Take Inventory"
 </option>
-<option value="/Reports?tab=pieces">
+<option selected="selected" value="/Reports?tab=pieces">
 "Serial numbers"
 </option>
 <option value="/Reports?tab=kits">
@@ -70,7 +70,7 @@
 "Checked Out"
 </span>
 </a>
-<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=lost">
+<a class="nav-link il-line" href="/Reports?tab=lost">
 <i aria-hidden="true" class="bi bi-x-circle">
 </i>
 <span>
@@ -84,7 +84,7 @@
 "Take Inventory"
 </span>
 </a>
-<a class="nav-link il-line" href="/Reports?tab=pieces">
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=pieces">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
@@ -143,129 +143,200 @@
 </nav>
 <div class="page-content il-rep">
 <div class="print-title">
-"Written-Off Items -"
+"Serial numbers -"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
 </div>
 <p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
 </p>
-<div aria-label="Lost Items" class="il-chips no-print" role="group">
-<a class="il-chip" href="/Reports?tab=lost">
-"Lost"
-</a>
-<a aria-current="true" class="il-chip" href="/Reports?tab=lost&show=writtenoff">
-"Written off"
-</a>
-</div>
 <form class="il-sheet il-rep-form mb-3 no-print" method="get">
-<input name="tab" type="hidden" value="lost">
-<input name="show" type="hidden" value="writtenoff">
+<input name="tab" type="hidden" value="pieces">
 <div>
-<label for="wo-from">
-"From"
+<label for="pc-text">
+"Search"
 </label>
-<input autocomplete="off" class="form-control" id="wo-from" name="from" type="date" value="<date>">
+<input autocomplete="off" class="form-control" id="pc-text" name="q" type="search" value="c read">
 </div>
 <div>
-<label for="wo-to">
-"To"
+<label for="pc-condition">
+"Condition"
 </label>
-<input autocomplete="off" class="form-control" id="wo-to" name="to" type="date" value="<date>">
+<select autocomplete="off" class="form-select" id="pc-condition" name="condition">
+<option value="">
+"All"
+</option>
+<option selected="selected" value="any">
+"With a condition"
+</option>
+<option value="none">
+"Without a condition"
+</option>
+<option value="68002">
+"=C <b>demo</b>; \"x\""
+</option>
+<option value="68001">
+"C Broken"
+</option>
+<option value="68003">
+"C edit"
+</option>
+<option value="68004">
+"C editDe"
+</option>
+<option value="68007">
+"C kept"
+</option>
+<option value="68008">
+"C moved"
+</option>
+<option value="68005">
+"C remove"
+</option>
+<option value="68006">
+"C removeDe"
+</option>
+</select>
 </div>
 <div class="il-rep-go">
 <button class="btn il-btn il-btn-go" type="submit">
 "Apply"
 </button>
-<a class="btn il-btn" href="/Reports?tab=lost&show=writtenoff">
+<a class="btn il-btn" href="/Reports?tab=pieces">
 "Clear"
 </a>
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"<date> to <date>"
+"Filter: Condition: With a condition, Search: c read"
 </p>
 <p class="text-muted">
-"1 piece was written off."
+"3 pieces"
 </p>
 <div class="il-sheet">
-<div class="il-rep-bar no-print">
-<input aria-label="Search" class="form-control" id="f-lost-q" placeholder="Search item or person..." type="search">
-<span id="f-lost-count">
-</span>
-</div>
 <div class="table-responsive">
-<table class="table table-sm mb-0" id="lost-table">
+<table class="table table-sm mb-0" id="pieces-table">
 <thead class="table-light">
 <tr>
 <th>
 "Item"
 </th>
+<th class="d-none d-lg-table-cell">
+"SKU"
+</th>
 <th>
+"Serial number"
+</th>
+<th class="d-none d-md-table-cell">
 "Location"
 </th>
 <th>
-"Last With"
-</th>
-<th class="d-none d-md-table-cell">
-"Client"
-</th>
-<th class="text-end">
-"Qty"
+"Status"
 </th>
 <th>
-"Date Lost"
+"Condition"
 </th>
 <th>
-"Written off"
+"With"
 </th>
 </tr>
 </thead>
-<tbody id="rlost-tbody">
-<tr data-search="C read Cora Client C shelf admin C-off">
+<tbody id="rpc-tbody">
+<tr>
 <td class="fw-semibold">
 "C read"
-<div class="text-muted small fw-normal text-break">
-"S/N C-off"
-</div>
-<div class="text-muted small fw-normal text-break">
-"Condition: =C <b>demo</b>; \"x\""
-</div>
 </td>
-<td class="text-muted small">
+<td class="text-muted small d-none d-lg-table-cell">
+"C-READ"
+</td>
+<td class="text-break">
+"C-check"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
 "C shelf"
+</td>
+<td class="small">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+"In check"
+</span>
+</td>
+<td data-condition="">
+<span class="badge rounded-pill" style="background:#dc3545">
+"C Broken"
+</span>
+</td>
+<td>
+"In check: C check"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold">
+"C read"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"C-READ"
+</td>
+<td class="text-break">
+"C-lost"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"C shelf"
+</td>
+<td class="small">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Lost"
+</span>
+</td>
+<td data-condition="">
+<span class="badge rounded-pill" style="background:#dc3545">
+"C Broken"
+</span>
+</td>
+<td>
+"Last With: Cora Client"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold">
+"C read"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"C-READ"
+</td>
+<td class="text-break">
+"C-out"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"C shelf"
+</td>
+<td class="small">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+"Checked out"
+</span>
+</td>
+<td data-condition="">
+<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+"=C <b>demo</b>; \"x\""
+</span>
 </td>
 <td>
 "Cora Client"
-</td>
-<td class="text-muted small d-none d-md-table-cell">
-"-"
-</td>
-<td class="text-end fw-bold il-paper-bad">
-"1"
-</td>
-<td class="small">
-<time class="js-dt" data-fmt="date" datetime="<time>">
-"<time>"
-</time>
-</td>
-<td class="small">
-<time class="js-dt" data-fmt="date" datetime="<time>">
-"<time>"
-</time>
-<div class="text-muted">
-"admin"
-</div>
 </td>
 </tr>
 </tbody>
 </table>
 </div>
-<div class="il-inv-pager no-print" id="rlost-pg-bar">
-<span id="rlost-pg-range">
+<div class="il-inv-pager no-print" id="rpc-pg-bar">
+<span id="rpc-pg-range">
 </span>
 <div>
-<select class="form-select" onchange="pgSz('rlost-pg',this.value)">
+<select class="form-select" onchange="pgSz('rpc-pg',this.value)">
 <option value="5">
 "5 / page"
 </option>
@@ -279,16 +350,16 @@
 "100 / page"
 </option>
 </select>
-<button class="btn il-btn il-btn-sq" id="rlost-pg-prev" onclick="pgGo('rlost-pg',-1)" type="button">
+<button class="btn il-btn il-btn-sq" id="rpc-pg-prev" onclick="pgGo('rpc-pg',-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 <span class="visually-hidden">
 "Previous page"
 </span>
 </button>
-<span id="rlost-pg-lbl">
+<span id="rpc-pg-lbl">
 </span>
-<button class="btn il-btn il-btn-sq" id="rlost-pg-next" onclick="pgGo('rlost-pg',1)" type="button">
+<button class="btn il-btn il-btn-sq" id="rpc-pg-next" onclick="pgGo('rpc-pg',1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 <span class="visually-hidden">

@@ -80,7 +80,7 @@ books('a location 1.0.0 deleted counts as none, in the list, in the answers and 
     sql(s.file, 'UPDATE ItemUnits SET ConditionId = ? WHERE Id = ?', idOf(s, 'Old one'), a);
     sql(s.file, "DELETE FROM Locations WHERE Name = 'Old'");
     assert.deepEqual([places(s), [...s.read(conditionsByPlace).keys()]], [['Broken: Returns (check)', 'Old one: -'], [s.returns]]);
-    assert.deepEqual(s.read(choicesJson), { conditions: [{ id: idOf(s, 'Broken'), name: 'Broken', place: { id: s.returns, name: 'Returns', check: true } }, { id: idOf(s, 'Old one'), name: 'Old one' }] });
+    assert.deepEqual(s.read(choicesJson), { conditions: [{ id: idOf(s, 'Broken'), name: 'Broken', color: null, place: { id: s.returns, name: 'Returns', check: true } }, { id: idOf(s, 'Old one'), name: 'Old one', color: null }] });
     // Its window shows no location then, and saving it says so
     await s.book((c) => editCondition(c, idOf(s, 'Old one'), 'Old one', null));
     assert.deepEqual(stored(s)[1], ['Old one', null]);
@@ -92,8 +92,8 @@ books('what is said of a piece: each condition with its location, and one withou
     await add(s, 'Loan only', shelf);
     await add(s, 'Test device');
     const [broken, loan, device] = ['Broken', 'Loan only', 'Test device'].map((name) => idOf(s, name)) as [number, number, number];
-    assert.deepEqual(await s.book((c) => setCondition(c, { id: a, conditionId: broken })), { id: a, condition: { id: broken, name: 'Broken' } }, 'the answer of setting one is as before');
-    const CHOICES = [{ id: broken, name: 'Broken', place: { id: s.returns, name: 'Returns', check: true } }, { id: loan, name: 'Loan only', place: { id: shelf, name: 'Shelf B' } }, { id: device, name: 'Test device' }];
+    assert.deepEqual(await s.book((c) => setCondition(c, { id: a, conditionId: broken })), { id: a, condition: { id: broken, name: 'Broken', color: null } }, 'the answer of setting one is as before');
+    const CHOICES = [{ id: broken, name: 'Broken', color: null, place: { id: s.returns, name: 'Returns', check: true } }, { id: loan, name: 'Loan only', color: null, place: { id: shelf, name: 'Shelf B' } }, { id: device, name: 'Test device', color: null }];
     // The card of a piece and the list of all pieces of its item
     const said = (json: Json): unknown => (json as { conditions?: unknown }).conditions;
     assert.deepEqual(s.read((db) => [said(unitJson(db, itemById(db, drill)!, a)), said(itemUnits(db, drill))]), [CHOICES, CHOICES]);
@@ -175,8 +175,8 @@ test('the settings: the choice of the location in both windows, the line in the 
     const text = await page(), id = Number(rows(s.file, "SELECT Id FROM Conditions WHERE Name = 'Broken'")[0]!['Id']);
     assert.equal(text.match(/<option value="501">Shelf &lt;b&gt;<\/option>/g)?.length, 2, 'in both windows, without markup from the name');
     assert.equal(text.match(/<option value="502">Bench \(Check place\)<\/option>/g)?.length, 2);
-    assert.match(text, /data-name="Broken" data-place="502" title="Edit"/);
-    assert.match(text, /data-name="Loan only" data-place="" title="Edit"/);
+    assert.match(text, /data-name="Broken" data-color="" data-place="502" title="Edit"/);
+    assert.match(text, /data-name="Loan only" data-color="" data-place="" title="Edit"/);
     assert.match(text, /<small>Standard location: Bench \(Check place\)<\/small>/);
     assert.equal(text.match(/<small>Standard location:/g)?.length, 1, 'only where there is one');
     assert.match(await page('conditions', 'de'), /<small>Standard-Lagerort: Bench \(Prüfplatz\)<\/small>/);
