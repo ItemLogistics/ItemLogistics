@@ -1,0 +1,9 @@
+Defekte Stücke und Testgeräte lassen sich kennzeichnen, an einem eigenen Platz sammeln und direkt abschreiben.
+
+- Neu in den Einstellungen: Zustände wie „Defekt“ oder „Testgerät“, auf Wunsch mit einer Farbe. Setzen können sie auch Mitarbeiter, auf der Karte eines Stücks mit Seriennummer. Ein Zustand ist ein Hinweis: Ob ein Stück ausgeliehen werden kann, hängt weiter vom Ort ab.
+- Ein Zustand kann einen Standard-Lagerort haben, zum Beispiel einen Prüfplatz. Nach einem Scan bietet ein Knopf an, das Stück dort abzulegen.
+- Administratoren und Manager können ein freies Stück mit Seriennummer und Stücke in Prüfung abschreiben, ohne sie vorher als verloren zu melden.
+- Ein Filter im Inventar und der Bericht „Seriennummern“ finden Stücke nach ihrem Zustand.
+- Korrigiert: Eine Rückgabe lässt sich nicht mehr rückgängig machen, wenn ihr Stück nicht mehr im Bestand ist.
+
+Die CSV-Datei „Ausgeliehen“ hat eine neue letzte Spalte. Die Datenbank wird beim Update erweitert. Eine Sicherung aus 1.2.0 lässt sich in keiner älteren Version wiederherstellen.
