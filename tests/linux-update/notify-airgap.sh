@@ -114,7 +114,9 @@ s_notify_airgap() {
   s=$(date +%s)
   until [ "$(target state)" = down ] || [ $(($(date +%s) - s)) -ge 25 ]; do flight first /tmp/p95-flight; done
   fanned || bad "the first phase: not fanned out within 10 s"
-  check "the ntfy target is down within the 10 s time limit of its first send" said_since notify-target-down "$t"
+  # The app stores the state first and writes the line after it, so the line may come a moment after "down" was read. When
+  # the send ended is checked below, by the time in the line.
+  check "the ntfy target is down within the 10 s time limit of its first send" wait_for 5 said_since notify-target-down "$t"
   line=$(node_line notify-target-down "$t" | grep -o '{.*}')
   note "down after $(($(date +%s) - $(date -d "$t" +%s))) s (polled after each batch of 10 checkouts): $line"
   has "  ... named ntfy (ntfy.sh), with no topic" "$line" '"target":"ntfy \(ntfy.sh\)","reason":"(timeout|unreachable)"'
