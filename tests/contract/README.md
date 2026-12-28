@@ -276,7 +276,8 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   on for each request (`setting`), reads a piece, a list, the search, the scan and the reports with their files, once more with the module off, then
   enters, changes and clears numbers, with every refusal and a removed serial number that comes back. Rows: `lib/asset-number-fixtures.mjs`.
 - **The condition of a piece (#455).** The seed has none, so only the records of `conditions` show one. That area adds the rows of
-  `lib/condition-fixtures.mjs`, reads and changes what has a condition and the list in the settings, and removes them again.
+  `lib/condition-fixtures.mjs`, reads and changes what has a condition and the list in the settings, also with a standard location that is put into another
+  one or deleted, and removes them again. What the dashboard leaves out is in `server/test/condition-place.test.ts`: it shows the whole stock.
 - **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and pieces,
   the scan of a client's machine, and the machines of a client. Then it installs parts by lists of scanned items: from the
   shelf, from a person, from another machine, into a client's machine, and what is refused, above all a machine inside

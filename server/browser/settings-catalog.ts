@@ -151,9 +151,10 @@ if (document.getElementById('manageTagModal')) {
     });
 }
 
-onSettingsRow('.js-edit-condition', ({ id, name }) => {
+onSettingsRow('.js-edit-condition', ({ id, name, place }) => {
     settingsField('editConditionId').value = id!;
     settingsField('editConditionName').value = name!;
+    settingsField('editConditionPlace').value = place!;
     openSettingsWindow('editConditionModal');
 });
 

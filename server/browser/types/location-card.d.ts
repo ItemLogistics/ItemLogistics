@@ -12,7 +12,15 @@ declare function outCount(item: Pick<StockNumbers, 'checkedOutCount' | 'inCheck'
 declare function checkLine(item: StockNumbers): string;
 /** Draws what was found for the label of a location, with what can be done there with the item scanned before. */
 declare function showLocationCard(box: HTMLElement, location: LocationFound, item: ItemStatus | null, look: LocationLook, on: LocationHandlers): void;
+/** The button that puts the piece of this item where its condition is kept (#455); null: there is nothing to propose. look: its classes. */
+declare function putOffer(item: ItemStatus, look: string, on: PutHandlers): HTMLElement | null;
 
+interface PutHandlers {
+    /** Books the piece there: another shelf (POST /api/inventory/move), or as a row of a list (POST /api/scan/move). said: what is said once it is done */
+    put(url: string, body: ScanRequest | { itemId: number; locationId: number; unitId: number }, said: string): void;
+    /** "Scan several" of the page, which asks where the piece was when that is not certain; null: then there is no button */
+    scans: ScanSeveral | null;
+}
 interface LocationLook extends BoxLook {
     title: string;
 }

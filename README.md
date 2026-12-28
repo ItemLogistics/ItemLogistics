@@ -40,7 +40,7 @@ The pictures show made-up demo data.
 **Stock**
 - Reusable items: check out and check in, tracked per person or client. An item can be switched to consumable and back.
 - Consumables: consume and restock. A minimum quantity marks an item as low on stock.
-- Conditions of your own for single pieces with a serial number, such as "Broken" or "Test device", kept under Settings > Conditions.
+- Conditions of your own for single pieces with a serial number, such as "Broken" or "Test device", kept under Settings > Conditions. Each can have a standard location, and a scan then offers to put the piece there.
 - Categories, tags and expiry dates. Locations with labels of their own: scan an item onto its shelf.
 
 **Scanning and lists**

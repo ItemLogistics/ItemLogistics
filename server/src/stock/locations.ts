@@ -7,11 +7,14 @@
 // A location can be a check place (#9): no item has its usual place there, and it stays while something is in check at it.
 // A location can be inside another one (#23), as a box on a shelf, but never in a circle and never in a check place. Moving it
 // writes its row and one line of the log, no item; what a deleted location held is in none then (place-tree.ts reads it).
+// A location can be the standard location of conditions (#455): a rename leaves that, they follow it into another one, and have none once it
+// is deleted. Whether it is a check place does not matter to them.
 import { all, get, int, run, type Db } from '../db/db.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../lib/collate.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, checkPlaces, isCheckPlace, storedHolder } from './check-places.ts';
+import { conditionsByPlace, moveStandard } from './conditions.ts';
 import { flag } from './dto.ts';
 import { checkLocationLength, moveItem, placeOr, refuseCheckPlace, type Place } from './item-location.ts';
 import { byNameThenId, int32, KIT } from './items.ts';
@@ -30,6 +33,8 @@ export interface LocationRow extends Place {
     readonly above: readonly Place[];
     /** How many locations are directly in it */
     readonly boxes: number;
+    /** The names of the conditions that have it as their standard location */
+    readonly conditions: readonly string[];
 }
 
 /** The items that have their usual place at a location, named exactly, by name. */
@@ -51,9 +56,10 @@ export function locationRows(db: Db, lang: string): LocationRow[] {
     const counts = new Map(all(db, `SELECT "Location", count(*) AS "Items" FROM "InventoryItems" WHERE "Location" <> '' GROUP BY "Location" -- any order`)
         .map((r) => [String(r['Location']), int32(r['Items'], 'Items')]));
     const byName = cultureCompareIgnoreCase(lang), check = checkPlaces(db), pieces = piecesByLocation(db);
-    const above = placesAbove(db), boxes = boxCounts(db);
+    const above = placesAbove(db), boxes = boxCounts(db), conditions = conditionsByPlace(db);
     return sortBy(places(db).map((p) => ({
         ...p, items: counts.get(p.name) ?? 0, pieces: pieces.get(p.id) ?? 0, check: check.has(p.id), above: above.get(p.name) ?? [], boxes: boxes.get(p.id) ?? 0,
+        conditions: conditions.get(p.id) ?? [],
     })), (a, b) => byName(a.name, b.name));
 }
 
@@ -82,6 +88,7 @@ function moveItems(change: StockChange, from: string, to: string | null): void {
 // Foreign keys are off on Node's connections: what the database would do is done here
 function removeLocation(change: StockChange, id: number): void {
     clearShelf(change, id);
+    moveStandard(change, id, null);
     run(change.db, 'UPDATE "Locations" SET "ParentId" = NULL WHERE "ParentId" = ?', int(id));
     run(change.db, 'UPDATE "CheckRecords" SET "LocationId" = NULL WHERE "LocationId" = ?', int(id));
     run(change.db, 'DELETE FROM "CheckPlaces" WHERE "LocationId" = ?', int(id));
@@ -154,6 +161,7 @@ export function renameLocation(change: StockChange, id: number, entered: string 
         log(change, 'LocationRenamed', `Location '${from}' renamed to '${name}'`);
     } else {
         movePieces(change, id, target.id);
+        moveStandard(change, id, target.id);
         run(change.db, 'UPDATE "Locations" SET "ParentId" = ? WHERE "ParentId" = ?', int(target.id), int(id));
         removeLocation(change, id);
         log(change, 'LocationMerged', `Location '${from}' merged into '${target.name}'`);
@@ -185,10 +193,10 @@ const NAMED = 5;
 
 /**
  * Deletes a location; its items have none then, the pieces with their own shelf there are where their item is, and the
- * locations in it are in none, with everything they hold. expectedItems, expectedPieces, expectedBoxes: how many the form
- * said it has.
+ * locations in it are in none, with everything they hold. The conditions with it as their standard location have none then. expectedItems,
+ * expectedPieces, expectedBoxes, expectedConditions: how many the form said it has.
  */
-export function deleteLocation(change: StockChange, id: number, expectedItems: number, expectedPieces = 0, expectedBoxes = 0): void {
+export function deleteLocation(change: StockChange, id: number, expectedItems: number, expectedPieces = 0, expectedBoxes = 0, expectedConditions = 0): void {
     const { db, t } = change;
     const { name } = placeOr(change, id);
     refuseWhileHeld(change, { id, name });
@@ -205,6 +213,8 @@ export function deleteLocation(change: StockChange, id: number, expectedItems: n
         throw new Refused(t("Location '{0}' was not removed. The number of its items has changed in the meantime.", name));
     if (boxesIn(db, id).length !== expectedBoxes)
         throw new Refused(t("Location '{0}' was not removed. The number of locations in it has changed in the meantime.", name));
+    if ((conditionsByPlace(db).get(id)?.length ?? 0) !== expectedConditions)
+        throw new Refused(t("Location '{0}' was not removed. The conditions with this standard location have changed in the meantime.", name));
     moveItems(change, name, null);
     removeLocation(change, id);
     log(change, 'LocationDeleted', `Location '${name}' deleted`);

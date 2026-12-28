@@ -183,7 +183,7 @@
         if (groups.length > GROUPS && on.scans) {
             var more = button('btn btn-link w-100 mt-2', 'data-take-more', t('Choose in the list'));
             box.append(more);
-            more.addEventListener('click', function () { chooseInList(location, item, on); });
+            more.addEventListener('click', function () { chooseInList(Promise.resolve(location as FoundLocation), location.name, item, on.scans!); });
         }
         return box;
     };

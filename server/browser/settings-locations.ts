@@ -13,7 +13,7 @@ function confirmDeleteLocation(data: DOMStringMap): boolean {
         ? tn(items, 'Delete location \'{1}\'? {0} item will have no location.', 'Delete location \'{1}\'? {0} items will have no location.', data.name)
         : t('Delete location \'{0}\'?', data.name)) + (pieces ? ' ' + tn(pieces, '{0} single piece loses its own shelf and is then where its item is.',
         '{0} single pieces lose their own shelf and are then where their item is.') : '') + (boxes ? ' ' + tn(boxes, '{0} location in it is then nowhere.',
-        '{0} locations in it are then nowhere.') : '') + ' ' + t('Its printed label stops working.'));
+        '{0} locations in it are then nowhere.') : '') + (data.conditions ? ' ' + t('Conditions that lose their standard location: {0}.', data.conditions) : '') + ' ' + t('Its printed label stops working.'));
 }
 
 // Every location of the list, those of the other pages too: the pager only hides them. above: the Ids of the places it is in,

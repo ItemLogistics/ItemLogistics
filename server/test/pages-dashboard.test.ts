@@ -30,7 +30,7 @@ function request(values: { lang?: string; roles?: string | null; shell?: string 
 }
 
 const NONE = { count: 0, rows: [] };
-const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, installedCount: 0, overdue: NONE, inCheck: NONE,
+const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, overdue: NONE, inCheck: NONE,
     expiring: NONE, maintenance: NONE, lowStock: NONE, otherOut: NONE, lost: NONE, items: { free: 0, out: 0, lost: 0 }, activity: [] };
 const TODAY = '2026-12-21';
 const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
@@ -132,6 +132,19 @@ test('the groups in their order, each with its number, its rows and what there i
     assert.match(rowOf(body, 'Field Kit'), /class="btn il-btn" onclick="openItemModal\(40\)" aria-label="Open kit: Field Kit"/);
     assert.match(body, /data-book="32" data-check aria-label="OK, back to stock: Drill"/);
     assert.match(body, /data-service="6"[\s\S]*data-refill="7"/);
+});
+
+test('pieces in check where their condition is kept (#455): one quiet line, with the group or without any, and the way to the report', () => {
+    const line = /<p class="il-rest text-muted" data-settled>[^]*?<\/p>/, link = 'href="/Reports?tab=pieces&amp;condition=any"';
+    const alone = pageOf({ ...EMPTY, inCheckCount: 1, settledCount: 1 });
+    assert.equal(textOf(line.exec(alone)![0]), '1 piece is in check at the standard location of its condition. View report');
+    assert.ok(alone.includes('Nothing to do today.') && alone.indexOf('Nothing to do today.') < alone.indexOf('data-settled') && !headings(alone).includes('In check'));
+    const both = pageOf({ ...FULL, settledCount: 3 }), rows = both.slice(both.indexOf('data-settled') - 60);
+    assert.equal(textOf(line.exec(both)![0]), '3 pieces are in check at the standard location of their condition. View report');
+    assert.ok(both.indexOf('>In check<') < both.indexOf('data-settled') && rows.includes('Expired or expiring soon'), 'it ends its group');
+    for (const [role, has] of [['Admin', true], ['Manager', true], ['Staff', false], ['Viewer', true]] as const) assert.equal(line.exec(pageOf({ ...FULL, settledCount: 3 }, { roles: [role] }))![0].includes(link), has, role);
+    assert.ok(!line.exec(pageOf({ ...FULL, settledCount: 3 }, { modules: allOn('reports') }))![0].includes(link), 'the module is off');
+    assert.ok(![EMPTY, FULL].some((s) => pageOf(s).includes('data-settled')), 'nothing of it without such a piece');
 });
 
 test('a row says who has it, for whom, the job and the note; one whose item is gone has no button at all', () => {

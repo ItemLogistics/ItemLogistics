@@ -91,11 +91,12 @@ function renderReusableActions(item: ItemStatus): void {
     document.getElementById('action-job')?.closest('.il-f')!.classList.toggle('il-full', !!unit);
     if (unit) {
         quantity.value = '1';
-        actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk', set: 'btn il-btn', row: 'btn il-btn' }, {
+        actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk', set: 'btn il-btn', put: 'btn il-btn w-100 mt-2', row: 'btn il-btn' }, {
             open: lookupById,
             back: function (r, isLinked) { doCheckin(r.id, !!r.check, isLinked ? unit!.id : null); },
             lost: function (r) { doMarkLost(r.id); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit!.id); },
-            condition: function (id) { doSetCondition(item, unit!.id, id); }
+            condition: function (id) { doSetCondition(item, unit!.id, id); },
+            put: function (url, body, said) { void bookOne(url, body, said, t('Action failed.')); }, scans: scans
         }));
     } else if (needsSerial(item) && scans) askSerial(item, actions);
     var checkouts = unit ? [] : partsLast(item.activeCheckouts || []);

@@ -105,12 +105,13 @@ function showPiece(item: ItemStatus) {
     stepper.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(function (el) { el.disabled = !!unit; });
     if (unit) {
         var id = unit.id;
-        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', set: 'btn btn-outline-secondary term-btn px-3', row: 'btn btn-outline-secondary term-btn' }, {
+        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', set: 'btn btn-outline-secondary term-btn px-3', put: 'btn btn-outline-primary term-btn w-100 mt-2', row: 'btn btn-outline-secondary term-btn' }, {
             open: termPick,
             back: function (r, isLinked) { termCheckin(r.id, !!r.check, isLinked ? id : null); },
             found: function (r) { termOnPiece('/api/inventory/found', { recordId: r.id, notes: null }, t('Marked as found.')); },
             link: function (r) { termOnPiece('/api/inventory/units/link', { id: id, recordId: r.id }, t('Changes saved.')); },
-            condition: function (condition) { termCondition(item, id, condition); }
+            condition: function (condition) { termCondition(item, id, condition); },
+            put: termOnPiece, scans: scans
         }));
         return;
     }

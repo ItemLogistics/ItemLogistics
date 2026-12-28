@@ -7,11 +7,12 @@ declare function assetHtml(unit: { assetNumber?: string | null }): string;
 /** The condition behind the serial number in a row of a list, as HTML; '' without one, or while there is none at all */
 declare function conditionHtml(unit: { condition?: PieceCondition | null }): string;
 /**
- * Gives each row of a list of pieces ([data-piece]) the button that sets its condition; nothing while there is no condition. set: null for none.
- * waiting: what was chosen last for a piece and is not stored yet, undefined without such
+ * Gives each row of a list of pieces ([data-piece]) the button that sets its condition; nothing while there is no condition. set: null for none; saved: to be
+ * called once it is stored, for offer.
+ * waiting: what was chosen last for a piece and is not stored yet, undefined without such. offer: what is proposed once a condition was chosen, below the row
  */
-declare function conditionRows(list: HTMLElement, pieces: UnitRow[], conditions: PieceCondition[] | undefined, set: (unit: UnitRow, conditionId: number | null) => void,
-    waiting?: (unit: UnitRow) => number | null | undefined): void;
+declare function conditionRows(list: HTMLElement, pieces: UnitRow[], conditions: ConditionChoice[] | undefined, set: (unit: UnitRow, conditionId: number | null, saved: () => void) => void,
+    waiting?: (unit: UnitRow) => number | null | undefined, offer?: (unit: UnitRow) => HTMLElement | null): void;
 /** Whether both are about the same item and the same piece of it. */
 declare function samePiece(one: ItemFigures | null, other: ItemFigures | null): boolean;
 /** The item that waits for the client scanned next, once the condition of its piece is set. before: the same until now; now: the item as it is then */
@@ -41,9 +42,11 @@ interface UnitCardLook {
     risk?: string;
     /** Of the button for the condition, and of the conditions to choose from */
     set: string;
+    /** Of the button that puts the piece where its condition is kept */
+    put: string;
     row: string;
 }
-interface UnitCardHandlers {
+interface UnitCardHandlers extends PutHandlers {
     /** isLinked: it is said with it that the checkout was this piece. */
     back(record: CheckoutRecord, isLinked?: boolean): void;
     found(record: CheckoutRecord): void;

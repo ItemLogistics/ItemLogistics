@@ -17,7 +17,7 @@ import type { Run, TabContent } from './types.ts';
 
 const TAB = 'locations';
 
-function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, pieces, check, above, boxes }: places.LocationRow): Html {
+function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, pieces, check, above, boxes, conditions }: places.LocationRow): Html {
     const { t, tn } = ctx.texts;
     return html`
                     <tr>
@@ -37,12 +37,13 @@ function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, pieces
                             <a class="btn il-btn il-btn-quiet il-btn-sq" href="/Reports?tab=barcodes&amp;show=locations&amp;pick=${id}" title="${t('Print label')}" aria-label="${t('Print label')}"><i class="bi bi-printer" aria-hidden="true"></i></a>`}
                             <button type="button" class="btn il-btn il-btn-quiet il-btn-sq" data-id="${id}" data-name="${name}" onclick="openRenameLocationModal(this.dataset)" title="${t('Rename')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                             <button type="button" class="btn il-btn il-btn-quiet il-btn-sq" data-id="${id}" data-name="${name}" data-above="${above.map((p) => p.id).join(' ')}" onclick="openPutLocationModal(this.dataset)" title="${t('Put into another location')}"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i></button>
-                            <form method="post" data-name="${name}" data-count="${items}"${pieces === 0 ? '' : html` data-pieces="${pieces}"`}${boxes === 0 ? '' : html` data-boxes="${boxes}"`}
+                            <form method="post" data-name="${name}" data-count="${items}"${pieces === 0 ? '' : html` data-pieces="${pieces}"`}${boxes === 0 ? '' : html` data-boxes="${boxes}"`}${conditions.length === 0 ? '' : html` data-conditions="${conditions.map((c) => t("'{0}'", c)).join(', ')}"`}
                                   onsubmit="return confirmDeleteLocation(this.dataset)" action="/Settings?handler=DeleteLocation">
                                 <input type="hidden" name="id" value="${id}">
                                 <input type="hidden" name="items" value="${items}">${pieces === 0 ? '' : html`
                                 <input type="hidden" name="pieces" value="${pieces}">`}${boxes === 0 ? '' : html`
-                                <input type="hidden" name="boxes" value="${boxes}">`}
+                                <input type="hidden" name="boxes" value="${boxes}">`}${conditions.length === 0 ? '' : html`
+                                <input type="hidden" name="conditions" value="${conditions.length}">`}
                                 <button type="submit" class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="${t('Delete')}"><i class="bi bi-trash" aria-hidden="true"></i></button>
                                 ${tokenField(raw)}
                             </form>
@@ -217,7 +218,8 @@ export const renameLocation: Run = (r) => {
 };
 
 export const deleteLocation: Run = (r) => bookForm(r, TAB, (change) => {
-    places.deleteLocation(change, number(r.form, 'id') ?? 0, number(r.form, 'items') ?? 0, number(r.form, 'pieces') ?? 0, number(r.form, 'boxes') ?? 0);
+    places.deleteLocation(change, number(r.form, 'id') ?? 0, number(r.form, 'items') ?? 0, number(r.form, 'pieces') ?? 0, number(r.form, 'boxes') ?? 0,
+        number(r.form, 'conditions') ?? 0);
     return r.t('Location deleted.');
 });
 

@@ -5,10 +5,16 @@
 //
 // As long as there is no condition nothing of this is shown but the tab of the settings: every answer is built with the functions here,
 // which then add nothing. An Id at a piece that leads to no condition counts as none, as 1.0.0 could leave one (db/v0003-conditions.ts).
+//
+// A condition can have a standard location, where its pieces are kept. It is only proposed, by a button on the card of such a piece
+// (browser/location-card.ts putOffer). Whether it is a check place is looked up each time. One that is gone counts as none, and one that is
+// renamed stays. When two are put together the conditions go along, and when one is deleted they have none (locations.ts).
 import { all, get, int, run, type Db } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { Refused, type StockChange } from './change.ts';
+import { intOrNull } from './dto.ts';
+import { placeOr, type Place } from './item-location.ts';
 import { int32, pagedRows, REUSABLE } from './items.ts';
 import { checkConditionLength, nameTaken } from './names.ts';
 import type { Condition } from './units.ts';
@@ -16,6 +22,24 @@ import type { Condition } from './units.ts';
 /** Every condition by its name. */
 export const conditions = (db: Db): Condition[] => all(db, 'SELECT "Id", "Name" FROM "Conditions" ORDER BY "Name", "Id"')
     .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']) }));
+
+/** Where the pieces with a condition are kept. */
+export interface StandardPlace extends Place {
+    /** It is a check place */
+    readonly check: boolean;
+}
+export interface PlacedCondition extends Condition {
+    /** null: it has none, or that location is gone */
+    readonly place: StandardPlace | null;
+}
+
+/** Every condition by its name, with its standard location as it is now. */
+export const placedConditions = (db: Db): PlacedCondition[] => all(db, `SELECT "c"."Id", "c"."Name", "l"."Id" AS "PlaceId", "l"."Name" AS "Place", "k"."LocationId" AS "CheckId"
+    FROM "Conditions" AS "c" LEFT JOIN "Locations" AS "l" ON "l"."Id" = "c"."LocationId" LEFT JOIN "CheckPlaces" AS "k" ON "k"."LocationId" = "l"."Id" ORDER BY "c"."Name", "c"."Id"`)
+    .map((r) => {
+        const place = intOrNull(r['PlaceId'], 'PlaceId');
+        return { id: int32(r['Id'], 'Id'), name: String(r['Name']), place: place === null ? null : { id: place, name: String(r['Place']), check: r['CheckId'] !== null } };
+    });
 
 export const anyCondition = (db: Db): boolean => get(db, 'SELECT 1 FROM "Conditions" LIMIT 1') !== undefined;
 
@@ -46,10 +70,15 @@ export function conditionJson(db: Db): (piece: { readonly condition: Condition |
     return ({ condition }) => (shown ? { condition: condition === null ? null : { ...condition } } : {});
 }
 
-/** What a piece can get, for whoever is shown its condition; nothing while there is no condition. */
+/**
+ * What a piece can get, for whoever is shown its condition; nothing while there is no condition. place: the standard location of one that
+ * has it, with check: true for a check place.
+ */
 export function choicesJson(db: Db): { conditions?: Json } {
-    const choices = conditions(db);
-    return choices.length === 0 ? {} : { conditions: choices.map((condition) => ({ ...condition })) };
+    const choices = placedConditions(db);
+    return choices.length === 0 ? {} : { conditions: choices.map(({ place, ...condition }) => ({
+        ...condition, ...(place === null ? {} : { place: { id: place.id, name: place.name, ...(place.check ? { check: true } : {}) } }),
+    })) };
 }
 
 export const notFound = ({ t }: StockChange): Refused => new Refused(t('This condition no longer exists.'));
@@ -64,20 +93,35 @@ function ensureFree(change: StockChange, name: string, exceptId?: number): void 
     if (nameTaken(change.db, 'Conditions', name, exceptId)) throw new Refused(change.t("A condition named '{0}' already exists.", name));
 }
 
-/** Makes a condition; its name as it is stored. */
-export function addCondition(change: StockChange, entered: string | null): string {
+/** Makes a condition; its name as it is stored. place: the Id of its standard location, null for none. */
+export function addCondition(change: StockChange, entered: string | null, place: number | null = null): string {
     const name = required(change, entered);
     ensureFree(change, name);
-    run(change.db, 'INSERT INTO "Conditions" ("Name") VALUES (?)', name);
+    const at = place === null ? null : int(placeOr(change, place).id);
+    run(change.db, 'INSERT INTO "Conditions" ("Name", "LocationId") VALUES (?, ?)', name, at);
     return name;
 }
 
-export function editCondition(change: StockChange, id: number, entered: string | null): void {
+/** Another name, another standard location or both. place: its Id, null for none; undefined: it stays as it is. */
+export function editCondition(change: StockChange, id: number, entered: string | null, place?: number | null): void {
     const name = required(change, entered), old = get(change.db, 'SELECT "Name" FROM "Conditions" WHERE "Id" = ?', int(id));
     if (old === undefined) throw notFound(change);
     // A name that stays is not checked, as for a tag
     if (name !== String(old['Name'])) ensureFree(change, name, id);
+    if (place !== undefined) run(change.db, 'UPDATE "Conditions" SET "LocationId" = ? WHERE "Id" = ?', place === null ? null : int(placeOr(change, place).id), int(id));
     run(change.db, 'UPDATE "Conditions" SET "Name" = ? WHERE "Id" = ?', name, int(id));
+}
+
+/** The names of the conditions with a standard location, by the Id of that location; one without any is not in it. */
+export function conditionsByPlace(db: Db): Map<number, string[]> {
+    const found = new Map<number, string[]>();
+    for (const { name, place } of placedConditions(db)) if (place !== null) found.set(place.id, [...found.get(place.id) ?? [], name]);
+    return found;
+}
+
+/** The conditions kept at one location get another one, or none (null): it goes (locations.ts). */
+export function moveStandard(change: StockChange, from: number, to: number | null): void {
+    run(change.db, 'UPDATE "Conditions" SET "LocationId" = ? WHERE "LocationId" = ?', to === null ? null : int(to), int(from));
 }
 
 /** Deletes a condition. The pieces that have it, the removed ones too, have none afterwards; nothing else happens to them. */
