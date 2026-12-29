@@ -255,7 +255,7 @@ installs('lost in a machine, found, written off; and the machine lost with every
     await s.lose(record);
     assert.deepEqual([inside(), s.counters(ram)], [[['Disk', 1, false], ['RAM', 2, true]], { quantity: 8, checkedOut: 0, lost: 2 }]);
     await s.refuses(() => s.back(record), 'This item was marked lost and cannot be checked in.');
-    await s.refuses(() => s.move(list([row(ram, 1, { recordId: record })])), 'RAM is not checked out. Scan a shelf or enter who gets it.');
+    await s.refuses(() => s.move(list([row(ram, 1, { recordId: record })])), 'This checkout of RAM is no longer open.');
     await s.found(record);
     assert.deepEqual(inside(), [['Disk', 1, false], ['RAM', 2, false]]);
     await s.move(list([row(ram)]));

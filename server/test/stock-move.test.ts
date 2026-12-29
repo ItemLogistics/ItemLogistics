@@ -113,6 +113,19 @@ test('several holders: the list asks whose it is; a record that is closed or of 
     assert.deepEqual(await refused(s.move(list([row(drill, 1, { recordId: anna })]))), [0, 'This checkout of Drill red is no longer open.']);
 });
 
+test('the only loan came back meanwhile: a row that names it is refused with and without a shelf, and the item keeps its usual place', async (t) => {
+    const s = scans(t), drill = s.drill(), saw = s.drill('Saw'), shelfB = s.shelf('Shelf B'), was = s.place(drill);
+    const { id } = (await take(s, drill, 'Anna', 2)).record, late = row(drill, 2, { recordId: id });
+    await s.move(list([late]));
+    const before = s.everything(), gone = 'This checkout of Drill is no longer open.';
+    assert.deepEqual(await refused(s.move(list([late]))), [0, gone]);
+    assert.deepEqual(await refused(s.move(list([row(saw), late], { locationId: shelfB }))), [1, gone]);
+    assert.deepEqual([s.everything(), s.place(drill)], [before, was]);
+    // A row that names no loan still means the item: it moves
+    await s.move(list([row(drill)], { locationId: shelfB }));
+    assert.equal(s.place(drill), 'Shelf B');
+});
+
 test('consumables to a person are used up with a note, and the ledger says who took them, with and without a client', async (t) => {
     const s = scans(t);
     const screws = s.consumable('Screws', 20), shelfB = s.shelf('Shelf B');
