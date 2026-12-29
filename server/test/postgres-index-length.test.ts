@@ -14,6 +14,7 @@ import { MAX_ADDRESS } from '../src/notify/send-one.ts';
 import { addCategory, editCategory } from '../src/stock/categories.ts';
 import type { StockChange } from '../src/stock/change.ts';
 import { checkNew, updateItem } from '../src/stock/item-write.ts';
+import { addCondition, editCondition } from '../src/stock/conditions.ts';
 import { createLocation, renameLocation } from '../src/stock/locations.ts';
 import { addTag, editTag } from '../src/stock/tags.ts';
 import { SERIAL_MAX } from '../src/stock/unit-edit.ts';
@@ -28,7 +29,7 @@ const BY_CODE = 100;
 /** The most characters in every text that is in an index. A new one needs a limit where it comes in, and its line here. */
 const LIMITS: Readonly<Record<string, number>> = {
     'ActivityLogs.Timestamp': BY_CODE, 'ApiKeys.KeyHash': BY_CODE, 'AppSettings.Key': BY_CODE, 'AuditEntries.At': BY_CODE, 'AuditEntries.EntityType': BY_CODE,
-    'Categories.Name': INDEXED_MAX, 'ClientMachines.NumberKey': SERIAL_MAX, 'Clients.Number': INDEXED_MAX, 'InventoryItems.SKU': INDEXED_MAX, 'ItemUnits.AssetKey': SERIAL_MAX, 'ItemUnits.SerialKey': SERIAL_MAX,
+    'Categories.Name': INDEXED_MAX, 'ClientMachines.NumberKey': SERIAL_MAX, 'Clients.Number': INDEXED_MAX, 'Conditions.Name': INDEXED_MAX, 'InventoryItems.SKU': INDEXED_MAX, 'ItemUnits.AssetKey': SERIAL_MAX, 'ItemUnits.SerialKey': SERIAL_MAX,
     'Locations.Name': INDEXED_MAX, 'LookupCache.ExpiresAt': BY_CODE, 'LookupCache.Query': Math.floor(MAX_QUERY_BYTES / 3), 'LookupCache.Service': 20, 'NodeState.Key': BY_CODE,
     // The number of a webhook, or an address of a mail (isAddress)
     'NotificationDeliveries.Channel': 20, 'NotificationDeliveries.State': 20, 'NotificationDeliveries.Target': MAX_ADDRESS, 'PasswordResetTokens.TokenHash': BY_CODE,
@@ -75,12 +76,13 @@ const CATEGORY = { color: null, locationRequired: false, template: null };
 const CLIENT = { firstName: 'Ada', lastName: null, dateOfBirth: null, phone: null, email: null, address: null, notes: null };
 const tooLong = (what: string): string => `${what} can have at most 600 characters.`;
 onBoth('10,000 letters are refused with a reason, and nothing is written', (_at, open) => {
-    const db = open(), count = (): string => ['Tags', 'Categories', 'Locations', 'Clients', 'InventoryItems', 'Users'].map((table) => Number(db.prepare(`SELECT count(*) AS n FROM "${table}"`).get()!['n'])).join();
+    const db = open(), count = (): string => ['Tags', 'Categories', 'Conditions', 'Locations', 'Clients', 'InventoryItems', 'Users'].map((table) => Number(db.prepare(`SELECT count(*) AS n FROM "${table}"`).get()!['n'])).join();
     // Only what a rule looks at: a whole booking needs the history, which has tests of its own
     const by = { id: 1, t: english, now: new Date() } as unknown as By, change = (d: Db) => ({ db: d, t: english, at: new Date(), actor: { id: 1, username: 'alex' } }) as unknown as StockChange;
     const inOne = (body: (d: Db) => unknown): unknown => withImmediate(db, () => body(db));
     const cases: readonly (readonly [what: string, body: (d: Db) => unknown])[] = [
         ['A tag name', (d) => addTag(change(d), LONG)], ['A category name', (d) => addCategory(change(d), { ...CATEGORY, name: LONG })], ['A location name', (d) => createLocation(change(d), LONG)],
+        ['A condition name', (d) => addCondition(change(d), LONG)],
         ['A customer number', (d) => createClient(change(d), { ...CLIENT, number: LONG, numberTemplateId: null })], ['A username', (d) => checkNewUser(d, LONG, 'long-enough', english)],
         ['A username', (d) => addUser(d, { username: LONG, firstName: 'A', lastName: 'B', email: null, role: 1 } as unknown as Parameters<typeof addUser>[1], 'hash', by)],
         ['A SKU', (d) => checkNew(change(d), newItem({ sku: LONG }))], ['A location name', (d) => checkNew(change(d), newItem({ location: LONG }))],
@@ -107,11 +109,12 @@ test('600 characters are taken; a longer one from before stays until somebody ch
     const s = items(t), most = 'y'.repeat(INDEXED_MAX), over = 'z'.repeat(INDEXED_MAX + 1), before = 'b'.repeat(700);
     await s.book((c) => {
         addTag(c, ` ${most} `);
+        addCondition(c, ` ${most} `);
         addCategory(c, { ...CATEGORY, name: most });
         createLocation(c, most);
         createClient(c, { ...CLIENT, number: most, numberTemplateId: null });
     });
-    assert.deepEqual([s.names('Tags'), s.names('Categories'), s.names('Locations')], [[most], [most], [most]]);
+    assert.deepEqual([s.names('Tags'), s.names('Conditions'), s.names('Categories'), s.names('Locations')], [[most], [most], [most], [most]]);
     // Put into one with a longer name, which is written nowhere
     const other = s.insert('Locations', { Name: before }), shelf = s.insert('Locations', { Name: 'Shelf' });
     assert.equal(await refusal(s.book((c) => renameLocation(c, shelf, before, null))), `Location '${before}' already exists.`);
@@ -119,11 +122,12 @@ test('600 characters are taken; a longer one from before stays until somebody ch
     assert.deepEqual(s.names('Locations'), [most, before]);
     sql(s.file, 'DELETE FROM Locations WHERE Name = ?', before);
 
-    const tag = s.insert('Tags', { Name: before }), category = s.category(before), location = s.insert('Locations', { Name: before }), drill = s.reusable('Drill', 1, before);
+    const tag = s.insert('Tags', { Name: before }), condition = s.insert('Conditions', { Name: before }), category = s.category(before), location = s.insert('Locations', { Name: before }), drill = s.reusable('Drill', 1, before);
     s.client(9, before, 'Ada', null);
     const edit = (more: Parameters<typeof itemEdit>[0]) => s.book((c) => updateItem(c, drill, itemEdit(more)));
     await s.book((c) => {
         editTag(c, tag, before);
+        editCondition(c, condition, before);
         editCategory(c, category, { ...CATEGORY, name: before });
         renameLocation(c, location, before, null);
         updateClient(c, 9, { ...CLIENT, number: before });
@@ -132,7 +136,7 @@ test('600 characters are taken; a longer one from before stays until somebody ch
     assert.deepEqual([s.item(drill)['SKU'], s.item(drill)['Location'], s.tagsOf(drill)], [before, before, [before]]);
     const whole = s.whole();
     for (const [what, booking] of [
-        ['A tag name', s.book((c) => editTag(c, tag, over))], ['A category name', s.book((c) => editCategory(c, category, { ...CATEGORY, name: over }))],
+        ['A tag name', s.book((c) => editTag(c, tag, over))], ['A condition name', s.book((c) => editCondition(c, condition, over))], ['A category name', s.book((c) => editCategory(c, category, { ...CATEGORY, name: over }))],
         ['A location name', s.book((c) => renameLocation(c, location, over, null))], ['A customer number', s.book((c) => updateClient(c, 9, { ...CLIENT, number: over }))],
         ['A SKU', edit({ sku: over })], ['A location name', edit({ sku: before, location: over })], ['A tag name', edit({ sku: before, tags: [over] })],
     ] as const) assert.equal(await refusal(booking), tooLong(what));

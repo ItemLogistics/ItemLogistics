@@ -194,6 +194,7 @@ test('a failure after the context is read: the page shows the error page, a file
 });
 
 test('each request is one read transaction and reads only the tables of its tab', async (t) => {
+    // Every page asks for the switches and the conditions, which say what tabs and filters there are
     const seed = reportDb(t);
     allModules(seed);
     const real = accessTo(seed.file);
@@ -218,7 +219,7 @@ test('each request is one read transaction and reads only the tables of its tab'
         const res = await server.request(request(query, options));
         await res.arrayBuffer();
         assert.deepEqual([res.status, reads], [200, 1], query);
-        return [...new Set(statements.flatMap((sql) => [...sql.matchAll(/(?:FROM|JOIN)\s+"(\w+)"/g)].map((m) => m[1]!)))].filter((n) => n !== 'AppSettings').sort();
+        return [...new Set(statements.flatMap((sql) => [...sql.matchAll(/(?:FROM|JOIN)\s+"(\w+)"/g)].map((m) => m[1]!)))].filter((n) => n !== 'AppSettings' && n !== 'Conditions').sort();
     };
     for (const tab of MANAGED) assert.deepEqual(await tables(`?tab=${tab}`), [], tab);
     assert.deepEqual(await tables('?tab=activity'), ['ActivityLogs']);

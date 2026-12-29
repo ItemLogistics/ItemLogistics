@@ -65,6 +65,11 @@ export const SENTENCES: Readonly<Record<string, readonly Sentence[]>> = {
         say(N("Changed additional number '{0}' of '{1}' to '{2}'")),
         say(N("Removed additional number '{0}' from '{1}'")),
     ],
+    ConditionChanged: [
+        say(N("Added condition '{0}' to '{1}'")),
+        say(N("Changed condition '{0}' of '{1}' to '{2}'")),
+        say(N("Removed condition '{0}' from '{1}'")),
+    ],
     LocationCreated: [say(N("Location '{0}' created"))],
     LocationRenamed: [say(N("Location '{0}' renamed to '{1}'"))],
     LocationMerged: [say(N("Location '{0}' merged into '{1}'"))],

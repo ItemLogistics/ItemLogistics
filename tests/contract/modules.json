@@ -215,6 +215,7 @@
     "module": "asset-number",
     "node": [
       "modules/asset-number/name.ts",
+      "modules/reports/query.ts",
       "modules/reports/tabs.ts"
     ],
     "routes": [

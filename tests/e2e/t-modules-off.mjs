@@ -36,7 +36,7 @@ const { browser, page } = await open(port, { locale: 'en-US', viewport: { width:
 const itemOf = type => db('select Id id, Name name, SKU sku from InventoryItems where ItemType=? and SKU is not null order by Id limit 1', type)[0];
 const items = [['consumable', itemOf(0)], ['tool', itemOf(1)], ['kit', itemOf(2)]];
 const client = db('select Id id, FirstName first, LastName last from Clients where Id in (select ClientId from CheckoutRecords where JobNumber is not null) order by Id limit 1')[0];
-const TABS = ['account', 'general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'locations',
+const TABS = ['account', 'general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'conditions', 'locations',
   'numbers', 'vendors', 'info', ...MODULES.map(m => 'modules&section=' + m)].map(t => '/Settings?tab=' + t);
 
 // The functions of a module's controls, told by their names, each with the first step that shows it. What is on a tab of a

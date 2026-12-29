@@ -352,6 +352,13 @@
 
     // Not a row that is in the list by serial number altogether: one line says so
     function isCounted(row: ScanRow): boolean { return row.quantity > 0; }
+    // The condition of a piece (#455), a hint for whoever hands it out or puts it back
+    function conditionNode(unit: ItemUnit | undefined): HTMLElement | null {
+        if (!unit || !unit.condition) return null;
+        var node = h('div', { class: 'small mt-1' }, t('Condition') + ':');
+        node.insertAdjacentHTML('beforeend', conditionHtml(unit));
+        return node;
+    }
     // One row, as it is drawn: what it is about, what it will do, and its buttons. locked: the list cannot be changed now
     function rowNode(row: ScanRow, i: number, target: ScanTarget | null, look: ScanLook, locked: boolean): HTMLElement {
         if (!isCounted(row)) return h('div', { class: 'text-muted small mb-2', 'data-i': i, 'data-less': true }, row.item.name + ': ' + scanPieces.lessText(row));
@@ -372,7 +379,7 @@
             h('div', { class: 'd-flex align-items-start gap-2' },
                 h('div', { class: 'flex-grow-1 text-break' },
                     h('div', { class: 'fw-semibold fs-5 lh-sm' }, item.name),
-                    h('div', { class: 'text-muted small' }, [item.unit && 'S/N ' + item.unit.serialNumber, item.sku, placeText(item.unit || item)].filter(Boolean).join(' · '))),
+                    h('div', { class: 'text-muted small' }, [item.unit && 'S/N ' + item.unit.serialNumber, item.sku, placeText(item.unit || item)].filter(Boolean).join(' · ')), conditionNode(item.unit)),
                 h('button', { type: 'button', class: look.remove, 'data-act': 'remove', title: t('Remove'), 'aria-label': t('Remove {0} from the list', scanPieces.title(item)) }, icon('bi-x-lg'))),
             item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
             maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,

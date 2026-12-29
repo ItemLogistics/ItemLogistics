@@ -6,6 +6,7 @@ import { test, type TestContext } from 'node:test';
 import type { Addition } from '../src/audit/chain.ts';
 import { SERVER_REQUEST } from '../src/audit/setting-values.ts';
 import { SERVER } from '../src/audit/who.ts';
+import { SENTENCES } from '../src/activity/sentences.ts';
 import type { ShownEntry } from '../src/modules/audit/describe.ts';
 import { KINDS, kindOf, type Kind } from '../src/modules/audit/kinds.ts';
 import { FOLD, FROM_THE_NEWEST, FROMS, PAGE, type HistoryFilter, type Start } from '../src/modules/audit/read.ts';
@@ -87,14 +88,14 @@ test('the kind of every action the app stores, about the thing it is stored with
     const table: Readonly<Record<Kind, Readonly<Record<string, string>>>> = {
         stock: {
             InventoryItem: 'CheckOut CheckIn CheckInUndone CheckStart CheckDone Lost Found WriteOff Consume Restock LocationChanged KitCheckOut KitCheckIn KitLost KitReconcile '
-                + 'MaintenanceOut MaintenanceReturn PartIn PartOut UnitLinked UnitAdded UnitRemoved UnitRenamed UnitRestored UnitMoved AssetNumberChanged',
+                + 'MaintenanceOut MaintenanceReturn PartIn PartOut UnitLinked UnitAdded UnitRemoved UnitRenamed UnitRestored UnitMoved AssetNumberChanged ConditionChanged',
         },
         items: { InventoryItem: 'Created Updated Deleted CategoryChanged TypeConverted KitComponentLinked KitComponentQuantity KitComponentUnlinked MaintenanceSchedule TagAdded TagRemoved', '': 'ItemsImported' },
         catalogue: {
-            Location: 'Created Updated Deleted LocationCleared LocationCreated LocationDeleted LocationMerged LocationMoved LocationRenamed', Category: 'Created Updated Deleted',
-            Tag: 'Created Deleted', NumberTemplate: 'Updated', ProductMetadata: 'Created', '': 'LookupCacheCleared', Server: 'LookupCacheCleared',
+            Location: 'Created Updated Deleted LocationCleared LocationCreated LocationDeleted LocationMerged LocationMoved LocationRenamed CheckPlaceOn CheckPlaceOff', Category: 'Created Updated Deleted',
+            Tag: 'Created Deleted', Condition: 'Created Updated Deleted', NumberTemplate: 'Updated', ProductMetadata: 'Created', '': 'LookupCacheCleared', Server: 'LookupCacheCleared',
         },
-        clients: { Client: 'Created Updated Deleted', ClientMachine: 'Created Updated Deleted', Vendor: 'Created Updated Deleted', '': 'ClientsImported' },
+        clients: { Client: 'Created Updated Deleted', ClientMachine: 'Created Updated Deleted MachineAdded MachineChanged MachineDeleted', Vendor: 'Created Updated Deleted', '': 'ClientsImported' },
         accounts: { User: 'Created Updated Deleted Login SignedOut SignInFailed PasswordReset PasswordResetCompleted PasswordResetRequested Suspended Unsuspended System' },
         settings: { AppSetting: 'Created Updated Deleted', ApiKey: 'Created Updated Deleted', WebhookEndpoint: 'Created Updated Deleted', Server: 'CertificateChanged', '': 'TestSent' },
         data: { '': 'Exported BackupDownloaded', Server: 'BackupRestored BackupDownloaded', InventoryItem: 'Exported', Client: 'Exported' },
@@ -105,12 +106,12 @@ test('the kind of every action the app stores, about the thing it is stored with
         assert.equal(kindOf({ action, type: type || null }), kind, `${action} of ${type}`);
         listed.add(action);
     }
-    // A new action has to be put into the table above, and into kinds.ts when it is a booking or an event
+    // A new action, also one that only the activity log names, has to be put into the table above, and into kinds.ts when it is a booking or an event
     const others = ['Consumable', 'Reusable', 'Kit', 'Admin', 'Manager', 'Viewer', 'Staff', 'Days', 'Months', 'Years', 'Written off', 'Returned', 'Checked out', 'Installed', 'unknown name', '{0} more failed sign-ins',
         'Used', 'Returned unused', 'Danger', 'Warning', 'Explosive', 'Flammable', 'Oxidizer', 'Compressed Gas', 'Corrosive', 'Acute Toxic', 'Irritant', 'Health Hazard', 'Environmental Hazard',
         'Taken over from the data before the restore', 'The history since the backup could not be taken over.',
         'Entries up to {0} were expected, the last one here is {1}.'];
-    assert.deepEqual(STORED_TEXTS.filter((text) => !listed.has(text) && !others.includes(text)), []);
+    assert.deepEqual([...STORED_TEXTS, ...Object.keys(SENTENCES)].filter((text) => !listed.has(text) && !others.includes(text)), []);
 });
 
 test('no entry twice and none missing while others write', async (t) => {

@@ -12,12 +12,19 @@ import { upperOrdinal } from '../lib/dotnet-case.ts';
 import { flag, intOrNull, RECORD_COLUMNS, recordRow, textOrNull, type RecordRow, type RecordUnit } from './dto.ts';
 import { Availability, int32, pagedRows, REUSABLE, type StockItem } from './items.ts';
 
+/** What an admin or a manager calls the state of a piece (#455, conditions.ts). */
+export interface Condition {
+    readonly id: number;
+    readonly name: string;
+}
+
 export interface Unit {
     readonly id: number;
     readonly itemId: number;
     readonly serialNumber: string;
     /** Its additional number (#457, asset-number.ts), which is shown only while its module is on. */
     readonly assetNumber: string | null;
+    readonly condition: Condition | null;
     /** Its own shelf; null: it is where its item is. */
     readonly locationId: number | null;
     /** The number was removed, or the piece is gone. */
@@ -39,7 +46,7 @@ const N = (text: string): string => text;
 /** What the activity log calls a change of a piece, translated where it is shown. */
 export const UNIT_LOG = {
     added: N('UnitAdded'), renamed: N('UnitRenamed'), removed: N('UnitRemoved'), restored: N('UnitRestored'), linked: N('UnitLinked'), moved: N('UnitMoved'),
-    asset: N('AssetNumberChanged'),
+    asset: N('AssetNumberChanged'), condition: N('ConditionChanged'),
 };
 /** What it calls a part that goes into a machine (#11, machines.ts) or comes out of one. */
 export const PART_LOG = { in: N('PartIn'), out: N('PartOut') };
@@ -53,13 +60,17 @@ export const namesPiece = (text: string): boolean => / \(S\/N .+\)$/s.test(text)
 /** How a serial number is compared: in upper case, as every other name of the app. */
 export const serialKey = (text: string): string => upperOrdinal(text);
 
+/** Joined to the pieces "u", CONDITION reads what conditionOf makes the condition of a piece from. One that is gone is none. */
+export const CONDITION = '"c"."Id" AS "ConditionId", "c"."Name" AS "Condition"', WITH_CONDITION = 'LEFT JOIN "Conditions" AS "c" ON "u"."ConditionId" = "c"."Id"';
+export const conditionOf = (r: Row): Condition | null => (r['ConditionId'] === null ? null : { id: int32(r['ConditionId'], 'ConditionId'), name: String(r['Condition']) });
+
 // A piece of an item that is gone is none; a shelf that is gone is no shelf
-const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."AssetNumber", "l"."Id" AS "LocationId", "u"."RetiredAt", "u"."LeftStock" FROM "ItemUnits" AS "u"
-    INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id"`;
+const UNITS = `SELECT "u"."Id", "u"."InventoryItemId", "u"."SerialNumber", "u"."AssetNumber", "l"."Id" AS "LocationId", "u"."RetiredAt", "u"."LeftStock", ${CONDITION} FROM "ItemUnits" AS "u"
+    INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" LEFT JOIN "Locations" AS "l" ON "u"."LocationId" = "l"."Id" ${WITH_CONDITION}`;
 
 const unit = (r: Row): Unit => ({
     id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), serialNumber: String(r['SerialNumber']),
-    assetNumber: textOrNull(r['AssetNumber']), locationId: intOrNull(r['LocationId'], 'LocationId'), retired: r['RetiredAt'] !== null, leftStock: flag(r['LeftStock']),
+    assetNumber: textOrNull(r['AssetNumber']), condition: conditionOf(r), locationId: intOrNull(r['LocationId'], 'LocationId'), retired: r['RetiredAt'] !== null, leftStock: flag(r['LeftStock']),
 });
 
 export function unitById(db: Db, id: number): Unit | null {

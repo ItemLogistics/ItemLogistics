@@ -2,6 +2,7 @@
 // the entry of the navigation with its icon, who sees it, and what its export writes.
 import type { ModuleMap } from '../registry.ts';
 import type { PageTexts } from '../../pages/texts.ts';
+import type { Condition } from '../../stock/units.ts';
 
 export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'pieces' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity' | 'audit'
     | 'valuation' | 'forecast' | 'maintenance' | 'jobs';
@@ -21,6 +22,8 @@ export interface Gates {
     readonly modules: ModuleMap;
     /** module.kits.reconcile is "true" */
     readonly reconcile: boolean;
+    /** The conditions a piece can have (#455) */
+    readonly conditions: readonly Condition[];
 }
 
 /** What a title depends on besides the tab. */
@@ -59,8 +62,11 @@ export const TABS: readonly Tab[] = [
         icon: 'bi-x-circle', shown: always, export: 'ExportLostCsv',
     },
     { name: 'inventory', title: ({ t }) => t('Take Inventory'), label: ({ t }) => t('Take Inventory'), icon: 'bi-clipboard-check', shown: always, export: 'ExportCsv' },
-    // One row for each piece with a serial number (#457): what the bookkeeping compares with its own list
-    { name: 'pieces', title: ({ t }) => t('Serial numbers'), label: ({ t }) => t('Serial numbers'), icon: 'bi-tag', shown: withModule('asset-number'), export: 'ExportPiecesCsv' },
+    {
+        // One row for each piece with a serial number (#457): what the bookkeeping compares with its own list, and which pieces have a condition (#455)
+        name: 'pieces', title: ({ t }) => t('Serial numbers'), label: ({ t }) => t('Serial numbers'), icon: 'bi-tag',
+        shown: (g) => g.modules['asset-number'] === true || g.conditions.length > 0, export: 'ExportPiecesCsv',
+    },
     { name: 'kits', title: ({ t }) => t('Incomplete Kits'), label: ({ t }) => t('Incomplete Kits'), icon: 'bi-box-seam', shown: withModule('kits'), export: 'ExportCsv' },
     {
         name: 'reconcile', title: ({ t }) => t('Kit Reconciliation'), label: ({ t }) => t('Reconciliation'), icon: 'bi-clipboard-check',

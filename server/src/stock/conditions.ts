@@ -1,0 +1,88 @@
+// The conditions of pieces with a serial number (#455), such as "Broken" or "Test device": names an admin or a manager keeps in Settings >
+// Conditions, and at each piece at most one of them, which Admin, Manager and Staff set, change and clear. A condition is only a hint. Where a
+// piece is and whether it can be handed out never depends on it, and nothing but a person changes it (unit-condition.ts): no booking of the
+// piece does, and a removed serial number that comes back has it still. No webhook, push or mail, not the public page and not /api/v1 has it.
+//
+// As long as there is no condition nothing of this is shown but the tab of the settings: every answer is built with the functions here,
+// which then add nothing. An Id at a piece that leads to no condition counts as none, as 1.0.0 could leave one (db/v0003-conditions.ts).
+import { all, get, int, run, type Db } from '../db/db.ts';
+import { isBlank, trimNet } from '../lib/dotnet-case.ts';
+import type { Json } from '../lib/dotnet-json.ts';
+import { Refused, type StockChange } from './change.ts';
+import { int32, pagedRows, REUSABLE } from './items.ts';
+import { checkConditionLength, nameTaken } from './names.ts';
+import type { Condition } from './units.ts';
+
+/** Every condition by its name. */
+export const conditions = (db: Db): Condition[] => all(db, 'SELECT "Id", "Name" FROM "Conditions" ORDER BY "Name", "Id"')
+    .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']) }));
+
+export const anyCondition = (db: Db): boolean => get(db, 'SELECT 1 FROM "Conditions" LIMIT 1') !== undefined;
+
+/** How many pieces have a condition. retired: those that were removed or written off, which the reports still show with it */
+export interface ConditionPieces { readonly active: number; readonly retired: number }
+
+/** The pieces of each condition, by its Id; one that no piece has is not in it. */
+export const piecesByCondition = (db: Db): Map<number, ConditionPieces> => new Map(all(db, `SELECT "u"."ConditionId", count(*) AS "Pieces", count("u"."RetiredAt") AS "Retired"
+    FROM "ItemUnits" AS "u" INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id"
+    WHERE "u"."ConditionId" IS NOT NULL AND ("u"."RetiredAt" IS NOT NULL OR "i"."ItemType" = ${REUSABLE}) GROUP BY "u"."ConditionId" -- any order`)
+    .map((r) => {
+        const retired = int32(r['Retired'], 'Retired');
+        return [int32(r['ConditionId'], 'ConditionId'), { active: int32(r['Pieces'], 'Pieces') - retired, retired }];
+    }));
+
+/** The reusable items that have a piece with a condition. Read in pages. */
+export async function itemsWithCondition(db: Db): Promise<Set<number>> {
+    const found = new Set<number>();
+    await pagedRows(db, `SELECT "u"."Id", "u"."InventoryItemId" FROM "ItemUnits" AS "u" INNER JOIN "Conditions" AS "c" ON "c"."Id" = "u"."ConditionId"
+        INNER JOIN "InventoryItems" AS "i" ON "u"."InventoryItemId" = "i"."Id" AND "i"."ItemType" = ${REUSABLE}
+        WHERE "u"."Id" > ? AND "u"."RetiredAt" IS NULL ORDER BY "u"."Id" LIMIT ?`, (r) => void found.add(int32(r['InventoryItemId'], 'InventoryItemId')));
+    return found;
+}
+
+/** The condition of a piece in an answer, null without one; nothing at all while there is no condition. */
+export function conditionJson(db: Db): (piece: { readonly condition: Condition | null }) => { condition?: Json } {
+    const shown = anyCondition(db);
+    return ({ condition }) => (shown ? { condition: condition === null ? null : { ...condition } } : {});
+}
+
+/** What a piece can get, for whoever is shown its condition; nothing while there is no condition. */
+export function choicesJson(db: Db): { conditions?: Json } {
+    const choices = conditions(db);
+    return choices.length === 0 ? {} : { conditions: choices.map((condition) => ({ ...condition })) };
+}
+
+export const notFound = ({ t }: StockChange): Refused => new Refused(t('This condition no longer exists.'));
+
+function required(change: StockChange, name: string | null): string {
+    if (isBlank(name)) throw new Refused(change.t('Condition name is required.'));
+    return trimNet(name!);
+}
+
+function ensureFree(change: StockChange, name: string, exceptId?: number): void {
+    checkConditionLength(change, name);
+    if (nameTaken(change.db, 'Conditions', name, exceptId)) throw new Refused(change.t("A condition named '{0}' already exists.", name));
+}
+
+/** Makes a condition; its name as it is stored. */
+export function addCondition(change: StockChange, entered: string | null): string {
+    const name = required(change, entered);
+    ensureFree(change, name);
+    run(change.db, 'INSERT INTO "Conditions" ("Name") VALUES (?)', name);
+    return name;
+}
+
+export function editCondition(change: StockChange, id: number, entered: string | null): void {
+    const name = required(change, entered), old = get(change.db, 'SELECT "Name" FROM "Conditions" WHERE "Id" = ?', int(id));
+    if (old === undefined) throw notFound(change);
+    // A name that stays is not checked, as for a tag
+    if (name !== String(old['Name'])) ensureFree(change, name, id);
+    run(change.db, 'UPDATE "Conditions" SET "Name" = ? WHERE "Id" = ?', name, int(id));
+}
+
+/** Deletes a condition. The pieces that have it, the removed ones too, have none afterwards; nothing else happens to them. */
+export function deleteCondition(change: StockChange, id: number): void {
+    // Foreign keys are off on Node's connections (db/sqlite.ts), so the pieces are cleared by hand
+    run(change.db, 'UPDATE "ItemUnits" SET "ConditionId" = NULL WHERE "ConditionId" = ?', int(id));
+    if (run(change.db, 'DELETE FROM "Conditions" WHERE "Id" = ?', int(id)) === 0) throw notFound(change);
+}

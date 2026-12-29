@@ -6,7 +6,7 @@
 const N = (text: string): string => text;
 
 /** What an entry is about: AuditEntries.EntityType. InventoryItem and User are the names the activity log has for them. */
-export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'NumberTemplate' | 'Client' | 'ClientMachine' | 'Vendor'
+export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'Condition' | 'NumberTemplate' | 'Client' | 'ClientMachine' | 'Vendor'
     | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting';
 
 /**
@@ -106,6 +106,8 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
             Address: { label: N('Address') }, Notes: { label: N('Notes') }, CreatedAt: { label: N('Created on') }, UpdatedAt: 'skip',
         },
     },
+    // The status an admin or a manager gives a piece with a serial number (#455)
+    Conditions: { thing: 'Condition', owner: 'Id', columns: { Id: 'key', Name: { label: N('Name') }, Color: { label: N('Color') }, LocationId: { label: N('Standard location') } } },
     InventoryItemTags: {
         thing: 'InventoryItem', owner: 'InventoryItemId', columns: { InventoryItemId: 'key', TagId: { label: N('Tag') } },
     },
@@ -134,7 +136,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
         columns: {
             Id: 'key', InventoryItemId: 'key', SerialNumber: { label: N('Serial number') }, SerialKey: 'skip', LocationId: { label: N('Location') },
             CreatedAt: { label: N('Created on') }, RetiredAt: { label: N('Removed on') }, LeftStock: { label: N('Taken out of the stock') },
-            AssetNumber: { label: N('Additional number') }, AssetKey: 'skip',
+            AssetNumber: { label: N('Additional number') }, AssetKey: 'skip', ConditionId: { label: N('Condition') },
         },
     },
     KitCheckouts: {

@@ -112,7 +112,7 @@ test('the pages without a sign-in: the public view, the login and the first setu
 });
 
 test('the reports: the list of the tab that is open', async (t) => {
-    const gates = { roles: ['Admin'], modules: allOn(), reconcile: true };
+    const gates = { roles: ['Admin'], modules: allOn(), reconcile: true, conditions: [] };
     const listOf = (tab: string): string => (LISTS.has(`reports-${tab}`) ? `reports-${tab}` : 'reports');
     // The labels bring their scripts with their content, so that tab is asked for at the server
     const seed = reportDb(t), KEY = 'browser-pages-'.padEnd(43, 'k');

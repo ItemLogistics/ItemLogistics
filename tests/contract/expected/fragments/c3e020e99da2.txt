@@ -1,0 +1,440 @@
+<link href="/css/settings.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Settings"
+</h1>
+</div>
+<div class="page-layout">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=certificates">
+"Certificates"
+</option>
+<option selected="selected" value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=conditions">
+"Conditions"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Settings?tab=account">
+<i aria-hidden="true" class="bi bi-person">
+</i>
+<span>
+"Change Password"
+</span>
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=general">
+<i aria-hidden="true" class="bi bi-sliders">
+</i>
+<span>
+"General"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=users">
+<i aria-hidden="true" class="bi bi-people">
+</i>
+<span>
+"Users"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=network">
+<i aria-hidden="true" class="bi bi-diagram-3">
+</i>
+<span>
+"Network"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=certificates">
+<i aria-hidden="true" class="bi bi-shield-lock">
+</i>
+<span>
+"Certificates"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Settings?tab=publicview">
+<i aria-hidden="true" class="bi bi-eye">
+</i>
+<span>
+"Public View"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=database">
+<i aria-hidden="true" class="bi bi-database">
+</i>
+<span>
+"Database"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=notifications">
+<i aria-hidden="true" class="bi bi-bell">
+</i>
+<span>
+"Notifications"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=modules">
+<i aria-hidden="true" class="bi bi-puzzle">
+</i>
+<span>
+"Modules"
+</span>
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=categories">
+<i aria-hidden="true" class="bi bi-tags">
+</i>
+<span>
+"Categories"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=tags">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Tags"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=conditions">
+<i aria-hidden="true" class="bi bi-bandaid">
+</i>
+<span>
+"Conditions"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=locations">
+<i aria-hidden="true" class="bi bi-geo-alt">
+</i>
+<span>
+"Locations"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=numbers">
+<i aria-hidden="true" class="bi bi-123">
+</i>
+<span>
+"Number Templates"
+</span>
+</a>
+<a class="nav-link il-line" href="/Settings?tab=vendors">
+<i aria-hidden="true" class="bi bi-truck">
+</i>
+<span>
+"Vendors"
+</span>
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link il-line" href="/Settings?tab=info">
+<i aria-hidden="true" class="bi bi-info-circle">
+</i>
+<span>
+"App Info"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep il-set">
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<i aria-hidden="true" class="bi bi-eye">
+</i>
+<h2>
+"Public View"
+</h2>
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Enabled"
+</span>
+</div>
+<div class="il-set-body">
+<p class="il-set-say">
+"When enabled, a public read-only page at"
+<code>
+"/public"
+</code>
+"shows items you mark below. Embed it anywhere with an"
+<code>
+"<iframe>"
+</code>
+"— no login required."
+</p>
+<form action="/Settings?handler=SavePublicViewSetting" method="post">
+<div class="form-check form-switch">
+<input checked="" class="form-check-input" id="publicViewEnabled" name="enabled" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="publicViewEnabled">
+"Enable public view"
+</label>
+</div>
+<div class="il-set-go">
+<button class="btn il-btn il-btn-go" type="submit">
+"Save"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</section>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<i aria-hidden="true" class="bi bi-code-slash">
+</i>
+<h2>
+"Embed Code"
+</h2>
+</div>
+<div class="il-set-body">
+<p class="il-set-say">
+"Copy this tag into any web page. For access from outside, use the public address of the server."
+</p>
+<div class="il-set-add">
+<input aria-label="Embed Code" class="form-control font-monospace" id="embed-code" readonly="" type="text" value="<iframe src=\"http://<host>/public\" width=\"100%\" height=\"600\" frameborder=\"0\" style=\"border:none;border-radius:8px;\"></iframe>">
+<button class="btn il-btn" onclick="copyEmbedCode(this)" title="Copy" type="button">
+<i aria-hidden="true" class="bi bi-clipboard">
+</i>
+</button>
+</div>
+<p class="il-set-say mt-3 mb-0">
+"Direct link:"
+<a href="http://<host>/public" target="_blank">
+"http://<host>/public"
+</a>
+</p>
+</div>
+</section>
+<section class="il-sheet il-set-sheet">
+<div class="il-grp">
+<i aria-hidden="true" class="bi bi-boxes">
+</i>
+<h2>
+"Visible Items"
+</h2>
+<span id="pubview-count" role="status">
+"1 of 4 shown"
+</span>
+</div>
+<div class="table-responsive">
+<table class="table">
+<thead>
+<tr>
+<th class="il-set-switch">
+"Show"
+</th>
+<th>
+"Name"
+</th>
+<th class="d-none d-sm-table-cell">
+"Type"
+</th>
+<th class="d-none d-sm-table-cell">
+"Category"
+</th>
+<th class="text-end">
+"Qty"
+</th>
+</tr>
+</thead>
+<tbody id="pubview-tbody">
+<tr>
+<td>
+<div class="form-check form-switch">
+<input aria-label="Cable Tester" class="form-check-input public-item-toggle" data-item-id="3" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Cable Tester"
+<small class="d-sm-none">
+"Reusable ·"
+<span class="il-set-dot" style="background:#dc3545">
+</span>
+"Tools"
+</small>
+</td>
+<td class="d-none d-sm-table-cell">
+"Reusable"
+</td>
+<td class="d-none d-sm-table-cell">
+<span class="il-set-dot" style="background:#dc3545">
+</span>
+"Tools"
+</td>
+<td class="text-end">
+<span class="il-num">
+"1"
+</span>
+</td>
+</tr>
+<tr>
+<td>
+<div class="form-check form-switch">
+<input aria-label="Cable Ties 200 mm" checked="" class="form-check-input public-item-toggle" data-item-id="1" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Cable Ties 200 mm"
+<small class="d-sm-none">
+"Consumable ·"
+<span class="il-set-dot" style="background:#20c997">
+</span>
+"Cables"
+</small>
+</td>
+<td class="d-none d-sm-table-cell">
+"Consumable"
+</td>
+<td class="d-none d-sm-table-cell">
+<span class="il-set-dot" style="background:#20c997">
+</span>
+"Cables"
+</td>
+<td class="text-end">
+<span class="il-num">
+"900"
+</span>
+</td>
+</tr>
+<tr>
+<td>
+<div class="form-check form-switch">
+<input aria-label="Label Tape 12 mm" class="form-check-input public-item-toggle" data-item-id="2" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Label Tape 12 mm"
+<small class="d-sm-none">
+"Consumable ·"
+<span class="il-set-dot" style="background:#dc3545">
+</span>
+"Tools"
+</small>
+</td>
+<td class="d-none d-sm-table-cell">
+"Consumable"
+</td>
+<td class="d-none d-sm-table-cell">
+<span class="il-set-dot" style="background:#dc3545">
+</span>
+"Tools"
+</td>
+<td class="text-end">
+<span class="il-num">
+"3"
+</span>
+</td>
+</tr>
+<tr>
+<td>
+<div class="form-check form-switch">
+<input aria-label="Network Kit" class="form-check-input public-item-toggle" data-item-id="4" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Network Kit"
+<small class="d-sm-none">
+"Kit ·"
+<span class="il-set-dot" style="background:#dc3545">
+</span>
+"Tools"
+</small>
+</td>
+<td class="d-none d-sm-table-cell">
+"Kit"
+</td>
+<td class="d-none d-sm-table-cell">
+<span class="il-set-dot" style="background:#dc3545">
+</span>
+"Tools"
+</td>
+<td class="text-end">
+<span class="il-num">
+"1"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="il-inv-pager" id="pubview-pg-bar">
+<span id="pubview-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('pubview-pg',this.value)">
+<option value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option selected="" value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button class="btn il-btn il-btn-sq" id="pubview-pg-prev" onclick="pgGo('pubview-pg',-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+<span class="visually-hidden">
+"Previous page"
+</span>
+</button>
+<span id="pubview-pg-lbl">
+</span>
+<button class="btn il-btn il-btn-sq" id="pubview-pg-next" onclick="pgGo('pubview-pg',1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+<span class="visually-hidden">
+"Next page"
+</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>

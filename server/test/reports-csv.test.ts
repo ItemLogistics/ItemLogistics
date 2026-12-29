@@ -61,7 +61,7 @@ test('a text that starts with = or @ gets an apostrophe', async () => {
 test('the lost pieces have one line for each record', async () => {
     const lost: LostRow = {
         itemId: 1, itemName: 'Drill, large', itemLocation: 'A1', sku: 'DR-1', lastCheckedOutBy: '=Sam', storedBy: '=Sam', clientName: null, quantity: 2, lostAt: '2026-03-02 09:05:00',
-        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1', asset: null, wasIn: null,
+        jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim', serial: '=1+1', asset: null, condition: null, wasIn: null,
     };
     const lamp: LostRow = { ...lost, itemId: 2, itemName: 'Lamp', itemLocation: null, sku: null, lastCheckedOutBy: 'Kai', storedBy: 'Kai', clientName: 'Acme', quantity: 1,
         jobNumber: null, notes: null, writtenOffAt: null, writtenOffBy: null, serial: null };
@@ -221,7 +221,7 @@ interface RecordedCase { readonly name: string; readonly path: string; readonly 
 /** The file of an export's address: its name without the day, and its parts. */
 async function exported(seed: Seed, { path, lang }: RecordedCase, now: number): Promise<[Parameters<typeof fileName>[0], string[]]> {
     const url = new URL(path, 'http://127.0.0.1');
-    const query = reportQuery(url.href, { roles: ['Admin'], modules: Object.fromEntries(MODULES.map((m) => [m.key, true])), reconcile: true }, today(ZONE, now));
+    const query = reportQuery(url.href, { roles: ['Admin'], modules: Object.fromEntries(MODULES.map((m) => [m.key, true])), reconcile: true, conditions: [] }, today(ZONE, now));
     const unknown = textsOf(lang).t('Unknown');
     switch (url.searchParams.get('handler')) {
         case 'ExportCheckoutsCsv':

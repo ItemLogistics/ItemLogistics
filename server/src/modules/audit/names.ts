@@ -15,6 +15,7 @@ const PAGES: Readonly<Record<string, readonly [href: (id: number) => string, mod
     Location: [() => '/Settings?tab=locations'],
     Category: [() => '/Settings?tab=categories'],
     Tag: [() => '/Settings?tab=tags'],
+    Condition: [() => '/Settings?tab=conditions'],
     NumberTemplate: [() => '/Settings?tab=numbers', 'numbers'],
     Vendor: [() => '/Settings?tab=vendors', 'maintenance'],
     User: [() => '/Settings?tab=users'],

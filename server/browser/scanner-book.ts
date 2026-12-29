@@ -63,18 +63,23 @@ window.doCheckout = () => {
     }), t('Check out failed.'));
 };
 
-// Books on one record, with the buttons of the records and of the card of a piece (unit-card.js) off until the answer is there.
-// Gives what the server says about the record, or null
+// The buttons of the records and of the card of a piece (unit-card.js), also those for its condition, off until the answer is there
+function switchOff(): () => void {
+    const buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions :is([data-act], [data-set], [data-set-condition])');
+    const allow = (isAllowed: boolean): void => buttons.forEach((button) => { button.disabled = !isAllowed; });
+    allow(false);
+    return () => allow(true);
+}
+
+// Books on one record. Gives what the server says about the record, or null
 async function bookOne(url: string, body: object, said: string, failed: string): Promise<CheckedInRecord | null> {
-    const no = lookupNo, buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions [data-act]');
-    const allowed = (isAllowed: boolean): void => buttons.forEach((button) => { button.disabled = !isAllowed; });
-    allowed(false);
+    const no = lookupNo, allowAgain = switchOff();
     try {
         const answer = await book(url, body);
         sayBooked(said, no);
         return await (answer.json() as Promise<CheckedInRecord>).catch(() => null);
     } catch (message) {
-        allowed(true);
+        allowAgain();
         showActionAlert(typeof message === 'string' && message || failed);
         return null;
     }
@@ -98,6 +103,19 @@ window.doMarkLost = (recordId) => { if (confirm(t('Mark this item as lost?'))) v
 // For Admin and Manager, on the card of a piece: it turned up, or it is the one that was lost without its number
 function doMarkFound(recordId: number): void { bookOne('/api/inventory/found', { recordId: recordId, notes: null }, t('Marked as found.'), t('Action failed.')); }
 function doLinkPiece(recordId: number, unitId: number): void { bookOne('/api/inventory/units/link', { id: unitId, recordId: recordId }, t('Changes saved.'), t('Action failed.')); }
+
+// The condition of the piece on the card (#455). It is no booking: the piece still waits for the client scanned next, as it is then
+function doSetCondition(item: ItemStatus, id: number, conditionId: number | null): void {
+    const no = lookupNo, before = unbooked, allowAgain = switchOff(), sent = book('/api/inventory/units/condition', { id, conditionId });
+    const now = sent.then(() => itemStatus(item.id, item.unit));
+    unbooked = unbookedStill(before, item, now);
+    sent.then(() => { picked.touch(); showActionAlert(t('Changes saved.'), 'success'); stockChanged(); }, (message) => { allowAgain(); showActionAlert(message || t('Action failed.')); });
+    now.then((is) => {
+        if (!is?.id) return;
+        if (no === lookupNo && samePiece(currentItem, item)) loadItemStatus(is);
+        else if (cardItem === item) cardItem = is;    // the client was scanned meanwhile, who brings the card back with what was typed
+    }).catch(() => { /* the card shows what it did */ });
+}
 
 // ── A consumable: used up, or refilled. Both read the same fields, but a refill has no job number ──
 window.doConsume = () => {

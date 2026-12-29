@@ -110,6 +110,13 @@ export function auditAsk({ from, to, by: who, kind, origin, item, find, batch }:
     return Object.fromEntries(Object.entries(asked).filter((entry): entry is [string, string] => entry[1] !== null));
 }
 
+/** What the list of the pieces is asked for; what is not shown now is not asked for either: without the module of the additional number, and without a condition. */
+function pieces(url: string, { modules, conditions }: Gates): PieceFilter {
+    const asked = trimNet(joined(url, 'condition')), id = tryParseInt(asked);
+    const one = asked === 'any' || asked === 'none' ? asked : conditions.find((c) => c.id === id)?.id ?? null;
+    return { text: text(url, 'q'), onlyNumbered: modules['asset-number'] === true && exact(url, 'numbered', 'true'), condition: conditions.length === 0 ? null : one };
+}
+
 /** today: the day in the site's time zone. */
 export function reportQuery(url: string, gates: Gates, today: string): ReportQuery {
     const tab = queryValues(url, 'tab')[0];
@@ -122,7 +129,7 @@ export function reportQuery(url: string, gates: Gates, today: string): ReportQue
             show: reportChoice(joined(url, 'show'), JOB_LINES, 'All'),
         },
         lost: { writtenOff, ...(writtenOff ? days(url) : { from: null, to: null }) },
-        pieces: { text: text(url, 'q'), onlyNumbered: exact(url, 'numbered', 'true') },
+        pieces: pieces(url, gates),
         labels: { show: LABEL_KINDS.find((kind) => exact(url, 'show', kind)) ?? 'items', pick: joined(url, 'pick') },
         activity: days(url),
         audit: audit(url),

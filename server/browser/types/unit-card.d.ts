@@ -4,8 +4,18 @@ declare function serialText(record: { unit?: { serialNumber: string } | null }):
 declare function assetText(unit: { assetNumber?: string | null } | null | undefined): string;
 /** The same behind the serial number in a row of a list, as HTML */
 declare function assetHtml(unit: { assetNumber?: string | null }): string;
+/** The condition behind the serial number in a row of a list, as HTML; '' without one, or while there is none at all */
+declare function conditionHtml(unit: { condition?: PieceCondition | null }): string;
+/**
+ * Gives each row of a list of pieces ([data-piece]) the button that sets its condition; nothing while there is no condition. set: null for none.
+ * waiting: what was chosen last for a piece and is not stored yet, undefined without such
+ */
+declare function conditionRows(list: HTMLElement, pieces: UnitRow[], conditions: PieceCondition[] | undefined, set: (unit: UnitRow, conditionId: number | null) => void,
+    waiting?: (unit: UnitRow) => number | null | undefined): void;
 /** Whether both are about the same item and the same piece of it. */
 declare function samePiece(one: ItemFigures | null, other: ItemFigures | null): boolean;
+/** The item that waits for the client scanned next, once the condition of its piece is set. before: the same until now; now: the item as it is then */
+declare function unbookedStill(before: Promise<ItemStatus | null>, item: ItemStatus, now: Promise<ItemStatus | null>): Promise<ItemStatus | null>;
 /** Only pieces with a serial number are left on the shelf. */
 declare function needsSerial(item: ItemFigures): boolean;
 /** The sentence that asks for one */
@@ -29,6 +39,8 @@ interface UnitCardLook {
     btn: string;
     /** Of "Mark Lost" */
     risk?: string;
+    /** Of the button for the condition, and of the conditions to choose from */
+    set: string;
     row: string;
 }
 interface UnitCardHandlers {
@@ -38,5 +50,7 @@ interface UnitCardHandlers {
     link(record: CheckoutRecord): void;
     /** Without it there is no such button. */
     lost?(record: CheckoutRecord): void;
+    /** The piece gets this condition, null for none (#455). */
+    condition(id: number | null): void;
     open: OpenItem;
 }

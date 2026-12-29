@@ -10,9 +10,79 @@ window.serialText = function (record) { return record.unit ? 'S/N ' + record.uni
 window.assetText = function (unit) { return unit && unit.assetNumber ? (window.assetNumberName || t('Inventory number')) + ': ' + unit.assetNumber : ''; };
 window.assetHtml = function (unit) { return unit.assetNumber ? ' <span data-asset>' + escHtml(assetText(unit)) + '</span>' : ''; };
 
+// ── The condition of a piece (#455) ── A word an admin or a manager chose, such as "Broken", in the colour of its name. The server sends it only
+// while there is a condition at all, and beside the pieces what they can get (conditions)
+window.conditionHtml = function (unit) {
+    return unit.condition ? ' <span class="il-condition" data-condition title="' + t('Condition') + '">' + tagPillHtml(unit.condition.name) + '</span>' : '';
+};
+
+// The button that opens what the piece can get, right behind the element after(), and closes it again. They are buttons and no list to choose from: a code that is
+// scanned while such a list has the cursor would choose in it. set(id): one was pressed, null for "No condition". The one the piece has only closes it.
+// kept: an element with the note which piece is open, so that a list that is drawn anew shows it again. waiting(): what was chosen last and is not stored yet,
+// undefined without such: that is what one more press is compared with, or the old condition could not be chosen again
+function conditionButton(unit: UnitName, conditions: PieceCondition[], look: { btn: string; choice: string; isIcon?: boolean }, after: () => Element, set: (id: number | null) => void, kept?: HTMLElement, waiting?: () => number | null | undefined): HTMLButtonElement {
+    var button = document.createElement('button'), box: HTMLElement | null = null, now = unit.condition ? unit.condition.id : null;
+    var words = now === null ? t('Set condition') : t('Change condition');
+    button.type = 'button';
+    button.className = look.btn;
+    button.setAttribute('data-set-condition', '');
+    button.innerHTML = '<i class="bi bi-bandaid' + (look.isIcon ? '' : ' me-1') + '" aria-hidden="true"></i>' + (look.isIcon ? '' : escHtml(words));
+    if (look.isIcon) { button.title = words; button.setAttribute('aria-label', words + ': ' + serialText({ unit: unit })); }
+    function isKept(): boolean { return !!kept && kept.getAttribute('data-condition-of') === String(unit.id); }
+    function show(isOpen: boolean): void {
+        button.setAttribute('aria-expanded', String(isOpen));
+        if (kept && isOpen) kept.setAttribute('data-condition-of', String(unit.id)); else if (kept && isKept()) kept.removeAttribute('data-condition-of');
+        if (box) box.remove();
+        box = null;
+        if (!isOpen) return;
+        var choices: { id: number | null; html: string }[] = conditions.map(function (c) { return { id: c.id, html: tagPillHtml(c.name) }; });
+        if (now !== null) choices.push({ id: null, html: escHtml(t('No condition')) });
+        box = document.createElement('div');
+        box.className = 'il-conditions';
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', t('Condition') + ': ' + serialText({ unit: unit }));
+        box.innerHTML = choices.map(function (choice, i) {
+            return '<button type="button" class="' + look.choice + '" data-set="' + i + '" aria-pressed="' + (choice.id === now) + '">' + choice.html + '</button>';
+        }).join('');
+        box.addEventListener('click', function (e) {
+            var pressed = (e.target as Element).closest<HTMLElement>('[data-set]');
+            if (!pressed) return;
+            var id = choices[+pressed.dataset.set!]!.id, chosen = waiting && waiting();
+            if (id === (chosen === undefined ? now : chosen)) { show(false); button.focus(); return; }
+            if (kept) kept.removeAttribute('data-condition-of');
+            set(id);
+        });
+        after().after(box);
+    }
+    button.addEventListener('click', function () { show(!box); });
+    if (isKept()) show(true); else button.setAttribute('aria-expanded', 'false');
+    return button;
+}
+
+// The rows of a list of pieces (item-units.js), each with data-piece: its button beside the others
+window.conditionRows = function (list, pieces, conditions, set, waiting) {
+    if (!conditions) return;
+    pieces.forEach(function (unit) {
+        var say = list.querySelector('[data-piece="' + unit.id + '"] .il-out-say'), box = say && say.querySelector('.il-out-do');
+        if (!say) return;
+        if (!box) {
+            box = document.createElement('div');
+            box.className = 'il-out-do';
+            say.append(box);
+        }
+        box.prepend(conditionButton(unit, conditions, { btn: 'btn il-btn il-btn-sq', choice: 'btn il-btn', isIcon: true }, function () { return say!; }, function (id) { set(unit, id); }, list, waiting && function () { return waiting(unit); }));
+    });
+};
+
 // Whether two answers are about the same: the item and, if any, the same piece of it
 window.samePiece = function (a, b) {
     return !!a && !!b && a.id === b.id && (a.unit ? a.unit.id : 0) === (b.unit ? b.unit.id : 0);
+};
+
+// The item that waits for the client scanned next (unbookedAfter in client-pick.js) once the condition of its piece is set: that is no booking, so it goes
+// on waiting, with what the server says about it then. now: that answer, which can still be on its way when the client is scanned
+window.unbookedStill = function (before, item, now) {
+    return before.then(function (was) { return samePiece(was, item) ? now.then(function (is) { return is || was; }, function () { return was; }) : was; });
 };
 
 // Only pieces with a serial number are left on the shelf: the label of the item alone hands out nothing
@@ -53,9 +123,10 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     };
     window.saidThere = function (box) { return box.querySelector('[data-there]:checked') ? 0 : null; };
 
-    // can: { book, manage }, what the role may do. look: { btn, risk, row }, the classes of the buttons. on: what they do, each with the
-    // record it is about: back(record, isLinked): it comes back; isLinked: the record does not name the piece yet; found; link:
-    // this lost record is about the piece; lost: only where the card has that button; open(id, unit): a part in it was chosen.
+    // can: { book, manage }, what the role may do. look: { btn, risk, set, row }, the classes of the buttons; set: those for the condition.
+    // on: what they do. With the record they are about: back(record, isLinked): it comes back; isLinked: the record does not name the piece
+    // yet; found; link: this lost record is about the piece; lost: only where the card has that button. Without one: condition(id): the piece
+    // gets this condition, null for none; open(id, unit): a part in it was chosen.
     window.unitCard = function (item, can, look, on) {
         var unit = item.unit!, record = unit.record, records: CheckoutRecord[] = [], box = document.createElement('div');
         function button(act: UnitCardAct, r: CheckoutRecord, text: string, icon?: string, risk?: boolean): string {
@@ -77,6 +148,8 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         if (unit.state === 'out' || unit.state === 'check' || unit.state === 'installed')
             parts.push(row('<span data-holder><b>' + escHtml(holderText(record!)) + '</b> <span class="text-muted">' + withJob(record!, [day(record!.checkedOutAt)]) + '</span></span>',
                 can.book ? (on.lost && can.manage ? button('lost', record!, t('Mark Lost'), '', true) : '') + button('back', record!, returnText(record!), 'box-arrow-in-down') : ''));
+        if (unit.condition || unit.conditions && can.book) parts.push('<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2" data-condition-row><div>' +
+            (unit.condition ? t('Condition') + ':' + conditionHtml(unit) : '') + '</div></div>');
         // In a machine: where it belongs comes second, and it cannot be handed out
         if (unit.state === 'installed') {
             if (unit.location) parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(usualPlace(unit)) + '</div>');
@@ -118,6 +191,10 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         if (window.partsInto && partsInto!.fits(item)) {
             var into = partsInto!.button(look.row + ' mt-3', function () { partsInto!.start(partsInto!.target(item)); }), before = box.querySelector('details');
             if (into && before) before.before(into); else if (into) box.append(into);
+        }
+        if (unit.conditions && can.book) {
+            var its = box.querySelector('[data-condition-row]')!;
+            its.append(conditionButton(unit, unit.conditions, { btn: look.set, choice: look.set }, function () { return its; }, on.condition));
         }
         box.addEventListener('click', function (e) {
             var pressed = (e.target as Element).closest<HTMLElement>('[data-act]');

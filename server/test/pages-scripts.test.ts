@@ -176,7 +176,7 @@ test('the Inventory page: its scripts in their order after site.js, those of the
 });
 
 test('the Reports page: the script of the tab and reports.js after site.js, none waits and none is inline', () => {
-    const gates = { roles: ['Admin'], modules: allOn(), reconcile: true };
+    const gates = { roles: ['Admin'], modules: allOn(), reconcile: true, conditions: [] };
     const own: Readonly<Record<string, string>> = { reconcile: 'reports-reconcile', valuation: 'reports-valuation', forecast: 'reports-forecast' };
     for (const { name } of TABS) {
         const page = reportsFrame(context({ user: {} }), reportQuery(`http://node/Reports?tab=${name}`, gates, '2026-12-22'))(html``).toString();

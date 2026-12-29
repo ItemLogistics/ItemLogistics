@@ -37,6 +37,10 @@ export const serialLine = (serial: string | null): Html | string => (serial === 
 export const assetLine = (name: string | null, asset: string | null): Html | string => (name === null || asset === null ? '' : html`
                             <div class="text-muted small fw-normal text-break">${name}: ${asset}</div>`);
 
+/** Below that, the condition of the piece (#455); nothing without one. */
+export const conditionLine = (ctx: PageContext, condition: string | null): Html | string => (condition === null ? '' : html`
+                            <div class="text-muted small fw-normal text-break">${ctx.texts.t('Condition')}: ${condition}</div>`);
+
 /** Where something is, with the places that place is in (#23), in a cell of a table; a dash without a place. */
 export const placeCell = (ctx: PageContext, name: string | null): string => (name === null ? '-' : ctx.place(name));
 

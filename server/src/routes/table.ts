@@ -114,6 +114,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/inventory/units/remove', roles: WRITERS },
     // Its additional number (#457). It says itself that the module is off (stock/asset-number.ts)
     { method: 'POST', pattern: '/api/inventory/units/asset', roles: WRITERS },
+    // Its condition (#455)
+    { method: 'POST', pattern: '/api/inventory/units/condition', roles: 'Admin,Manager,Staff' },
     // The machines of clients, and the missing number of an own one (#11). What is there can be changed and deleted while the module is off
     { method: 'POST', pattern: '/api/machines/client/add', roles: 'Admin,Manager,Staff', module: 'machines' },
     { method: 'POST', pattern: '/api/machines/client/change', roles: WRITERS },
@@ -228,8 +230,8 @@ export const ROUTES: readonly RouteEntry[] = [
     {
         method: 'POST', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Settings/Index'],
         handlers: [
-            'AddCategory', 'AddNumberTemplate', 'AddTag', 'AddUser', 'ChangePassword', 'ClearHttpsCert', 'ClearNtfyToken', 'CreateLocation',
-            'DeleteCategory', 'DeleteLocation', 'DeleteNumberTemplate', 'DeleteTag', 'DeleteUser', 'EditCategory', 'EditNumberTemplate',
+            'AddCategory', 'AddCondition', 'AddNumberTemplate', 'AddTag', 'AddUser', 'ChangePassword', 'ClearHttpsCert', 'ClearNtfyToken', 'CreateLocation',
+            'DeleteCategory', 'DeleteCondition', 'DeleteLocation', 'DeleteNumberTemplate', 'DeleteTag', 'DeleteUser', 'EditCategory', 'EditCondition', 'EditNumberTemplate',
             'EditTag', 'EditUser', 'PutLocation', 'RenameLocation', 'RestoreBackup', 'SaveGeneral', 'SaveHttps', 'SaveInternet', 'SaveLetsEncrypt',
             'SaveModule', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
             'SetCheckPlace', 'SetItemCategory', 'SetItemLocation', 'SetItemTag', 'ToggleModule', 'TogglePublicItem',

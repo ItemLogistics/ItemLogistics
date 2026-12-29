@@ -29,7 +29,7 @@ const stillOut = who => db('select count(*) n from CheckoutRecords where Checked
 const checkedIn = who => db('select count(*) n from CheckoutRecords where CheckedOutBy=? and CheckedInAt is not null', who)[0].n;
 
 const settingsTabs = ['account', 'general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules',
-  'categories', 'tags', 'locations', 'vendors', 'about', 'security', 'api'].map(t => '/Settings?tab=' + t);
+  'categories', 'tags', 'conditions', 'locations', 'vendors', 'about', 'security', 'api'].map(t => '/Settings?tab=' + t);
 const reportTabs = ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'valuation',
   'forecast', 'maintenance', 'jobs'].map(t => '/Reports?tab=' + t);
 const urls = ['/', '/Inventory', '/Inventory?open=1', '/Clients', '/Clients?open=1', '/Terminal', '/public', '/Activity',

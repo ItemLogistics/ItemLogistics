@@ -5,8 +5,10 @@
 // A question is answered by sending the same number again with every answer so far, so nothing about it is stored.
 import { insert, int, run } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
+import type { Json } from '../lib/dotnet-json.ts';
 import { Question, Refused, type Choice, type StockChange } from './change.ts';
 import { codeForms, inEitherForm, isProductCode } from './code-forms.ts';
+import { conditionJson } from './conditions.ts';
 import { INT_MAX, setQuantity } from './consume.ts';
 import type { RecordRow } from './dto.ts';
 import { groupWithout, openGroups, type Group } from './groups.ts';
@@ -149,10 +151,12 @@ export interface AddedSerial {
     readonly restored: boolean;
     /** The additional number it kept (#457), null without one; only while that module is on */
     readonly assetNumber?: string | null;
+    /** The condition it kept (#455), null without one; only while there is a condition */
+    readonly condition?: Json;
     readonly outWithout: readonly OutWithout[];
 }
 
-const NO_ASSET = { assetNumber: null };
+const NEW_PIECE = { assetNumber: null, condition: null };
 
 /** One piece of the item gets this serial number, or a removed piece has it again. */
 export function addSerial(change: StockChange, { itemId, serialNumber, sameOnEvery = null, raise = null }: AddSerial): AddedSerial {
@@ -166,7 +170,7 @@ export function addSerial(change: StockChange, { itemId, serialNumber, sameOnEve
     const quantity = quantityWith(change, item, active, removed?.leftStock === true, raise);
 
     const id = enter(change, item, serial, removed, changeQuantity(change, item, quantity));
-    return { id, serialNumber: serial, quantity, active: active + 1, restored: removed !== undefined, ...assetJson(db)(removed ?? NO_ASSET), outWithout: outWithout(change, itemOr(change, itemId), id) };
+    return { id, serialNumber: serial, quantity, active: active + 1, restored: removed !== undefined, ...assetJson(db)(removed ?? NEW_PIECE), ...conditionJson(db)(removed ?? NEW_PIECE), outWithout: outWithout(change, itemOr(change, itemId), id) };
 }
 
 export interface NumberMachine {

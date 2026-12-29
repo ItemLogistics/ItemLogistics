@@ -293,6 +293,7 @@ test('every line the source writes is in the list of the sentences', () => {
 const LOG_TEXTS: Readonly<Record<number, string>> = {
     2: 'b90654b595dc',
     3: '41be4610717e',
+    4: 'ea66bc4b0a76',
 };
 test('the full-text search has the languages it was told, and gets a new index when one of their texts changes', () => {
     const line = "'Max' checked out 2x 'Bohrer'";

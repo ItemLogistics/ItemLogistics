@@ -10,7 +10,7 @@ import { textsOf } from './report-helpers.ts';
 
 const TODAY = '2026-03-31';
 const EVERY = Object.fromEntries(MODULES.map((m) => [m.key, true]));
-const ADMIN: Gates = { roles: ['Admin'], modules: EVERY, reconcile: true };
+const ADMIN: Gates = { roles: ['Admin'], modules: EVERY, reconcile: true, conditions: [] };
 const query = (text: string, gates: Gates = ADMIN): ReportQuery => reportQuery(`http://127.0.0.1/Reports${text}`, gates, TODAY);
 const tab = (text: string, gates?: Gates): string => query(text, gates).tab.name;
 
@@ -28,8 +28,8 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
     const without = (key: string): Gates => ({ ...ADMIN, modules: { ...EVERY, [key]: false } });
     for (const [name, key] of [['jobs', 'jobs'], ['kits', 'kits'], ['reconcile', 'kits'], ['maintenance', 'maintenance'], ['valuation', 'cost'], ['forecast', 'forecast'], ['barcodes', 'labels'], ['pieces', 'asset-number']] as const)
         for (const written of [name, name.toUpperCase()]) assert.equal(tab(`?tab=${written}`, without(key)), 'stock', written);
-    assert.equal(tab('?tab=reconcile', { ...ADMIN, reconcile: false }), 'stock');
-    assert.equal(tab('?tab=kits', { ...ADMIN, reconcile: false }), 'kits');
+    assert.equal(tab('?tab=reconcile', { ...ADMIN, reconcile: false, conditions: [] }), 'stock');
+    assert.equal(tab('?tab=kits', { ...ADMIN, reconcile: false, conditions: [] }), 'kits');
     const viewer: Gates = { ...ADMIN, roles: ['Viewer'] };
     assert.deepEqual(TABS.filter((x) => !x.shown(viewer)).map((x) => x.name), ['audit', 'valuation', 'forecast']);
     // The audit history is for an admin alone, and only with its module
@@ -37,7 +37,7 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
     assert.equal(tab('?tab=audit', without('audit')), 'stock');
     assert.equal(tab('?tab=Valuation', viewer), 'stock');
     assert.equal(tab('?tab=Valuation', { ...ADMIN, roles: ['Manager'] }), 'valuation');
-    assert.deepEqual(TABS.filter((x) => x.shown({ roles: ['Viewer'], modules: {}, reconcile: true })).map((x) => x.name),
+    assert.deepEqual(TABS.filter((x) => x.shown({ roles: ['Viewer'], modules: {}, reconcile: true, conditions: [] })).map((x) => x.name),
         ['stock', 'checkout', 'lost', 'inventory', 'expiry', 'activity']);
 });
 

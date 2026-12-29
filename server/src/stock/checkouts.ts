@@ -43,6 +43,8 @@ export interface CheckoutRecord {
     readonly unitId: number | null;
     /** Its additional number (#457), which is shown only while that module is on. */
     readonly asset: string | null;
+    /** The condition of that piece (#455), null without one */
+    readonly condition: string | null;
 }
 
 /** Where a checkout stands, the untranslated text. */
@@ -59,7 +61,7 @@ function record(r: Row): CheckoutRecord {
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
         check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : Boolean(r['ComesBack']), installedFor: idColumn(r['InstalledForClientId'], 'InstalledForClientId'), inMachine: Boolean(r['InMachine']),
-        serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']), unitId: idColumn(r['UnitId'], 'UnitId'), asset: textColumn(r['AssetNumber']),
+        serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']), unitId: idColumn(r['UnitId'], 'UnitId'), asset: textColumn(r['AssetNumber']), condition: textColumn(r['Condition']),
     };
 }
 
@@ -68,8 +70,8 @@ function record(r: Row): CheckoutRecord {
 const IN_MACHINE = `CASE WHEN "i"."InstalledInUnitId" IS NOT NULL OR "i"."InstalledInClientMachineId" IS NOT NULL THEN 1 WHEN "i"."CheckedInAt" IS NULL THEN 0
     WHEN EXISTS (SELECT 1 FROM "ActivityLogs" AS "a" WHERE "a"."Timestamp" = "i"."CheckedOutAt" AND "a"."Action" = '${PART_LOG.in}'
         AND "a"."EntityType" = 'InventoryItem' AND "a"."EntityId" = "i"."InventoryItemId") THEN 1 ELSE 0 END`;
-const SELECT = `SELECT "i".*, "u"."SerialNumber", "u"."AssetNumber", "s"."Name" AS "OwnShelf", ${IN_MACHINE} AS "InMachine", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
-    LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "i"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" ${markJoin('i')}`;
+const SELECT = `SELECT "i".*, "u"."SerialNumber", "u"."AssetNumber", "s"."Name" AS "OwnShelf", "n"."Name" AS "Condition", ${IN_MACHINE} AS "InMachine", ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i"
+    LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "i"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId" LEFT JOIN "Conditions" AS "n" ON "n"."Id" = "u"."ConditionId" ${markJoin('i')}`;
 
 async function byId(db: Db, where = '', ...params: string[]): Promise<CheckoutRecord[]> {
     const records: CheckoutRecord[] = [];

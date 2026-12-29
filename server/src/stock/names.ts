@@ -134,6 +134,11 @@ export function checkTagLength({ t }: Pick<StockChange, 't'>, name: string): voi
     if (name.length > INDEXED_MAX) throw new Refused(t('A tag name can have at most {0} characters.', INDEXED_MAX));
 }
 
+/** The same for a condition (#455). */
+export function checkConditionLength({ t }: Pick<StockChange, 't'>, name: string): void {
+    if (name.length > INDEXED_MAX) throw new Refused(t('A condition name can have at most {0} characters.', INDEXED_MAX));
+}
+
 /** The same for a new category. */
 export function checkCategoryLength({ t }: Pick<StockChange, 't'>, name: string): void {
     if (name.length > INDEXED_MAX) throw new Refused(t('A category name can have at most {0} characters.', INDEXED_MAX));
@@ -172,7 +177,7 @@ export function setTags(change: StockChange, itemId: number, ids: readonly numbe
 }
 
 /** Whether another row of the table has this name, ignoring case; exceptId: the row that may have it. */
-export function nameTaken(db: Db, table: 'Categories' | 'Tags', name: string, exceptId?: number): boolean {
+export function nameTaken(db: Db, table: 'Categories' | 'Tags' | 'Conditions', name: string, exceptId?: number): boolean {
     const wanted = toLowerNet(trimNet(name));
     return all(db, `SELECT "Id", "Name" FROM "${table}" -- any order`)
         .some((r) => int32(r['Id'], 'Id') !== exceptId && toLowerNet(trimNet(String(r['Name']))) === wanted);

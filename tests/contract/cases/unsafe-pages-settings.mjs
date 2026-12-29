@@ -1,4 +1,4 @@
-// The page handlers of the Settings page that change categories, tags, number templates and the items' category,
+// The page handlers of the Settings page that change categories, tags, conditions, number templates and the items' category,
 // location, tags and public flag (Admin and Manager, the public flag only Admin). Sent so that nothing is changed: the first case of a route goes
 // to all seven identities, the further ones only to Admin and Manager, and every form is refused before the handler
 // writes (an id that does not exist, an empty, taken or malformed name, or no field at all: the cases ending in -none,
@@ -54,6 +54,13 @@ export default withoutCsrf([
     post('edit-tag-none', 'EditTag', {}, MANAGERS),
     post('delete-tag-none', 'DeleteTag', {}, MANAGERS),
     post('delete-tag-missing', 'DeleteTag', { tagId: id }),
+
+    post('add-condition-empty', 'AddCondition', { name: ' ' }),
+    post('edit-condition-missing', 'EditCondition', { conditionId: id, name: 'nothing' }),
+    post('delete-condition-missing', 'DeleteCondition', { conditionId: id }),
+    post('add-condition-none', 'AddCondition', {}, MANAGERS),
+    post('edit-condition-none', 'EditCondition', {}, MANAGERS),
+    post('delete-condition-none', 'DeleteCondition', {}, MANAGERS),
 
     // Kind 1 is items; the seed has the templates IT-0001 (items) and C-0002 (clients). The case adds IT- for
     // clients (kind 0) on purpose: a prefix is taken across kinds.

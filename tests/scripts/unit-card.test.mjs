@@ -26,7 +26,7 @@ const page = { console, Date, Intl, navigator: { languages: ['en'] }, document: 
     escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 page.window = page;
 vm.createContext(page);
-for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
+for (const name of ['i18n.js', 'tag-input.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
     vm.runInContext(webText(`js/${name}`), page);
 
 const out = (id, checkedOutBy, more = {}) => ({ id, checkedOutBy, quantity: 1, checkedOutAt: `2026-12-${10 + id}T08:00:00Z`, checkedInAt: null, jobNumber: null, ...more });
@@ -181,4 +181,25 @@ test('the additional number of a piece: under the name of the page, or that of t
     page.assetNumberName = 'Asset tag';
     assert.deepEqual(says(), as('Asset tag'));
     delete page.assetNumberName;
+});
+
+test('the condition of a piece (#455): in the words of whoever keeps the list, for everybody, and nothing of it without one', () => {
+    const unit = { condition: { id: 1, name: '<b>Broken' }, conditions: [{ id: 1, name: '<b>Broken' }] };
+    assert.equal(card(piece(unit), viewer).says, 'S/N FXC On the shelf Shelf A Condition: &lt;b&gt;Broken');
+    for (const none of [{}, { condition: null }, { condition: null, conditions: unit.conditions }]) assert.ok(!card(piece(none), viewer).box.innerHTML.includes('ondition'));
+    assert.deepEqual([{}, { condition: null }].map(page.conditionHtml), ['', '']);
+    // At a location, below another shelf as well as at its own
+    const broken = { id: 1, serialNumber: 'LP', condition: { id: 1, name: 'Broken' } }, fine = { id: 2, serialNumber: 'FXD', condition: null };
+    assert.equal(shelf(shelfA([{ id: 8, name: 'Lamp', location: 'Shelf A', availableQuantity: 1, pieces: [broken, fine] }, { id: 7, name: 'Drill', location: null, availableQuantity: 1, pieces: [{ ...broken, serialNumber: 'FXC' }] }]), null).says,
+        'Shelf A 1 item has its place here: Lamp S/N LP Broken , S/N FXD 1 avail Single pieces here: Drill S/N FXC Broken');
+});
+
+test('the piece that waits for the client scanned next, once its condition is set (#455): as the server has it then, and only that piece', async () => {
+    const item = piece(), now = { ...item, name: 'now' }, still = (before, answer) => page.unbookedStill(Promise.resolve(before), item, answer);
+    assert.equal(await still(item, Promise.resolve(now)), now);
+    // Refused, or the item is gone: as it was
+    assert.deepEqual([await still(item, Promise.reject(new Error('no'))), await still(item, Promise.resolve(null))], [item, item]);
+    // Nothing waits, as after a booking, or another piece does
+    const other = piece({ id: 2 });
+    assert.deepEqual([await still(null, Promise.resolve(now)), await still(other, Promise.resolve(now))], [null, other]);
 });

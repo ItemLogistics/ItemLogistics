@@ -85,7 +85,7 @@ export interface WholeEntry {
 
 /** The names of the things and of the server; a type that is not here is shown as it is. */
 const THINGS: Readonly<Record<string, string>> = {
-    InventoryItem: N('Item'), Location: N('Location'), Category: N('Category'), Tag: N('Tag'), NumberTemplate: N('Number template'), Client: N('Client'),
+    InventoryItem: N('Item'), Location: N('Location'), Category: N('Category'), Tag: N('Tag'), Condition: N('Condition'), NumberTemplate: N('Number template'), Client: N('Client'),
     ClientMachine: N('Machine'), Vendor: N('Vendor'), ProductMetadata: N('Product Metadata'), User: N('Account'), ApiKey: N('API key'),
     WebhookEndpoint: N('Webhook'), AppSetting: N('Setting'), Server: N('Server'),
 };
@@ -115,7 +115,7 @@ const SECRETS: Readonly<Record<string, string | null>> = {
 
 /** The names of the values of an event (audit/events.ts). */
 const VALUES: Readonly<Record<string, string>> = {
-    list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'), onlyNumbered: N('Additional number'),
+    list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'), onlyNumbered: N('Additional number'), condition: N('Condition'),
     text: N('Search'), jobNumber: N('Job number'), item: N('Item'), file: N('File'), saved: N('Rows saved'), refused: N('Rows refused'), version: N('Version'),
     before: N('Version before'), migrations: N('State of the database'), added: N('New database changes'), channel: N('Channel'), status: N('Status'), change: N('Change'),
     user: N('User'), apiKey: N('API key'), kind: N('Kind'), origin: N('From where'), batch: N('Change'), names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
@@ -134,7 +134,7 @@ const LINKS = new Set(['InventoryItemTags.TagId', 'KitComponents.ComponentItemId
 /** The Id of another row without a name beside it. */
 const NUMBERS = new Set(['KitCheckoutId']);
 /** The things behind the numbers of an event. */
-const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', batch: '' };
+const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', condition: 'Condition', batch: '' };
 /** The columns with the login name of an account. */
 const LOGINS = new Set(['Username', 'WrittenOffBy']);
 
@@ -317,6 +317,7 @@ export class Describer {
             }
             if (name === 'change' && (value === 'saved' || value === 'removed')) return value === 'saved' ? t('Saved') : t('Removed');
             if (name === 'onlyOverdue' || name === 'onlyNumbered') return t('yes');
+            if (name === 'condition' && (value === 'any' || value === 'none')) return value === 'any' ? t('With a condition') : t('Without a condition');
             if (name === 'until' || name === 'from' || name === 'to') return this.#day(value);
             if (name === 'clientId' && Number.isSafeInteger(value)) return entry.taken ? `#${String(value)}` : names.client(value as number);
             // What the audit history itself was narrowed down to

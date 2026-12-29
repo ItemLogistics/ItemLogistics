@@ -10,6 +10,7 @@ import { addDays } from '../../lib/zone.ts';
 import { textOrNull } from '../../stock/dto.ts';
 import { inCheckByItem } from '../../stock/check-places.ts';
 import { inBoth } from '../../stock/code-forms.ts';
+import { itemsWithCondition } from '../../stock/conditions.ts';
 import { EXPIRY_DAYS, expiryDue, kitsOut, maintenanceDue, overdueItems } from '../../stock/due.ts';
 import { byCulture } from '../../stock/item-row.ts';
 import { formCategories, type FormCategory } from '../../stock/item-form.ts';
@@ -25,10 +26,10 @@ import { ROW_STATES, sortOf, sortRows, sortText, type RowState, type SortTexts }
 
 /**
  * The states ?state= asks for: low stock; a consumable in stock that has expired or expires soon; lost pieces; pieces in check;
- * pieces installed in a machine; something out with somebody, of a kit the kit itself; something available; a checkout that is overdue; maintenance that is due, not of an
+ * pieces installed in a machine; pieces with a condition (#455); something out with somebody, of a kit the kit itself; something available; a checkout that is overdue; maintenance that is due, not of an
  * item that is out for it. The rules of exp, late and maint are in stock/due.ts.
  */
-export const STATES = ['low', 'exp', 'lost', 'check', 'inst', 'out', 'free', 'late', 'maint'] as const;
+export const STATES = ['low', 'exp', 'lost', 'check', 'inst', 'cond', 'out', 'free', 'late', 'maint'] as const;
 export type State = (typeof STATES)[number];
 /** The kinds ?type= asks for. */
 export const KINDS = { reusable: REUSABLE, consumable: CONSUMABLE, kit: KIT } as const satisfies Record<string, ItemType>;
@@ -99,6 +100,8 @@ export interface InventoryList {
     readonly hasKits: boolean;
     /** Whether anything at all is installed in a machine */
     readonly hasInstalled: boolean;
+    /** Whether any piece has a condition */
+    readonly hasCondition: boolean;
     /** The items there are, or those the search finds, in every category */
     readonly total: number;
     /** Nothing has the words of the search; these items have similar ones (#237) */
@@ -162,7 +165,7 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const similar = matching?.similar === true && whole.size === 0;
     const found = matching === null ? items : items.filter((i) => whole.has(i.id) || (similar || !matching.similar) && matching.ids.has(i.id));
     const shown = query.category === null ? found : found.filter((i) => i.categoryId === query.category);
-    const inCheck = inCheckByItem(db), installed = installedByItem(db), away = kitsOut(db), soon = addDays(today, EXPIRY_DAYS);
+    const inCheck = inCheckByItem(db), installed = installedByItem(db), away = kitsOut(db), conditioned = await itemsWithCondition(db), soon = addDays(today, EXPIRY_DAYS);
     const hazards = modules['sds'] === true ? pictograms(db) : new Map<number, string[]>();
     const rowOf = (item: ReportItem): InventoryRow => {
         const free = available.of(item), low = isLowStock(item, free), checked = inCheck.get(item.id) ?? 0, inside = installed.get(item.id) ?? 0;
@@ -182,13 +185,13 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const due = query.state === 'late' ? await overdueItems(db, now)
         : query.state === 'maint' ? new Set(maintenanceDue(db, today).filter((i) => !i.away).map((i) => i.id)) : new Set<number>();
     const expiring = new Set(expiryDue(db, today).map((i) => i.id));
-    const has = (row: InventoryRow, state: State): boolean => (state === 'exp' ? expiring.has(row.item.id) : state === 'free' ? row.available > 0
+    const has = (row: InventoryRow, state: State): boolean => (state === 'exp' ? expiring.has(row.item.id) : state === 'free' ? row.available > 0 : state === 'cond' ? conditioned.has(row.item.id)
         : state === 'late' || state === 'maint' ? due.has(row.item.id) : row.states.includes(state));
     const inState = query.state === null ? rows : rows.filter((row) => has(row, query.state!));
     const ofKind = query.type === null ? rows : rows.filter((row) => row.item.type === KINDS[query.type!]);
     const count = (list: readonly InventoryRow[], fits: (row: InventoryRow) => boolean): number => list.reduce((n, row) => n + Number(fits(row)), 0);
     return {
-        asked: items.filter((i) => related.has(i.id)).map(rowOf), categories, total: found.length, similar, hasKits: items.some((i) => i.type === KIT), hasInstalled: installed.size > 0,
+        asked: items.filter((i) => related.has(i.id)).map(rowOf), categories, total: found.length, similar, hasKits: items.some((i) => i.type === KIT), hasInstalled: installed.size > 0, hasCondition: conditioned.size > 0,
         rows: await sortRows(query.type === null ? inState : inState.filter((row) => row.item.type === KINDS[query.type!]), sortOf(query.sort), texts),
         states: new Map<State | null, number>([[null, ofKind.length], ...STATES.map((state) => [state, count(ofKind, (row) => has(row, state))] as const)]),
         kinds: new Map((Object.keys(KINDS) as Kind[]).map((kind) => [kind, count(inState, (row) => row.item.type === KINDS[kind])])),

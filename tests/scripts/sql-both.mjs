@@ -32,6 +32,7 @@ export const SQLITE_ONLY = {
 export const BY_ITSELF = {
     'server/src/db/start/': 'makes the tables, indexes and triggers, once for each database',
     'server/src/db/v0002-asset-number.ts': 'a migration, which has a part for each database',
+    'server/src/db/v0003-conditions.ts': 'a migration, which has a part for each database',
     'server/src/db/postgres/': 'the translator, which names what it refuses, and the connections to PostgreSQL',
     'server/src/postgres/': 'the thread that talks to PostgreSQL, with settings of PostgreSQL',
     'server/src/db/db.ts :: hasTable': 'asks each database about its tables in its own way',

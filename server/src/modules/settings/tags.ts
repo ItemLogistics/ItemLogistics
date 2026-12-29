@@ -36,11 +36,16 @@ export function tagColor(name: string): { readonly color: string; readonly darkT
     return { color, darkText: DARK_TEXT.has(color) };
 }
 
-function row({ texts: { t } }: PageContext, raw: Uint8Array | null, { id, name }: TagRow): Html {
+/** The name in its colour, for a tag and for the condition of a piece (#455). */
+export function tagPill(name: string): Html {
     const { color, darkText } = tagColor(name);
+    return html`<span class="badge rounded-pill ${darkText ? 'text-dark' : ''}" style="background:${color}">${name}</span>`;
+}
+
+function row({ texts: { t } }: PageContext, raw: Uint8Array | null, { id, name }: TagRow): Html {
     return html`
                     <tr>
-                        <td><span class="badge rounded-pill ${darkText ? 'text-dark' : ''}" style="background:${color}">${name}</span></td>
+                        <td>${tagPill(name)}</td>
                         <td class="il-set-acts">
                             <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-manage-tag" data-id="${id}" data-name="${name}" title="${t('Manage items')}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
                             <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-edit-tag" data-id="${id}" data-name="${name}" title="${t('Rename')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>

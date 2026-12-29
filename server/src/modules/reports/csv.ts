@@ -7,7 +7,7 @@
 // one a part is in or was in (#11). A machine is only there and never in the column of who had it, and the client is the one who
 // has the machine. A part expected back from that client has its own state in the files of the checkouts, the jobs and the pieces.
 // The additional number of a piece (#457) is there only while its module is on, under the name an admin gave it: in the list of the pieces
-// behind their serial numbers, and at the end of the lost ones.
+// behind their serial numbers, and at the end of the lost ones. The condition of a piece (#455) is the last column of both, only while there is one.
 // The audit history (#236) has a line for each value that changed, and at its end the number and the check value of the last entry.
 import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
@@ -68,20 +68,27 @@ export function jobsCsv(jobs: readonly JobSummary[], lang: string, signal?: Abor
         jobLines(jobs).map((cells) => csvLine(cells, separator)), signal);
 }
 
-/** asset: what the additional number of a piece is called (assetNumberName); null while its module is off: the file has no such column. */
-export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSignal, asset: string | null = null): Promise<string[]> {
+/** What the columns depend on that a file has only sometimes. */
+export interface PieceColumns {
+    /** What the additional number of a piece is called (assetNumberName); null while its module is off: the file has no such column */
+    readonly asset: string | null;
+    /** There is a condition, so the file has a column for it */
+    readonly conditions: boolean;
+}
+
+export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSignal, { asset, conditions }: PieceColumns = { asset: null, conditions: false }): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber', 'Machine', ...(asset === null ? [] : [headedAssetNumberName(asset)])], separator),
+    return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber', 'Machine', ...(asset === null ? [] : [headedAssetNumberName(asset)]), ...(conditions ? ['Condition'] : [])], separator),
         rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.wasIn === null ? r.storedBy : '', r.clientName, r.jobNumber,
-            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset])], separator)), signal);
+            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset]), ...(conditions ? [r.condition] : [])], separator)), signal);
 }
 
 /** The pieces with a serial number. What is in check, or was lost there, has its place in a column of its own and nobody in that of a person. */
-export function piecesCsv(rows: readonly PieceRow[], lang: string, asset: string, signal?: AbortSignal): Promise<string[]> {
+export function piecesCsv(rows: readonly PieceRow[], lang: string, { asset, conditions }: PieceColumns, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Item', 'SKU', 'SerialNumber', headedAssetNumberName(asset), 'Location', 'Status', 'Person', 'Client', 'Machine', 'CheckPlace'], separator),
-        rows.values().map((r) => csvLine([r.itemName, r.sku, r.serial, r.asset, r.location, stateOf({ expectedBack: r.expectedBack, standing: r.state }), r.person, r.clientName,
-            r.machine, r.check?.place ?? null], separator)), signal);
+    return parts(csvLine(['Item', 'SKU', 'SerialNumber', ...(asset === null ? [] : [headedAssetNumberName(asset)]), 'Location', 'Status', 'Person', 'Client', 'Machine', 'CheckPlace', ...(conditions ? ['Condition'] : [])], separator),
+        rows.values().map((r) => csvLine([r.itemName, r.sku, r.serial, ...(asset === null ? [] : [r.asset]), r.location, stateOf({ expectedBack: r.expectedBack, standing: r.state }), r.person, r.clientName,
+            r.machine, r.check?.place ?? null, ...(conditions ? [r.condition] : [])], separator)), signal);
 }
 
 function inventoryCell(text: string | null): string {

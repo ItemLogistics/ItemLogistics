@@ -3,6 +3,7 @@
 // page itself is no handler (index.ts). The names are compared ignoring case (pages/handlers.ts).
 import { changePassword } from './account.ts';
 import { addCategory, categoryItemsJson, deleteCategory, editCategory, setItemCategory } from './categories.ts';
+import { addCondition, deleteCondition, editCondition } from './conditions.ts';
 import { downloadBackup, restoreAnswer, restoreBackup } from './database.ts';
 import { saveGeneral, saveInternet, savePublicBaseUrl } from './general.ts';
 import { createLocation, deleteLocation, locationItemsJson, locationsJson, putLocation, renameLocation, setCheckPlace, setItemLocation } from './locations.ts';
@@ -32,6 +33,7 @@ export const GET_HANDLERS: Readonly<Record<string, Handler>> = {
 
 export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     AddCategory: { roles: WRITERS, run: addCategory },
+    AddCondition: { roles: WRITERS, run: addCondition },
     AddNumberTemplate: { roles: WRITERS, run: addNumberTemplate, module: 'numbers' },
     AddTag: { roles: WRITERS, run: addTag },
     AddUser: { roles: ADMIN, run: addUser },
@@ -40,11 +42,13 @@ export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     ClearNtfyToken: { roles: ADMIN, run: clearNtfyToken },
     CreateLocation: { roles: WRITERS, run: createLocation },
     DeleteCategory: { roles: WRITERS, run: deleteCategory },
+    DeleteCondition: { roles: WRITERS, run: deleteCondition },
     DeleteLocation: { roles: WRITERS, run: deleteLocation },
     DeleteNumberTemplate: { roles: WRITERS, run: deleteNumberTemplate, module: 'numbers' },
     DeleteTag: { roles: WRITERS, run: deleteTag },
     DeleteUser: { roles: ADMIN, run: deleteUser },
     EditCategory: { roles: WRITERS, run: editCategory },
+    EditCondition: { roles: WRITERS, run: editCondition },
     EditNumberTemplate: { roles: WRITERS, run: editNumberTemplate, module: 'numbers' },
     EditTag: { roles: WRITERS, run: editTag },
     EditUser: { roles: ADMIN, run: editUser },

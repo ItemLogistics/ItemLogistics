@@ -134,7 +134,7 @@ test('the reads: by Id, by serial number in any case, of an item, and with an ow
     s.add(saw, 'Old', { LocationId: shelf, RetiredAt: 'x' });
     assert.equal(serialKey('öl-1ß'), 'ÖL-1ß');
     s.read((db) => {
-        assert.deepEqual(unitById(db, b), { id: b, itemId: drill, serialNumber: 'öl-1', assetNumber: null, locationId: shelf, retired: false, leftStock: false });
+        assert.deepEqual(unitById(db, b), { id: b, itemId: drill, serialNumber: 'öl-1', assetNumber: null, condition: null, locationId: shelf, retired: false, leftStock: false });
         assert.equal(unitById(db, 999), null);
         assert.deepEqual(unitsBySerial(db, 'ÖL-1').map((u) => [u.id, u.retired]), [[b, false], [removed, true]], 'the removed one last');
         assert.deepEqual(unitsBySerial(db, 'Fxc').map((u) => u.id), [a, c]);
