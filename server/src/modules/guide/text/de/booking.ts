@@ -115,4 +115,44 @@ ${g.code('FirstName,LastName,Number,Phone,Email,DateOfBirth,Address,Notes')}
 ${g.part(null, 'Einen Kunden löschen')}
 <p>Auf die Zeile klicken, dann auf ${g.w('Delete')}, und bestätigen. Bei den Ausleihen bleibt der Name des Kunden stehen.</p>`,
     },
+    'prepared-orders': {
+        title: 'Bereitstellungen',
+        body: (g) => html`
+<p>Mit einer Bereitstellung werden Artikel für einen Kunden einige Tage vor der Übergabe bereitgelegt. Bis dahin kann sie niemand anders nehmen. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Prepared Orders')} ein. Administratoren, Manager und Mitarbeiter arbeiten mit Bereitstellungen. Betrachter können sie ansehen.</p>
+
+${g.part(null, 'Eine Bereitstellung anlegen')}
+${g.steps([
+    html`${g.w('Prepared Orders')} öffnen und auf ${g.w('New prepared order')} klicken.`,
+    html`Unter ${g.w('For')} den Kunden wählen oder einen Namen eingeben.`,
+    html`Falls es hilft, unter ${g.w('Wanted')} notieren, was der Kunde möchte, und den ${g.w('Location')} wählen, an dem die Sachen stehen werden. Sein Etikett lässt sich in das Feld scannen.`,
+    html`Unter ${g.w('Review on')} den Tag wählen, an dem jemand wieder danach sehen soll.`,
+    html`Auf ${g.w('Save')} klicken.`,
+])}
+
+${g.part(null, 'Artikel bereitlegen')}
+<p>Ist die Bereitstellung gespeichert, ein Etikett nach dem anderen scannen. Jeder Scan legt sofort ein Stück bereit. Ein Artikel lässt sich auch in das Feld eintippen, oder die Kamera liest sein Etikett.</p>
+<ul>
+    <li><strong>Mehrere gleiche:</strong> das Etikett für jedes Stück einmal scannen, oder neben der Antwort die Zahl eingeben und auf ${g.w('Set')} klicken.</li>
+    <li><strong>Mit Seriennummer:</strong> die Nummer des Stücks scannen. Kann die App nicht wissen, wo das Stück war, fragt sie nach. Die Frage bleibt stehen, bis sie beantwortet ist. Das Scannen kann weitergehen.</li>
+    <li><strong>In Prüfung:</strong> Ein Stück mit Seriennummer wird an seinem Prüfplatz freigegeben, und die Antwort sagt, wo es war.</li>
+    <li><strong>Zu viel:</strong> ${g.w('Put back')} neben der Zeile bringt es an seinen festen Platz zurück.</li>
+</ul>
+<p>Ist alles da, ${g.w('Ready to hand over')} anhaken. Wird etwas zurückgelegt, verschwindet das Häkchen.</p>
+${g.note(html`Was bereitgelegt ist, ist nicht verfügbar, aber auch nicht ausgeliehen: Es wird nie als Ausleihe überfällig. Der Artikel, das Scan-Fenster und die Berichte zeigen, in welcher Bereitstellung es ist. Zum Buchen dort auf ${g.w('Open prepared order')} klicken.`)}
+
+${g.part(null, 'Übergeben')}
+${g.steps([
+    html`Die Bereitstellung öffnen und auf ${g.w('Hand over')} klicken.`,
+    'Den Kunden und die Zeilen prüfen. Um nur einen Teil zu übergeben, Häkchen entfernen oder Zahlen verringern. Der Rest bleibt in der Bereitstellung.',
+    html`Noch einmal auf ${g.w('Hand over')} klicken.`,
+])}
+<p>Mehrwegartikel sind jetzt normale Ausleihen des Kunden, siehe ${g.see('checkout')}. Verbrauchsartikel zählen ab jetzt als verbraucht. Ist nichts mehr in der Bereitstellung, ist sie beendet. ${g.w('Ended')} über der Liste zeigt die letzten 100 davon, mit ihrem Inhalt.</p>
+
+${g.part(null, 'Wenn niemand kommt')}
+<p>Ab dem Tag der Wiedervorlage steht die Bereitstellung oben in der Liste, mit ${g.w('Review today')} und später ${g.w('Overdue')}. Dann einen späteren Tag wählen oder sie beenden: ${g.w('Cancel prepared order')} bringt alles an seinen festen Platz zurück. Für das, was zurückkommt, lässt sich auch ein anderer Lagerort wählen. Nur Stücke mit Seriennummer bekommen ihn, und an einem Prüfplatz kommen alle Mehrwegartikel in Prüfung. Teile, die in einem Gerät eingebaut sind, bleiben eingebaut.</p>
+<p>Wurde schon ein Teil übergeben, heißt die Schaltfläche ${g.w('Finish prepared order')}. Was übergeben wurde, bleibt beim Kunden.</p>
+
+${g.part(null, 'Das Modul ausschalten')}
+<p>Danach lässt sich nichts Neues mehr bereitlegen. Solange eine Bereitstellung offen ist, bleibt die Seite da, damit sie übergeben oder storniert werden kann. Vor der Rückkehr zu einer älteren Version der App siehe ${g.see('updates')}.</p>`,
+    },
 };

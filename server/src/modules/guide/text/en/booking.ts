@@ -115,4 +115,44 @@ ${g.code('FirstName,LastName,Number,Phone,Email,DateOfBirth,Address,Notes')}
 ${g.part(null, 'Deleting a client')}
 <p>Click the row, then ${g.w('Delete')}, and confirm. Checkouts keep the name of the client.</p>`,
     },
+    'prepared-orders': {
+        title: 'Prepared orders',
+        body: (g) => html`
+<p>With a prepared order, items for a client are set aside some days before they are handed over. Nobody else can take them until then. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Prepared Orders')}. Admins, Managers and Staff work with prepared orders. Viewers can look at them.</p>
+
+${g.part(null, 'Making a prepared order')}
+${g.steps([
+    html`Open ${g.w('Prepared Orders')} and click ${g.w('New prepared order')}.`,
+    html`Choose the client under ${g.w('For')}, or type a name.`,
+    html`If it helps, write under ${g.w('Wanted')} what the client asked for, and choose the ${g.w('Location')} where the things will stand. Its label can be scanned into the field.`,
+    html`Choose under ${g.w('Review on')} the day on which somebody should look at it again.`,
+    html`Click ${g.w('Save')}.`,
+])}
+
+${g.part(null, 'Setting items aside')}
+<p>Once the order is saved, scan one label after the other. Each scan sets one piece aside at once. An item can also be typed into the field, or its label read with the camera.</p>
+<ul>
+    <li><strong>Several of the same kind:</strong> scan the label once for each piece, or type the number beside the answer and click ${g.w('Set')}.</li>
+    <li><strong>With a serial number:</strong> scan the number of the piece. If the app cannot know where the piece was, it asks. The question stays until it is answered, and scanning can go on.</li>
+    <li><strong>In check:</strong> a piece with a serial number is released from its check place, and the answer says where it was.</li>
+    <li><strong>Too much:</strong> ${g.w('Put back')} beside the line returns it to its usual place.</li>
+</ul>
+<p>Tick ${g.w('Ready to hand over')} when everything is there. Putting something back removes the tick.</p>
+${g.note(html`What is set aside is not available, but it is not checked out either: it is never overdue as a checkout. The item, the scan window and the reports say in which prepared order it is. To book it, click ${g.w('Open prepared order')} there.`)}
+
+${g.part(null, 'Handing over')}
+${g.steps([
+    html`Open the prepared order and click ${g.w('Hand over')}.`,
+    'Check the client and the lines. To hand over only a part, remove ticks or lower the numbers. The rest stays in the prepared order.',
+    html`Click ${g.w('Hand over')} again.`,
+])}
+<p>Reusable items are now ordinary checkouts of the client, see ${g.see('checkout')}. Consumables count as used from now on. If nothing is left in the prepared order, it has ended. ${g.w('Ended')} above the list shows the last 100 of these, with what was in them.</p>
+
+${g.part(null, 'If nobody comes for it')}
+<p>From the day of the review on, the prepared order stands at the top of the list, with ${g.w('Review today')} and later ${g.w('Overdue')}. Choose a later day, or end it: ${g.w('Cancel prepared order')} puts everything back to its usual place. Another location can be chosen for what comes back. Only pieces with a serial number get it, and at a check place all reusable items go into check. Parts that are installed in a machine stay installed.</p>
+<p>If a part was handed over before, the button is called ${g.w('Finish prepared order')}. What was handed over stays with the client.</p>
+
+${g.part(null, 'Switching the module off')}
+<p>Nothing new can be set aside then. As long as a prepared order is open, the page stays, so that it can be handed over or cancelled. For going back to an older version of the app, see ${g.see('updates')}.</p>`,
+    },
 };

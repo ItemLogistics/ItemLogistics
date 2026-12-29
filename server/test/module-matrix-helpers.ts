@@ -77,6 +77,9 @@ export function matrixDb(t: { after(fn: () => void): void }): Seed {
     sql(file, "INSERT INTO WebhookEndpoints (Url, Events, Secret, Enabled, CreatedAt) VALUES ('http://127.0.0.1:9/hook', '*', ?, 1, ?)", `${SECRET}-hook`, made);
     for (const kind of [0, 1]) sql(file, "INSERT INTO NumberTemplates (Kind, Prefix, NextNumber, Digits) VALUES (?, 'N-', 1, 4)", kind);
     sql(file, "INSERT INTO ClientMachines (ClientId, Name, Number, NumberKey, CreatedAt) VALUES (?, 'Office PC', 'pc-1', 'PC-1', ?)", client, made);
+    // One prepared order that is open, one that was cancelled (#454)
+    for (const ended of [null, made]) sql(file, 'INSERT INTO PreparedOrders (ClientId, ForName, ReviewOn, CreatedAt, CreatedBy, EndedAt, EndedBy, Outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        client, 'Ada Example', '2020-01-01', made, 'alex', ended, ended && 'alex', ended && 'Cancelled');
     addKey(file, 'matrix');
     sql(file, 'UPDATE Users SET PasswordHash = ?, SecurityStamp = ?', `${SECRET}-hash`, `${SECRET}-stamp`);
     sql(file, 'INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt) VALUES (1, ?, ?, ?)', `${SECRET}-reset`, ago(-1), made);

@@ -19,6 +19,7 @@ const ROLES: Readonly<Record<string, string | null>> = {
     admin: 'Admin', manager: 'Manager', staff: 'Staff', viewer: 'Viewer', 'd-hostile': 'Admin', anonymous: null, apikey: null, tray: null,
 };
 const ACTIVE: Readonly<Record<string, Active>> = {
+    '/Orders': 'Orders',
     '/': 'Dashboard', '/Inventory': 'Inventory', '/Clients': 'Clients', '/Reports': 'Reports', '/Settings': 'Settings', '/UserGuide': 'UserGuide',
 };
 // The cases whose frame shows the hostile currency (data-fixtures.mjs, `setting` of the two cases)
@@ -30,13 +31,15 @@ interface WriteCase { readonly path: string; readonly moduleOff?: string; readon
 const { loadWrites, writeKey, writesArea } = (await import(new URL('../lib/writes.mjs', EXPECTED).href)) as {
     loadWrites(): Promise<{ area: string; cases: WriteCase[] }[]>; writeKey(c: WriteCase): string; writesArea(area: string): string;
 };
-const STATES = new Map<string, { readonly off: string | null; readonly tz: string; readonly assetNumber?: string }>();
+const STATES = new Map<string, { readonly off: string | null; readonly tz: string; readonly assetNumber?: string; readonly orders?: boolean }>();
 for (const { area, cases: writes } of await loadWrites()) {
     let tz = 'Europe/Berlin';
     const saved = area === 'reports-zones' ? JSON.parse(readFileSync(new URL(`${writesArea(area)}.json`, EXPECTED), 'utf8')) as Record<string, { answer: { location?: string } }> : {};
     for (const c of writes) {
         if (c.path === '/Settings?handler=SaveGeneral' && saved[writeKey(c)]?.answer.location?.includes('&success=') === true) tz = c.form!['timeZoneId']!;
         STATES.set(`${writesArea(area)}.json|${writeKey(c)}`, {
+            // There are prepared orders in that area, so its pages link to them, also while the module is off
+            ...(area === 'orders' ? { orders: c.setting?.['module.orders.enabled'] === 'true' } : {}),
             off: c.moduleOff ?? null, tz, ...(c.setting?.['module.asset-number.enabled'] === 'true' ? { assetNumber: c.setting['module.asset-number.name'] ?? '' } : {}),
         });
     }
@@ -94,7 +97,8 @@ function contextOf({ file, key, record }: Case) {
             lang, user, roles: role === null ? [] : [role], returnUrl: page.returnUrl ?? '%2F',
             // off:all, every module (tests/contract/lib/modules.mjs)
             modules: off === 'off:all' ? Object.fromEntries(MODULES.map((m) => [m.key, false]))
-                : { ...recordedModules(off?.replace(/^off:/, '') ?? state?.off ?? null), ...(state?.assetNumber === undefined ? {} : { 'asset-number': true }) },
+                : { ...recordedModules(off?.replace(/^off:/, '') ?? state?.off ?? null), ...(state?.assetNumber === undefined ? {} : { 'asset-number': true }), ...(state?.orders === true ? { orders: true } : {}) },
+            ...(state?.orders === undefined ? {} : { ordersShown: true }),
             ...(state?.assetNumber === undefined ? {} : { assetNumber: state.assetNumber }),
             currency: HOSTILE_FRAMES.has(name) ? HOSTILE_CURRENCY['module.cost.currency']! : '$',
             tz: file === 'first-run.json' ? '' : state?.tz ?? 'Europe/Berlin',

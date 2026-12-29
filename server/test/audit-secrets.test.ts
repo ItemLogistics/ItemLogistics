@@ -17,8 +17,6 @@ import { SERVER } from '../src/audit/who.ts';
 import type { Setting } from '../src/modules/manifest.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
-import { bookStock } from '../src/stock/change.ts';
-import { changeOrder, createOrder } from '../src/stock/orders.ts';
 import { issueToken } from '../src/signin/reset-tokens.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { createSessionStore } from '../src/signin/store.ts';
@@ -28,7 +26,6 @@ import { accessTo, execute, failing, folderOf } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addSession, NOW, signinDb } from './signin-helpers.ts';
 import { justSent, longer, rows, setting } from './step7-helpers.ts';
-import { ALEX, english } from './stock-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
 const KEY = 'secrets-test-'.padEnd(43, 'k'), LOCAL = '0123456789ABCDEF'.repeat(4);
@@ -104,10 +101,10 @@ const column = ({ file }: App, name: string): string[] => {
 const firstKey = ({ file }: App): string => String(rows(file, 'SELECT min(Id) AS "Id" FROM ApiKeys')[0]!['Id']);
 
 const order = (name: string, field: (marker: string) => { forName?: string; wanted?: string }): { write(app: App, marker: string): Promise<unknown>; stored(app: App): string[] } => ({
-    write: ({ db }, marker) => bookStock(db, ALEX, english, () => NOW, (change) => {
-        const input = (at: string) => ({ forName: 'Bea', clientId: null, wanted: null, jobNumber: null, locationId: null, reviewOn: '2027-01-20', ...field(`${marker}${at}`) });
-        changeOrder(change, createOrder(change, `${marker}${name}new`, input('new')).id, `${marker}${name}edit`, input('edit'));
-    }, { request: null }),
+    write: async ({ json }, marker) => {
+        const input = (at: string) => ({ requestId: `${marker}${name}${at}`, forName: 'Bea', reviewOn: '2027-01-20', ...field(`${marker}${at}`) });
+        await json(`/api/orders/${String((await json('/api/orders', input('new')))['id'])}`, input('edit'));
+    },
     stored: (app) => column(app, `PreparedOrders.${name}`).filter((value) => value.startsWith('mArK3r')),
 });
 
@@ -146,7 +143,7 @@ const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>
         write: (app) => app.json(`/api/apikeys/${firstKey(app)}/rotate`, { graceHours: 24 }), stored: (app) => column(app, 'ApiKeys.PreviousKeyHash').filter((hash) => hash !== 'null'),
         remove: (app) => app.send(`/api/apikeys/${firstKey(app)}/delete`, {}, { json: true }),
     },
-    // Who gets a prepared order and what is wanted (#454), no secrets, but a deleted client must not live on here. No route yet, so they are booked here
+    // Who gets a prepared order and what is wanted (#454), no secrets, but a deleted client must not live on here
     'PreparedOrders.ForName': order('ForName', (marker) => ({ forName: marker })), 'PreparedOrders.Wanted': order('Wanted', (marker) => ({ wanted: marker })),
     'Users.PasswordHash': {
         // By an admin with a new account and an edit, by the link of a mail, by the script on the server, and the own one

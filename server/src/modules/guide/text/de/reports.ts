@@ -50,6 +50,7 @@ ${g.steps([
     html`Eine falsche Zahl beim Artikel berichtigen, siehe ${g.see('editing-items')}.`,
 ])}
 <p>Manche Stücke haben ein eigenes Regal. Es steht unter dem Lagerort, mit der Zahl der Stücke, die dorthin gehören.</p>
+<p>Was ${g.see('prepared-orders', 'in einer Bereitstellung')} bereitgelegt ist, liegt nicht im Regal. In der Liste steht unter ${g.w('Available')} die Zeile ${g.w('Set aside: {0}', '…')}. Diese Stücke am Lagerort der Bereitstellung zählen. Die Menge eines Verbrauchsartikels ist nur das, was im Regal liegt. Bereitgelegtes also nicht dazuzählen.</p>
 
 ${g.part(null, 'Drucken und als Datei speichern')}
 <p>${g.w('Print')} druckt die gefilterte Liste mit allen Seiten. Der gesetzte Filter steht darüber.</p>

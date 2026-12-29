@@ -54,7 +54,7 @@ export function registerKitRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
         return checkOutKit(change, input);
     });
     route('/api/inventory/kit/checkin', STAFF, COUNT, (change, { kitCheckoutId, usage }) => checkInKit(change, kitCheckoutId, usage === null ? null : given(usage)));
-    route('/api/inventory/kit/reconcile', WRITERS, COUNT, (change, { kitCheckoutId, usage }) => reconcileKit(change, kitCheckoutId, given(usage ?? [])), countsKits);
+    route('/api/inventory/kit/reconcile', WRITERS, COUNT, (change, { kitCheckoutId, usage }) => reconcileKit(change, kitCheckoutId, given(usage ?? [])), { isThere: countsKits });
     route('/api/inventory/kit/lost', WRITERS, OUT, (change, input) => markKitLost(change, input.kitCheckoutId));
 
     // One read transaction, so that the parts of an answer fit together

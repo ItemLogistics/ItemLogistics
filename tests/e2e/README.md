@@ -265,9 +265,13 @@ the report. The location is renamed, put together with another one and deleted. 
 the item and on the Terminal, the question which piece it is, a double press, two devices at once, and a card that is old by then; what somebody has must
 come back first. The report and its file say where it was and name nobody, the file of the checkouts has the check place, and Staff and Viewers have no
 button. Once in German on a phone. What was lost is written off in `t-writeoff`.
-`t-prepared` covers what is set aside in a prepared order (#454) wherever stock is shown; it writes the orders into the database, as no page makes one yet. The
+`t-prepared` covers what is set aside in a prepared order (#454) wherever stock is shown; it writes the orders into the database. The
 chip of the Inventory page, the view of an item and its edit window, the cards of the scan window and of the Terminal, "Scan several", the label of a location and the reports
 say in which order it is and link to it, and nothing there books it; the other pieces of the item work as ever. Once in German on a phone.
+`t-orders` covers the page of the prepared orders and its window (#454), used with a hand scanner: an order is made, filled by scans, with the question where a piece was,
+handed over in part to a client who was typed and not saved, and finished; another one is cancelled. Two people at one order, a location made or renamed after the page was loaded, a booking whose answer is lost,
+the day of the review where it is another day than in UTC, a Viewer, the module switched off while an order is open, the camera with two labels one
+after the other, and once in German on a phone.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

@@ -67,18 +67,22 @@ function restored(change: StockChange, order: PreparedOrder, line: OrderLine, qu
     change.event('item.updated', { item: itemPayload(item, left), actor: change.actor.username });
 }
 
-/** Pieces of a line go back to where they belong; the order stays open, also when nothing is left in it, and is no longer ready. */
-export function putBack(change: StockChange, orderId: number, requestId: string | null, line: Named): Booked {
+/** Lines, or parts of them, go back to where they belong; the order stays open, also when nothing is left in it, and is no longer ready. */
+export function putBack(change: StockChange, orderId: number, requestId: string | null, lines: readonly Named[]): Booked {
     return once(change, requestId, `back ${orderId}`, () => {
-        const { db } = change, order = openOrder(change, orderId), [{ line: from, quantity }] = named(change, setAsideIn(db, order.id), [line]) as [{ line: OrderLine; quantity: number }];
-        if (from.consumable) {
-            restored(change, order, from, quantity);
-            run(db, 'UPDATE "PreparedConsumables" SET "Quantity" = "Quantity" - ? WHERE "OrderId" = ? AND "InventoryItemId" = ?', int(quantity), int(order.id), int(from.itemId));
-            run(db, 'DELETE FROM "PreparedConsumables" WHERE "OrderId" = ? AND "InventoryItemId" = ? AND "Quantity" = 0 AND "HandedOver" = 0', int(order.id), int(from.itemId));
-        } else {
-            const { records, what } = leave(change, contentsOf(change, order), from, quantity);
+        const { db, t } = change, order = openOrder(change, orderId);
+        if (lines.length === 0) throw new Refused(t('Nothing is chosen to put back.'));
+        const contents = contentsOf(change, order);
+        for (const { line, quantity } of named(change, setAsideIn(db, order.id), lines)) {
+            if (line.consumable) {
+                restored(change, order, line, quantity);
+                run(db, 'UPDATE "PreparedConsumables" SET "Quantity" = "Quantity" - ? WHERE "OrderId" = ? AND "InventoryItemId" = ?', int(quantity), int(order.id), int(line.itemId));
+                run(db, 'DELETE FROM "PreparedConsumables" WHERE "OrderId" = ? AND "InventoryItemId" = ? AND "Quantity" = 0 AND "HandedOver" = 0', int(order.id), int(line.itemId));
+                continue;
+            }
+            const { records, what } = leave(change, contents, line, quantity);
             for (const { id } of records) run(db, 'DELETE FROM "PreparedRecords" WHERE "CheckoutRecordId" = ?', int(id));
-            logBack(change, order, from.itemId, quantity, what);
+            logBack(change, order, line.itemId, quantity, what);
         }
         if (order.readyAt !== null) run(db, 'UPDATE "PreparedOrders" SET "ReadyAt" = NULL, "ReadyBy" = NULL WHERE "Id" = ?', int(order.id));
         return { id: order.id, outcome: null };

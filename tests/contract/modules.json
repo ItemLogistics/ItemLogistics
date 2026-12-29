@@ -152,6 +152,8 @@
   {
     "module": "jobs",
     "node": [
+      "modules/orders/view.ts",
+      "modules/orders/view/window.ts",
       "modules/reports/routes.ts",
       "modules/reports/tabs.ts",
       "modules/search/find.ts",
@@ -165,13 +167,32 @@
       "GET /Reports",
       "GET /Reports?handler=ExportJobsCsv",
       "GET /api/jobs/item/{id:int}",
+      "GET /Orders",
       "GET /Terminal"
     ],
     "pages": [
+      "fingerprints/orders",
       "reports/reports",
       "reports/reports-jobs",
       "fingerprints/error",
       "fingerprints/terminal"
+    ]
+  },
+  {
+    "module": "orders",
+    "node": [
+      "modules/orders/view.ts",
+      "pages/context.ts",
+      "routes/table.ts"
+    ],
+    "routes": [
+      "GET /Orders",
+      "POST /api/orders",
+      "POST /api/orders/{id:int}/add"
+    ],
+    "pages": [
+      "pages/orders",
+      "fingerprints/orders"
     ]
   },
   {

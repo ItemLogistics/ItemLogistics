@@ -29,6 +29,7 @@ const PARTS = 'a page of the app that shows or hides the parts of a module';
 const OWN_CHECK = 'checks the key first, then the module: a JSON 404 (modules/public-api/check.ts)';
 const DOCS = 'a step of the front with its own check (front/api-docs.ts)';
 const FORGOT = 'needs mail that is set up, not only the module: back to the sign-in page';
+const FINISH = 'an open order must be finished: off is only creating one and setting something aside';
 const INSIDE = 'what is installed stays visible, and a machine that is there can be corrected and deleted: off is only adding one';
 /** The routes about a module that answer while it is off, and why. */
 const ALWAYS: Readonly<Record<string, string>> = {
@@ -36,6 +37,8 @@ const ALWAYS: Readonly<Record<string, string>> = {
     'GET /api/inventory/kit/reconcile/meta/{kitCheckoutId:int}': 'the check-in window asks it first: "off"',
     'GET /api/inventory/kit/reconcile/pending': 'the check-in window asks it first: an empty list',
     'POST /api/machines/client/change': INSIDE, 'POST /api/machines/client/delete': INSIDE, 'GET /api/machines/client/{id:int}': INSIDE,
+    'GET /Orders': FINISH, 'GET /api/orders': FINISH, 'GET /api/orders/{id:int}': FINISH, 'POST /api/orders/{id:int}': FINISH, 'POST /api/orders/{id:int}/ready': FINISH,
+    'POST /api/orders/{id:int}/putback': FINISH, 'POST /api/orders/{id:int}/handover': FINISH, 'POST /api/orders/{id:int}/cancel': FINISH,
     'POST /api/inventory/create': 'a route of the items: only a new item of the type Kit is refused, with a text',
     'GET /': PARTS, 'GET /Inventory': PARTS, 'GET /Clients': PARTS, 'GET /Terminal': PARTS, 'GET /Settings': PARTS,
     'POST /Settings': 'its handlers: each has its module in modules/settings/handlers.ts, and SaveModule checks the one its form names (module-screen.test.ts)',
@@ -74,10 +77,10 @@ const queries = (r: RouteEntry): string[] => ['', '?handler=Nope', '?kind=nope&i
 /** The answer of the guard; a route's own 404 is without no-store. */
 const isGone = ({ res, text }: { res: Response; text: string }): boolean => res.status === 404 && text === '' && res.headers.get('cache-control') === 'no-store';
 
-test('58 routes name their module', () => {
+test('60 routes name their module', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
     assert.deepEqual(Object.fromEntries(MODULES.map(({ key }) => [key, GATED.filter((r) => r.module === key).length])),
-        { sds: 5, cost: 3, forecast: 1, webhooks: 5, api: 5, kits: 8, jobs: 1, numbers: 1, 'asset-number': 0, maintenance: 11, machines: 2, email: 6, lookup: 5, reports: 1, labels: 1, search: 2, audit: 2 });
+        { sds: 5, cost: 3, forecast: 1, webhooks: 5, api: 5, kits: 8, jobs: 1, orders: 2, numbers: 1, 'asset-number': 0, maintenance: 11, machines: 2, email: 6, lookup: 5, reports: 1, labels: 1, search: 2, audit: 2 });
     assert.deepEqual(GATED.filter((r) => r.roles === null).map(name), [], 'each needs a sign-in, so nobody else learns whether the module is on');
 });
 

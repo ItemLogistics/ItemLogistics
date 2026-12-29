@@ -90,6 +90,13 @@ ${g.warn(html`Mit <code>rollback --yes</code> ist alles aus der App verschwunden
 <p>Mit PostgreSQL bleiben die Daten immer, wie sie sind, auch mit <code>rollback --yes</code>, siehe ${g.see('database')}.</p>
 <p>Auf beiden Wegen gelten auch wieder die Netze, die die App vor dem Update erreichen durfte. Seitdem hinzugefügte Netze neu eintragen, siehe ${g.see('internet')}.</p>
 
+<p>Versionen vor 1.3 kennen ${g.see('prepared-orders', 'keine Bereitstellungen')}. Bleiben die Daten von jetzt erhalten, vor der Rückkehr jede offene Bereitstellung übergeben oder stornieren. Wurde das versäumt:</p>
+<ul>
+    <li><strong>Die neuere Version wird wieder installiert:</strong> die Mengen lassen, wie sie sind. Dort bringt das Stornieren der Bereitstellung die Verbrauchsartikel zurück.</li>
+    <li><strong>Die neuere Version wird nie wieder installiert:</strong> die Menge dieser Verbrauchsartikel von Hand berichtigen. Mehrwegartikel stehen als in Prüfung da, und ${g.w('OK, back to stock')} gibt sie frei.</li>
+    <li><strong>Es wurde von Hand berichtigt, und die neuere Version kam doch wieder:</strong> die Menge vor dem Stornieren der Bereitstellung wieder verringern.</li>
+</ul>
+
 ${g.part(null, 'Wenn während eines Updates der Strom ausfällt')}
 <p>Den Server wieder einschalten. Er bringt alles in Ordnung, bevor die App startet. Entweder ist das Update fertig, oder die alte Version ist mit ihren Daten zurück (mit PostgreSQL bleiben die Daten, wie sie sind). <code>sudo itemlogistics-update status</code> sagt, was davon gilt.</p>
 

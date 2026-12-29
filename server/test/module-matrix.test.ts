@@ -58,6 +58,8 @@ const ASKED: readonly Asked[] = GET.filter((r) => r.pattern !== '/.well-known/ac
         case '/Settings': return [one(''), ...SETTINGS_TABS.map(({ key }) => one(`?tab=${key}`)), ...KEYS.map((key) => one(`?tab=modules&section=${key}`)), ...files];
         case '/Inventory': return [one(''), one('?open=3'), one('?q=Drill&category=1')];
         case '/Clients': return [one(''), one('?open=1')];
+        case '/Orders': return [one(''), one('?open=1'), one('?show=ended')];
+        case '/api/orders': return [one(''), one('?show=ended')];
         case '/api/inventory/form-data': return [one(''), one('?item=1')];
         case '/api/inventory/status': return [one('?sku=TIES')];
         case '/api/inventory/search': return [one('?q=Drill')];

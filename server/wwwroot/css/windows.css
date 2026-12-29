@@ -55,6 +55,63 @@
     .il-cl td.il-cl-phone { margin-top: -4px; padding: 0 0 4px 44px; }
 }
 
+/* ── Prepared orders (#454): modules/orders ─── */
+
+/* The list is that of the clients with other columns; on a phone what there is to know of an order stands below its name */
+.il-ord-state { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+@media screen {
+    .il-ord tr { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 120px 80px 200px; align-items: center; }
+    .il-ord.has-jobs tr { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 120px 80px 200px; }
+    .il-ord-word { display: none; }
+    .il-ord th.il-ord-state { display: block; }
+}
+@media screen and (max-width: 899.98px) {
+    .il-ord thead { display: none; }
+    .il-ord tbody tr, .il-ord.has-jobs tbody tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 4px 8px 10px; }
+    .il-ord td:first-child, .il-ord td.il-ord-state { flex: 1 0 100%; }
+    .il-ord td:empty { display: none; }
+    .il-ord-word { display: inline; }
+}
+
+/* The window */
+.il-win.il-ord-win { --bs-modal-width: 680px; }
+.il-ord-win .modal-title, .il-ord-win dd { overflow-wrap: anywhere; }
+.il-ord-win h3 { margin: 20px 0 4px; font-size: 16px; outline: none; }
+.il-ord-line { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 14px; font-size: 13.5px; }
+.il-ord-line:empty { display: none; }
+.il-ord-days { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.il-ord-days .form-control { flex: 1 1 150px; width: auto; }
+.il-ord-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.il-ord-scan { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--il-line); }
+#order-picture { margin-top: 10px; }
+.il-ord-said { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; overflow-wrap: anywhere; }
+.il-ord-said:empty { display: none; }
+.il-ord-said .il-err { margin: 0; }
+.il-ord-set { display: inline-flex; gap: 8px; }
+.il-ord-set .form-control { width: 84px; }
+.il-ord-ask { margin-top: 10px; }
+.il-ord-asks { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.il-ord-asks .il-picks { margin-top: 8px; }
+.il-ord-item { padding: 8px 0; border-top: 1px solid var(--il-line); }
+h3 + .il-ord-item { border-top: 0; }
+.il-ord-name { display: flex; justify-content: space-between; gap: 14px; }
+.il-ord-name small { color: var(--il-mute); }
+.il-ord-sum { flex: none; font-weight: 650; font-feature-settings: "tnum"; }
+.il-ord-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 40px; font-size: 14px; }
+.il-ord-row > span:first-child { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.il-ord-row small { color: var(--il-mute); }
+.il-ord-end { display: inline-flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+.il-ord-end .form-control { width: 84px; }
+.il-ord-end .form-check-input { flex: none; width: 22px; height: 22px; margin: 0; }
+.il-win.il-ord-win .modal-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.il-ord-unsaved { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.il-ord-unsaved > span { flex: 1 1 200px; font-weight: 600; }
+@media (max-width: 599.98px) {
+    .il-ord-win .modal-footer > .btn { flex: 1 1 auto; }
+    .il-ord-win .modal-footer > #order-hand { flex-basis: 100%; }
+    .il-ord-unsaved > .btn { flex: 1 1 auto; }
+}
+
 /* ── The item window ─── */
 
 /* While an item is read, bars in the place of its texts; a light runs over them from left to right */
@@ -105,6 +162,6 @@
 /* The list of the clients on paper */
 @media print {
     .il-cl tr { display: table-row; }
-    .il-cl tr::before, .il-cl .client-list-avatar { display: none; }
+    .il-cl tr::before, .il-cl .client-list-avatar, .il-ord-word { display: none; }
     .il-cl :is(th, td) { padding: 3px 5px; border-top: 1px solid var(--il-line); font-size: .8rem; }
 }

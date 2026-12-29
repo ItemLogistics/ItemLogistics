@@ -10,6 +10,7 @@ export default [
     { name: 'inventory-category', path: `/Inventory?category=${F.category.tools}` },
     { name: 'inventory-open', path: `/Inventory?open=${F.item.tester}` },
     { name: 'clients', path: '/Clients' },
+    { name: 'orders', path: '/Orders' },
     { name: 'clients-search', path: '/Clients?q=ada' },
     { name: 'terminal', path: '/Terminal' },
     { name: 'user-guide', path: '/UserGuide' },

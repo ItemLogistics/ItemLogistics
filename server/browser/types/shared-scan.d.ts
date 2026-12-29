@@ -398,3 +398,11 @@ interface ScanSeveral {
     held(): void;
 }
 type ScanSeveralMaker = (box: HTMLElement, look: ScanLook, page: ScanPage) => ScanSeveral;
+
+/** The scan field of a prepared order (order-scan.js) */
+interface OrderScan {
+    /** A code that was scanned somewhere else in the window; false: nothing can be set aside now, and it was not taken. */
+    code(code: string): boolean;
+    /** When all scans up to now are booked: why the order cannot be handed over or cancelled yet, '' for nothing */
+    settled(): Promise<string>;
+}

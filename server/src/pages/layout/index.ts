@@ -11,8 +11,8 @@ import { head } from './head.ts';
 import { nav } from './nav.ts';
 import { tail } from './tail.ts';
 
-/** The link of the frame the page belongs to: Dashboard, Inventory, Clients, Reports, Settings, UserGuide (ViewData["Active"]). */
-export type Active = 'Dashboard' | 'Inventory' | 'Clients' | 'Reports' | 'Settings' | 'UserGuide';
+/** The link of the frame the page belongs to: Dashboard, Inventory, Clients, Orders, Reports, Settings, UserGuide (ViewData["Active"]). */
+export type Active = 'Dashboard' | 'Inventory' | 'Clients' | 'Orders' | 'Reports' | 'Settings' | 'UserGuide';
 
 export interface Frame {
     /** ViewData["Title"]: the page's title before " - ItemLogistics" */

@@ -5,15 +5,15 @@ import { hasScreen } from '../src/modules/manifest.ts';
 import { enabledMap, isOn, MODULES } from '../src/modules/registry.ts';
 import { openDb, testPlace } from './any-db.ts';
 
-test('seventeen modules, each key once in lower case, with a name, a description and an icon; five are on by default', () => {
+test('eighteen modules, each key once in lower case, with a name, a description and an icon; five are on by default', () => {
     assert.deepEqual(MODULES.map((m) => m.key),
-        ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'asset-number', 'maintenance', 'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit']);
+        ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'numbers', 'asset-number', 'maintenance', 'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit']);
     for (const m of MODULES) {
         assert.ok(m.name.trim() !== '' && m.description.trim() !== '', m.key);
         assert.match(m.icon, /^bi-[a-z0-9-]+$/, m.key);
     }
     assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup', 'reports', 'labels', 'search', 'audit']);
-    assert.deepEqual(MODULES.filter((m) => !hasScreen(m)).map((m) => m.key), ['jobs', 'reports', 'labels']);
+    assert.deepEqual(MODULES.filter((m) => !hasScreen(m)).map((m) => m.key), ['jobs', 'orders', 'reports', 'labels']);
 });
 
 test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" count', (t) => {

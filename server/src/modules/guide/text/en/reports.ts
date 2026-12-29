@@ -50,6 +50,7 @@ ${g.steps([
     html`If a number is wrong, correct it in the item, see ${g.see('editing-items')}.`,
 ])}
 <p>Some pieces have a shelf of their own. It is named below the location, with the number of pieces that belong there.</p>
+<p>What is set aside in a ${g.see('prepared-orders', 'prepared order')} is not on the shelf. The list says ${g.w('Set aside: {0}', '…')} below ${g.w('Available')}. Count these pieces at the location of the prepared order. The quantity of a consumable is only what is on the shelf, so do not add to it what is set aside.</p>
 
 ${g.part(null, 'Printing and saving as a file')}
 <p>${g.w('Print')} prints the list as it is filtered, with all its pages. The active filter is printed above it.</p>

@@ -15,7 +15,7 @@ import { expand } from './cases.mjs';
 import { SEED_TIME } from './fixtures.mjs';
 
 // The modules of the app (server/src/modules/registry.ts), in the order of modules.json, which is the run order.
-export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'asset-number', 'maintenance',
+export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'numbers', 'asset-number', 'maintenance',
     'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
 
 // readModules(): the records of modules.json, one per module, see modules.md.
@@ -94,6 +94,21 @@ export function putSettings(dataDir, values) {
 export function switchOff(dataDir, module) {
     if (module !== ALL && !MODULES.includes(module)) throw new Error(`unknown module ${module}`);
     return putSettings(dataDir, Object.fromEntries((module === ALL ? MODULES : [module]).map(m => [`module.${m}.enabled`, 'false'])));
+}
+
+// A page that links scripts only while its module is on, which is off in the seed; phase A meets their versions with switchedOnPage.
+const SWITCHED_ON = { module: 'orders', path: '/Orders' };
+
+// switchedOnPage(who, dataDir): that page as an admin with its module on, for its asset versions (expected/assets.json); it is no record of its own.
+export async function switchedOnPage(who, dataDir) {
+    const restore = putSettings(dataDir, { [`module.${SWITCHED_ON.module}.enabled`]: 'true' });
+    try {
+        const { status, text } = await who.request('admin', { path: SWITCHED_ON.path, lang: 'en' });
+        if (status !== 200) throw new Error(`${SWITCHED_ON.path} with its module on: ${status}`);
+        return text;
+    } finally {
+        restore();
+    }
 }
 
 // The ntfy settings of the Settings page (read by Node, server/src/notify/settings.ts): the server, topic and token,

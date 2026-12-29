@@ -196,6 +196,17 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/clients/quick-create', roles: 'Admin,Manager,Staff' },
     { method: 'GET', pattern: '/Clients', roles: SIGNED_IN, page: true, aliases: ['/Clients/Index'] },
     { method: 'POST', pattern: '/Clients', roles: SIGNED_IN, page: true, aliases: ['/Clients/Index'], handlers: ['ImportCsv'] },
+    // The prepared orders (#454). Only what begins something belongs to the module: an open order can be finished while it is off
+    { method: 'GET', pattern: '/Orders', roles: SIGNED_IN, page: true, aliases: ['/Orders/Index'] },
+    { method: 'GET', pattern: '/api/orders', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/orders/{id:int}', roles: SIGNED_IN },
+    { method: 'POST', pattern: '/api/orders', roles: 'Admin,Manager,Staff', module: 'orders' },
+    { method: 'POST', pattern: '/api/orders/{id:int}', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/orders/{id:int}/ready', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/orders/{id:int}/add', roles: 'Admin,Manager,Staff', module: 'orders' },
+    { method: 'POST', pattern: '/api/orders/{id:int}/putback', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/orders/{id:int}/handover', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/orders/{id:int}/cancel', roles: 'Admin,Manager,Staff' },
     { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
     // Kits and maintenance (step 10e)
     { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN, module: 'kits' },

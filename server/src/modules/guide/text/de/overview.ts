@@ -125,6 +125,7 @@ ${g.table(['Anzeige', 'Bedeutung'], [
     [g.w('Lost'), 'Mindestens ein Stück ist als verloren gemeldet'],
     [g.w('Expiring soon'), 'Der Artikel läuft in den nächsten 30 Tagen ab'],
     [g.w('In check'), html`Mindestens ein Stück ist an ${g.see('check-places', 'einem Prüfplatz')}`],
+    [g.w('Prepared'), html`Mindestens ein Stück ist ${g.see('prepared-orders', 'in einer Bereitstellung')} bereitgelegt`],
     [g.w('Out for maintenance'), html`Mindestens ein Stück ist gerade ${g.see('maintenance', 'in Wartung')}`],
     [g.w('Checked Out'), 'Mindestens ein Stück ist ausgeliehen'],
 ])}

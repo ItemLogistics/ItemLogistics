@@ -1,0 +1,7 @@
+<script id="orders-page" type="application/json">
+"{\"open\":null}"
+</script>
+<script src="/js/order-view.js?v=<v>">
+</script>
+<script src="/js/orders.js?v=<v>">
+</script>

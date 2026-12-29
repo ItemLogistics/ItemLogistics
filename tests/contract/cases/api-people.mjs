@@ -1,4 +1,4 @@
-// The clients and vendors APIs (cookie sign-in only).
+// The clients, vendors and prepared orders APIs (cookie sign-in only).
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 export default [
@@ -21,4 +21,8 @@ export default [
     { name: 'vendors-search', module: 'maintenance', path: '/api/vendors/search?q=acme' },
     { name: 'vendor', module: 'maintenance', path: `/api/vendors/${F.vendor}`, route: '/api/vendors/{id:int}' },
     { name: 'vendor-missing', path: `/api/vendors/${F.missing}`, route: '/api/vendors/{id:int}' },
+    // The prepared orders (#454): the seed has none, and reading them needs no module
+    { name: 'orders', path: '/api/orders' },
+    { name: 'orders-ended', path: '/api/orders?show=ended' },
+    { name: 'order-missing', path: `/api/orders/${F.missing}`, route: '/api/orders/{id:int}' },
 ];
