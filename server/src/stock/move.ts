@@ -218,8 +218,8 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, j
     const open = item.type === REUSABLE ? openGroups(change.db, item.id, at).filter(groupWithout) : [];
     const group = open.length === 0 ? null : recordId === null ? chosenGroup(change, item, open) : namedGroup(change, item, open, recordId);
     if (group !== null) return giveBack(change, item, group, { ...row, recordId }, target.shelf, kitCheckouts, before);
-    // It names a loan that has ended since; it may have been that of a numbered piece, and then the others stay where they are
-    if (before !== null && recordId !== null && recordId !== 0) throw new Refused(t('This checkout of {0} is no longer open.', item.name));
+    // It names a loan that has ended since, so somebody else was faster: the item stays where it is
+    if (recordId !== null && recordId !== 0) throw new Refused(t('This checkout of {0} is no longer open.', item.name));
     // Only numbered pieces were out, and one of them is meant if no other is on the shelf
     if (before !== null && before.groups.length > 0 && (pieceCounts(change.db, item)?.withoutNumber ?? 0) < 1)
         throw new Refused(t('Only pieces of {0} with a serial number are out. Scan the serial number.', item.name));
