@@ -9,13 +9,13 @@ const WINDOW = ['site.js', 'scan-keys.js', ...ITEM_WINDOW];
 const later = () => new Promise(done => setImmediate(done));
 
 // A window with the keys typed into one element of it; press() says whether the page may go on with the key
-function typing(tag, type = 'text', alertId) {
+function typing(tag, type = 'text', alertId, isOwn = false) {
     let listen, now = 5000; const hints = [], page = load(WINDOW);
     page.showAlert = (id, text) => { assert.equal(id, alertId ?? 'modal-alert'); hints.push(text); }; const client = { value: '' };
     page.holdScans({ addEventListener: (name, work) => { listen = work; } }, alertId);
     const at = { id: 'it', type, value: '1', matches: selector => tag === (selector.startsWith('input:not') ? 'input' : 'button'),
         form: { querySelector: selector => (!at.isBorrower ? null : selector === '[role=combobox]' ? at : client) },
-        hasAttribute: () => false, setAttribute() {}, removeAttribute() {} };
+        hasAttribute: name => isOwn && name === 'data-own-scans', setAttribute() {}, removeAttribute() {} };
     const press = (key, wait, more = {}) => {
         let goesOn = true; now += wait;
         listen({ key, target: at, timeStamp: now, preventDefault: () => { goesOn = false; }, ...more });
@@ -42,6 +42,14 @@ test('a person books with Enter; right after typing the window asks for a second
     press('3', 1000); assert.equal(press('Enter', 150), false); assert.deepEqual(hints, ['Press Enter again to book.']);
     assert.equal(press('Enter', 400), true);
     const button = typing('button'); assert.deepEqual([button.press('Enter', 1000), button.press('Enter', 150)], [true, true], 'pressed twice: only the booking knows whether it is the same');
+});
+
+test('a field that takes scans itself gets every space, and an Enter right after typing says that it waits', () => {
+    const own = typing('input', 'text', undefined, true); own.at.form = null; own.at.value = '';
+    for (const [i, key] of [...'Office 2024 Pro'].entries()) assert.equal(own.press(key, i ? 120 : 1000), true, `key ${i}`);
+    assert.equal(own.at.value, 'Office 2024 Pro');
+    assert.deepEqual([own.press('Enter', 150), own.hints], [false, ['Press Enter again.']]);
+    assert.equal(own.press('Enter', 400), true);
 });
 
 test('an Enter held back says so, also on a button and in the field of a client already chosen', () => {

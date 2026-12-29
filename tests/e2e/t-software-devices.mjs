@@ -106,6 +106,7 @@ const staff = await as('softstaff'), card = staff.locator('#reusable-actions [da
 const steps = async (p, at, name, serial, readAgain) => {
   const form = at.locator('.il-usw-form'), row = text => at.locator('[data-entry]', { hasText: text });
   await at.locator('[data-act=add]').click(); await form.waitFor(); ok(await until(() => p.evaluate(() => document.activeElement?.dataset.field === 'name')) && (await tell(form)).includes('Debian') === false && await form.locator('datalist option[value=Debian]').count() === 1, `${name}: "Add" asks for a name and offers those there are`, await tell(form)); await p.screenshot({ path: `${shots}${name}-add.png` });
+  await form.locator('[data-field=name]').pressSequentially('Open Office 4', { delay: 90 }); ok(await form.locator('[data-field=name]').inputValue() === 'Open Office 4', `${name}: a name typed by a person keeps its spaces`, await form.locator('[data-field=name]').inputValue());
   await form.locator('[data-field=name]').fill('PostgreSQL'); await form.locator('[data-field=version]').fill('17'); await lose('**/api/software/put', p); await form.locator('[data-go]').click(); await settled(p);
   ok(on(serial).includes('PostgreSQL 17'), `${name}: it is on the device, and the answer is lost`, on(serial)); ok(await form.locator('[data-field=name]').inputValue() === 'PostgreSQL', `${name}: what was typed is still there`);
   // Pressed again at once it counts as the same press, so it is pressed until it is sent
