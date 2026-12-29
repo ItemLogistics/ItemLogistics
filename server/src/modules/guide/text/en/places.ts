@@ -33,6 +33,7 @@ ${g.steps([
     'Enter a name. Choose a color if wanted.',
     html`Tick ${g.w('Items need a location')} if no item of the category may be saved without one, see ${g.see('locations')}.`,
     html`Choose a ${g.w('Number template')} if new items are to get numbers of their own, see ${g.see('number-templates')}. The field is there while the module is on and has a template for items.`,
+    html`Tick ${g.w('Its devices can have software')} for computers and the like, see ${g.see('software')}. The box is there while the module is on.`,
     html`Click ${g.w('Create')}.`,
 ])}
 

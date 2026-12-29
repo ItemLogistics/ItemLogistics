@@ -24,7 +24,7 @@ ${g.table(['Module', 'What it is for', 'On at first'], [
     [g.see('installed-parts', g.w('Installed Parts')), 'Memory, disks and other parts inside machines', g.no],
     [g.see('prepared-orders', g.w('Prepared Orders')), 'Items set aside for a client before they are handed over', g.no],
     [g.see('contracts', g.w('Contracts')), 'What is agreed with clients, such as maintenance or software updates', g.no],
-    [g.see('software', g.w('Software')), 'Software and licences with their end, seats and keys', g.no],
+    [g.see('software', g.w('Software')), 'Which software and licences are on which device, with their end, seats and keys', g.no],
     [g.see('job-numbers', g.w('Job Numbers')), 'For which job something was lent or used', g.no],
     [g.see('number-templates', g.w('Number Templates')), 'Numbers for clients and items that count up by themselves', g.no],
     [g.see('additional-number', g.w('Additional Number')), 'One more number for a piece with a serial number, such as that of the bookkeeping', g.no],

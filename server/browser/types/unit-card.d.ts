@@ -60,5 +60,7 @@ interface UnitCardHandlers extends PutHandlers {
     condition(id: number | null): void;
     /** It is written off without being lost, for those who may manage (write-off.d.ts). */
     writeOff: WriteOffHandlers['book'];
+    /** Without it the software of the piece is only shown (#459). */
+    software?: UnitSoftwareHandlers | null;
     open: OpenItem;
 }

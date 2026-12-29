@@ -12,6 +12,8 @@ declare function installedRecord(item: ItemFigures | null, id: number): Checkout
 declare function machineSays(machine: ClientMachine): string;
 /** What is in a machine, as a list. */
 declare function insideList(parts: MachinePart[], on: { row: string; open: OpenItem }): HTMLElement;
+/** The parts in a filled piece, below its button in the view of an item; pressed again they are hidden. */
+declare function partsBelow(itemId: number, button: HTMLElement, on: { open: OpenItem; failed(message: string): void }): Promise<void>;
 /** Draws the machine of a client with what is in it. */
 declare function machineCard(box: HTMLElement, machine: ClientMachine, look: { title: string; row: string }, on: { open: OpenItem }): void;
 /** Takes a part out; of several it asks first how many. */

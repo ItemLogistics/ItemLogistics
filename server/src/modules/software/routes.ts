@@ -1,15 +1,24 @@
 // The software and the licences that can be on devices (#459): their page and what its windows read and book. The rules are in stock/software.ts.
 //   GET /Software (alias /Software/Index)   every signed-in visitor   the page; ?q= searches the name and the version, ?kind=licence or software only
-//        those, ?show=expired or all instead of those that have not expired or are on a device, ?open= opens the window of one, ?add=licence or software
-//        the form for a new one
+//        those, ?show=free, noend, unused, expired or all instead of those that have not expired or are on a device (view.ts), ?open= opens the window of one,
+//        ?add=licence or software the form for a new one
 //   GET /api/software/{id:int}              every signed-in visitor   {id, kind, name, version, seats, used, endsOn, state, remindDays, checkEvery, checkUnit,
-//        nextCheckOn, checkedOn, checkedBy, updatedAt, title}, for Admin and Manager also notes and hasKey. title is its text where several stand side by side
+//        nextCheckOn, checkedOn, checkedBy, updatedAt, title, devices}, for Admin and Manager also notes and hasKey. title is its text where several stand side
+//        by side; devices are those it is on: {unitId, itemId, item, serialNumber, place, holder}, place and holder in the language of the visitor
+// for Admin, Manager and Staff, what is on which device (stock/device-software.ts):
+//   GET /api/software/choices   {software: [{name, version}], licences: [{id, label, free, seats}]}: what can be put on one, of the licences those with a free
+//        seat that have not expired
+//   POST /api/software/find     {softwareId, text, isTyped}   {devices, more, isSimilar, isExact, why}: the devices a text stands for (stock/software-devices.ts).
+//        It changes nothing, and is a POST as what somebody scans goes into no address; no answer repeats it
+//   POST /api/software/put      {requestId, unitId} and softwareId, or name and version of a software, which is made when there is none   {id}
+//   POST /api/software/take     {unitId, softwareId}    200 without a body
+//   POST /api/software/version  {requestId, softwareId, from, version, units: [{unitId}]}   {id, tookCheck}: the devices get another version, all or none
 // and for Admin and Manager, a booking each (stock/booking.ts):
 //   POST /api/software/add      {requestId, kind, name, version, seats, key, endsOn, remindDays, checkEvery, checkUnit, nextCheckOn, notes}   the entry, but for title
 //   POST /api/software/change   {requestId, id, updatedAt, removeKey, and those of add but kind}   the same. updatedAt is that of the entry as it was read;
 //        without a key it keeps the one it has
 //   POST /api/software/delete   {id}                    200 without a body
-// add and change need a requestId; the same one again books nothing and is a success. And for them too, written by itself:
+// add, change, put and version need a requestId; the same one again books nothing and is a success. And for them too, written by itself:
 //   POST /api/software/{id:int}/key                     {key}, recorded in the audit history; 404 without a body when there is none
 // Days are yyyy-MM-dd, kind is software or licence, state is current, soon or expired on the day it is in the time zone of the site. checkUnit is 0 for
 // days, 1 for months and 2 for years. All of it is 404 while the module is off.
@@ -20,6 +29,7 @@ import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
+import { bindBody } from '../../lib/json-body.ts';
 import { bookingTime, refused, SIGNED_IN } from '../../lib/guard.ts';
 import { today, zoneOfDb, zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
@@ -30,12 +40,15 @@ import { partsResponse, renderParts } from '../../pages/html.ts';
 import { pageTexts } from '../../pages/texts.ts';
 import type { Log } from '../../signin/store.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
-import { isLicence, listSoftware, namesOf, softwareById, softwareState, type SoftwareEntry } from '../../stock/software-read.ts';
+import { changeVersion, putSoftware, takeSoftware } from '../../stock/device-software.ts';
+import { byCulture } from '../../stock/item-row.ts';
+import { devicesWith, findDevices } from '../../stock/software-devices.ts';
+import { anyWithSoftware, isLicence, listSoftware, namesOf, softwareById, softwareState, type SoftwareEntry } from '../../stock/software-read.ts';
 import { addSoftware, changeSoftware, deleteSoftware, shownKey } from '../../stock/software.ts';
 import { language, roles, user } from '../../visitor.ts';
-import { bookingRoutes, WRITERS } from '../stock/booking.ts';
+import { bookingRoutes, MAX_BYTES, refusal, STAFF, WRITERS } from '../stock/booking.ts';
 import type { Texts } from '../texts/catalog.ts';
-import { chosen, rowsOfSoftware, softwarePage, type Kinds, type Shown } from './view.ts';
+import { chosen, rowsOfSoftware, SHOWN, softwarePage, type Kinds, type Shown } from './view.ts';
 
 const FIELDS = {
     name: 'string?', version: 'string?', seats: 'int?', key: 'string?', endsOn: 'string?', remindDays: 'int?', checkEvery: 'int?', checkUnit: 'int?', nextCheckOn: 'string?', notes: 'string?',
@@ -60,13 +73,39 @@ export function registerSoftwareRoutes(app: Hono, deps: PageDeps, texts: Texts, 
         markPage(c, (failed) => pageContext(failed, deps));
         const ctx = pageContext(c, deps), first = (name: string): string => queryValues(c.req.url, name)[0] ?? '';
         const [kindAsked, showAsked, adds] = ['kind', 'show', 'add'].map((name) => first(name).toLowerCase());
-        const kind: Kinds = kindAsked === 'licence' || kindAsked === 'software' ? kindAsked : 'all', show: Shown = showAsked === 'expired' || showAsked === 'all' ? showAsked : 'current';
+        const kind: Kinds = kindAsked === 'licence' || kindAsked === 'software' ? kindAsked : 'all', show: Shown = SHOWN.find((one) => one === showAsked) ?? 'current';
         const query = isBlank(first('q')) ? null : first('q'), canManage = (roles(c) ?? []).some((role) => WRITERS.includes(role));
-        const all = db!.read(listSoftware), day = today(zoneOfPage(ctx.shell), now()), entries = chosen(all, day, { query, kind, show });
-        const view = { query, kind, show, count: entries.length, isEmpty: all.length === 0, canManage, open: routeInt(first('open')), add: canManage && (adds === 'software' || adds === 'licence') ? adds : null } as const;
+        const [all, isAnywhere] = db!.read((d) => [listSoftware(d), anyWithSoftware(d)] as const), day = today(zoneOfPage(ctx.shell), now()), entries = chosen(all, day, { query, kind, show });
+        const view = { query, kind, show, count: entries.length, isEmpty: all.length === 0, isAnywhere, canManage, canPut: (roles(c) ?? []).some((role) => STAFF.includes(role)), open: routeInt(first('open')), add: canManage && (adds === 'software' || adds === 'licence') ? adds : null } as const;
         const parts = await renderParts((rows) => softwarePage(ctx, view, rows), rowsOfSoftware(ctx, day, entries), c.req.raw.signal);
         tokenHeaders(c);
         return partsResponse(c, parts);
+    });
+
+    // Before the route with an Id, which would take the word for one
+    app.get('/api/software/choices', (c) => {
+        const stop = refused(c, db, STAFF);
+        if (stop !== null) return stop;
+        const answer = db!.read((d) => {
+            const all = listSoftware(d), day = today(zoneOfDb(d), now()), free = all.filter((entry) => isLicence(entry) && entry.used < entry.seats! && softwareState(entry, day) !== 'expired');
+            const names = namesOf(pageTexts(texts, language(c)), free);
+            return {
+                software: all.filter((entry) => !isLicence(entry)).map(({ name, version }) => ({ name, version })).sort((a, b) => byCulture(a.name, b.name) || byCulture(a.version ?? '', b.version ?? '')),
+                licences: free.map(({ id, seats, used }) => ({ id, label: names.get(id)!, free: seats! - used, seats })).sort((a, b) => byCulture(a.label, b.label) || a.id - b.id),
+            };
+        });
+        for (const [name, value] of Object.entries(NO_STORE)) c.header(name, value);
+        return ok(c, answer);
+    });
+
+    app.post('/api/software/find', async (c) => {
+        const stop = refused(c, db, STAFF);
+        if (stop !== null) return stop;
+        for (const [name, value] of Object.entries(NO_STORE)) c.header(name, value);
+        const t = texts.translator(language(c)), input = await bindBody(c, { fields: { softwareId: 'int', text: 'string?', isTyped: 'bool' }, onError: 'json', maxBytes: MAX_BYTES }, t);
+        if (input instanceof Response) return input;
+        const found = db!.read((d) => { const entry = softwareById(d, input.softwareId); return entry === null ? null : findDevices(d, t, entry, input.text, input.isTyped); });
+        return found === null ? refusal(c, t('This entry no longer exists.')) : ok(c, { ...found, devices: found.devices.map((device) => ({ ...device })) });
     });
 
     app.get('/api/software/:id', (c) => {
@@ -75,7 +114,7 @@ export function registerSoftwareRoutes(app: Hono, deps: PageDeps, texts: Texts, 
         const id = routeInt(c.req.param('id')), canManage = (roles(c) ?? []).some((role) => WRITERS.includes(role));
         const answer = id === null ? null : db!.read((d) => {
             const entry = softwareById(d, id);
-            return entry === null ? null : { ...entryJson(d, entry, canManage), title: namesOf(pageTexts(texts, language(c)), [entry]).get(id)! };
+            return entry === null ? null : { ...entryJson(d, entry, canManage), title: namesOf(pageTexts(texts, language(c)), [entry]).get(id)!, devices: devicesWith(d, texts.translator(language(c)), id).map((device) => ({ ...device })) };
         });
         for (const [name, value] of Object.entries(NO_STORE)) c.header(name, value);
         return answer === null ? empty(c, 404) : ok(c, answer);
@@ -90,6 +129,11 @@ export function registerSoftwareRoutes(app: Hono, deps: PageDeps, texts: Texts, 
     route('/api/software/add', WRITERS, { requestId: 'string?', kind: 'string?', ...FIELDS }, (change, { requestId, kind, ...input }) => booked(change, addSoftware(change, requestId, kind, input)));
     route('/api/software/change', WRITERS, { requestId: 'string?', id: 'int', updatedAt: 'string?', removeKey: 'bool', ...FIELDS },
         (change, { requestId, ...input }) => booked(change, changeSoftware(change, requestId, input)));
+    route('/api/software/put', STAFF, { requestId: 'string?', unitId: 'int', softwareId: 'int?', name: 'string?', version: 'string?' },
+        (change, { requestId, unitId, ...put }) => ({ id: putSoftware(change, requestId, unitId, put) }));
+    route('/api/software/take', STAFF, { unitId: 'int', softwareId: 'int' }, (change, { unitId, softwareId }) => takeSoftware(change, unitId, softwareId));
+    route('/api/software/version', STAFF, { requestId: 'string?', softwareId: 'int', from: 'string?', version: 'string?', units: { type: 'list', of: { unitId: 'int' } } },
+        (change, { requestId, ...asked }) => changeVersion(change, requestId, asked));
     route('/api/software/delete', WRITERS, { id: 'int' }, (change, { id }) => deleteSoftware(change, id));
 
     app.post('/api/software/:id/key', async (c) => {

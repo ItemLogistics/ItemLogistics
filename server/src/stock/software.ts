@@ -47,7 +47,7 @@ export interface SoftwareChange extends SoftwareInput {
 }
 
 const textOf = (entered: string | null): string | null => (isBlank(entered) ? null : trimNet(entered!));
-const invalid = ({ t }: StockChange): Refused => new Refused(t('The request is not valid.'));
+export const invalid = ({ t }: StockChange): Refused => new Refused(t('The request is not valid.'));
 /** Whether a text of several lines has what nobody sees. */
 const hasUnprintable = (text: string): boolean => UNPRINTABLE.test(text.replace(/\r\n?|\n/g, ''));
 
@@ -62,7 +62,8 @@ function numberOf({ t }: StockChange, entered: number | null, least: number, mos
     return entered === null ? null : int(entered);
 }
 
-function nameAndVersion({ t }: StockChange, input: Pick<SoftwareInput, 'name' | 'version'>): [string, string | null] {
+/** Both as they are stored; refused when they cannot be. */
+export function nameAndVersion({ t }: StockChange, input: Pick<SoftwareInput, 'name' | 'version'>): [string, string | null] {
     const name = textOf(input.name), version = textOf(input.version);
     if (name === null) throw new Refused(t('Name is required.'));
     if (name.length > NAME_MAX) throw new Refused(t('The name can have at most {0} characters.', NAME_MAX));
@@ -96,7 +97,7 @@ function fieldsOf(change: StockChange, input: SoftwareInput, kind: SoftwareKind,
     if (kind === 'software') {
         if (input.seats !== null || textOf(input.key) !== null) throw invalid(change);
         const other = softwareLabelled(db, labelOf(name, version), before?.id ?? null);
-        if (other !== null) throw new Refused(t('There is already an entry {0}.', other));
+        if (other !== null) throw new Refused(t('There is already an entry {0}.', other.label));
     } else if (input.seats === null) throw new Refused(t('Enter a whole number from {0} to {1}.', 1, SEATS_MAX));
     const seats = numberOf(change, input.seats, 1, SEATS_MAX);
     // One with more seats in use than it has can be changed all the same, and get some of what is missing
@@ -108,7 +109,7 @@ function fieldsOf(change: StockChange, input: SoftwareInput, kind: SoftwareKind,
     return [name, version, seats, dayOf(change, input.endsOn), numberOf(change, input.remindDays, 0, REMIND_MAX), ...checkOf(change, input), notes];
 }
 
-function entryOr({ db, t }: StockChange, id: number): SoftwareEntry {
+export function entryOr({ db, t }: StockChange, id: number): SoftwareEntry {
     const entry = softwareById(db, id);
     if (entry === null) throw new Refused(t('This entry no longer exists.'));
     return entry;

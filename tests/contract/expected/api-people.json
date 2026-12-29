@@ -278,5 +278,19 @@
 "software-off|apikey|de": {"status":401,"type":"","body":""},
 "software-off|apikey|en": {"status":401,"type":"","body":""},
 "software-off|tray|de": {"status":401,"type":"","body":""},
-"software-off|tray|en": {"status":401,"type":"","body":""}
+"software-off|tray|en": {"status":401,"type":"","body":""},
+"software-choices-off|anonymous|de": {"status":401,"type":"","body":""},
+"software-choices-off|anonymous|en": {"status":401,"type":"","body":""},
+"software-choices-off|admin|de": {"status":404,"type":"","body":""},
+"software-choices-off|admin|en": {"status":404,"type":"","body":""},
+"software-choices-off|manager|de": {"status":404,"type":"","body":""},
+"software-choices-off|manager|en": {"status":404,"type":"","body":""},
+"software-choices-off|viewer|de": {"status":403,"type":"","body":""},
+"software-choices-off|viewer|en": {"status":403,"type":"","body":""},
+"software-choices-off|staff|de": {"status":404,"type":"","body":""},
+"software-choices-off|staff|en": {"status":404,"type":"","body":""},
+"software-choices-off|apikey|de": {"status":401,"type":"","body":""},
+"software-choices-off|apikey|en": {"status":401,"type":"","body":""},
+"software-choices-off|tray|de": {"status":401,"type":"","body":""},
+"software-choices-off|tray|en": {"status":401,"type":"","body":""}
 }

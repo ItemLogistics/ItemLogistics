@@ -224,7 +224,7 @@ test('the Clients page (#65 step 10f): no text of a client, the search or a mess
 test('the Software page (#459): no name, version or search adds structure, and each reads back; notes and who checked are not on it', () => {
     const ENTRY: SoftwareEntry = { id: 1, name: 'n', version: 'v', seats: 5, hasKey: true, endsOn: '2027-01-14', remindDays: null, checkEvery: 1, checkUnit: 1, nextCheckOn: '2027-01-02', checkedOn: '2026-12-01', checkedBy: 'c', notes: 'x', updatedAt: '2026-01-01 00:00:00', used: 0, apart: null };
     const page = (entry: Partial<SoftwareEntry>, query = 'q'): string =>
-        softwarePage(ctx, { query, kind: 'all', show: 'current', count: 1, isEmpty: false, canManage: true, open: 1, add: null }, join([...rowsOfSoftware(ctx, '2026-12-15', [{ ...ENTRY, ...entry }])])).toString();
+        softwarePage(ctx, { query, kind: 'all', show: 'current', count: 1, isEmpty: false, isAnywhere: true, canManage: true, canPut: true, open: 1, add: null }, join([...rowsOfSoftware(ctx, '2026-12-15', [{ ...ENTRY, ...entry }])])).toString();
     for (const [field, shown, build] of [['name', true, (v: string) => page({ name: v })], ['version', true, (v: string) => page({ version: v })], ['query', true, (v: string) => page({}, v)], ['notes', false, (v: string) => page({ notes: v })], ['checkedBy', false, (v: string) => page({ checkedBy: v })]] as const) {
         const plain = structure(build(PLAIN));
         for (const v of hostile) {

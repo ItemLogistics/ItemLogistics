@@ -6,7 +6,7 @@
 <section aria-label="Software and licences" class="il-sheet il-inv" id="software-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search" value="nothing">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search">
 <button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
@@ -14,7 +14,7 @@
 </div>
 <span class="il-inv-count">
 <span>
-"0 entries"
+"2 entries"
 </span>
 <a href="/Software">
 "Clear filters"
@@ -33,8 +33,17 @@
 </option>
 </select>
 <select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
-<option selected="selected" value="current">
+<option value="current">
 "Not expired or still on a device"
+</option>
+<option value="free">
+"With free seats"
+</option>
+<option value="noend">
+"Without an end date"
+</option>
+<option selected="selected" value="unused">
+"On no device"
 </option>
 <option value="expired">
 "Expired"
@@ -45,11 +54,84 @@
 </select>
 </div>
 </form>
-<div class="il-inv-none">
-<p>
-"Nothing matches the filter."
-</p>
-</div>
+<table class="il-cl il-soft">
+<thead>
+<tr>
+<th scope="col">
+"Name"
+</th>
+<th scope="col">
+"Kind"
+</th>
+<th scope="col">
+"Seats"
+</th>
+<th scope="col">
+"End"
+</th>
+<th scope="col">
+"Next check"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="il-line" data-software="66004">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S system 9"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Software"
+</td>
+<td>
+"On no device"
+</td>
+<td class="il-soft-end">
+<span class="il-soft-word">
+"End"
+</span>
+"<date>"
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Expired"
+</span>
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66010">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S rename 1"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Software"
+</td>
+<td>
+"On no device"
+</td>
+<td class="il-soft-end">
+<span class="il-soft-word">
+"End:"
+</span>
+"Not entered"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+</tbody>
+</table>
 </section>
 <div aria-labelledby="software-title" class="modal fade il-win il-soft-win" id="softwareViewModal" tabindex="-1">
 <div class="modal-dialog modal-dialog-scrollable">
@@ -70,6 +152,15 @@
 </div>
 <div id="software-facts">
 </div>
+<section aria-labelledby="software-on-title" class="d-none" id="software-on">
+<div class="il-bar">
+<h3 class="mb-0" id="software-on-title">
+"Devices"
+</h3>
+</div>
+<div id="software-on-list">
+</div>
+</section>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">

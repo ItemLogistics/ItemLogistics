@@ -69,6 +69,22 @@
         return box;
     };
 
+    // What is in a filled piece, below its button (data-parts) in the view of an item (item-units.js)
+    window.partsBelow = async function (itemId, button, on) {
+        const isOpen = button.getAttribute('aria-expanded') === 'true';
+        button.parentElement!.querySelector('.il-inside')?.remove();
+        button.setAttribute('aria-expanded', String(!isOpen));
+        if (isOpen) return;
+        try {
+            const { unit } = (await itemStatus(itemId, { id: Number(button.dataset.parts) }))!;
+            if (!button.isConnected || button.getAttribute('aria-expanded') !== 'true' || button.parentElement!.querySelector('.il-inside')) return;
+            button.after(insideList(unit?.inside || [], { row: 'btn il-btn', open: on.open }));
+        } catch (message) {
+            button.setAttribute('aria-expanded', 'false');
+            on.failed(message as string);
+        }
+    };
+
     // The card of a client's machine (GET /api/machines/client/{id}), which is not in the inventory. look: { title, row }. on.open: a part was chosen
     window.machineCard = function (box, machine, look, on) {
         box.classList.add('text-break');

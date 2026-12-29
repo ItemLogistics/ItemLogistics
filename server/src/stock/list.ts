@@ -122,13 +122,17 @@ function firstIds(db: Db, query: string, limit: number): number[] {
     return ranked(found, lowered(query)).slice(0, limit).map(({ id }) => id);
 }
 
+/** The Ids of the first items the query finds, as firstItems gives them. */
+export const foundIds = (db: Db, query: string, limit: number): { readonly ids: readonly number[]; readonly similar: boolean } =>
+    findItems(db, query, limit) ?? { ids: firstIds(db, query, limit), similar: false };
+
 /**
  * The first of the items the query finds, the best first, for the desk field and the scan window: those of the full-text search
  * (modules/search/find.ts), or while it is off or not ready those of the search above. similar is only in items that do not
  * hold the words, but similar ones. whole: always those of the search above, for a code that was scanned.
  */
 export function firstItems(db: Db, query: string, limit: number, whole = false): Json[] {
-    const { ids, similar } = (whole ? null : findItems(db, query, limit)) ?? { ids: firstIds(db, query, limit), similar: false };
+    const { ids, similar } = whole ? { ids: firstIds(db, query, limit), similar: false } : foundIds(db, query, limit);
     if (ids.length === 0) return [];
     const place = new Map(ids.map((id, at) => [id, at]));
     const rows = itemRows(db, listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify(ids)).sort((a, b) => place.get(a.id)! - place.get(b.id)!), placesAbove(db));
@@ -165,10 +169,13 @@ export function reusableItems(db: Db): Json[] {
     }));
 }
 
-/** Every item with this SKU. Compared here, because SQLite ignores the case only for the letters A to Z. */
-function itemsBySku(db: Db, sku: string): ListedItem[] {
-    const ids = all(db, 'SELECT "i"."Id", "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL -- any order')
+/** The Id of every item with this SKU. Compared here, because SQLite ignores the case only for the letters A to Z. */
+export const idsBySku = (db: Db, sku: string): number[] =>
+    all(db, 'SELECT "i"."Id", "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL -- any order')
         .filter((r) => equalsIgnoreCase(String(r['SKU']), sku)).map((r) => int32(r['Id'], 'Id'));
+
+function itemsBySku(db: Db, sku: string): ListedItem[] {
+    const ids = idsBySku(db, sku);
     return ids.length === 0 ? [] : listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify(ids));
 }
 

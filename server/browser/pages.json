@@ -3,12 +3,12 @@
         "theme", "i18n", "app-config", "site", "pwa", "phone-bar", "tag-input", "own-number", "client-pick", "kept-client", "service-pick", "service-link",
         "item-level", "check-in-undo", "inventory-book", "inventory-edit", "inventory-detail", "item-panel",
         "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "item-units",
-        "upc-lookup", "barcode-scanner", "location-card", "parts-card", "box-card", "unit-card", "write-off",
+        "upc-lookup", "barcode-scanner", "location-card", "parts-card", "box-card", "unit-card", "unit-software", "write-off",
         "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several", "install", "machine-form",
         "search-text", "desk-field", "desk-scan", "desk-keys", "scanner-item", "scanner-book", "scanner-add", "scanner"
     ],
     "viewer": { "with": "frame", "without": ["service-pick", "service-link", "item-audit", "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several", "install", "machine-form"] },
-    "all-off": { "with": "frame", "without": ["own-number", "service-pick", "service-link", "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "install", "machine-form", "search-text"] },
+    "all-off": { "with": "frame", "without": ["own-number", "service-pick", "service-link", "unit-software", "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "install", "machine-form", "search-text"] },
     "no-audit": { "with": "frame", "without": ["item-audit"] },
     "no-cost": { "with": "frame", "without": ["item-cost"] },
     "no-jobs": { "with": "frame", "without": ["item-jobs"] },
@@ -18,6 +18,7 @@
     "no-numbers": { "with": "frame", "without": ["own-number"] },
     "no-sds": { "with": "frame", "without": ["item-sds"] },
     "no-services": { "with": "frame", "without": ["service-pick", "service-link"] },
+    "no-software": { "with": "frame", "without": ["unit-software"] },
     "no-search": { "with": "frame", "without": ["search-text"] },
 
     "inventory": { "with": "inventory-no-lookup", "add": ["metadata-explorer"] },
@@ -29,8 +30,8 @@
     "orders-viewer": { "with": "viewer", "add": ["order-view", "orders"] },
     "services": { "with": "frame", "add": ["service-words", "service-out", "services"] },
     "services-viewer": { "with": "viewer", "add": ["service-words", "service-out", "services"] },
-    "software": { "with": "frame", "add": ["software", "software-form"] },
-    "software-viewer": { "with": "viewer", "add": ["software"] },
+    "software": { "with": "frame", "add": ["software", "software-devices", "software-form"] },
+    "software-viewer": { "with": "viewer", "add": ["software", "software-devices"] },
     "dashboard": { "with": "frame", "add": ["dashboard", "dashboard-todo"] },
     "dashboard-notice": { "with": "dashboard", "add": ["update-notice"] },
     "guide": { "with": "frame", "add": ["guide"] },
@@ -67,12 +68,13 @@
     "settings-modules-webhooks": { "with": "frame", "add": ["settings-webhooks"] },
 
     "terminal": [
-        "theme", "i18n", "app-config", "barcode-scanner", "site", "tag-input", "location-card", "parts-card", "box-card", "unit-card", "write-off",
+        "theme", "i18n", "app-config", "barcode-scanner", "site", "tag-input", "location-card", "parts-card", "box-card", "unit-card", "unit-software", "write-off",
         "item-level", "check-in-undo", "client-pick", "service-pick", "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several",
         "install", "machine-form", "terminal-item", "terminal-kits", "terminal", "pwa"
     ],
     "terminal-no-machines": { "with": "terminal", "without": ["install", "machine-form"] },
     "terminal-no-services": { "with": "terminal", "without": ["service-pick"] },
+    "terminal-no-software": { "with": "terminal", "without": ["unit-software"] },
     "public": ["i18n", "app-config", "site", "public-view"],
     "login": ["theme", "i18n", "app-config", "site", "pwa", "login"],
     "setup": ["theme", "i18n", "setup-zone", "app-config", "site", "pwa"],

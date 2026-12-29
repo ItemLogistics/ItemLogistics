@@ -211,8 +211,8 @@ test('the Clients page: its two scripts last, after its values and site.js; none
 // functions, so nothing of them runs before terminal.js is there; the parts of inventory-detail.js and scanner.js are the same
 test('the Terminal: its scripts in their order, site.js before every one that changes something, none waits and none is inline', () => {
     for (const lang of ['en', 'de'])
-        for (const role of ['Admin', 'Manager', 'Staff']) for (const [machines, services] of [[true, true], [false, true], [true, false]] as const) {
-            const page = terminalPage(context({ lang, user: {}, roles: [role], modules: allOn(machines ? services ? null : 'services' : 'machines') })).toString();
+        for (const role of ['Admin', 'Manager', 'Staff']) for (const off of [null, 'machines', 'services', 'software'] as const) {
+            const page = terminalPage(context({ lang, user: {}, roles: [role], modules: allOn(off) })).toString();
             const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
                 assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
                 const src = attributes!.match(/src="([^"?]+)/)?.[1];
@@ -224,8 +224,8 @@ test('the Terminal: its scripts in their order, site.js before every one that ch
                 return src.startsWith('/i18n/') ? 'i18n' : src;
             });
             assert.deepEqual(scripts, ['/js/theme.js', ...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/lib/bootstrap/js/bootstrap.bundle.min.js',
-                ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'parts-card', 'box-card', 'unit-card', 'write-off', 'item-level', 'check-in-undo', 'client-pick', ...(services ? ['service-pick'] : []), 'scan-pieces', 'scan-machines', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
-                    'scan-several', ...(machines ? ['install', 'machine-form'] : []), 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
+                ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'parts-card', 'box-card', 'unit-card', ...(off === 'software' ? [] : ['unit-software']), 'write-off', 'item-level', 'check-in-undo', 'client-pick', ...(off === 'services' ? [] : ['service-pick']), 'scan-pieces', 'scan-machines', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
+                    'scan-several', ...(off === 'machines' ? [] : ['install', 'machine-form']), 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
             for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
                 assert.equal(changes(webText(src)), false, src);
         }

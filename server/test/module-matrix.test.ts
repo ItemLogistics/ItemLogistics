@@ -272,7 +272,7 @@ test('what a checkout belongs to (#461) shows nowhere while its module is off, a
     assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide'], 'the guide and the list of the modules');
 });
 
-test('software and licences (#459) show on their own page alone: while their module is off nothing of them is there, and while it is on nothing else but the way to it is new', async (t) => {
+test('software and licences (#459) show on their own page alone: while their module is off nothing of them is there, and while it is on nothing else but the way to it, its script and the tick at a category is new', async (t) => {
     const { file, turn, ask } = await matrix(t), asked = ASKED.filter(({ handler, entry }) => handler !== 'DownloadBackup' && !/software/i.test(entry.pattern));
     const answers = (on: boolean): Promise<Map<string, string>> => { turn(state('', (key) => key !== 'audit' && (on || key !== 'software'))); return answersOf(file, ask, asked); };
     sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) SELECT Id, 'SN-1', 'SN-1', '2026-01-01 00:00:00', 0 FROM InventoryItems WHERE SKU = 'DRILL'");
@@ -282,8 +282,8 @@ test('software and licences (#459) show on their own page alone: while their mod
     const off = await answers(false), on = await answers(true);
     for (const table of ['DeviceSoftware', 'SoftwareEntries']) sql(file, `DELETE FROM ${table}`);
     sql(file, 'UPDATE Categories SET HasSoftware = NULL');
-    assert.deepEqual([differ(off, await answers(false)), differ(on, await answers(true))], [[], []], 'with entries as without');
-    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/Software"[\s\S]*?<\/a>/g, '').replace(/"software":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    assert.deepEqual([differ(off, await answers(false)), differ(on, await answers(true))], [[], ['Admin /Settings?tab=categories', 'Manager /Settings?tab=categories']], 'with entries as without, but for the tick');
+    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/Software"[\s\S]*?<\/a>/g, '').replace(/\s*<script src="\/js\/unit-software\.js[^>]*><\/script>/g, '').replace(/"software":(?:true|false)/g, '').replace(/\s+/g, ' ');
     const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => at.replace(/^\w+ (\/\w*).*/, '$1'));
     assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide'], 'the guide and the list of the modules');
 });

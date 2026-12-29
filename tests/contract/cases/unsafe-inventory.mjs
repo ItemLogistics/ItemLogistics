@@ -62,6 +62,7 @@ export default [...withoutCsrf([
     ...['add', 'change', 'delete', 'assign'].map(action => post(`services-${action}-off`, `/api/services/${action}`, { id: missing, clientId: F.client, name: 'SLA' }, { module: 'services' })),
     // The software and the licences (#459): off in the seed as well
     ...['add', 'change', 'delete'].map(action => post(`software-${action}-off`, `/api/software/${action}`, { id: missing, kind: 'software', name: 'Debian' }, { module: 'software' })),
+    ...['find', 'put', 'take', 'version'].map(action => post(`software-${action}-off`, `/api/software/${action}`, { softwareId: missing, unitId: missing, text: 'x' }, { module: 'software' })),
     post('software-key-off', `/api/software/${missing}/key`, {}, { module: 'software', route: '/api/software/{id:int}/key' }),
     // Without gone: 400 with a JSON error
     post('units-remove-empty', '/api/inventory/units/remove', {}),

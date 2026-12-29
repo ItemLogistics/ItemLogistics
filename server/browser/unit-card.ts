@@ -149,7 +149,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     // can: { book, manage }, what the role may do. look: { btn, risk, set, put, row, off }, the classes of the buttons; set: those for the condition; off: as in write-off.js.
     // on: what they do. With the record they are about: back(record, isLinked): it comes back; isLinked: the record does not name the piece
     // yet; found; link: this lost record is about the piece; lost: only where the card has that button. Without one: condition(id): the piece
-    // gets this condition, null for none; writeOff(url, body): it is written off without being lost, as book in write-off.js; put(url, body, said) and scans: as for putOffer (location-card.js); open(id, unit): a part in it was chosen.
+    // gets this condition, null for none; writeOff(url, body): it is written off without being lost, as book in write-off.js; put(url, body, said) and scans: as for putOffer (location-card.js); software: changes what is on it (unit-software.js); open(id, unit): a part in it was chosen.
     window.unitCard = function (item, can, look, on) {
         var unit = item.unit!, record = unit.record, records: CheckoutRecord[] = [], box = document.createElement('div');
         function button(act: UnitCardAct, r: CheckoutRecord, text: string, icon?: string, risk?: boolean): string {
@@ -225,6 +225,8 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             var put = putOffer(item as ItemStatus, look.put, on);
             if (put) its.after(put);
         }
+        var software = window.unitSoftware && unitSoftware!.card(unit, can.book ? on.software : null), late = box.querySelector('details');
+        if (software && late) late.before(software); else if (software) box.append(software);
         var off = can.manage && writeOffRow(item, look.off, { book: on.writeOff }), past = box.querySelector('details');
         if (off && past) past.before(off); else if (off) box.append(off);
         box.addEventListener('click', function (e) {

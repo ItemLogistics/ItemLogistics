@@ -73,7 +73,8 @@ function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: Fram
     <script src="${a.asset('/js/location-card.js')}"></script>
     <script src="${a.asset('/js/parts-card.js')}"></script>
     <script src="${a.asset('/js/box-card.js')}"></script>
-    <script src="${a.asset('/js/unit-card.js')}"></script>
+    <script src="${a.asset('/js/unit-card.js')}"></script>${ctx.modules['software'] === true ? html`
+    <script src="${a.asset('/js/unit-software.js')}"></script>` : ''}
     <script src="${a.asset('/js/write-off.js')}"></script>
     ${flags.canBookList ? html`
         <script src="${a.asset('/js/scan-pieces.js')}"></script>

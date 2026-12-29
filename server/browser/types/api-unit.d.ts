@@ -25,6 +25,24 @@ interface UnitName {
     condition?: PieceCondition | null;
 }
 
+/** A software or a licence on a piece (#459). */
+interface UnitSoftware {
+    id: number;
+    /** Its name and version, with what tells it from another entry of that name */
+    label: string;
+    licence: boolean;
+    /** yyyy-MM-dd */
+    endsOn: string | null;
+    state: 'current' | 'soon' | 'expired';
+}
+/** Only while that module is on */
+interface UnitSoftwareHaving {
+    /** Only when there is one */
+    software?: UnitSoftware[];
+    /** Its category lets it have one. */
+    maySoftware?: true;
+}
+
 /** Where a numbered piece is. */
 type UnitState = 'free' | 'out' | 'check' | 'installed' | 'lost' | 'removed';
 
@@ -37,7 +55,7 @@ interface UnitCanBe {
 }
 
 /** One piece with everything about it: only when the status was asked for with it. */
-interface ItemUnit extends UnitName {
+interface ItemUnit extends UnitName, UnitSoftwareHaving {
     state: UnitState;
     location: string | null;
     /** Its own shelf, not that of the item */
@@ -65,7 +83,7 @@ interface ItemSerials {
 }
 
 /** A piece in the list of all numbered pieces of an item. */
-interface UnitRow extends UnitName {
+interface UnitRow extends UnitName, UnitSoftwareHaving {
     state: UnitState;
     location: string | null;
     own?: boolean;

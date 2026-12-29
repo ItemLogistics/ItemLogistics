@@ -3,6 +3,7 @@
 import type { TestContext } from 'node:test';
 import type { StockChange } from '../src/stock/change.ts';
 import { apiDate } from '../src/lib/answers.ts';
+import { changeVersion, putSoftware, takeSoftware } from '../src/stock/device-software.ts';
 import { addSoftware, changeSoftware, deleteSoftware, type SoftwareInput, type SoftwareKind } from '../src/stock/software.ts';
 import { rows, setting, sql } from './step7-helpers.ts';
 import { pieces } from './unit-helpers.ts';
@@ -38,7 +39,21 @@ export function withSoftware(t: TestContext) {
         change: (id: number, input: SoftwareInput, asked: Asked = {}, options: Options = {}): Promise<number> => s.book((c: StockChange) =>
             changeSoftware(c, asked.requestId === undefined ? `change ${++requests}` : asked.requestId, { id, updatedAt: asked.updatedAt === undefined ? updatedAt(id) : asked.updatedAt, removeKey: asked.removeKey ?? false, ...input }), options),
         remove: (id: number): Promise<void> => s.book((c: StockChange) => deleteSoftware(c, id)),
-        /** As a device gets it in a later release (#459). */
+        /** An item whose pieces can have software, by its category "Computers". */
+        computer: (name: string, quantity = 1): number => {
+            const item = s.drill(name, quantity);
+            sql(s.file, "INSERT INTO Categories (Name, Color, LocationRequired, HasSoftware) SELECT 'Computers', NULL, 0, 1 WHERE NOT EXISTS (SELECT 1 FROM Categories WHERE Name = 'Computers')");
+            sql(s.file, "UPDATE InventoryItems SET CategoryId = (SELECT Id FROM Categories WHERE Name = 'Computers') WHERE Id = ?", item);
+            return item;
+        },
+        /** what: the Id of an entry, or the name and the version of a software. */
+        putOn: (unit: number, what: number | readonly [string, string?], requestId: string | null = `put ${++requests}`): Promise<number> => s.book((c: StockChange) =>
+            putSoftware(c, requestId, unit, typeof what === 'number' ? { softwareId: what, name: null, version: null } : { softwareId: null, name: what[0], version: what[1] ?? null })),
+        takeOff: (unit: number, id: number): Promise<void> => s.book((c: StockChange) => takeSoftware(c, unit, id)),
+        /** from: the label the window shows */
+        move: (id: number, from: string | null, version: string | null, units: readonly number[] | null, requestId: string | null = `move ${++requests}`): Promise<{ readonly id: number; readonly tookCheck: boolean }> =>
+            s.book((c: StockChange) => changeVersion(c, requestId, { softwareId: id, from, version, units: units && units.map((unitId) => ({ unitId })) })),
+        /** Written by SQL, whatever the category says. */
         put: (id: number, ...units: number[]): void => { for (const unit of units) sql(s.file, "INSERT INTO DeviceSoftware (SoftwareId, UnitId, CreatedAt) VALUES (?, ?, '2026-12-01 08:00:00')", id, unit); },
         links: (): unknown[][] => rows(s.file, 'SELECT SoftwareId, UnitId FROM DeviceSoftware ORDER BY Id').map(asNumbers),
         /** Every entry, all but its key and when it was made and changed. */

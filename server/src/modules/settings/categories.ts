@@ -29,6 +29,7 @@ interface CategoryRow {
     readonly color: string | null;
     readonly locationRequired: boolean;
     readonly templateId: number | null;
+    readonly hasSoftware: boolean;
 }
 
 /** A number template, shown as the next number nobody has yet. */
@@ -39,9 +40,9 @@ interface Template {
 }
 
 const categoryRows = (db: Db): CategoryRow[] =>
-    all(db, 'SELECT "Id", "Name", "Color", "LocationRequired", "NumberTemplateId" FROM "Categories" ORDER BY "Name", "Id"').map((r) => ({
+    all(db, 'SELECT "Id", "Name", "Color", "LocationRequired", "NumberTemplateId", "HasSoftware" FROM "Categories" ORDER BY "Name", "Id"').map((r) => ({
         id: int32(r['Id'], 'Id'), name: String(r['Name']), color: columnText(r['Color']), locationRequired: truth(r['LocationRequired']),
-        templateId: intOrNull(r['NumberTemplateId'], 'NumberTemplateId'),
+        templateId: intOrNull(r['NumberTemplateId'], 'NumberTemplateId'), hasSoftware: truth(r['HasSoftware']),
     }));
 
 /** None while the module "numbers" is off. */
@@ -50,7 +51,7 @@ const templates = (db: Db): Template[] => (!isOn(db) ? [] : numberTemplates(db).
 })));
 
 // The colour is written as on the other pages
-const row = ({ texts: { t } }: PageContext, raw: Uint8Array | null, c: CategoryRow, template: Template | undefined): Html => html`
+const row = ({ texts: { t }, modules }: PageContext, raw: Uint8Array | null, c: CategoryRow, template: Template | undefined): Html => html`
                     <tr>
                         <td class="fw-semibold"><span class="il-set-dot"${attrs({ style: colorOrNone(c.color) === null ? null : `background:${c.color}` })}></span>${c.name}${template === undefined ? '' : html`
                             <span class="text-muted small fw-normal ms-2 text-nowrap" title="${t('Number template')}"><i class="bi bi-123" aria-hidden="true"></i> ${template.next}</span>`}
@@ -60,7 +61,7 @@ const row = ({ texts: { t } }: PageContext, raw: Uint8Array | null, c: CategoryR
                             <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-manage-category" data-id="${c.id}" data-name="${c.name}" title="${t('Manage items')}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
                             <button type="button" class="btn il-btn il-btn-quiet il-btn-sq js-edit-category"
                                     data-id="${c.id}" data-name="${c.name}" data-color="${c.color ?? ''}" data-template="${c.templateId ?? ''}"
-                                    data-location-required="${c.locationRequired ? 'true' : 'false'}"
+                                    data-location-required="${c.locationRequired ? 'true' : 'false'}"${attrs({ 'data-has-software': modules['software'] !== true ? null : c.hasSoftware ? 'true' : 'false' })}
                                     title="${t('Edit')}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                             <form method="post" data-name="${c.name}"
                                   onsubmit="return confirm(t('Delete category \\'{0}\\'? Items in this category will become uncategorized.', this.dataset.name))" action="/Settings?handler=DeleteCategory">
@@ -108,6 +109,14 @@ const templateField = ({ texts: { t } }: PageContext, id: string, forItems: read
                                 <div class="form-text" id="${id}-hint">${t('New items in this category are offered the next number.')}</div>
                             </div>`);
 
+/** Whether a device of the category can have software and licences (#459), only while the module is on: left out, the category keeps what it has. */
+const softwareField = ({ texts: { t }, modules }: PageContext, id: string): Html => (modules['software'] !== true ? html`` : html`
+                            <div class="form-check il-full">
+                                <input class="form-check-input" type="checkbox" name="hasSoftware" value="true" id="${id}">
+                                <input type="hidden" name="hasSoftware" value="false">
+                                <label class="form-check-label" for="${id}">${t('Its devices can have software')}</label>
+                            </div>`);
+
 const manageWindow = ({ texts }: PageContext): Html => itemWindow(texts, {
     id: 'manageCategoryModal', prefix: 'mgr-cat', list: 'mgr-cat-in-list', title: texts.THtml('Items in {0}', html`<span id="mgr-cat-name"></span>`),
     inside: texts.t('Currently in this category'), others: texts.t('Add an item to this category'),
@@ -129,7 +138,7 @@ const windows = (ctx: PageContext, raw: Uint8Array | null, forItems: readonly Te
                             <div class="form-check il-full">
                                 <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="addCatLocationRequired">
                                 <label class="form-check-label" for="addCatLocationRequired">${t('Items need a location')}</label>
-                            </div>${templateField(ctx, 'addCatNumberTemplate', forItems)}
+                            </div>${softwareField(ctx, 'addCatHasSoftware')}${templateField(ctx, 'addCatNumberTemplate', forItems)}
                         </div>
                     </div>${windowFoot(texts, t('Create'))}
                     ${tokenField(raw)}
@@ -151,7 +160,7 @@ const windows = (ctx: PageContext, raw: Uint8Array | null, forItems: readonly Te
                                 <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="editCatLocationRequired">
                                 <input type="hidden" name="locationRequired" value="false">
                                 <label class="form-check-label" for="editCatLocationRequired">${t('Items need a location')}</label>
-                            </div>${templateField(ctx, 'editCatNumberTemplate', forItems)}
+                            </div>${softwareField(ctx, 'editCatHasSoftware')}${templateField(ctx, 'editCatNumberTemplate', forItems)}
                         </div>
                     </div>${windowFoot(texts, t('Save'))}
                     ${tokenField(raw)}
@@ -186,7 +195,7 @@ export const setItemCategory: Run = (r) => {
 };
 
 const input = ({ form }: Request): categories.CategoryInput => ({
-    name: textOrNull(form, 'name'), color: textOrNull(form, 'color'), locationRequired: flag(form, 'locationRequired'),
+    name: textOrNull(form, 'name'), color: textOrNull(form, 'color'), locationRequired: flag(form, 'locationRequired'), hasSoftware: flag(form, 'hasSoftware'),
     ...(form('numberTemplateId').length === 0 ? {} : { template: number(form, 'numberTemplateId') }),
 });
 

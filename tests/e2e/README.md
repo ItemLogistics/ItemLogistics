@@ -285,8 +285,11 @@ list that goes out again after its entry has ended; "Assign entry", "Assign chec
 `t-service-report` covers what belongs to an entry (#461) in the report: no filter without an entry, the link "Show in the report" in the window of an entry (none without a checkout,
 none for Staff, and one that ended 60 days ago is in the list), the filter chosen by hand, on paper, in the file and for the parts in a machine, and in German on a phone with the longest names.
 `t-software` covers the software and the licences (#459): nothing leads there with the module off, software and a licence added, with a key of several lines that is shown, copied and changed and is
-in no address, page or message, a scan that only the key field takes, two windows at once, a save whose answer is lost, the list with its search and filters, Manager, Staff and Viewer, and in
+in no address, page or message, a scan that no field of the form but that of the key takes and that is looked up as a device in the window of an entry, two windows at once, a save whose answer is lost, the list with its search and filters, Manager, Staff and Viewer, and in
 German on a phone, upright and sideways.
+`t-software-devices` covers what is on a device (#459): the tick of a category, without which nothing of it shows; the window of an entry, where a device is scanned, typed or chosen among several
+and taken off, one with 501 devices and one that was changed meanwhile; another version for some devices or all; the same at a piece in the scan window and in the item window, also when the answer
+is lost; the Terminal and a Viewer, who only read; and in German on a phone, with the camera.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

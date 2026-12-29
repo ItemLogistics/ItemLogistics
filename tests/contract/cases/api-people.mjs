@@ -30,4 +30,5 @@ export default [
     { name: 'client-services-off', module: 'services', path: `/api/clients/${F.client}/services`, route: '/api/clients/{id:int}/services' },
     // The software and the licences (#459): their module is off in the seed, which has none. More: writes/software.mjs
     { name: 'software-off', module: 'software', path: `/api/software/${F.missing}`, route: '/api/software/{id:int}' },
+    { name: 'software-choices-off', module: 'software', path: '/api/software/choices' },
 ];

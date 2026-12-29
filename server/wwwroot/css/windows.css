@@ -150,7 +150,7 @@ h3 + .il-ord-item { border-top: 0; }
 
 /* The list is that of the clients with other columns; on a phone the end and the seats stand below the name */
 @media screen {
-    .il-soft tr { grid-template-columns: minmax(0, 3fr) 110px 90px minmax(0, 2fr) 130px; align-items: center; }
+    .il-soft tr { grid-template-columns: minmax(0, 3fr) 110px 150px minmax(0, 2fr) 130px; align-items: center; }
     .il-soft-word { display: none; }
     #software-list .il-inv-sort .form-select { max-width: 300px; }
 }
@@ -166,11 +166,33 @@ h3 + .il-ord-item { border-top: 0; }
 :is(.il-soft, .il-soft-win dd) .il-st { margin-left: 6px; }
 .il-soft-notes { white-space: pre-line; }
 .il-win.il-soft-win .modal-footer { display: flex; }
-#software-key-part { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--il-line); }
+#software-on > .il-label { display: block; margin-top: 10px; }
+#software-on-list { margin-top: 12px; }
+.il-soft-win .il-ord-row { flex-wrap: nowrap; padding: 4px 0; }
+.il-soft-win .il-ord-row small { display: block; }
+.il-soft-win .il-ord-row .btn-link { padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 639.98px) {
+    #software-on-list [data-take] { flex: none; width: 44px; padding: 0; justify-content: center; }
+    #software-on-list [data-take] span { display: none; }
+}
+@media (max-width: 899.98px), (pointer: coarse) {
+    .il-soft-win label.il-ord-row, .il-soft-win .il-ord-row .btn-link { min-height: 44px; }
+    .il-usw > summary { display: list-item; padding: 11px 0; }
+}
+:is(#software-key-part, #software-on) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--il-line); }
 .il-soft-key { font-family: var(--bs-font-monospace); }
 .il-soft-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .il-soft-hint { margin-top: 5px; color: var(--il-mute); font-size: 13px; }
 .il-soft-win .il-check { margin-top: 6px; }
+/* What is on a piece with a serial number, on its card and below its row (unit-software.js) */
+.il-usw { margin-top: 12px; }
+.il-out > .il-usw { margin-top: 4px; }
+.il-usw-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0; overflow-wrap: anywhere; }
+.il-usw-do { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.il-usw-form { flex: 1 1 100%; margin: 8px 0; padding: 12px; border-radius: 8px; background: var(--il-sunk); }
+.il-usw-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+.il-usw-fields > :only-child { grid-column: 1 / -1; }
+.il-usw-form .il-picks { margin-top: 6px; }
 .il-f .il-soft-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .il-soft-remind .form-control { width: 84px; }
 

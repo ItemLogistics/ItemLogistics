@@ -33,6 +33,7 @@ ${g.steps([
     'Einen Namen eingeben. Bei Bedarf eine Farbe wählen.',
     html`${g.w('Items need a location')} ankreuzen, wenn kein Artikel der Kategorie ohne Lagerort gespeichert werden darf, siehe ${g.see('locations')}.`,
     html`Eine ${g.w('Number template')} wählen, wenn neue Artikel eigene Nummern bekommen sollen, siehe ${g.see('number-templates')}. Das Feld ist da, solange das Modul eingeschaltet ist und eine Vorlage für Artikel hat.`,
+    html`Bei Computern und Ähnlichem ${g.w('Its devices can have software')} ankreuzen, siehe ${g.see('software')}. Das Feld ist da, wenn das Modul eingeschaltet ist.`,
     html`Auf ${g.w('Create')} klicken.`,
 ])}
 

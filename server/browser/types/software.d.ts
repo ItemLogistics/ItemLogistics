@@ -6,6 +6,12 @@ interface SoftwareWindow {
     /** Shows a message in a window, and puts the cursor into the field it is about. */
     say(alert: string, message: unknown, at?: HTMLElement, type?: string): void;
     hush(alert: string): void;
+    /** Opens the window of an entry. */
+    show(id: number): Promise<void>;
+    /** Something of this entry was changed: its window reads it again when it is open, and the list is read again once every window is closed. */
+    changed(id: number): Promise<void>;
+    /** A message about something in the window of an entry that was closed meanwhile */
+    late(message: string): void;
     /** The sentence for a request that failed; the list is read again when it may have been carried out. */
     failed(message: unknown): string;
     day(day: string): string;

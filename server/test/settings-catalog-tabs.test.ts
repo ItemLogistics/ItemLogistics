@@ -10,7 +10,7 @@ import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp, type Ask, type SettingsOptions } from './settings-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
 import { add, addItem, addTag } from './stock-read-helpers.ts';
-import { sentAgo } from './step7-helpers.ts';
+import { sentAgo, setting } from './step7-helpers.ts';
 
 const HOSTILE = `<img src=x onerror=alert(1)>"'&`;
 const ESCAPED = '&lt;img src=x onerror=alert(1)&gt;&quot;&#39;&amp;';
@@ -49,7 +49,8 @@ function contractRows(s: App): void {
 }
 
 test('both tabs are the recorded ones, for each role and language', async (t) => {
-    const s = app(t);
+    // Off in the seed of the contract test, too (#459)
+    const s = app(t, { off: ['software'] });
     contractRows(s);
     for (const tab of ['categories', 'tags']) for (const [identity, roles] of [['admin', 'Admin'], ['manager', 'Manager']] as const) for (const lang of ['en', 'de']) {
         const { record } = fingerprintLib.fingerprint(await s.text(`?tab=${tab}`, { roles, lang }));
@@ -147,6 +148,33 @@ test('the window of a tag: the items with it and those without, given and taken 
     // Without the field "assigned" the tag is taken away
     assert.deepEqual(await s.json('?handler=SetItemTag', { form: { itemId: '2', tagId: '1' } }), [200, { success: true }]);
     assert.deepEqual(await s.json('?handler=TagItemsJson&tagId=1'), [200, { tagged: [], others: [able, zebra] }]);
+});
+
+test('categories: whether their devices can have software (#459) is asked only while the module is on, and a form without the question leaves it', async (t) => {
+    const s = app(t);
+    contractRows(s);
+    const tick = (): unknown[] => s.all('Categories').map((r) => r['HasSoftware'] === null ? null : Number(r['HasSoftware']));
+    // As the browser sends the form: the box if it is ticked, then the hidden field
+    const save = async (handler: string, isTicked: boolean | null, more: Record<string, string>): Promise<string> => {
+        const form = new URLSearchParams(more);
+        for (const value of [...(isTicked === true ? ['true'] : []), ...(isTicked === null ? [] : ['false'])]) form.append('hasSoftware', value);
+        return (await s.post(handler, form))[2]!;
+    };
+    const edit = (isTicked: boolean | null): Promise<string> => save('EditCategory', isTicked, { categoryId: '1', name: 'Cables', color: '#20c997' });
+    setting(s.file, 'module.software.enabled', 'true');
+    const page = await s.text('?tab=categories');
+    assert.deepEqual([count(page, 'name="hasSoftware" value="true"'), count(page, 'name="hasSoftware" value="false"'), count(page, 'data-has-software="false"')], [2, 2, 2]);
+    for (const [isTicked, stored] of [[true, 1], [null, 1], [false, null], [null, null], [true, 1]] as const) {
+        assert.equal(await edit(isTicked), 'success=Category updated.');
+        assert.equal(tick()[0], stored);
+    }
+    assert.equal(count(await s.text('?tab=categories'), 'data-has-software="true"'), 1);
+    for (const [name, isTicked] of [['A', true], ['B', false], ['C', null]] as const) await save('AddCategory', isTicked, { name });
+    assert.deepEqual(tick(), [1, null, 1, null, null]);
+    setting(s.file, 'module.software.enabled', 'false');
+    assert.doesNotMatch(await s.text('?tab=categories'), /[hH]as-?[sS]oftware|can have software/);
+    await edit(false);
+    assert.equal(tick()[0], 1, 'a page from before the module was switched off');
 });
 
 test('categories: the answers of the forms, and what a form without a field leaves as it is', async (t) => {

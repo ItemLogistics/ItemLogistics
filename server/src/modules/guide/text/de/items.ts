@@ -289,7 +289,7 @@ ${g.note('Beim Ausschalten des Moduls verschwinden nur die Schaltflächen zum Ei
     software: {
         title: 'Software und Lizenzen',
         body: (g) => html`
-<p>Auf der Seite ${g.w('Software')} steht, welche Software und welche Lizenzen es gibt und wann sie enden. So läuft nichts unbemerkt ab. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Software')} ein. Nachsehen können alle. Administratoren und Manager legen Einträge an, ändern und löschen sie, und nur sie sehen die Notizen.</p>
+<p>Auf der Seite ${g.w('Software')} steht, welche Software und welche Lizenzen es gibt und wann sie enden. So läuft nichts unbemerkt ab. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Software')} ein. Nachsehen können alle. Administratoren und Manager legen Einträge an, ändern und löschen sie, und nur sie sehen die Notizen. Mitarbeiter ordnen sie Geräten zu und entfernen sie wieder.</p>
 <ul>
     <li>${g.w('Licence')}: hat eine Anzahl ${g.w('Seats')} und auf Wunsch einen Schlüssel. Zwei Lizenzen können gleich heißen, zum Beispiel nach einem zweiten Kauf.</li>
     <li>${g.w('Software')}: hat beides nicht. Jede Version ist ein eigener Eintrag, etwa „Debian 12“ und „Debian 13“. Das ${g.w('End of life')} wird so nur einmal eingetragen.</li>
@@ -305,12 +305,26 @@ ${g.steps([
 ])}
 <p>Aus Software lässt sich später keine Lizenz machen, und umgekehrt auch nicht.</p>
 
+${g.part(null, 'Welche Geräte Software haben können')}
+<p>Ein Gerät ist ein Stück mit Seriennummer. Es kann Software und Lizenzen haben, sobald das bei seiner Kategorie angekreuzt ist. Das macht ein Administrator oder Manager unter ${g.path('Settings', 'Categories')} mit ${g.w('Its devices can have software')}. Am Anfang ist es bei keiner Kategorie angekreuzt. Wird es wieder abgewählt, bleibt auf den Geräten, was dort schon ist, und lässt sich weiter entfernen.</p>
+
+${g.part(null, 'Einem Gerät etwas zuordnen')}
+<ul>
+    <li><strong>Beim Gerät:</strong> die Seriennummer scannen oder den Artikel und darin das Stück öffnen. Unter ${g.w('Software')} auf ${g.w('Add')} klicken. Name und Version einer Software eingeben oder eine Lizenz mit freiem Platz wählen.</li>
+    <li><strong>Für mehrere Geräte:</strong> den Eintrag auf der Seite ${g.w('Software')} öffnen und bei ${g.w('Put on a device')} ein Gerät nach dem anderen scannen. Auch der Name eines Artikels geht dort. Sind mehrere Geräte gemeint, fragt das Fenster ${g.w('Which one?')}</li>
+</ul>
+<p>Jedes Gerät mit einer Lizenz belegt einen ihrer Plätze. ${g.w('With free seats')} auf der Seite zeigt die Lizenzen, die noch welche haben. Wird ein Gerät entfernt oder abgeschrieben, sind seine Plätze wieder frei. Kommt es später zurück, hat es seine Software und Lizenzen wieder, auch wenn dann mehr Plätze belegt sind, als es gibt.</p>
+<p>${g.w('Take off')} entfernt den Eintrag nur von diesem Gerät. An der Menge eines Artikels ändert sich durch all das nie etwas.</p>
+
+${g.part(null, 'Nach einem Update')}
+<p>Beim Gerät auf ${g.w('Change version')} klicken und die neue Version eingeben. Für mehrere Geräte den Eintrag der alten Version öffnen, dort auf ${g.w('Change version')} klicken und die Geräte ankreuzen. Eine regelmäßige Kontrolle geht mit, wenn die neue Version noch keine hat. Eine alte Version, die kein Gerät mehr hat, verschwindet von selbst, außer es wurde ein Ende oder eine Notiz eingetragen.</p>
+
 ${g.part(null, 'Was abläuft')}
-<p>Die Liste zeigt das früheste Ende zuerst. ${g.w('Expiring soon')} erscheint 30 Tage vor dem Ende. Für jeden Eintrag lässt sich eine andere Zahl von Tagen eingeben. ${g.w('Expired')} oder ${g.w('Everything')} rechts zeigt, was vorbei ist. Suchen lässt sich nach Name oder Version. ${g.w('Not entered')} heißt, dass für eine Software noch niemand das Ende eingetragen hat.</p>
+<p>Die Liste zeigt das früheste Ende zuerst. ${g.w('Expiring soon')} erscheint 30 Tage vor dem Ende. Für jeden Eintrag lässt sich eine andere Zahl von Tagen eingeben. ${g.w('Expired')} oder ${g.w('Everything')} rechts zeigt, was vorbei ist. Suchen lässt sich nach Name oder Version. ${g.w('Not entered')} heißt, dass für eine Software noch niemand das Ende eingetragen hat. ${g.w('Without an end date')} listet die Software auf Geräten auf, bei der das so ist, und ${g.w('On no device')} die Software, die kein Gerät hat.</p>
 
 ${g.part(null, 'Der Lizenzschlüssel')}
 <p>Nur Administratoren und Manager können einen Schlüssel sehen. Dafür im Fenster der Lizenz auf ${g.w('Show key')} klicken, danach auf ${g.w('Copy')} oder ${g.w('Hide key')}. Der ${g.see('audit-history')} hält fest, wer ihn sich hat anzeigen lassen, aber nie den Schlüssel selbst. Beim Ändern einer Lizenz bleibt der Schlüssel erhalten, wenn das Feld leer ist. ${g.w('Remove key')} löscht ihn.</p>
-<p>Ein Schlüssel lässt sich auch in sein Feld scannen. In allen anderen Feldern dieser Seite wird ein Scan nicht übernommen.</p>
+<p>Beim Hinzufügen und Ändern einer Lizenz lässt sich der Schlüssel auch in sein Feld scannen. Die anderen Felder dort und die Suche dieser Seite übernehmen keinen Scan.</p>
 ${g.note(html`Der Schlüssel steht als lesbarer Text in der Datenbank. Er ist deshalb auch in jeder Sicherung, siehe ${g.see('database')}. In älteren ist er auch noch, nachdem er entfernt wurde, und er zieht mit um, wenn die Daten zu PostgreSQL wechseln. Server und Sicherungen entsprechend sorgfältig behandeln.`)}`,
     },
 };
