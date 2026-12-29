@@ -1,4 +1,4 @@
-// GET /Reports (alias /Reports/Index, HEAD by Hono), the Reports page and its six files (#65 step 9; Index.cshtml.cs
+// GET /Reports (alias /Reports/Index, HEAD by Hono), the Reports page and its seven files (#65 step 9; Index.cshtml.cs
 // before): for Admin, Manager and Viewer, read only. ?handler= names a file (tabs.ts HANDLERS); with none, or with a
 // name the page does not have, the page answers, showing the tab of ?tab=. While the Reports module is off, the page and
 // its files are an empty 404 (lib/module-guard.ts).
@@ -34,6 +34,7 @@ import { installedByItem } from '../../stock/machines.ts';
 import { asideByItem } from '../../stock/order-lines.ts';
 import { placesAbove } from '../../stock/place-tree.ts';
 import { listServices, reportedServices, showsServices } from '../../stock/service-read.ts';
+import { showsSoftware } from '../../stock/software-read.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
 import { language, roles, user } from '../../visitor.ts';
 import { assetNumberName, shownAssetNumberName } from '../asset-number/name.ts';
@@ -42,7 +43,7 @@ import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
 import { serviceColumn, servicesName, shownServices } from '../services/name.ts';
-import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, piecesCsv, type AuditFile, type PieceColumns, type Place } from './csv.ts';
+import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, piecesCsv, softwareCsv, type AuditFile, type PieceColumns, type Place } from './csv.ts';
 import { activityReport } from './data/activity.ts';
 import { checkoutList, inMachines, installedPieces, offersExpected } from './data/checkout-list.ts';
 import { jobReport } from './data/jobs.ts';
@@ -51,6 +52,7 @@ import { clientNames } from './data/lookups.ts';
 import { lostReport, writtenOffReport } from './data/lost.ts';
 import { maintenanceReport } from './data/maintenance.ts';
 import { pieceList } from './data/pieces.ts';
+import { softwareList } from './data/software.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from './data/stock.ts';
 import { auditAsk, reportQuery, type ReportQuery } from './query.ts';
 import { HANDLERS, readersOf, type Gates, type Handler } from './tabs.ts';
@@ -69,6 +71,7 @@ import { queryString, reportsBody, reportsFrame } from './view/page.ts';
 import type { Held } from './view/pagers.ts';
 import { piecesTab } from './view/pieces.ts';
 import { reconcileTab } from './view/reconcile.ts';
+import { softwareTab } from './view/software.ts';
 import { stockTab } from './view/stock.ts';
 
 interface Moment {
@@ -109,6 +112,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         }
         case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }), assetName());
         case 'pieces': return piecesTab(ctx, { filter: query.pieces, rows: await pieceList(db, query.pieces, lang, holder), name: assetName(), conditions: conditions(db) });
+        case 'software': return softwareTab(ctx, { filter: query.software, rows: await softwareList(db, query.software, day, texts), name: assetName(), today: day });
         case 'inventory': {
             const above = placesAbove(db);
             return inventoryTab(ctx, await takeInventory(await reportItems(db), lang, above), heldPieces(db), await ownShelves(db), above);
@@ -134,7 +138,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
 }
 
 const gatesOf = (db: Db, c: Context): Gates =>
-    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: read(db, kits.form.reconcileEnabled), conditions: conditions(db), services: showsServices(db) });
+    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: read(db, kits.form.reconcileEnabled), conditions: conditions(db), services: showsServices(db), software: showsSoftware(db) });
 
 const columnsOf = (db: Db): PieceColumns => ({ asset: assetNumberName(db), conditions: anyCondition(db) });
 
@@ -252,6 +256,12 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
             if (found === null) return empty(c, 404);
             const { columns, rows, filter: { text, onlyNumbered, condition } } = found;
             return sendFile('serial-numbers', await piecesCsv(rows, lang, columns, signal), rows.length, filtersOf({ onlyNumbered, condition }, { text }));
+        }
+        case 'ExportSoftwareCsv': {
+            const found = await read(async (db, { software: filter }) => (showsSoftware(db) ? { filter, asset: assetNumberName(db), rows: await softwareList(db, filter, day, pageTexts(deps.texts, lang)) } : null));
+            if (found === null) return empty(c, 404);
+            const { rows, asset, filter: { text, kind, show } } = found;
+            return sendFile('software', await softwareCsv(rows, lang, deps.texts.translator('en'), asset, signal), rows.length, filtersOf({ kind: kind === 'all' ? null : kind, show }, { text }));
         }
     }
 }

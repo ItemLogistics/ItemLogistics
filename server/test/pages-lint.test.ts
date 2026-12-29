@@ -179,7 +179,7 @@ test('the templates are read, and each address and handler in them is read as an
         ...['add-window', 'filters', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/lookup/panel.ts',
         'modules/maintenance/panel.ts', 'modules/maintenance/vendors/tab.ts', 'modules/numbers/tab.ts', 'modules/orders/view.ts', 'modules/orders/view/window.ts', 'modules/public-api/panel.ts', 'modules/public-view/view.ts',
         ...['activity', 'audit', 'barcodes', 'checkouts', 'expiry', 'inventory', 'jobs', 'kits', 'lost', 'maintenance', 'marks', 'money', 'page', 'pagers',
-            'pieces', 'reconcile', 'stock'].map((name) => `modules/reports/view/${name}.ts`), 'modules/sds/panel.ts', 'modules/services/view.ts', 'modules/software/view.ts', 'modules/terminal/view.ts', 'modules/webhooks/panel.ts']);
+            'pieces', 'reconcile', 'software', 'stock'].map((name) => `modules/reports/view/${name}.ts`), 'modules/sds/panel.ts', 'modules/services/view.ts', 'modules/software/view.ts', 'modules/terminal/view.ts', 'modules/webhooks/panel.ts']);
     assert.ok(['index', 'nav', 'users-view'].every((name) => views.some((v) => v.file === `modules/settings/${name}.ts`)));
     assert.ok(['parts', 'text/en/start', 'text/de/start'].every((name) => views.some((v) => v.file === `modules/guide/${name}.ts`)));
     const all = pages.flatMap(({ text }) => templates(text));

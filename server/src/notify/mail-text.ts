@@ -55,8 +55,9 @@ function cut(p: MailTexts, lines: readonly string[], max: number): string[] {
     return lines.length > max ? [...kept, p.t('... and {0} more', lines.length - max)] : kept;
 }
 
-export function eventsMail(p: MailTexts, lines: readonly string[], footer: Footer | null): Rendered {
-    const subject = lines.length === 1 ? lines[0]! : p.tn(lines.length, '{0} inventory message', '{0} inventory messages');
+/** about: a subject of its own, else the only line or their number. */
+export function eventsMail(p: MailTexts, lines: readonly string[], footer: Footer | null, about?: string): Rendered {
+    const subject = about !== undefined ? about : lines.length === 1 ? lines[0]! : p.tn(lines.length, '{0} inventory message', '{0} inventory messages');
     return mail(p, subject, [{ heading: null, lines: cut(p, lines, MAX_LINES) }], footer);
 }
 

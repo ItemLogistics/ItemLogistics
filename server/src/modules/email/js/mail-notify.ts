@@ -117,7 +117,9 @@
 
         var about = group(form, t('Events'));
         var events = [['checkout', t('Item checked out')], ['checkin', t('Item returned (checked in)')], ['lost', t('Item marked lost')],
-            ['lowstock', t('Low stock alert (after consume)')], ['login', t('User login')]].map(function (e): [string, HTMLInputElement] {
+            ['lowstock', t('Low stock alert (after consume)')], ['login', t('User login')], ['software', t('Software or licence due')]].filter(function (e) {
+            return e[0]! in saved.events; // software only while its module is on
+        }).map(function (e): [string, HTMLInputElement] {
             return [e[0]!, tick(about, e[0]!, e[1]!, saved.events[e[0]!]!)];
         });
 

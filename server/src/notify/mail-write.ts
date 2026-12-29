@@ -5,6 +5,7 @@ import { recordEvent } from '../audit/events.ts';
 import type { Who } from '../audit/who.ts';
 import { enqueue, newKey } from '../db/notify-queue.ts';
 import { insertMany, int, type Db } from '../db/db.ts';
+import { toJson } from '../lib/dotnet-json.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { setting, settingsTogether } from '../lib/settings.ts';
 import { isOn } from '../modules/registry.ts';
@@ -14,9 +15,10 @@ import { isBlank } from '../signin/rules.ts';
 import { mailReady } from './adapters/mail/index.ts';
 import { mailLanguage, mailRecipients, type MailRecipient } from './mail-options.ts';
 import { localTime, summaryData, type SummaryData } from './mail-summary.ts';
-import { accountLink, summaryMail, type Footer, type MailTexts, type Rendered } from './mail-text.ts';
+import { accountLink, MAX_ROWS, summaryMail, type Footer, type MailTexts, type Rendered } from './mail-text.ts';
 import { MAX_AGE_S, ms } from './rules.ts';
 import { mailSettings } from './settings.ts';
+import { keyOf, valueOf } from './software-lines.ts';
 
 const COLUMNS = ['NotificationId', 'Key', 'Channel', 'Target', 'Recipient', 'GroupKey', 'Body', 'State', 'Attempts', 'NextAt', 'NotAfter', 'CreatedAt'];
 
@@ -55,7 +57,9 @@ export function writeSummary(db: Db, data: SummaryData, date: string, people: re
     const p = mailTexts(db, texts);
     const [withFooter, without] = [summaryMail(p, data, footerOf(db)), summaryMail(p, data, null)];
     if (withFooter === null || without === null || people.length === 0) return 0;
-    const id = enqueue(db, 'mail', 'summary', '{}', now);
+    // Which software and licences it lists, not those it only counts: whoever has it gets no second mail about them that morning (due-plan.ts)
+    const software = data.software.slice(0, MAX_ROWS).map((row) => `${keyOf(row)} ${valueOf(row)}`);
+    const id = enqueue(db, 'mail', 'summary', software.length === 0 ? '{}' : toJson({ software }, 'default'), now);
     insertMails(db, id, people.map((to) => ({ group: `summary:${date}`, to, mail: to.user === null ? without : withFooter })), now, second);
     return people.length;
 }

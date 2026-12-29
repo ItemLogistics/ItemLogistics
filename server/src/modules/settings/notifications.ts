@@ -3,7 +3,8 @@
 //
 // The handlers, for admins only (handlers.ts). Each saves in one transaction:
 //   SaveNotifications   ntfyServer (empty: https://ntfy.sh), ntfyTopic (empty: no messages), ntfyToken (empty: the stored one
-//                       stays) and the five events, "true" or "false"; and ntfy.language, that of the page, for the texts of the pushes
+//                       stays) and the five events, "true" or "false"; ntfyOnSoftware, which has a field only while that module is on
+//                       (#459): without one its switch stays as it is; and ntfy.language, that of the page, for the texts of the pushes
 //   ClearNtfyToken      deletes the token
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { setSwitch, setting, setValue } from '../../lib/settings.ts';
@@ -12,6 +13,7 @@ import { tokenField } from '../../pages/layout/nav.ts';
 import { sheet, state } from '../../pages/sheet.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { language } from '../../visitor.ts';
+import { isOn } from '../registry.ts';
 import { done, flag, textOrNull } from './answer.ts';
 import { NTFY_SERVER } from './internet-list.ts';
 import type { Run, TabContent, View } from './types.ts';
@@ -30,6 +32,8 @@ const EVENTS: readonly Event[] = [
     { key: 'lowstock', field: 'ntfyOnLowStock', icon: 'bi-exclamation-triangle', label: (t) => t('Low stock alert (after consume)') },
     { key: 'login', field: 'ntfyOnLogin', icon: 'bi-key', label: (t) => t('User login') },
 ];
+/** Software and licences (#459): on until it is switched off. The page sends "false" for a box that is not ticked, so that a page without the box changes nothing. */
+const SOFTWARE: Event = { key: 'software', field: 'ntfyOnSoftware', icon: 'bi-calendar-event', label: (t) => t('Software or licence due') };
 const eventKey = ({ key }: Event): string => `ntfy.notify.${key}`;
 
 const pushCard = ({ ctx: { texts: { t, THtml } }, db }: View): Html => sheet(t('ntfy Push Notifications'), html`
@@ -56,12 +60,15 @@ const pushCard = ({ ctx: { texts: { t, THtml } }, db }: View): Html => sheet(t('
                 </div>
             </div>`);
 
-const eventsCard = ({ ctx: { texts: { t } }, db }: View): Html => sheet(t('Events'), html`
-            <p class="il-set-say">${t('Choose which events send a notification.')}</p>${join(EVENTS.map((event) => html`
+const eventRow = (t: PageTexts['t'], event: Event, isTicked: boolean, unticked: Html | '' = ''): Html => html`
             <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="ntfy-${event.key}" name="${event.field}" value="true"${attrs({ checked: setting(db, eventKey(event)) === 'true' })} />
+                <input class="form-check-input" type="checkbox" id="ntfy-${event.key}" name="${event.field}" value="true"${attrs({ checked: isTicked })} />${unticked}
                 <label class="form-check-label" for="ntfy-${event.key}"><i class="bi ${event.icon}" aria-hidden="true"></i>${event.label(t)}</label>
-            </div>`))}`);
+            </div>`;
+
+const eventsCard = ({ ctx: { modules, texts: { t } }, db }: View): Html => sheet(t('Events'), html`
+            <p class="il-set-say">${t('Choose which events send a notification.')}</p>${join(EVENTS.map((event) => eventRow(t, event, setting(db, eventKey(event)) === 'true')))}${modules['software'] !== true ? '' : eventRow(t, SOFTWARE,
+        setting(db, eventKey(SOFTWARE)) !== 'false', html`<input type="hidden" name="${SOFTWARE.field}" value="false" />`)}`);
 
 export const notificationsTab: TabContent = {
     body: (v) => {
@@ -89,6 +96,7 @@ export const saveNotifications: Run = async ({ c, form, t, deps, write }) => {
         const value = textOrNull(form, name);
         return value === null ? null : trimNet(value);
     }) as [string | null, string | null, string | null];
+    const software = flag(form, SOFTWARE.field);
     const events = EVENTS.map((event) => [eventKey(event), flag(form, event.field) === true] as const);
     await write((d) => {
         const now = new Date(deps.now());
@@ -97,6 +105,7 @@ export const saveNotifications: Run = async ({ c, form, t, deps, write }) => {
         if (token !== null) setValue(d, 'ntfy.token', token, now);
         setValue(d, 'ntfy.language', language(c), now);
         for (const [key, on] of events) setSwitch(d, key, on, now);
+        if (software !== null && isOn(d, 'software')) setSwitch(d, eventKey(SOFTWARE), software, now);
     });
     return done('notifications', t('Notification settings saved.'));
 };

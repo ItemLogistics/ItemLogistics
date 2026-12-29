@@ -12,7 +12,7 @@ import { ROLES } from '../../signin/rules.ts';
 import { mailReady } from '../../notify/adapters/mail/index.ts';
 import { isFullAddress } from './mail-config.ts';
 import { statusText } from './mail-errors.ts';
-import { extraAddresses, mailEvents, MAIL_EVENTS, summaryMode, type MailEvent } from '../../notify/mail-options.ts';
+import { extraAddresses, mailEvents, offeredEvents, summaryMode, type MailEvent } from '../../notify/mail-options.ts';
 import { isMailAddress, mailRoles } from '../../notify/mail-people.ts';
 import { KEEP_SENT_MS } from '../../notify/rules.ts';
 import { mailSettings } from '../../notify/settings.ts';
@@ -20,8 +20,9 @@ import { mailSettings } from '../../notify/settings.ts';
 /** The most extra addresses. */
 export const MAX_ADDRESSES = 20;
 
-/** What the card sends, every field each time. */
-export interface NotifyForm extends Readonly<Record<MailEvent, boolean>> {
+/** What the card sends, every field each time, but software only while its module is on: null leaves what is stored, as does a page from before. */
+export interface NotifyForm extends Readonly<Record<Exclude<MailEvent, 'software'>, boolean>> {
+    readonly software: boolean | null;
     /** The ticked roles, separated by commas. */
     readonly roles: string;
     /** More addresses, separated by commas. */
@@ -63,7 +64,7 @@ export function notifyCard(db: Db, t: Translate, locked: boolean, now: number) {
         }),
         recipients: extraAddresses(db).join(', '),
         recipientsLocked: locked,
-        events: Object.fromEntries(MAIL_EVENTS.map((event) => [event, events.has(event)])),
+        events: Object.fromEntries(offeredEvents(db).map((event) => [event, events.has(event)])),
         summary: summaryMode(db),
         last: lastMail(db, t, locked, now),
     };
@@ -96,7 +97,10 @@ export function saveNotify(db: Db, form: NotifyForm, locked: boolean, lang: stri
         setValue(db, own.recipients.key, each.join(','), at);
     }
     setValue(db, own.roles.key, ROLES.filter((role) => roles.includes(role)).join(','), at);
-    for (const event of MAIL_EVENTS) setValue(db, own[event].key, switchText(own[event], form[event]), at);
+    for (const event of offeredEvents(db)) {
+        const isWanted = form[event];
+        if (isWanted !== null) setValue(db, own[event].key, switchText(own[event], isWanted), at);
+    }
     setValue(db, own.summary.key, form.summary, at);
     setValue(db, own.language.key, lang, at);
     run(db, "DELETE FROM AppSettings WHERE substr(Key, 1, 10) = 'email.off.' AND substr(Key, 11) NOT IN (SELECT CAST(Id AS TEXT) FROM Users)");

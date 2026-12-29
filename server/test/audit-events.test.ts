@@ -107,6 +107,10 @@ async function all(t: TestContext, on: boolean) {
     await step('lost', '/Reports?handler=ExportLostCsv', 200);
     await step('written off', '/Reports?handler=ExportLostCsv&show=writtenoff&to=2026-12-31', 200);
     await step('serial numbers', '/Reports?handler=ExportPiecesCsv&numbered=true&q=Geheim', 200);
+    await step('no software', '/Reports?handler=ExportSoftwareCsv', 404);
+    sql(file, `INSERT INTO SoftwareEntries (Name, Seats, LicenceKey, CreatedAt, UpdatedAt) VALUES ('Adobe', 5, 'Geheim', '2026-01-01 00:00:00', '2026-01-01 00:00:00')`);
+    await step('software', '/Reports?handler=ExportSoftwareCsv&kind=licence&show=free&q=Geheim', 200);
+    await step('all software', '/Reports?handler=ExportSoftwareCsv', 200);
     await step('history', '/Reports?handler=ExportAuditCsv&kind=data&from=2026-12-01', on ? 200 : 404);
     await step('client', '/api/clients/7/history.csv?show=Out', 200);
     if (on) await step('HEAD history', '/Reports?handler=ExportAuditCsv', 200, { method: 'HEAD' });
@@ -168,9 +172,10 @@ test('each event says who, from where and what, and nothing of a person, an addr
         jobs: one('Exported', { list: 'jobs', show: 'All', rows: 0 }, { jobNumber: 'set', item: 'set', client: 'set' }),
         lost: one('Exported', { list: 'lost', rows: 0 }), 'written off': one('Exported', { list: 'written-off', to: '2026-12-31', rows: 0 }),
         'serial numbers': one('Exported', { list: 'serial-numbers', onlyNumbered: 'yes', rows: 0 }, { text: 'set' }),
+        'no software': [], software: one('Exported', { list: 'software', kind: 'licence', show: 'free', rows: 0 }, { text: 'set' }), 'all software': one('Exported', { list: 'software', show: 'current', rows: 1 }),
         client: [['Exported', 'alex', 'page', 'Client', 7, 'K-7', { list: 'client', show: 'Out', rows: 1 }]],
-        // A line for each value of the seven exports before it, and two for the beginning
-        history: one('Exported', { list: 'audit', from: '2026-12-01', kind: 'data', rows: 27 }), 'HEAD history': [],
+        // A line for each value of the nine exports before it, and two for the beginning
+        history: one('Exported', { list: 'audit', from: '2026-12-01', kind: 'data', rows: 35 }), 'HEAD history': [],
         'HEAD /Reports?handler=ExportCsv': [], 'HEAD /api/clients/7/history.csv': [], pages: [],
         ...(POSTGRES ? {} : { 'HEAD /Settings?handler=DownloadBackup': [], backup: one('BackupDownloaded', {}) }),
         certificate: server('CertificateChanged', { change: 'saved', names, until: until0 }), 'no new certificate': [],
@@ -210,7 +215,8 @@ test('the entry of a backup is in the backup', onlySqlite('the backup in the bro
 test('nothing leaves without its entry: while the database is locked a file is a 503. With the module off it is sent', async (t) => {
     const { file, make, ask, db } = setUp(t);
     const app = make({ ...db, write: (who, body, o) => accessTo(file).write(who, body, { ...o, deadlineMs: 50 }) });
-    const paths = ['/Reports?handler=ExportCsv', '/Reports?handler=ExportCheckoutsCsv', '/Reports?handler=ExportJobsCsv', '/Reports?handler=ExportLostCsv', '/Reports?handler=ExportPiecesCsv', '/api/clients/7/history.csv', '/Reports?handler=ExportAuditCsv'];
+    sql(file, "INSERT INTO SoftwareEntries (Name, CreatedAt, UpdatedAt) VALUES ('Debian', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+    const paths = ['/Reports?handler=ExportCsv', '/Reports?handler=ExportCheckoutsCsv', '/Reports?handler=ExportJobsCsv', '/Reports?handler=ExportLostCsv', '/Reports?handler=ExportPiecesCsv', '/Reports?handler=ExportSoftwareCsv', '/api/clients/7/history.csv', '/Reports?handler=ExportAuditCsv'];
     const statuses = async (): Promise<number[]> => {
         const lock = await holdLock(file);
         try {
@@ -227,10 +233,10 @@ test('nothing leaves without its entry: while the database is locked a file is a
         }
     };
     // With PostgreSQL there is no backup in the browser: the page says so, and nothing leaves
-    assert.deepEqual(await statuses(), [503, 503, 503, 503, 503, 503, 503, POSTGRES ? 302 : 503]);
+    assert.deepEqual(await statuses(), [503, 503, 503, 503, 503, 503, 503, 503, POSTGRES ? 302 : 503]);
     assert.deepEqual(events(file), []);
     setting(file, 'module.audit.enabled', 'false');
-    assert.deepEqual((await statuses()).slice(0, 7), [200, 200, 200, 200, 200, 200, 404], 'and there is no file of the history');
+    assert.deepEqual((await statuses()).slice(0, 8), [200, 200, 200, 200, 200, 200, 200, 404], 'and there is no file of the history');
 });
 
 test('a restart and a sign-out go on without their entry, with a warning', async (t) => {

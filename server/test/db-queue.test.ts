@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { finishRestore, migrate, type Log, type Mode } from '../src/db/migrator.ts';
 import type { Migration } from '../src/db/migration.ts';
-import { dropOpen, EXPANDED_TO, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../src/db/notify-data.ts';
+import { dropOpen, EXPANDED_TO, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY, SOFTWARE_DAY, SOFTWARE_TOLD } from '../src/db/notify-data.ts';
 import { applyCarry, CARRY_APPLYING, CARRY_FILE, carryText } from '../src/db/sessions-carry-file.ts';
 import { int, openDb, run } from '../src/db/sqlite.ts';
 import { onDb, session, sid, signInDb, signInsOf, type Account } from './carry-helpers.ts';
@@ -314,6 +314,17 @@ test('a restore moves the mark of the mails to the highest notification and forg
         assert.deepEqual([markOf(file), mailMarks(file)], ['4', [{ Key: MAIL_PLANNED_TO, Value: '4' }]], marks.join());
         assert.equal(migrateIn(file, 'restore').code, 0, marks.join());
     }
+});
+
+test('a restore forgets the day of the message about software and licences, but not what it told (#459)', (t) => {
+    const { file } = queueDb(t), told = '{"3 end":{"value":"2026-12-31 soon","in":[2]}}';
+    onDb(file, (db) => {
+        const add = db.prepare('INSERT INTO NodeState (Key, Value) VALUES (?, ?)');
+        add.run(SOFTWARE_DAY, 'daily 2026-12-22');
+        add.run(SOFTWARE_TOLD, told);
+    });
+    assert.equal(migrateIn(file, 'restore').code, 0);
+    assert.deepEqual(read(file, "SELECT Key, Value FROM NodeState WHERE Key LIKE 'software.%'"), [{ Key: SOFTWARE_TOLD, Value: told }]);
 });
 
 test('a backup that has to be brought up to date first: its migration, then the sign-ins end, then the drop', (t) => {

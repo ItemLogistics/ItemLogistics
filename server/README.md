@@ -180,7 +180,7 @@ cannot be written fails the change and a failed change leaves no message; a sign
   are then sent again with the same key. The tick, which fans out and so writes the keys, and the stop still flush each
   commit. A send that timed out keeps its place among the 3 for another minute, while its DNS lookup may still hold one
   of libuv's 4 threads (a lookup cannot be cut), so the test buttons and the mail route keep one.
-- **Fan-out:** notices (`checkout`, `checkin`, `lost`, `lowstock`, `login`, `batch`) become one ntfy push
+- **Fan-out:** notices (`checkout`, `checkin`, `lost`, `lowstock`, `login`, `software`, `batch`) become one ntfy push
   (`render.ts`), when a topic is set and that push is switched on, in the language of the setting `ntfy.language`: that of the
   page at the last save of Settings > Notifications, English without it; events become one webhook
   delivery per enabled endpoint that subscribes, when the webhooks module is on, with the body

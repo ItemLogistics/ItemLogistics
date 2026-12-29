@@ -328,6 +328,11 @@ ${g.part(null, 'Was abläuft')}
     <li>${g.w('No more reminder')} ist für ein Ende, bei dem nichts zu tun ist, etwa weil die Lizenz nicht mehr gebraucht wird. Es gilt nur für dieses Ende. ${g.w('Remind again')} nimmt es zurück. Das machen Administratoren und Manager.</li>
 </ul>
 
+${g.part(null, 'Nachrichten und der Bericht')}
+<p>Was fällig ist, kommt auch als Nachricht, einmal am Tag ab 07:00 Uhr: ${g.see('notifications', 'aufs Handy')}, ${g.see('email-notifications', 'per E-Mail')} oder ${g.see('webhooks', 'an ein anderes System')}. Ein Ende wird gemeldet, wenn es näher rückt, und noch einmal, wenn es vorbei ist. Eine Kontrolle wird einmal gemeldet, auch wenn sie lange liegen bleibt. Hat eine Nachricht niemanden erreicht, kommt sie am nächsten Morgen wieder.</p>
+<p>Was beim Einschalten des Moduls schon fällig ist, wird nicht gemeldet. Es steht auf der Seite ${g.w('Dashboard')}. Dasselbe gilt für das Update, mit dem diese Nachrichten kamen.</p>
+<p>${g.path('Reports', 'Software')} zeigt alle Einträge mit ihren Geräten, zum Filtern, Drucken und Speichern als Datei, siehe ${g.see('reports')}.</p>
+
 ${g.part(null, 'Der Lizenzschlüssel')}
 <p>Nur Administratoren und Manager können einen Schlüssel sehen. Dafür im Fenster der Lizenz auf ${g.w('Show key')} klicken, danach auf ${g.w('Copy')} oder ${g.w('Hide key')}. Der ${g.see('audit-history')} hält fest, wer ihn sich hat anzeigen lassen, aber nie den Schlüssel selbst. Beim Ändern einer Lizenz bleibt der Schlüssel erhalten, wenn das Feld leer ist. ${g.w('Remove key')} löscht ihn.</p>
 <p>Beim Hinzufügen, Ändern und Verlängern einer Lizenz lässt sich der Schlüssel auch in sein Feld scannen. Die anderen Felder dort und die Suche dieser Seite übernehmen keinen Scan.</p>

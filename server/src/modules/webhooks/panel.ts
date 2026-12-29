@@ -11,7 +11,7 @@ const EVENTS = ['item.checkout', 'item.checkin', 'item.lost', 'item.found', 'ite
     'item.lowstock', 'item.created', 'item.updated', 'item.deleted'];
 
 export const eventsOf = (modules: ModuleMap): string[] => [...EVENTS, ...(modules['kits'] === true ? ['kit.checkout'] : []),
-    ...(modules['maintenance'] === true ? ['maintenance.out', 'maintenance.returned'] : [])];
+    ...(modules['maintenance'] === true ? ['maintenance.out', 'maintenance.returned'] : []), ...(modules['software'] === true ? ['software.due'] : [])];
 
 export function webhooksPanel(v: View): Html {
     const { t } = v.ctx.texts;

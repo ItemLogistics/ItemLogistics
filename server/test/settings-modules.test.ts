@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
 import { eventsOf } from '../src/modules/webhooks/panel.ts';
+import { SOFTWARE_EVENT } from '../src/notify/due-plan.ts';
 import type { At } from './any-db.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
 import { beginHistory } from './db-helpers.ts';
@@ -157,17 +158,19 @@ test('the forms carry the token; the events of a new endpoint are all chosen', a
     for (const name of ['sds', 'cost', 'forecast', 'kits', 'lookup']) assert.equal(tokens(await (await ask(section(name))).text(), 'SaveModule'), 1, name);
     // Every event the app sends is offered, those of a module while it is on
     const chosen = async (): Promise<string[]> => [...(await (await ask(section('webhooks'))).text()).matchAll(/class="form-check-input wh-event" type="checkbox" value="([a-z.]+)" id="wh-ev-\1" checked/g)].map((m) => m[1]!);
-    const all = eventsOf({ kits: true, maintenance: true }), ofItems = all.filter((event) => event.startsWith('item.'));
-    for (const [kits, maintenance, more] of [['false', 'false', []], ['true', 'false', ['kit.checkout']], ['false', 'true', ['maintenance.out', 'maintenance.returned']],
-        ['true', 'true', ['kit.checkout', 'maintenance.out', 'maintenance.returned']]] as const) {
+    const all = eventsOf({ kits: true, maintenance: true, software: true }), ofItems = all.filter((event) => event.startsWith('item.'));
+    for (const [kits, maintenance, software, more] of [['false', 'false', 'false', []], ['true', 'false', 'false', ['kit.checkout']], ['false', 'true', 'false', ['maintenance.out', 'maintenance.returned']],
+        ['false', 'false', 'true', ['software.due']], ['true', 'true', 'true', ['kit.checkout', 'maintenance.out', 'maintenance.returned', 'software.due']]] as const) {
+        setting(file, 'module.software.enabled', software);
         setting(file, 'module.kits.enabled', kits);
         setting(file, 'module.maintenance.enabled', maintenance);
-        assert.deepEqual(await chosen(), [...ofItems, ...more], `kits ${kits}, maintenance ${maintenance}`);
+        assert.deepEqual(await chosen(), [...ofItems, ...more], `kits ${kits}, maintenance ${maintenance}, software ${software}`);
     }
     const src = new URL('../src/', import.meta.url), sent = new Set<string>();
     for (const name of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !isBrowserScript(f)))
         for (const [, event] of readFileSync(new URL(name, src), 'utf8').matchAll(/(?:change\.event\(|recordEvent\(change, )'([a-z.]+)'/g)) sent.add(event!);
-    assert.deepEqual([...sent].sort(), [...all].sort(), 'the events of the bookings are those that can be chosen');
+    // That of the day about software and licences is no booking's (notify/due-plan.ts)
+    assert.deepEqual([...sent, SOFTWARE_EVENT].sort(), [...all].sort(), 'the events of the bookings are those that can be chosen');
 });
 
 test('ToggleModule: the row of each module on and off, the message with its name, a key in any case', async (t) => {

@@ -2,7 +2,7 @@
 // (their keys and defaults: modules/email/module.ts):
 //   email.roles               the ticked roles (mail-people.ts)
 //   email.recipients          more addresses, separated by commas; they get every event that is on, and the summary
-//   email.notify.<event>      "true" or "false"; no row: on for lost and lowstock, else off
+//   email.notify.<event>      "true" or "false"; no row: on for lost, lowstock and software, else off. software (#459) only while its module is on
 //   email.summary.mode        "daily" or "weekly", anything else: off
 //   email.language            the language of every mail, "en" without a known one
 //   email.off.<Users.Id>      what this person turned off, separated by commas ("lost,summary"); no row: nothing. A list
@@ -11,9 +11,10 @@ import type { Db } from '../db/db.ts';
 import { setting } from '../lib/settings.ts';
 import { email } from '../modules/email/module.ts';
 import { read, type Value } from '../modules/manifest.ts';
+import { isOn } from '../modules/registry.ts';
 import { isMailAddress, mailUsers } from './mail-people.ts';
 
-export const MAIL_EVENTS = ['checkout', 'checkin', 'lost', 'lowstock', 'login'] as const;
+export const MAIL_EVENTS = ['checkout', 'checkin', 'lost', 'lowstock', 'login', 'software'] as const;
 export type MailEvent = (typeof MAIL_EVENTS)[number];
 /** What a person can turn off for itself. */
 export const MAIL_TOPICS = [...MAIL_EVENTS, 'summary'] as const;
@@ -22,9 +23,11 @@ export type SummaryMode = Value<typeof email.own.summary>;
 
 export const mailOffKey = (userId: number): string => `email.off.${userId}`;
 
+/** The events there are: software and licences only while their module is on. */
+export const offeredEvents = (db: Db): readonly MailEvent[] => MAIL_EVENTS.filter((event) => event !== 'software' || isOn(db, 'software'));
 /** The events that are on for the site. */
 export function mailEvents(db: Db): ReadonlySet<MailEvent> {
-    return new Set(MAIL_EVENTS.filter((event) => read(db, email.own[event])));
+    return new Set(offeredEvents(db).filter((event) => read(db, email.own[event])));
 }
 
 export const summaryMode = (db: Db): SummaryMode => read(db, email.own.summary);

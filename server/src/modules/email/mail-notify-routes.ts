@@ -1,7 +1,7 @@
 // The routes of the card "Email notifications" (#13, Settings > Modules > Email Delivery, js/mail-notify.ts), all Admin,
 // never cached, and 404 while the email module is off, as those of "Email Delivery" (mail-routes.ts, lib/module-guard.ts):
 //   GET /api/mail/notify     who gets mails about what, and how the last one did (mail-notify.ts notifyCard)
-//   POST /api/mail/notify    every setting, each time: {success: true}, or {error} and nothing written
+//   POST /api/mail/notify    every setting, each time (software only while its module is on): {success: true}, or {error} and nothing written
 //   POST /api/mail/summary   queues the summary now, with the saved settings, for everybody who would get it: {sent}, 0
 //                            with nothing to report; at most once a minute (kept in memory), else 429 {error}
 // On a provider-hosted site (PROFESSIONAL_SERVICES_HOSTED=true) every admin may choose roles, events and the summary, but
@@ -26,7 +26,7 @@ import { mailSettings } from '../../notify/settings.ts';
 const TEXT = { type: 'string', required: true } as const;
 const SWITCH = { type: 'bool', required: true } as const;
 const FORM = {
-    fields: { roles: TEXT, recipients: TEXT, checkout: SWITCH, checkin: SWITCH, lost: SWITCH, lowstock: SWITCH, login: SWITCH, summary: TEXT },
+    fields: { roles: TEXT, recipients: TEXT, checkout: SWITCH, checkin: SWITCH, lost: SWITCH, lowstock: SWITCH, login: SWITCH, software: 'bool?', summary: TEXT },
     onError: 'json',
 } as const;
 /** "Send summary now" works once in this time. */

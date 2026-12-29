@@ -91,8 +91,11 @@ test('the mail server: a missing value stays missing, and the card proposes the 
 });
 
 test('the mail notifications: who, about what, the summary, the language', async (t) => {
-    const on: Readonly<Record<MailEvent, boolean>> = { checkout: false, checkin: false, lost: true, lowstock: true, login: false };
+    const on: Readonly<Record<Exclude<MailEvent, 'software'>, boolean>> = { checkout: false, checkin: false, lost: true, lowstock: true, login: false };
     for (const [event, byDefault] of Object.entries(on) as [MailEvent, boolean][]) await check(t, `email.notify.${event}`, (db) => mailEvents(db).has(event), byDefault ? ON : OFF);
+    // Software and licences (#459) only while their module is on
+    await check(t, 'email.notify.software', (db) => mailEvents(db).has('software'), ON, stepDb(t, 'software'));
+    await check(t, 'email.notify.software', (db) => mailEvents(db).has('software'), [[undefined, false], ['true', false]]);
     await check(t, 'email.roles', mailRoles, [[undefined, []], [null, []], ['', []], ['Admin', [0]], ['Staff, Admin', [0, 3]], ['admin', []], ['Admin,Nobody', [0]], [' Manager ,', [1]]]);
     await check(t, 'email.recipients', extraAddresses, [[undefined, []], [null, []], ['', []], ['a@one.test', ['a@one.test']], [' A@one.test ,b@two.test,a@ONE.test', ['A@one.test', 'b@two.test']], ['nobody', []]]);
     await check(t, 'email.summary.mode', summaryMode, [[undefined, 'off'], [null, 'off'], ['', 'off'], ['off', 'off'], ['daily', 'daily'], ['weekly', 'weekly'], ['Daily', 'off'], ['monthly', 'off']]);

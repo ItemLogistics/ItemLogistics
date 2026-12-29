@@ -293,6 +293,9 @@ is lost; the Terminal and a Viewer, who only read; and in German on a phone, wit
 `t-software-due` covers what is done about an end or a check (#459): the group on the overview with its chip, and "Due" on the page; a check that is reported there or in the window, once, also when
 somebody else was faster or the answer is lost; a new end with a key that is scanned, refused while somebody else gave it another one, and once after a lost answer; no more reminder, for this end alone; a form
 that was open meanwhile and takes none of it back; Staff and a Viewer; and in German on a phone.
+`t-software-notify` covers the messages about software and licences and their report (#459), with an ntfy server, a webhook receiver and a mail server of its own: nothing of either while the module is off; the
+switches at ntfy, at the mails, at a webhook and in My Account; one push, one mail and an event for each row on the next morning, which is made in the database, and none again on those after; the report with its
+filter, pages, print and file; no key anywhere; a Viewer, Staff, and German on a phone.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

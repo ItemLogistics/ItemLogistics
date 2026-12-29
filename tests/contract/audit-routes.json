@@ -15,6 +15,7 @@
 "GET /Reports?handler=ExportJobsCsv": "event",
 "GET /Reports?handler=ExportLostCsv": "event",
 "GET /Reports?handler=ExportPiecesCsv": "event",
+"GET /Reports?handler=ExportSoftwareCsv": "event",
 "POST /Settings": "none: without a handler the page is only shown",
 "POST /Settings?handler=AddCategory": "rows",
 "POST /Settings?handler=AddCondition": "rows",

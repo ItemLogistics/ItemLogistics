@@ -6,6 +6,12 @@ import { namesOf } from '../stock/software-read.ts';
 import { shownName } from './mail-lines.ts';
 import { shownDate, type MailTexts } from './mail-text.ts';
 
+/** Which row it is, for as long as the entry has a reason. */
+export const keyOf = (row: SoftwareDue): string => `${row.id} ${row.why}`;
+export const stageOf = (row: SoftwareDue): 'soon' | 'past' | 'due' => (row.why === 'check' ? 'due' : row.isPast ? 'past' : 'soon');
+/** What is said of it. A check that is missed is told once, so its stage is not part of it. */
+export const valueOf = (row: SoftwareDue): string => (row.why === 'check' ? row.date : `${row.date} ${stageOf(row)}`);
+
 export function softwareLines(p: MailTexts, due: readonly SoftwareDue[]): string[] {
     const { t, tn, lang } = p, names = namesOf(p, due);
     return due.map((row) => {

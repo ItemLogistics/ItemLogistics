@@ -14,6 +14,7 @@ import { email } from '../src/modules/email/module.ts';
 import { kits } from '../src/modules/kits/module.ts';
 import { CHECKOUT_STATES, JOB_LINES, REPORT_VIEWS } from '../src/modules/reports/query.ts';
 import { STORED_TEXTS } from '../src/modules/texts/stored.ts';
+import { kindChoices, shownChoices } from '../src/modules/software/filter.ts';
 import { dayRange } from '../src/lib/zone.ts';
 import { accessTo, execute, onPrepare, triggersOff } from './any-db.ts';
 import { about, add, ALEX, changed, CLI, ids, KEY, MINUTE, NO_QUERY, NOBODY, page, queryOf, read, report, SAM, T0, take, within } from './audit-report-helpers.ts';
@@ -298,6 +299,14 @@ test('what an entry says: old and new values in words, first those of the thing 
         const [english, german] = [(await lines(seed))[1]!, (await lines(seed, { lang: 'de' }))[1]!].map((line) => line.split(': ')[1]!);
         assert.ok(show === 'Returned' || show === 'Lost' || show === 'Used' || show === 'Reusable' || show === 'Installed' || show === 'Prepared' || english !== show, show);
         assert.ok(german !== show && german !== english, show);
+    }
+    // Those of the software and the licences have the words of their form
+    next(about(null, null, 'Exported', { name: null, values: { list: 'software', kind: 'licence', show: 'noend', rows: 2 }, rows: [] }));
+    assert.deepEqual(await lines(seed), ['List: Software and licences', 'Kind: Licences', 'Selection: Without an end date', 'Rows: 2']);
+    for (const [name, choices] of [['show', shownChoices((text) => text)], ['kind', kindChoices((text) => text)]] as const) for (const [value, text] of choices) {
+        next(about(null, null, 'Exported', { name: null, values: { list: 'software', [name]: value }, rows: [] }));
+        const [english, german] = [(await lines(seed))[1]!, (await lines(seed, { lang: 'de' }))[1]!].map((line) => line.split(': ')[1]!);
+        assert.ok(english === text && (german !== text || value === 'software'), value);
     }
     next(about('Location', 1, 'Deleted', { name: 'Shelf', unlinked: 2, rows: [] }), about('User', null, 'SignInFailed', { name: 'unknown name', values: { more: 7 }, rows: [] }));
     assert.deepEqual((await report(seed)).rows.slice(0, 2).map(({ changes }) => changes), [['7 more failed sign-ins'], ['2 checkouts no longer point to it']]);

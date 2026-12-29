@@ -32,6 +32,7 @@ ${g.table(['Ereignis', 'Eine Nachricht kommt, wenn'], [
     [g.w('Item marked lost'), 'etwas als verloren gemeldet wird, das ausgeliehen oder in Prüfung ist.'],
     [g.w('Low stock alert (after consume)'), 'nach einem Verbrauch nur noch die Mindestmenge oder weniger da ist. Für Artikel ohne Mindestmenge kommt keine Nachricht.'],
     [g.w('User login'), 'sich jemand anmeldet.'],
+    [g.w('Software or licence due'), html`ein Ende bevorsteht oder vorbei ist oder eine regelmäßige Kontrolle fällig ist, siehe ${g.see('software')}. Diese Nachricht kommt einmal am Tag ab 07:00 Uhr und nur, solange das Modul dafür eingeschaltet ist.`],
 ])}
 <p>Gemeinsam gebuchte Artikel kommen in einer Push-Nachricht. Push-Nachrichten haben die Sprache, in der die App beim letzten Speichern unter ${g.path('Settings', 'Notifications')} stand.</p>
 
@@ -56,12 +57,13 @@ ${g.steps([
 ${g.table(['Feld', 'Hinweise'], [
     [g.w('Send to'), html`Neben jeder Rolle steht, wie viele ihrer Benutzer eine E-Mail-Adresse haben. Die Adresse wird unter ${g.path('Settings', 'Users')} eingetragen. Gesperrte Benutzer erhalten keine E-Mails.`],
     [g.w('More addresses'), 'Bis zu 20 Adressen, durch Kommas getrennt, zum Beispiel ein gemeinsames Postfach. Dorthin gehen alle eingeschalteten Ereignisse und die Zusammenfassung.'],
-    [g.w('Events'), html`Die fünf Ereignisse aus der Tabelle oben, mit eigenen Schaltern. Am Anfang sind ${g.w('Item marked lost')} und ${g.w('Low stock alert (after consume)')} eingeschaltet.`],
+    [g.w('Events'), html`Die Ereignisse aus der Tabelle oben, mit eigenen Schaltern. Am Anfang sind ${g.w('Item marked lost')}, ${g.w('Low stock alert (after consume)')} und ${g.w('Software or licence due')} eingeschaltet.`],
     [g.w('Summary'), html`${g.w('Daily at 07:00')} oder ${g.w('Mondays at 07:00')}, in der Zeitzone aus ${g.path('Settings', 'General')}. Darin stehen knappe Bestände, Wartungen, die überfällig oder innerhalb von 14 Tagen fällig sind, und Artikel, die abgelaufen sind oder innerhalb von 30 Tagen ablaufen. Ist das Modul für ${g.see('software')} eingeschaltet, stehen auch die darin, deren Ende oder Kontrolle ansteht. Gibt es nichts zu berichten, kommt keine E-Mail. ${g.w('Send summary now')} sendet sie sofort, mit den gespeicherten Einstellungen.`],
 ])}
 <ul>
     <li>Was innerhalb von etwa einer Minute geschieht, kommt in einer E-Mail.</li>
     <li>Ein knapper Artikel wird einmal gemeldet. Die nächste Meldung kommt erst, wenn der Bestand zwischendurch über der Mindestmenge lag.</li>
+    <li>Wer morgens die Zusammenfassung bekommt, bekommt keine zweite E-Mail über die Software und die Lizenzen darin.</li>
     <li>Die E-Mails haben die Sprache, in der die App beim letzten Speichern dieses Abschnitts stand.</li>
     <li>Solange der Mailserver nicht erreichbar ist, warten die E-Mails bis zu 24 Stunden. Die letzte Zeile des Abschnitts nennt die Zeit der letzten E-Mail oder den Grund, warum sie nicht gesendet wurde.</li>
     <li>Jeder kann einzelne E-Mails für sich selbst ausschalten, siehe ${g.see('my-account')}. Für ${g.w('More addresses')} geht das nicht.</li>

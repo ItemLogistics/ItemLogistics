@@ -8,7 +8,7 @@ import { list, row } from './scan-helpers.ts';
 import { installs, L, T, type Fixture } from './machine-helpers.ts';
 import { english, rows, sql } from './stock-helpers.ts';
 
-const ALL: NoticeSwitches = { checkout: true, checkin: true, lost: true, lowstock: true, login: true };
+const ALL: NoticeSwitches = { checkout: true, checkin: true, lost: true, lowstock: true, login: true, software: true };
 interface Told { readonly pushes: unknown[]; readonly mail: string[]; readonly events: unknown[] }
 /** What the senders make of the queued messages, and the events; then they are gone. */
 function told(s: Fixture): Told {

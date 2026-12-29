@@ -25,7 +25,7 @@ export function ntfySettings(db: Db): NtfySettings {
         server: value('ntfy.server')?.replace(/\/+$/, '') ?? 'https://ntfy.sh',
         topic: value('ntfy.topic'),
         token: value('ntfy.token'),
-        on: { checkout: on('checkout'), checkin: on('checkin'), lost: on('lost'), lowstock: on('lowstock'), login: on('login') },
+        on: { checkout: on('checkout'), checkin: on('checkin'), lost: on('lost'), lowstock: on('lowstock'), login: on('login'), software: setting(db, 'ntfy.notify.software') !== 'false' },
         language: value('ntfy.language') ?? DEFAULT_LANGUAGE,
     };
 }

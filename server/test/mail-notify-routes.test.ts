@@ -123,6 +123,21 @@ test('a wrong form is a sentence in the visitor\'s language, which names a wrong
     assert.deepEqual([await s.save({ recipients: long }), await s.save({ recipients: `${long},` })], [[200, { success: true }], [400, { error: 'The request is not valid.' }]]);
 });
 
+test('the event of software and licences (#459): on at first, there and saved only while the module is on, and a form without it leaves it', async (t) => {
+    const s = setUp(t), events = async () => (await s.card())['events'] as Record<string, boolean>, row = () => s.stored().filter((r) => r.includes('software'));
+    assert.ok(!('software' in await events()));
+    assert.deepEqual([await s.save({ software: false }), row()], [[200, { success: true }], []], 'off: nothing is saved');
+    setting(s.file, 'module.software.enabled', 'true');
+    assert.equal((await events())['software'], true);
+    for (const [change, stored, isOn] of [[{}, [], true], [{ software: false }, ['email.notify.software=false'], false], [{}, ['email.notify.software=false'], false], [{ software: null }, ['email.notify.software=false'], false],
+        [{ software: true }, ['email.notify.software=true'], true]] as const) {
+        assert.deepEqual([await s.save(change), row(), (await events())['software']], [[200, { success: true }], stored, isOn], JSON.stringify(change));
+    }
+    setting(s.file, 'module.software.enabled', 'false');
+    assert.deepEqual([await s.save({ software: false }), row()], [[200, { success: true }], ['email.notify.software=true']]);
+    assert.equal((await s.call('POST', '/api/mail/notify', { body: { ...FORM, software: 'x' } })).status, 400);
+});
+
 test('a save drops the switches of accounts that are gone, and only those', async (t) => {
     const s = setUp(t);
     for (const id of ['4', '6', '40', '99']) setting(s.file, `email.off.${id}`, 'lost');

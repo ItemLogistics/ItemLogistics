@@ -328,6 +328,11 @@ ${g.part(null, 'What runs out')}
     <li>${g.w('No more reminder')} is for an end that needs nothing done, for example because the licence is no longer needed. It holds for this end only. ${g.w('Remind again')} takes it back. Admins and Managers do that.</li>
 </ul>
 
+${g.part(null, 'Messages and the report')}
+<p>What is due also comes as a message, once a day from 07:00: ${g.see('notifications', 'on the phone')}, ${g.see('email-notifications', 'by email')} or ${g.see('webhooks', 'to another system')}. An end is reported when it comes near and once more when it is past. A check is reported once, however long it waits. If a message reached nobody, it comes again the next morning.</p>
+<p>What is already due when the module is switched on is not reported. It is on the ${g.w('Dashboard')}. The same goes for the update that brought these messages.</p>
+<p>${g.path('Reports', 'Software')} lists all entries with their devices, to filter, print and save as a file, see ${g.see('reports')}.</p>
+
 ${g.part(null, 'The licence key')}
 <p>Only Admins and Managers can see a key. Click ${g.w('Show key')} in the window of the licence, then ${g.w('Copy')} or ${g.w('Hide key')}. ${g.see('audit-history')} records who had it shown, but never the key itself. When a licence is changed, an empty field keeps the key. ${g.w('Remove key')} deletes it.</p>
 <p>When a licence is added, changed or renewed, the key can also be scanned into its field. The other fields there and the search of this page take no scan.</p>

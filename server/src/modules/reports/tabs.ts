@@ -4,14 +4,14 @@ import type { ModuleMap } from '../registry.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import type { Condition } from '../../stock/units.ts';
 
-export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'pieces' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity' | 'audit'
+export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'pieces' | 'software' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity' | 'audit'
     | 'valuation' | 'forecast' | 'maintenance' | 'jobs';
 
 /** The roles that may open the page. */
 export const REPORT_READERS = ['Admin', 'Manager', 'Viewer'] as const;
 
 /** The names of ?handler= on the page (routes/table.ts). */
-export const HANDLERS = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv'] as const;
+export const HANDLERS = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv', 'ExportSoftwareCsv'] as const;
 export type Handler = (typeof HANDLERS)[number];
 /** Who gets a file: who changed what is for an admin alone (#236). */
 export const readersOf = (handler: Handler | null): readonly string[] => (handler === 'ExportAuditCsv' ? ['Admin'] : REPORT_READERS);
@@ -26,6 +26,8 @@ export interface Gates {
     readonly conditions: readonly Condition[];
     /** Something is agreed with a client (#461), and that module is on */
     readonly services: boolean;
+    /** There is software or a licence (#459), and that module is on */
+    readonly software: boolean;
 }
 
 /** What a title depends on besides the tab. */
@@ -69,6 +71,7 @@ export const TABS: readonly Tab[] = [
         name: 'pieces', title: ({ t }) => t('Serial numbers'), label: ({ t }) => t('Serial numbers'), icon: 'bi-tag',
         shown: (g) => g.modules['asset-number'] === true || g.conditions.length > 0, export: 'ExportPiecesCsv',
     },
+    { name: 'software', title: ({ t }) => t('Software and licences'), label: ({ t }) => t('Software'), icon: 'bi-pc-display', shown: (g) => g.software, export: 'ExportSoftwareCsv' },
     { name: 'kits', title: ({ t }) => t('Incomplete Kits'), label: ({ t }) => t('Incomplete Kits'), icon: 'bi-box-seam', shown: withModule('kits'), export: 'ExportCsv' },
     {
         name: 'reconcile', title: ({ t }) => t('Kit Reconciliation'), label: ({ t }) => t('Reconciliation'), icon: 'bi-clipboard-check',

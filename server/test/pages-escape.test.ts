@@ -14,6 +14,7 @@ import { clientRows, clientsPage, type ClientsView } from '../src/modules/client
 import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
 import type { LostRow } from '../src/modules/reports/data/lost.ts';
 import type { PieceRow } from '../src/modules/reports/data/pieces.ts';
+import type { SoftwareRow } from '../src/modules/reports/data/software.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
 import { activityTab } from '../src/modules/reports/view/activity.ts';
 import { barcodesTab } from '../src/modules/reports/view/barcodes.ts';
@@ -27,6 +28,7 @@ import { maintenanceTab } from '../src/modules/reports/view/maintenance.ts';
 import { reportsBody } from '../src/modules/reports/view/page.ts';
 import { piecesTab } from '../src/modules/reports/view/pieces.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
+import { softwareTab } from '../src/modules/reports/view/software.ts';
 import { stockTab } from '../src/modules/reports/view/stock.ts';
 import { rowsOfSoftware, softwarePage } from '../src/modules/software/view.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
@@ -132,6 +134,10 @@ const lostRow = (v: string): LostRow => ({
 const pieceRow = (v: string): PieceRow => ({
     itemName: v, sku: v, serial: v, asset: v, condition: { id: 1, name: v, color: v }, location: v, state: 'Checked out', person: v, storedBy: v, clientName: `${v}2`, check: null, installed: null, machine: null, expectedBack: false,
 });
+const softwareRow = (v: string): SoftwareRow => ({
+    id: 1, name: v, version: v, label: v, isLicence: true, seats: 1, used: 1, endsOn: DAY, nextCheckOn: DAY, state: 'expired',
+    device: { unitId: 1, itemId: 1, item: v, sku: v, serialNumber: v, asset: v, place: v, around: [v], holder: () => v },
+});
 const NONE_ASIDE = { pieces: new Map<number, number>(), consumables: new Map<number, number>() };
 const SERVICES = (v: string): ServiceChoices => ({ name: v, entries: [{ id: 1, client: { id: 7, name: v }, name: v, number: v, startsOn: null, endsOn: null, notes: v }] });
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
@@ -167,8 +173,9 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     pieces: (v) => piecesTab(ctx, { filter: { text: v, onlyNumbered: true, condition: 1 }, name: v, conditions: [{ id: 1, name: v, color: v }], rows: [pieceRow(v), { ...pieceRow(v), state: 'Lost' }, { ...pieceRow(v), state: 'In check', person: null, clientName: null, check: { place: v } },
         { ...pieceRow(v), state: 'Installed', person: null, installed: { machine: v, in: [v], state: 'out', holder: v }, machine: v, expectedBack: true },
         { ...pieceRow(v), state: 'Lost', person: null, installed: { machine: v, in: [v], state: 'free', location: v }, machine: v }] }),
+    software: (v) => softwareTab(ctx, { filter: { text: v, kind: 'licence', show: 'all' }, name: v, today: DAY, rows: [softwareRow(v), { ...softwareRow(v), device: null }] }),
 };
-const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true, conditions: [], services: false };
+const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true, conditions: [], services: false, software: true };
 
 test('the Reports page (#65 step 9): no text of a tab, a filter or the export link adds structure, and each reads back', () => {
     for (const [tab, rows] of Object.entries(REPORT_TABS)) {

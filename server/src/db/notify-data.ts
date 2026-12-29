@@ -1,8 +1,9 @@
 // What the migrator does to the queue of notifications (Notifications and NotificationDeliveries, #65 step 6)
 // when data comes back that another run of the app may already have sent from: open deliveries are dropped, never sent
 // a second time (at most once), and the marks (of the fan-out and of the mails, #13) move past every notification there
-// is, so none is fanned out or mailed again; the day of the last mail summary is forgotten, so the next one comes at
-// the next 07:00 and not at once.
+// is, so none is fanned out or mailed again; the days of the last mail summary and of the last message about
+// software and licences (#459) are forgotten, so the next ones come at the next 07:00 and not at once. What that message told
+// stays as it came back: what became due since is told then, and something told after the backup can be told a second time.
 //
 // Two callers, each inside the transaction that brings the data back:
 //   - restore: migrate --for-restore, with the sign-ins of the copy (migrator.ts). The backup's open rows were most
@@ -18,6 +19,10 @@ export const EXPANDED_TO = 'notify.expanded-to';
 export const MAIL_PLANNED_TO = 'mail.planned-to';
 /** The NodeState key of the mode and date of the last summary handled ("daily 2026-12-22"), or "off" (#13). */
 export const MAIL_SUMMARY_DAY = 'mail.summary-day';
+
+/** The NodeState keys of the messages about software and licences (#459, notify/due-plan.ts): the last slot handled, and what was told. */
+export const SOFTWARE_DAY = 'software.day';
+export const SOFTWARE_TOLD = 'software.told';
 
 export type DropReason = 'restore' | 'rollback';
 
@@ -46,7 +51,7 @@ export function dropOpen(db: Db, reason: DropReason, now = Date.now()): Dropped 
         run(db, `INSERT INTO NodeState (Key, Value) VALUES (?, (SELECT CAST(coalesce(max(Id), 0) AS TEXT) FROM Notifications))
             ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`, mark);
     }
-    run(db, 'DELETE FROM NodeState WHERE Key = ?', MAIL_SUMMARY_DAY);
+    run(db, 'DELETE FROM NodeState WHERE Key IN (?, ?)', MAIL_SUMMARY_DAY, SOFTWARE_DAY);
     return { reason, deliveries, notifications };
 }
 

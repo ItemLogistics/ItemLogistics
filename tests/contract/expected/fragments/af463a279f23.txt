@@ -2,11 +2,11 @@
 <div class="il-day">
 <div>
 <h1>
-"Heute zu tun"
+"To do today"
 </h1>
 <p>
 <time datetime="<date>" id="day">
-"Dienstag, 29. Dezember"
+"<day>"
 </time>
 </p>
 </div>
@@ -16,7 +16,7 @@
 "311"
 </b>
 <span>
-"Artikel"
+"Items"
 </span>
 </div>
 <div>
@@ -24,7 +24,7 @@
 "3450"
 </b>
 <span>
-"Gesamtmenge"
+"Total Quantity"
 </span>
 </div>
 <a href="/Inventory?state=low">
@@ -32,7 +32,7 @@
 "10"
 </b>
 <span>
-"Knapp"
+"Low Stock"
 </span>
 </a>
 <a href="/Inventory?state=out">
@@ -40,31 +40,31 @@
 "43"
 </b>
 <span>
-"Ausgeliehen"
+"Checked Out"
 </span>
 <small>
-"In Prüfung: 4"
+"In check: 4"
 </small>
 </a>
 </div>
 </div>
 <div class="il-cols il-over">
-<section aria-label="Heute zu tun" class="il-sheet il-todo" id="todo">
+<section aria-label="To do today" class="il-sheet il-todo" id="todo">
 <p class="visually-hidden" id="todo-said" role="status">
 </p>
 <div id="todo-list">
-<nav aria-label="Anzeigen" class="il-chips">
+<nav aria-label="Show" class="il-chips">
 <a class="il-chip" href="/">
-"Alle"
+"All"
 </a>
 <a class="il-chip" href="?todo=maintenance">
-"Wartung"
+"Maintenance"
 </a>
 <a class="il-chip" href="?todo=checkouts">
-"Ausleihzeit überschritten"
+"Checkout time overdue"
 </a>
 <a class="il-chip" href="?todo=orders">
-"Überfällige Bereitstellungen"
+"Overdue prepared orders"
 </a>
 <a aria-current="page" class="il-chip" href="?todo=software">
 "Software"
@@ -76,7 +76,7 @@
 </i>
 </span>
 <h2>
-"Software und Lizenzen"
+"Software and licences"
 </h2>
 <span class="il-cnt" data-fresh="soft">
 "2"
@@ -86,10 +86,10 @@
 <li class="il-job">
 <div class="il-much il-when il-date">
 <b class="il-num il-bad">
-"<date>"
+"<day>"
 </b>
 <small>
-"Abgelaufen"
+"Expired"
 </small>
 </div>
 <a class="il-open" href="/Software?open=66005">
@@ -102,23 +102,23 @@
 </span>
 "·"
 <span>
-"auf 1 Gerät"
+"on 1 device"
 </span>
 </small>
 </a>
 <div class="il-act">
-<a aria-label="Öffnen: S late 9" class="btn il-btn" href="/Software?open=66005">
-"Öffnen"
+<a aria-label="Open: S late 9" class="btn il-btn" href="/Software?open=66005">
+"Open"
 </a>
 </div>
 </li>
 <li class="il-job">
 <div class="il-much il-when il-date">
 <b class="il-num il-bad">
-"<date>"
+"<day>"
 </b>
 <small>
-"Abgelaufen"
+"Expired"
 </small>
 </div>
 <a class="il-open" href="/Software?open=66004">
@@ -131,13 +131,13 @@
 </span>
 "·"
 <span>
-"auf 2 Geräten"
+"on 2 devices"
 </span>
 </small>
 </a>
 <div class="il-act">
-<a aria-label="Öffnen: S system 9" class="btn il-btn" href="/Software?open=66004">
-"Öffnen"
+<a aria-label="Open: S system 9" class="btn il-btn" href="/Software?open=66004">
+"Open"
 </a>
 </div>
 </li>
@@ -148,28 +148,28 @@
 <section data-can-book="" id="avail">
 <div class="il-bar">
 <h2>
-"Zum Ausleihen verfügbar"
+"Available to Checkout"
 </h2>
 <span class="il-all" data-fresh="free">
 <a href="/Inventory?type=reusable&state=free">
-"Alle 99"
+"All 99"
 </a>
 </span>
 </div>
-<input aria-label="Name, Kategorie oder Lagerort…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Name, Kategorie oder Lagerort…" type="search">
+<input aria-label="Filter by name, category or location…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Filter by name, category or location…" type="search">
 <p class="il-none" id="avail-loading">
 <span aria-hidden="true" class="spinner-border spinner-border-sm">
 </span>
-"Wird geladen…"
+"Loading…"
 </p>
 <p class="il-none il-bad d-none" id="avail-error" role="alert">
 <i aria-hidden="true" class="bi bi-exclamation-circle">
 </i>
-"Artikel konnten nicht geladen werden."
+"Could not load items."
 </p>
 <div class="il-none d-none" id="avail-empty">
 <span role="status">
-"Keine passenden Mehrwegartikel gefunden."
+"No reusable items match the filter."
 </span>
 </div>
 <div class="d-none" id="avail-results">
@@ -180,23 +180,23 @@
 </span>
 <select class="form-select" id="avail-page-size" onchange="changeAvailPageSize(this.value)">
 <option selected="" value="5">
-"5 / Seite"
+"5 / page"
 </option>
 <option value="10">
-"10 / Seite"
+"10 / page"
 </option>
 <option value="50">
-"50 / Seite"
+"50 / page"
 </option>
 <option value="100">
-"100 / Seite"
+"100 / page"
 </option>
 </select>
-<button aria-label="Vorherige Seite" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
+<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 </button>
-<button aria-label="Nächste Seite" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
+<button aria-label="Next page" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 </button>
@@ -207,14 +207,14 @@
 <section>
 <div class="il-bar">
 <h2>
-"Weitere Ausleihen"
+"Other checkouts"
 </h2>
 <span class="il-cnt">
 "16"
 </span>
 <span class="il-all">
 <a href="/Inventory?state=out">
-"Alle 40"
+"All 40"
 </a>
 </span>
 </div>
@@ -226,11 +226,11 @@
 </b>
 <small>
 <span>
-"Bei Ada Example"
+"With Ada Example"
 </span>
 "·"
 <span>
-"2 Stück"
+"2 pieces"
 </span>
 "·"
 <span>
@@ -239,7 +239,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -253,7 +253,7 @@
 </span>
 "·"
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -262,7 +262,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -272,7 +272,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -281,7 +281,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -291,7 +291,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -300,7 +300,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -314,12 +314,12 @@
 </span>
 "·"
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -329,11 +329,11 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
-"2 Stück"
+"2 pieces"
 </span>
 "·"
 <span>
@@ -342,7 +342,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -352,7 +352,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -361,7 +361,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -371,7 +371,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -380,7 +380,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -390,7 +390,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -399,7 +399,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -409,7 +409,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -418,7 +418,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -428,7 +428,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -437,7 +437,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -447,11 +447,11 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
-"2 Stück"
+"2 pieces"
 </span>
 "·"
 <span>
@@ -460,7 +460,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -470,7 +470,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -479,7 +479,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -489,7 +489,7 @@
 </b>
 <small>
 <span>
-"Bei Bob Builder"
+"With Bob Builder"
 </span>
 "·"
 <span>
@@ -498,7 +498,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -512,7 +512,7 @@
 </span>
 "·"
 <span>
-"Bei Ada Example"
+"With Ada Example"
 </span>
 "·"
 <span>
@@ -521,7 +521,7 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 <li class="il-line">
@@ -535,7 +535,7 @@
 </span>
 "·"
 <span>
-"Bei Ada Example"
+"With Ada Example"
 </span>
 "·"
 <span>
@@ -544,18 +544,18 @@
 </small>
 </button>
 <span class="il-when">
-"heute"
+"today"
 </span>
 </li>
 </ul>
 <div class="il-turn" id="co-pg-bar">
 <span id="co-pg-range">
 </span>
-<button aria-label="Vorherige Seite" class="btn il-btn il-btn-sq" id="co-pg-prev" onclick="pgGo('co-pg',-1)" type="button">
+<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="co-pg-prev" onclick="pgGo('co-pg',-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 </button>
-<button aria-label="Nächste Seite" class="btn il-btn il-btn-sq" id="co-pg-next" onclick="pgGo('co-pg',1)" type="button">
+<button aria-label="Next page" class="btn il-btn il-btn-sq" id="co-pg-next" onclick="pgGo('co-pg',1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 </button>
@@ -564,11 +564,11 @@
 <section>
 <div class="il-bar">
 <h2>
-"Verlorene Artikel"
+"Lost Items"
 </h2>
 <span class="il-all">
 <a href="/Inventory?state=lost">
-"Alle 11"
+"All 11"
 </a>
 </span>
 </div>
@@ -584,7 +584,7 @@
 </span>
 "·"
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -595,15 +595,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -613,7 +613,7 @@
 </b>
 <small>
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -624,15 +624,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -642,7 +642,7 @@
 </b>
 <small>
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -653,15 +653,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -671,7 +671,7 @@
 </b>
 <small>
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -682,15 +682,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -700,7 +700,7 @@
 </b>
 <small>
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -711,15 +711,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -729,7 +729,7 @@
 </b>
 <small>
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -740,15 +740,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -762,7 +762,7 @@
 </span>
 "·"
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -773,15 +773,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -795,7 +795,7 @@
 </span>
 "·"
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -806,15 +806,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 <li class="il-line">
@@ -828,7 +828,7 @@
 </span>
 "·"
 <span>
-"Zuletzt bei:"
+"Last With:"
 <span>
 "Bob Builder"
 </span>
@@ -839,15 +839,15 @@
 </span>
 "·"
 <span>
-"Seit"
-<time class="js-dt" data-fmt="date" datetime="<ts>">
-"<date>"
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
 </time>
 </span>
 </small>
 </button>
 <b class="il-bad">
-"1 Stück"
+"1 piece"
 </b>
 </li>
 </ul>
@@ -861,118 +861,118 @@
 <section class="il-log" data-fresh="activity">
 <div class="il-bar">
 <h2>
-"Letzte Aktivitäten"
+"Recent Activity"
 </h2>
 </div>
 <ul>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": „Bereitstellung 66014“ übergeben"
+": 'Prepared order 66014' handed over"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": „Ada Example“ hat 1x „S drill“ ausgeliehen (Auftrag S-J2)"
+": 'Ada Example' checked out 1x 'S drill' (job S-J2)"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": 1x „S drill“ aus „Bereitstellung 66014“ übergeben"
+": 1x 'S drill' handed over from 'Prepared order 66014'"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": „Ada Example“ hat 1x „S drill“ ausgeliehen (Auftrag S-J2)"
+": 'Ada Example' checked out 1x 'S drill' (job S-J2)"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": 1x „S drill“ aus „Bereitstellung 66014“ übergeben"
+": 1x 'S drill' handed over from 'Prepared order 66014'"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": 2x „S drill“ in „Bereitstellung 66014“ bereitgelegt"
+": 2x 'S drill' set aside in 'Prepared order 66014'"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": „Bereitstellung 66014“ angelegt"
+": 'Prepared order 66014' created"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": „Ada Example“ hat 1x Kit „S kit“ ausgeliehen"
+": 'Ada Example' checked out 1x kit 'S kit'"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": „Ada Example“ hat 2x „S drill“ ausgeliehen"
+": 'Ada Example' checked out 2x 'S drill'"
 </span>
 </li>
 <li>
-<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
-"Dec 29, <time>"
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
 </time>
 <span>
 <b>
 "c-staff"
 </b>
-": „Ada Example“ hat 1x „S drill“ ausgeliehen"
+": 'Ada Example' checked out 1x 'S drill'"
 </span>
 </li>
 </ul>

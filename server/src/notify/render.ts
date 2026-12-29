@@ -18,13 +18,14 @@ export interface Push {
     readonly priority: string;
 }
 
-/** The switches ntfy.notify.* that are "true". */
+/** The switches ntfy.notify.* that are "true"; that of software and licences (#459) counts as on until it is switched off. */
 export interface NoticeSwitches {
     readonly checkout: boolean;
     readonly checkin: boolean;
     readonly lost: boolean;
     readonly lowstock: boolean;
     readonly login: boolean;
+    readonly software: boolean;
 }
 
 /** A row that cannot be rendered: unknown name, wrong shape. It gets no delivery and one log line with its id. */
@@ -124,7 +125,6 @@ export function batchTitle(pushes: readonly ItemPush[], t: Translate = ENGLISH):
 
 /** BatchPush.Body (before 6c): one line per kind, item, person and machine in the order first seen, cut below maxBytes with "…and N more". */
 export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTES, t: Translate = ENGLISH): string {
-    const rest = (n: number): string => t('…and {0} more', n);
     const groups = new Map<string, { -readonly [K in keyof ItemPush]: ItemPush[K] }>();
     for (const p of pushes) {
         const key = JSON.stringify([p.out, p.item, p.who, p.check, p.machine]);
@@ -133,16 +133,22 @@ export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTE
         else groups.set(key, { ...p });
     }
     const lines = [...groups.values()].map((g) => line(g, `${g.quantity}x ${g.item}`, t));
+    return fitted(lines, lines.length, maxBytes, t);
+}
+
+/** As many lines as fit into maxBytes, with "…and N more" for the rest of `count`; lines may be only the first of them. */
+function fitted(lines: readonly string[], count: number, maxBytes: number, t: Translate): string {
+    const rest = (n: number): string => t('…and {0} more', n);
     let body = '';
     for (let i = 0; i < lines.length; i++) {
-        const after = lines.length - i - 1;
+        const after = count - i - 1;
         // The last line may use the room the note about the rest would need
         const room = maxBytes - bytes(body) - (after > 0 ? bytes(rest(after + 1)) + 1 : 0);
         const next = (i > 0 ? '\n' : '') + lines[i];
-        if (bytes(next) > room) return body + (i > 0 ? '\n' : '') + rest(lines.length - i);
+        if (bytes(next) > room) return body + (i > 0 ? '\n' : '') + rest(count - i);
         body += next;
     }
-    return body;
+    return count > lines.length ? `${body}\n${rest(count - lines.length)}` : body;
 }
 
 function batch(record: Record<string, unknown>, on: NoticeSwitches, t: Translate): Push | null {
@@ -161,7 +167,7 @@ function batch(record: Record<string, unknown>, on: NoticeSwitches, t: Translate
 }
 
 /** The names of the notices; anything else is a bad row. */
-export const NOTICES = ['checkout', 'checkin', 'batch', 'lost', 'lowstock', 'login'] as const;
+export const NOTICES = ['checkout', 'checkin', 'batch', 'lost', 'lowstock', 'login', 'software'] as const;
 
 /**
  * The push of a notice, or null when its switch is off (a list: when none of its kinds is on); in English without t. Throws BadRow for an
@@ -193,6 +199,12 @@ export function noticePush(name: string, payload: unknown, on: NoticeSwitches, t
         }
         case 'login':
             return on.login ? { title: t('User Login'), body: t('{0} logged in', text(p, 'user')), tags: 'key', priority: 'low' } : null;
+        // The lines are made when it is planned (due-plan.ts), at most the first 200 of count
+        case 'software': {
+            const lines = p['lines'], total = count(p, 'count');
+            if (!Array.isArray(lines) || !lines.every((each) => typeof each === 'string')) throw new BadRow('lines is no list of texts');
+            return on.software ? { title: t('Software or licence due'), body: fitted(lines, total, BATCH_MAX_BYTES, t), tags: 'calendar', priority: 'default' } : null;
+        }
         default:
             throw new BadRow('unknown notice');
     }

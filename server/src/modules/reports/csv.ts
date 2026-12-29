@@ -1,5 +1,5 @@
 // The files of the Reports page (#65 step 9) as text, in parts of at most 1,000 rows with the event loop free between
-// them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, the pieces with a serial number, and the inventory.
+// them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, the pieces with a serial number, the software on them, and the inventory.
 // A request given up (signal) stops them there. Their headers, types and states are English in every language. The
 // inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only around a comma,
 // a quote or a line end. The import takes the apostrophe of a guarded cell off again. The inventory ends with
@@ -23,7 +23,9 @@ import type { CheckoutRow } from './data/checkout-list.ts';
 import type { JobSummary } from './data/jobs.ts';
 import type { LostRow } from './data/lost.ts';
 import type { PieceRow } from './data/pieces.ts';
+import type { SoftwareRow } from './data/software.ts';
 import { typeName } from './data/stock.ts';
+import type { Translate } from '../texts/catalog.ts';
 
 /** A part ends after so many lines, or so many characters. */
 const PART = 1_000, PART_LENGTH = 1_000_000;
@@ -92,6 +94,15 @@ export function piecesCsv(rows: readonly PieceRow[], lang: string, { asset, cond
     return parts(csvLine(['Item', 'SKU', 'SerialNumber', ...(asset === null ? [] : [headedAssetNumberName(asset)]), 'Location', 'Status', 'Person', 'Client', 'Machine', 'CheckPlace', ...(conditions ? ['Condition'] : [])], separator),
         rows.values().map((r) => csvLine([r.itemName, r.sku, r.serial, ...(asset === null ? [] : [r.asset]), r.location, stateOf({ expectedBack: r.expectedBack, standing: r.state }), r.state === 'Prepared' ? r.storedBy : r.person, r.clientName,
             r.machine, r.check?.place ?? null, ...(conditions ? [r.condition?.name ?? null] : [])], separator)), signal);
+}
+
+const STATES = { current: 'Current', soon: 'Expiring soon', expired: 'Expired' } as const satisfies Record<SoftwareRow['state'], string>;
+/** The software and the licences (#459), a row for each and each of its devices: Used is the number of its devices, the same in each of its rows. t: English, as the other files have who has a piece. */
+export function softwareCsv(rows: readonly SoftwareRow[], lang: string, t: Translate, asset: string | null, signal?: AbortSignal): Promise<string[]> {
+    const separator = csvSeparator(lang);
+    return parts(csvLine(['Kind', 'Name', 'Version', 'Seats', 'Used', 'End', 'NextCheck', 'State', 'Item', 'SKU', 'SerialNumber', ...(asset === null ? [] : [headedAssetNumberName(asset)]), 'Location', 'With'], separator),
+        rows.values().map(({ isLicence, name, version, seats, used, endsOn, nextCheckOn, state, device }) => csvLine([isLicence ? 'Licence' : 'Software', name, version, text(seats), csvNumber(used), endsOn, nextCheckOn, STATES[state],
+            device?.item ?? null, device?.sku ?? null, device?.serialNumber ?? null, ...(asset === null ? [] : [device?.asset ?? null]), device?.place ?? null, device?.holder(t) ?? null], separator)), signal);
 }
 
 function inventoryCell(text: string | null): string {
@@ -180,4 +191,4 @@ export async function auditCsv(entries: Iterable<WholeEntry>, end: Head | null, 
 }
 
 /** The name of a file with the day it was made. */
-export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off' | 'serial-numbers' | 'audit', day: string): string => `${kind}-${day}.csv`;
+export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off' | 'serial-numbers' | 'software' | 'audit', day: string): string => `${kind}-${day}.csv`;

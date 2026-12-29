@@ -19,6 +19,7 @@ ${g.table(['Report', 'What it shows'], [
     [g.w('Lost Items'), html`What is lost, and who had it last. ${g.w('Written off')} shows what was written off, when and by whom, also what ${g.see('broken-pieces', 'was not lost')}.`],
     [g.w('Take Inventory'), 'A list to print for counting the stock, see below.'],
     [g.w('Serial numbers'), html`Every piece with a serial number: where it belongs, its status and who has it. The report is there only while the module ${g.see('additional-number')} is on or there are ${g.see('conditions', 'conditions')}.`],
+    [g.w('Software'), html`Which ${g.see('software', 'software and licences')} are on which device, see below. The report is there only while that module is on and has an entry.`],
     [g.w('Incomplete Kits'), html`Which ${g.see('kits', 'kits')} cannot be put together at the moment, and what is missing.`],
     [g.w('Reconciliation'), html`Returned kits whose consumables have not been counted yet. Admins and Managers count them with ${g.w('Reconcile')}. The report is there only while ${g.see('kits', 'the counting')} is switched on.`],
     [g.w('Expiry'), 'What has expired, and what expires within the next 90 days.'],
@@ -53,9 +54,12 @@ ${g.steps([
 <p>Some pieces have a shelf of their own. It is named below the location, with the number of pieces that belong there.</p>
 <p>What is set aside in a ${g.see('prepared-orders', 'prepared order')} is not on the shelf. The list says ${g.w('Set aside: {0}', '…')} below ${g.w('Available')}. Count these pieces at the location of the prepared order. The quantity of a consumable is only what is on the shelf, so do not add to it what is set aside.</p>
 
+${g.part(null, 'Software and licences in one list')}
+<p>${g.path('Reports', 'Software')} has a row for each entry and each device it is on. An entry on no device has one row. ${g.w('Search')} finds the name of the entry, and also the device: its item, SKU, serial number, location and who has it. ${g.w('With free seats')} under ${g.w('Show')} lists the licences that can still be given out. What has expired and is on no device is listed only under ${g.w('Expired')} and ${g.w('Everything')}. The licence keys are not in the report.</p>
+
 ${g.part(null, 'Printing and saving as a file')}
 <p>${g.w('Print')} prints the list as it is filtered, with all its pages. The active filter is printed above it.</p>
-<p>${g.w('Export CSV')} saves the list as a file for a spreadsheet. The button is there on ${g.w('Checked Out')}, ${g.w('Lost Items')}, ${g.w('Serial numbers')} and ${g.w('Jobs')}. On ${g.w('Lost Items')} the search field does not change the file. While its module is on, an Admin can also save the ${g.w('Audit history')} with it. The other reports have ${g.w('Export inventory (CSV)')}, which always saves all items, see ${g.see('csv')}.</p>
+<p>${g.w('Export CSV')} saves the list as a file for a spreadsheet. The button is there on ${g.w('Checked Out')}, ${g.w('Lost Items')}, ${g.w('Serial numbers')}, ${g.w('Software')} and ${g.w('Jobs')}. On ${g.w('Lost Items')} the search field does not change the file. While its module is on, an Admin can also save the ${g.w('Audit history')} with it. The other reports have ${g.w('Export inventory (CSV)')}, which always saves all items, see ${g.see('csv')}.</p>
 
 ${g.part(null, 'Switching the reports off')}
 <p>An Admin can switch the reports off under ${g.path('Settings', 'Modules', 'Reports')}. All reports then disappear, with the inventory export and the labels. Nothing is deleted, and the app keeps writing the activity log. The dashboard still shows the latest entries, and the window of a client still shows its checkouts.</p>`,
@@ -102,7 +106,7 @@ ${g.part(null, 'How long entries are kept')}
 
 ${g.part(null, 'Exporting')}
 <p>Admins, Managers and Viewers open ${g.w('Reports')} and click ${g.w('Export inventory (CSV)')}. The file holds all items. Some reports have ${g.w('Export CSV')} instead, which saves the list of the report. The checkouts of one client can be saved in the window of the client, by Staff too.</p>
-<p>The headings in the files are always English. Only the columns of the ${g.see('additional-number')} and of the contracts can have a name that an Admin chose. While there are ${g.see('conditions', 'conditions')}, ${g.w('Serial numbers')} and ${g.w('Lost Items')} have the condition of each piece in the last column. <code>CheckPlace</code> in the file of ${g.w('Checked Out')} is the check place of what is in check. While there are ${g.see('contracts', 'contracts')}, this file and that of a client name the one of each checkout in the last column. It is called ${g.file('Contract')}, or has the name that an Admin gave the module. Commas stand between the columns. In the lists of the reports and of a client it is semicolons if the app is shown in German.</p>
+<p>The headings in the files are always English. Only the columns of the ${g.see('additional-number')} and of the contracts can have a name that an Admin chose. While there are ${g.see('conditions', 'conditions')}, ${g.w('Serial numbers')} and ${g.w('Lost Items')} have the condition of each piece in the last column. <code>CheckPlace</code> in the file of ${g.w('Checked Out')} is the check place of what is in check. While there are ${g.see('contracts', 'contracts')}, this file and that of a client name the one of each checkout in the last column. It is called ${g.file('Contract')}, or has the name that an Admin gave the module. In the file of ${g.w('Software')}, ${g.file('Used')} is the number of all devices an entry is on. It is the same in each row of the entry, so do not add it up. Commas stand between the columns. In the lists of the reports and of a client it is semicolons if the app is shown in German.</p>
 ${g.note(html`A cell that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> gets an apostrophe in front, so that no spreadsheet takes it for a formula. The import removes it again.`)}
 
 ${g.part(null, 'Importing')}

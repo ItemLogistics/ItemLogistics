@@ -101,6 +101,7 @@ function label({ t }: PageTexts, topic: MailTopic, summary: SummaryMode): string
         case 'lost': return t('Item marked lost');
         case 'lowstock': return t('Low stock alert (after consume)');
         case 'login': return t('User login');
+        case 'software': return t('Software or licence due');
         case 'summary': return summary === 'weekly' ? t('Summary, Mondays at 07:00') : t('Summary, daily at 07:00');
     }
 }

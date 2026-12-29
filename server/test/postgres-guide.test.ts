@@ -4,15 +4,16 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { HEAD_NOTE } from '../src/db/audit-head-file.ts';
 import { copyFolder, COPY, DATABASE, PASSWORD, placeText, readPlace, type PostgresPlace } from '../src/db/place.ts';
 import { PLACE_NOTE } from '../src/db/place-note.ts';
 import { unfit } from '../src/db/postgres/migrate.ts';
-import { MAIL_SUMMARY_DAY } from '../src/db/notify-data.ts';
+import { dropOpen, EXPANDED_TO, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY, SOFTWARE_DAY, SOFTWARE_TOLD } from '../src/db/notify-data.ts';
 import { KNOWN_SECRET_KEY } from '../src/db/signin-data.ts';
+import { asSqlite } from '../src/db/sqlite.ts';
 import { AWAY } from '../src/lib/db-access.ts';
 import { addressIn } from '../src/update/database.ts';
 import { MAIN } from './db-helpers.ts';
@@ -129,9 +130,19 @@ test('its SQL makes the account and the database, the data moves there, and what
     assert.equal(lines.length, 2);
     for (const line of lines) psql(inDatabase('postgres'), mine(line));
     const { host } = placeOf(process.env['TEST_POSTGRES']!), { data, file } = dataFolder(t);
-    // What a backup brings back beside sign-ins and messages: the summary that was sent, and the key of the known browsers
-    const kept = [MAIL_SUMMARY_DAY, KNOWN_SECRET_KEY], keptSql = `SELECT count(*) FROM "NodeState" WHERE "Key" IN ('${kept.join("', '")}')`;
-    onFile(file, (db) => { for (const key of kept) db.prepare("INSERT OR REPLACE INTO NodeState (Key, Value) VALUES (?, 'x')").run(key); });
+    // What a backup brings back beside sign-ins and messages: the summary and the software messages that were sent, and the key of the known browsers
+    const kept = [MAIL_SUMMARY_DAY, SOFTWARE_DAY, KNOWN_SECRET_KEY], keptSql = `SELECT count(*) FROM "NodeState" WHERE "Key" IN ('${kept.join("', '")}')`;
+    onFile(file, (db) => {
+        for (const key of kept) db.prepare("INSERT OR REPLACE INTO NodeState (Key, Value) VALUES (?, 'x')").run(key);
+        // A message in each state a backup can have it in, one that is not handed out yet, and what was told by them
+        db.exec('DELETE FROM NotificationDeliveries; DELETE FROM Notifications');
+        for (const [id, state] of ['sent', 'pending', 'sending', 'failed', null].entries()) {
+            db.prepare("INSERT INTO Notifications (Id, Kind, Name, Payload, CreatedAt) VALUES (?, 'mail', 'software', '{}', 1)").run(id + 1);
+            if (state !== null) db.prepare(`INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Body, State, Attempts, NextAt, NotAfter, CreatedAt, DoneAt, LastResult)
+                VALUES (?, ?, 'mail', 'a@example.test', ?, ?, 1, 0, 0, 0, ?, ?)`).run(id + 1, `k${id}`, state === 'sent' || state === 'failed' ? null : '{}', state, state === 'sent' || state === 'failed' ? 5 : null, state === 'failed' ? '550' : null);
+        }
+        for (const [key, value] of [[EXPANDED_TO, '4'], [MAIL_PLANNED_TO, '3'], [SOFTWARE_TOLD, '{"1 end":{"value":"2027-01-15 soon","in":[2]}}']]) db.prepare('INSERT OR REPLACE INTO NodeState (Key, Value) VALUES (?, ?)').run(key!, value!);
+    });
     noteOf(file);
     const env = { [DATABASE]: `postgres:///${name}?host=${host}&user=${name}`, ITEMLOGISTICS_DATA: data }, last = ({ out }: Said): Record<string, unknown> => JSON.parse(out.trim().split('\n').at(-1)!) as Record<string, unknown>;
 
@@ -144,10 +155,22 @@ test('its SQL makes the account and the database, the data moves there, and what
 
     // The statements of the steps after pg_restore, and the others with -c, as they stand there
     const statements = [...new Set([...GUIDE.matchAll(/-c (?:'([A-Z]+ [^'\\]+)'|"([A-Z]+ [^"\\]+)")/g)].map(([, one, two]) => one ?? two!))];
-    const deletes = statements.filter((sql) => sql.startsWith('DELETE')), databases = statements.filter((sql) => !sql.startsWith('DELETE'));
-    assert.deepEqual([deletes.length, psql(inDatabase(name), keptSql).trim(), databases.map((sql) => sql.split(' ').slice(0, 2).join(' '))], [4, '2', ['ALTER DATABASE', 'CREATE DATABASE', 'DROP DATABASE']]);
-    psql(inDatabase(name), '', deletes.flatMap((sql) => ['-c', sql]));
-    assert.equal(psql(inDatabase(name), 'SELECT (SELECT count(*) FROM "Sessions") + (SELECT count(*) FROM "Notifications") + (SELECT count(*) FROM "NotificationDeliveries")').trim(), '0');
+    const after = statements.filter((sql) => /^(?:DELETE|UPDATE)/.test(sql)), databases = statements.filter((sql) => !after.includes(sql));
+    assert.deepEqual([after.length, psql(inDatabase(name), keptSql).trim(), databases.map((sql) => sql.split(' ').slice(0, 2).join(' '))], [4, '3', ['ALTER DATABASE', 'CREATE DATABASE', 'DROP DATABASE']]);
+    psql(inDatabase(name), '', after.flatMap((sql) => ['-c', sql]));
+    assert.equal(psql(inDatabase(name), 'SELECT count(*) FROM "Sessions"').trim(), '0');
+    // The messages are then as a restore with SQLite leaves them: nothing open, nothing left to hand out, and what was sent and told is still known
+    const queue = `SELECT (SELECT string_agg(concat_ws(' ', "NotificationId", "State", coalesce("LastResult", '-'), coalesce("Body", '-'), "DoneAt" IS NOT NULL), ', ' ORDER BY "Id") FROM "NotificationDeliveries")
+        || ' | ' || (SELECT string_agg("Key" || ' ' || "Value", ', ' ORDER BY "Key") FROM "NodeState" WHERE "Key" IN ('${EXPANDED_TO}', '${MAIL_PLANNED_TO}', '${SOFTWARE_TOLD}', '${kept.join("', '")}'))`;
+    const byHand = psql(inDatabase(name), queue).trim();
+    const same = join(dataFolder(t).data, 'restored.db');
+    copyFileSync(file, same);
+    onFile(same, (db) => {
+        dropOpen(asSqlite(db), 'restore');
+        const rows = db.prepare(`SELECT NotificationId || ' ' || State || ' ' || coalesce(LastResult, '-') || ' ' || coalesce(Body, '-') || ' ' || CASE WHEN DoneAt IS NULL THEN 'f' ELSE 't' END AS row FROM NotificationDeliveries ORDER BY Id`).all();
+        const state = db.prepare(`SELECT Key || ' ' || Value AS row FROM NodeState WHERE Key IN (?, ?, ?, ?, ?) ORDER BY Key`).all(EXPANDED_TO, MAIL_PLANNED_TO, SOFTWARE_TOLD, MAIL_SUMMARY_DAY, SOFTWARE_DAY);
+        assert.equal(byHand, [rows, state].map((list) => list.map((r) => r['row']).join(', ')).join(' | '));
+    });
     assert.equal(psql(inDatabase(name), keptSql).trim(), '0');
     const history = await started(['audit', 'check'], env), result = JSON.parse(history.out) as { fault: unknown; note: { found: boolean } };
     assert.deepEqual([history.code, result.fault, result.note.found], [0, null, true], history.err);

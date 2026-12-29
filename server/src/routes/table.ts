@@ -141,7 +141,7 @@ export const ROUTES: readonly RouteEntry[] = [
     // The Reports page and its files (step 9)
     {
         method: 'GET', pattern: '/Reports', roles: 'Admin,Manager,Viewer', page: true, module: 'reports', aliases: ['/Reports/Index'],
-        handlers: ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv'],
+        handlers: ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv', 'ExportSoftwareCsv'],
     },
     // The shared label sizes of its Barcode Sheet (#14)
     { method: 'POST', pattern: '/api/label-sizes', roles: WRITERS, module: 'labels' },

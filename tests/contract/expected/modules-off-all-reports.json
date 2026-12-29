@@ -236,5 +236,19 @@
 "reports/export-pieces-csv|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
 "reports/export-pieces-csv|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
 "reports/export-pieces-csv|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
-"reports/export-pieces-csv|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"}
+"reports/export-pieces-csv|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportPiecesCsv"},
+"reports/export-software-csv|anonymous|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportSoftwareCsv"},
+"reports/export-software-csv|anonymous|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportSoftwareCsv"},
+"reports/export-software-csv|admin|de|off:all": {"status":404,"type":""},
+"reports/export-software-csv|admin|en|off:all": {"status":404,"type":""},
+"reports/export-software-csv|manager|de|off:all": {"status":404,"type":""},
+"reports/export-software-csv|manager|en|off:all": {"status":404,"type":""},
+"reports/export-software-csv|viewer|de|off:all": {"status":404,"type":""},
+"reports/export-software-csv|viewer|en|off:all": {"status":404,"type":""},
+"reports/export-software-csv|staff|de|off:all": {"status":302,"type":"","location":"/Auth/Login"},
+"reports/export-software-csv|staff|en|off:all": {"status":302,"type":"","location":"/Auth/Login"},
+"reports/export-software-csv|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportSoftwareCsv"},
+"reports/export-software-csv|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportSoftwareCsv"},
+"reports/export-software-csv|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportSoftwareCsv"},
+"reports/export-software-csv|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FReports%3Fhandler%3DExportSoftwareCsv"}
 }
