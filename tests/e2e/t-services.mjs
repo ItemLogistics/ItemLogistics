@@ -8,7 +8,7 @@ const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepa
 const entries = () => db('select * from ClientServices order by Id'), newest = () => entries().at(-1);
 
 const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls, viewport: { width: 1280, height: 900 } });
-const errors = [], asked = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('request', r => { if (/\/services\b|\/js\/(client-)?service/.test(r.url())) asked.push(new URL(r.url()).pathname); }); return p; }; watch(page);
+const errors = [], asked = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('request', r => { if (/\/services\b|\/js\/(client-)?service(?!-(pick|link)\b)/.test(r.url())) asked.push(new URL(r.url()).pathname); }); return p; }; watch(page);
 const post = async (what, url, body) => { const r = await apiPost(page, url, body); ok(r.ok(), what, r.ok() ? '' : await r.text()); return r.ok() ? await r.json().catch(() => null) : null; };
 const clientOf = async (firstName, lastName, number) => { await post(`${firstName} ${lastName} is a client`, '/api/clients', { firstName, lastName }); const { Id } = db('select max(Id) as Id from Clients')[0]; db('update Clients set Number=? where Id=?', number, Id); return Id; };
 const miller = await clientOf('Sana', 'Miller', 'SRV-K7'), roth = await clientOf('Sana', 'Roth', 'SRV-K78');

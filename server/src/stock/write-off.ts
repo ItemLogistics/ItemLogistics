@@ -169,7 +169,7 @@ export function writeOffFromShelf(change: StockChange, { unitId, recordId, notes
     refuseFilled(change, { kind: 'own', id });
     const record = insertRecord(change, {
         itemId: item.id, checkedOutBy: '', quantity: 1, checkedOutAt: change.at, checkedInAt: change.at, isLost: false, notes,
-        clientId: null, jobNumber: null, writtenOffAt: change.at, writtenOffBy: change.actor.username, kitCheckoutId: null, unit: { id, serialNumber }, installedIn: null, comesBack: null, installedFor: null,
+        clientId: null, jobNumber: null, writtenOffAt: change.at, writtenOffBy: change.actor.username, kitCheckoutId: null, unit: { id, serialNumber }, installedIn: null, comesBack: null, installedFor: null, serviceId: null,
     });
     retire(change, id, true);
     const quantity = leave(change, item, record, item.checkedOut);

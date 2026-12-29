@@ -40,7 +40,7 @@ window.scanSeveral = function (box, look, page) {
     var looking = '';       // the last text typed into "Where to" by hand and Enter, while it is being looked up (#11)
     var keepKey = box.dataset.keep;
 
-    var list = scanList(box, look, {
+    var list = scanList(box, look, { field: page.field,
         done: function (message, kitsBack) {
             booked++;
             client(page.picked.get());

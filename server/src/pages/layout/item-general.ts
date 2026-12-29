@@ -5,6 +5,7 @@ import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import { kept, slot } from '../parts.ts';
 import type { FrameFlags } from './flags.ts';
+import { serviceField } from './service-field.ts';
 
 /** Minus, the number, plus: the two buttons change the field beside them (inventory-detail.js), the arrow keys do it too. */
 const step = (id: string): Html => html`<div class="il-step">
@@ -33,7 +34,7 @@ function checkOut(ctx: PageContext, jobsOn: boolean): Html {
                           <div id="co-client-dd" class="client-list d-none"></div>
                         </div>
                         <div id="co-client-err" class="il-err d-none" role="alert">${t('Please enter a name.')}</div>
-                      </div>
+                      </div>${serviceField(ctx, 'co-service', { box: 'il-f il-full', select: 'form-select' })}
                       ${numberAndJob(ctx, jobsOn, 'co-qty', 'co-job')}
                       <div class="il-f il-full"><label for="co-notes">${t('Notes')}</label><input type="text" id="co-notes" class="form-control" placeholder="${t('Optional')}"></div>
                       <button type="submit" class="btn il-btn il-btn-go il-full"><i class="bi bi-box-arrow-up-right"></i>${t('Check Out')}</button>

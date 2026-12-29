@@ -5,7 +5,7 @@
 //   POST /api/inventory/kit/unlink                    Admin, Manager   {kitId, componentItemId}: refused for an item that is
 //                                                     no member (#83)
 //   POST /api/inventory/kit/checkout                  Admin, Manager, Staff   {kitId, quantity, checkedOutBy, clientId, notes,
-//                                                     allowPartialFallback, jobNumber}: {completed, needsConfirmation,
+//                                                     allowPartialFallback, jobNumber, serviceId}: {completed, needsConfirmation,
 //                                                     allowPartial, shortages}, so that the page can offer what is there
 //   POST /api/inventory/kit/checkin                   Admin, Manager, Staff   {kitCheckoutId, usage}: without usage nobody counted
 //   POST /api/inventory/kit/lost                      Admin, Manager   {kitCheckoutId}
@@ -36,7 +36,7 @@ import { bookingRoutes, STAFF, WRITERS } from '../stock/booking.ts';
 const MEMBER = { kitId: 'int', componentItemId: 'int' } as const;
 const MEMBER_QUANTITY = { ...MEMBER, quantity: 'int' } as const;
 const CHECKOUT = {
-    kitId: 'int', quantity: { type: 'int', default: 1 }, checkedOutBy: 'string?', clientId: 'int?', notes: 'string?', allowPartialFallback: 'bool', jobNumber: 'string?',
+    kitId: 'int', quantity: { type: 'int', default: 1 }, checkedOutBy: 'string?', clientId: 'int?', notes: 'string?', allowPartialFallback: 'bool', jobNumber: 'string?', serviceId: 'int?',
 } as const;
 const USAGE = { type: 'list', of: { consumableItemId: 'int', usedQuantity: 'int' } } as const;
 const COUNT = { kitCheckoutId: 'int', usage: USAGE } as const;

@@ -400,7 +400,7 @@
 "Contracts"
 </b>
 <small>
-"Keep what is agreed with a client, such as maintenance, software updates or response times."
+"Keep what is agreed with a client, such as maintenance, software updates or response times. The matching entry can be chosen at a checkout."
 </small>
 <small class="il-mod-hint">
 "Enable to configure"

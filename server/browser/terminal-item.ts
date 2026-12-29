@@ -1,5 +1,5 @@
 // The card of the item on the Terminal: its numbers, warnings and who has it. What it shows is in terminal.ts, which comes
-// after this file: here are only functions.
+// after this file: here are only functions. That of a location and of a client's machine are here as well.
 
 /** The text in one of the warnings of the card, or no warning without a text. */
 function warn(id: string, text: string | null) {
@@ -170,6 +170,42 @@ function emptyCheckout() {
     for (const [id, value] of [['term-client-input', ''], ['term-client-id', ''], ['term-co-qty', '1']] as const) inputOf(id).value = value;
     showIf('term-client-dd', false);
     for (const id of ['term-co-job', 'term-adjust-job']) clearJobNumber(id);
+    window.servicePick?.check();
+}
+
+// ── A location, and the machine of a client ──
+function showLocation(location: FoundLocation) {
+    var no = lookupNo;
+    trail.show(location, function (box) { if (no === lookupNo) drawLocation(location, box); });
+}
+// before: the location scanned directly before this one, or null (box-card.js)
+function drawLocation(location: FoundLocation, before: LocationFound | null) {
+    hideAllCards();
+    showIf('term-location', true);
+    var item = lastItem, no = lookupNo, mine = unbooked;
+    showLocationCard($('term-location-box'), location, item,
+        { title: 'fw-bold fs-3 lh-sm', move: 'btn btn-primary term-btn term-btn-lg w-100', second: 'btn btn-outline-primary term-btn term-btn-lg w-100', row: 'btn btn-outline-secondary term-btn text-start' },
+        {
+            open: termPick, scans: scans, box: before,
+            openBox: function (inner) { trail.end(); lookUp(findLocation(inner.code), inner.code); },
+            sending: function () { trail.used(location); },
+            moved: function (message) {
+                if (lastItem === item) lastItem = null;
+                if (unbooked === mine) unbooked = nothingUnbooked;
+                trail.changed();
+                done(message || t('{0} moved to {1}.', scanPieces.title(item!), location.name));
+            },
+            boxMoved: done,
+            failed: function (message) { showAlert(message || t('Action failed.')); }
+        });
+    // Said, and the card is drawn with what is there now
+    function done(message: string) {
+        showAlert(message, 'success');
+        if (no !== lookupNo) return;    // the next item was scanned meanwhile
+        findLocation(location.code)
+            .then(function (now) { if (no === lookupNo && now) showLocation(now); })
+            .catch(function () {});
+    }
 }
 
 // The number of a client's machine was scanned (#11): what is in it now

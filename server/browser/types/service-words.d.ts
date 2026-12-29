@@ -6,18 +6,27 @@ declare var serviceWords: {
     day(day: string): string;
 };
 
-type ServiceState = 'planned' | 'active' | 'soon' | 'ended';
-/** GET /api/clients/{id}/services; days are yyyy-MM-dd, endsOn null: until further notice. */
-interface ServiceBrief {
-    readonly id: number;
-    readonly name: string;
-    readonly number: string | null;
-    readonly startsOn: string | null;
-    readonly endsOn: string | null;
-    readonly state: ServiceState;
-}
 /** GET /api/services/{id} */
 interface ServiceFull extends ServiceBrief {
     readonly client: { readonly id: number; readonly name: string };
     readonly notes: string | null;
+    /** What is out under it, what was lost there, and what else is out with its client */
+    readonly out: readonly ServiceOut[];
+    readonly lost: readonly ServiceOut[];
+    readonly others: readonly ServiceOut[];
+}
+/** A checkout, or a kit that is out: one of the two Ids is null. */
+interface ServiceOut {
+    readonly recordId: number | null;
+    readonly kitCheckoutId: number | null;
+    readonly itemId: number;
+    /** null: its row is gone */
+    readonly name: string | null;
+    readonly serialNumber?: string;
+    readonly quantity: number;
+    readonly checkedOutBy: string;
+    readonly checkedOutAt: string;
+    readonly isOverdue?: true;
+    /** The entry it has now, only in others */
+    readonly service?: ServiceNamed;
 }

@@ -54,6 +54,7 @@ window.keptClient = (function () {
             if (client) document.getElementById(form.name.replace('by', 'client-err'))?.classList.add('d-none');
         });
         if (used() && (fresh === true || now !== was && isUsedFor(was))) used()!.set(isNext ? null : now);
+        window.servicePick?.check();
     }
     if (box) {
         kept.view(box, { isQuiet: true, bar: 'desk-for', close: 'desk-for-off' }, { changed: function () { fill(); } });

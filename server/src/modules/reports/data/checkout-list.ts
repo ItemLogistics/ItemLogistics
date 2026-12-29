@@ -23,6 +23,7 @@ import { machineAt } from '../../../stock/machine-status.ts';
 import { asksBack, comesBack, installedByItem, machinesLater, type Where } from '../../../stock/machines.ts';
 import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import { placesAbove } from '../../../stock/place-tree.ts';
+import { serviceJson, type ServiceName } from '../../../stock/service-read.ts';
 import type { Installed } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { isInstalled, isOpen, type CheckoutShow } from '../query.ts';
@@ -73,6 +74,8 @@ export interface CheckoutRow {
     readonly expectedBack: boolean;
     /** The name of that machine; of one that was deleted since only this is left */
     readonly machine: string | null;
+    /** What was agreed with the client that it belongs to (#461) */
+    readonly service: ServiceName['service'] | null;
 }
 
 export interface ListOptions {
@@ -149,7 +152,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     const records = clientId === null ? await (isInstalled(show) ? machines.records() : isOpen(show) ? activeCheckouts(db) : allCheckouts(db))
         : [...clientCheckouts(db, clientId), ...(filter.withInstalled ? await installedWith(clientId, machines) : [])];
     const [items, clients, kits] = [await itemNames(db), clientNames(db), await kitCheckouts(db)];
-    const nowTicks = msToTicks(now);
+    const nowTicks = msToTicks(now), serviceOf = serviceJson(db);
     const { start, end } = dayRange(zone, filter.from, filter.to);
 
     const about = ({ itemId, kitCheckoutId, clientId: client }: Pick<CheckoutRecord, 'itemId' | 'kitCheckoutId' | 'clientId'>, shelf: string | null = null) => {
@@ -186,6 +189,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             checkedOutBy: installed !== null ? installed.machine : r.check === null ? r.checkedOutBy : holder(r.check.place, r.checkedOutBy), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
             standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed, expectedBack, machine: installed?.machine ?? (r.inMachine ? r.checkedOutBy : null),
+            service: serviceOf(r).service ?? null,
         });
     });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
@@ -193,7 +197,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             const names = about(first);
             add({
                 id: first.id, ...names, checkedOutBy: names.clientName ?? '', checkPlace: null, storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
-                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: null, expectedBack: false, machine: null,
+                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0, serial: null, installed: null, expectedBack: false, machine: null, service: null,
             });
         }
 

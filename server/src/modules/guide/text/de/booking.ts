@@ -172,8 +172,20 @@ ${g.steps([
 ])}
 <p>Ohne Ende läuft der Eintrag unbefristet. Der Kunde eines Eintrags lässt sich später nicht ändern. Für eine Verlängerung einen neuen Eintrag anlegen. Er kann denselben Namen haben.</p>
 
+${g.part(null, 'Bei einer Ausleihe auswählen')}
+<p>Sobald der Kunde feststeht und einen Eintrag hat, der nicht beendet ist, erscheint unter dem Kunden ein Feld mit dem Namen des Moduls. Dort den Eintrag wählen, zu dem die Ausleihe gehört, oder es bei ${g.w('No entry')} lassen. Aufgehalten wird eine Ausleihe dadurch nie. Bleibt ein Kunde für die nächsten Artikel gemerkt, bleibt auch die Auswahl.</p>
+<p>Das Feld gibt es überall, wo etwas herausgeht: am Artikel und am Kit, beim Scannen, am Terminal und bei der Übergabe einer Bereitstellung. Verbrauchsartikel allein haben keines. Danach steht der Eintrag an der Ausleihe, im Fenster des Kunden und in der Übersicht.</p>
+
+${g.part(null, 'Was schon ausgeliehen ist')}
+<p>Dafür muss nichts zurückkommen. Administratoren, Manager und Mitarbeiter können den Eintrag auch später wählen:</p>
+<ul>
+    <li>Für eine Ausleihe den Artikel öffnen und daneben auf ${g.w('Assign entry')} klicken. ${g.w('No entry')} nimmt den Eintrag wieder weg.</li>
+    <li>Für mehrere auf einmal den Eintrag öffnen und auf ${g.w('Assign checkouts')} klicken. Ankreuzen, was dazugehört, und auf ${g.w('Save')} klicken.</li>
+</ul>
+<p>Bei einer Verlängerung zuerst den neuen Eintrag anlegen, dann dort ${g.w('Assign checkouts')} benutzen. ${g.w('Out under it')} im Fenster eines Eintrags zeigt, was dazu beim Kunden ist und was verloren ging.</p>
+
 ${g.part(null, 'Was noch läuft')}
-<p>Die Liste zeigt, was nicht beendet ist, das früheste Ende zuerst. ${g.w('Ended')} oder ${g.w('Everything')} rechts zeigt den Rest. Suchen lässt sich nach Name, Nummer oder Kunde.</p>
+<p>Die Liste zeigt, was nicht beendet ist, das früheste Ende zuerst. Was beendet ist, bleibt ganz oben, solange dazu noch etwas ausgeliehen ist. ${g.w('Ended')} oder ${g.w('Everything')} rechts zeigt den Rest. Suchen lässt sich nach Name, Nummer oder Kunde.</p>
 <ul>
     <li>${g.w('Not started yet')}: beginnt erst noch</li>
     <li>${g.w('Active')}: läuft heute</li>
@@ -181,6 +193,6 @@ ${g.part(null, 'Was noch läuft')}
     <li>${g.w('Ended')}: der letzte Tag ist vorbei</li>
 </ul>
 <p>Auch das Fenster eines Kunden zeigt seine Einträge, siehe ${g.see('clients')}. Ein Klick darauf öffnet den Eintrag.</p>
-${g.note(html`Wird ein Kunde gelöscht, werden seine Einträge mitgelöscht. Die Frage davor nennt ihre Zahl.`)}`,
+${g.note(html`Wird ein Kunde gelöscht, werden seine Einträge mitgelöscht. Die Frage davor nennt ihre Zahl. Ein Eintrag, zu dem Ausleihen gehören, lässt sich einzeln nicht löschen. Stattdessen ein Ende eintragen.`)}`,
     },
 };

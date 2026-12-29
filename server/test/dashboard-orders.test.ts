@@ -16,7 +16,7 @@ import { pieces } from './unit-helpers.ts';
 
 const TODAY = '2026-12-21', NONE = { count: 0, rows: [] };
 const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
-const OUT: OutRow = { itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 31, isKit: false, checkedOutBy: 'alex', clientName: null, quantity: 1, jobNumber: null, notes: null, daysOut: 12, serial: null };
+const OUT: OutRow = { itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 31, isKit: false, checkedOutBy: 'alex', clientName: null, quantity: 1, jobNumber: null, notes: null, daysOut: 12, serial: null, service: null };
 const DUE: DueRow = { itemId: 5, itemName: 'Lift', itemLocation: null, sku: null, quantity: 3, date: '2026-12-28', isPast: false };
 const ORDER: OrderRow = { id: 4, forName: 'Miller', jobNumber: 'J-1', location: 'Table', reviewOn: '2026-12-18', state: 'ready', isOverdue: true, pieces: 3, endedAt: null };
 const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 5, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, overdue: NONE,

@@ -3,9 +3,10 @@
 // <script type="application/json" id="services-page">:
 //   open     the Id of the entry whose window opens with the page (?open=), or null
 //   add      true: the form for a new one opens with the page (?add=1)
+//   canAssign true: what is out can be put under an entry (service-out.js)
 //   client   { id, name } of the client the list is narrowed down to, which a new entry is for unless another one is chosen
 (function () {
-    const { open: opensFirst, add: adds = false, client: whose = null } = JSON.parse(document.getElementById('services-page')!.textContent!) as ServicesPage;
+    const { open: opensFirst, add: adds = false, canAssign = false, client: whose = null } = JSON.parse(document.getElementById('services-page')!.textContent!) as ServicesPage;
     const part = (id: string) => document.getElementById(id)!;
     const field = (name: string) => part(`service-${name}`) as HTMLInputElement;
     const button = (id: string) => document.getElementById(id) as HTMLButtonElement | null;
@@ -39,6 +40,7 @@
     // above 0) it stays away, or the Enter of the next scan would open the entry again.
     let opener: HTMLElement | null = null;
     const windows = new Set<EventTarget>();
+    let isOld = false;    // something was saved, or may have been: the list is read again once every window is closed
     part('services-list').addEventListener('click', (e) => {
         const row = (e.target as Element).closest<HTMLElement>('[data-service]');
         if (!row) return;
@@ -48,6 +50,7 @@
     document.addEventListener('show.bs.modal', (e) => { windows.add(e.target!); });
     document.addEventListener('hidden.bs.modal', (e) => {
         windows.delete(e.target!);
+        if (isOld && !windows.size) location.reload();
         if (!opener || windows.size) return;
         const now = document.activeElement!;
         if (now === document.body || now.closest('.modal')) opener.focus();
@@ -67,6 +70,7 @@
         const mine = ++turn, title = part('service-title'), wait = part('service-wait'), ways = [button('service-edit'), button('service-delete')];
         title.textContent = serviceNames.one;
         part('service-facts').textContent = '';
+        part('service-out').textContent = '';
         hush('service-alert');
         wait.classList.remove('d-none');
         for (const way of ways) if (way) way.disabled = true;
@@ -76,6 +80,10 @@
             if (mine !== turn) return;
             title.textContent = t('{0}: {1}', serviceNames.one, entry.name);
             part('service-facts').innerHTML = factsHtml(entry);
+            serviceOut(part('service-out'), entry, {
+                open(itemId) { frame('View').hide(); void openItemModal(itemId); },
+                ...(canAssign && { assign: (rows) => assign(id, rows) })
+            });
             for (const [i, go] of [() => edit(entry), () => askDelete(entry)].entries()) {
                 const way = ways[i];
                 if (!way) continue;
@@ -85,6 +93,29 @@
         } catch (message) { if (mine === turn) say('service-alert', why(message)); }
         if (mine === turn) wait.classList.add('d-none');
     }
+
+    /** Why a request failed. One that got no answer may have been saved, so the list is read again when its window is closed. */
+    function failed(message: unknown) {
+        const text = typeof message === 'string' ? message : noAnswer();
+        isOld ||= text === noAnswer();
+        return text;
+    }
+
+    let isAssigning = false;
+    async function assign(id: number, rows: Pick<ServiceOut, 'recordId' | 'kitCheckoutId'>[]) {
+        let why: string | null = null;
+        isAssigning = true;
+        hush('service-alert');
+        try {
+            await apiSend('/api/services/assign', { serviceId: id, rows });
+            isOld = true;
+        } catch (message) { why = failed(message); }
+        isAssigning = false;
+        // Refused as well: something may have come back meanwhile, so the window shows what is out now
+        await show(id);
+        if (why === null) showToast(t('Saved.')); else say('service-alert', why);
+    }
+    part('serviceViewModal').addEventListener('hide.bs.modal', (e) => { if (isAssigning) e.preventDefault(); });
 
     document.addEventListener('DOMContentLoaded', () => {
         dropFromAddress('open', 'add');
@@ -114,7 +145,7 @@
         }
         if (e.key.length !== 1) return;
         endedAt = -Infinity;
-        if (!keys || at - keys.at >= GAP) keys = { code: '', at, place, before: place.matches('input, textarea') ? place.value : null, client: mayChange ? field('client').value : '' };
+        if (!keys || at - keys.at >= GAP) keys = { code: '', at, place, before: place.matches('input:not([type=checkbox]), textarea') ? place.value : null, client: mayChange ? field('client').value : '' };
         else if (e.key === ' ' && keys.before === null) e.preventDefault();    // it would press the button with the cursor
         keys.code += e.key;
         keys.at = at;
@@ -128,7 +159,7 @@
     const NAMES = ['name', 'number', 'start', 'end', 'notes'] as const;
     let edited: number | null = null, was: ServiceTyped, isSaving = false;    // edited null: a new one
     // A new entry that got no answer may have been saved. The same one sent again has the same number, so that it is added once
-    let unanswered: { readonly id: string; readonly body: string } | null = null, isOld = false;
+    let unanswered: { readonly id: string; readonly body: string } | null = null;
     // The customer number that was scanned is looked up. "Save" waits for it, and saves nothing for the client chosen before when it is refused (false)
     let finding: Promise<boolean> | null = null;
 
@@ -137,13 +168,6 @@
     function write(values: ServiceTyped) { for (const name of NAMES) field(name).value = values[name]; }
     function setClient(client: { readonly id: number; readonly name: string } | null) { [field('client').value, field('for').value] = client ? [String(client.id), client.name] : ['', '']; }
     const refuse = (message: unknown, at?: HTMLElement) => { say('service-edit-alert', message, at); };
-    /** Why a request failed. One that got no answer may have been saved, so the list is read again when its window is closed. */
-    function failed(message: unknown) {
-        const text = typeof message === 'string' ? message : noAnswer();
-        isOld ||= text === noAnswer();
-        return text;
-    }
-
     clientField(field('for'), field('client'), part('service-clients'), { failed: (message) => refuse(message), chosen: () => hush('service-edit-alert') });
 
     function form(entry: ServiceFull | null) {
@@ -255,6 +279,4 @@
     }
     part('service-delete-go').addEventListener('click', () => { void remove(); });
     part('serviceDeleteModal').addEventListener('hide.bs.modal', (e) => { if (isDeleting) e.preventDefault(); });
-
-    for (const what of ['Edit', 'Delete']) part(`service${what}Modal`).addEventListener('hidden.bs.modal', () => { if (isOld) location.reload(); });
 }());

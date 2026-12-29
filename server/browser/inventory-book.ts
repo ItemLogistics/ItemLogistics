@@ -164,6 +164,7 @@ function bookFor(client: ClientChosen, byHand?: boolean) {
     document.getElementById(kind + '-client-err')?.classList.add('d-none');
     // For the next booking, if one is on its way: it stays when that one is done
     for (const booking of _booked.values()) if (booking.isOn && booking.fields.includes(by.id)) booking.isTyped = true;
+    window.servicePick?.check();
     return true;
 }
 
@@ -188,11 +189,11 @@ function handleCheckOut() {
         const unitId = Number(field('unit')?.value) || undefined;
         const res = await bookItem('checkout', {
             itemId: item.id, checkedOutBy, clientId: Number(field('client-id')!.value) || null, quantity, notes: field('notes')!.value.trim(),
-            jobNumber: jobNumberFrom('co-job'), unitId, recordId: unitId && saidThere(document.getElementById('co-form')!)
+            jobNumber: jobNumberFrom('co-job'), serviceId: window.servicePick?.value(field('service')) || undefined, unitId, recordId: unitId && saidThere(document.getElementById('co-form')!)
         });
         if (res.success && unitId) window.itemUnits?.booked(unitId);
         if (res.success) await item.done(t('Checked out successfully.')); else item.failed(res.error || t('Check out failed.'));
-    }, { fields: { 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1', 'co-unit': '', 'co-serial': '' } });
+    }, { fields: { 'co-by': '', 'co-client-id': '', 'co-notes': '', 'co-job': '', 'co-qty': '1', 'co-unit': '', 'co-serial': '', 'co-service': '' } });
 }
 
 // The note beside a record was booked. Of several records in one check place or machine it can be another one that ended
@@ -378,7 +379,7 @@ function populateKitView({ components, activeKitCheckouts }: ItemDetails) {
     const el = document.getElementById('actions-kit')!, may = { write: el.dataset.canWrite === '1', book: el.dataset.canBook === '1' }, kits = kitsPart();
     const lines = (components ?? []).map(kitLine).join('') ||
         `<tr><td colspan="3" class="text-muted">${kits ? t('No items in this kit yet. Use Edit to add some.') : t('This kit has no items.')}</td></tr>`;
-    const out = (activeKitCheckouts ?? []).map(kit => outRow({ who: kit.checkedOutBy, quantity: kit.quantity, when: fmtUtc(kit.checkedOutAt, 'date'), jobNumber: kit.jobNumber, notes: kit.notes },
+    const out = (activeKitCheckouts ?? []).map(kit => outRow({ who: kit.checkedOutBy, quantity: kit.quantity, when: fmtUtc(kit.checkedOutAt, 'date'), jobNumber: kit.jobNumber, service: serviceText(kit), assign: may.book ? window.serviceLink?.button(kit, 'kit') : '', notes: kit.notes },
         may.write && kits ? kits.lostButton!(kit) : '',
         may.book ? `<button type="button" class="btn il-btn" onclick="handleKitCheckin(${kit.id})"><i class="bi bi-box-arrow-in-down"></i>${t('Check In')}</button>` : ''));
     redraw(el, `${may.book && kits ? kits.checkOutPanel!() : ''}${out.length ? `<section class="il-work-out"><h3>${t('Checked-out Kits')}</h3>${outRows(out)}</section>` : ''}

@@ -1302,6 +1302,16 @@
 "Please enter a name."
 </div>
 </div>
+<div class="il-f il-full d-none" data-service-pick="">
+<label class="" for="checkout-service">
+"Contract"
+</label>
+<select autocomplete="off" class="form-select" id="checkout-service">
+<option selected="" value="">
+"No entry"
+</option>
+</select>
+</div>
 <div class="il-f">
 <label for="action-qty">
 "Qty"

@@ -172,8 +172,20 @@ ${g.steps([
 ])}
 <p>Without an end the entry runs until further notice. The client of an entry cannot be changed later. For a renewal, add a new entry. It can have the same name.</p>
 
+${g.part(null, 'Choosing one at a checkout')}
+<p>As soon as the client is known and has an entry that has not ended, a field with the name of the module appears below the client. Choose the entry the checkout belongs to, or leave it at ${g.w('No entry')}. A checkout is never held back because of it. For a client who is kept for the next items, the choice is kept too.</p>
+<p>The field is there wherever something goes out: at an item and a kit, when scanning, on the Terminal and when a prepared order is handed over. Consumables on their own have none. Afterwards the entry is shown at the checkout, in the window of the client and on the dashboard.</p>
+
+${g.part(null, 'What is out already')}
+<p>Nothing has to come back for this. Admins, Managers and Staff can choose the entry later:</p>
+<ul>
+    <li>For one checkout, open the item and click ${g.w('Assign entry')} beside it. ${g.w('No entry')} takes the entry away again.</li>
+    <li>For several at once, open the entry and click ${g.w('Assign checkouts')}. Tick what belongs to it and click ${g.w('Save')}.</li>
+</ul>
+<p>At a renewal, add the new entry first, then use ${g.w('Assign checkouts')} there. ${g.w('Out under it')} in the window of an entry shows what is with the client under it, and what was lost.</p>
+
 ${g.part(null, 'What still runs')}
-<p>The list shows what has not ended, the earliest end first. ${g.w('Ended')} or ${g.w('Everything')} at the right shows the rest. Search by name, number or client.</p>
+<p>The list shows what has not ended, the earliest end first. What has ended stays at the top as long as something is still out under it. ${g.w('Ended')} or ${g.w('Everything')} at the right shows the rest. Search by name, number or client.</p>
 <ul>
     <li>${g.w('Not started yet')}: the start is still to come</li>
     <li>${g.w('Active')}: runs today</li>
@@ -181,6 +193,6 @@ ${g.part(null, 'What still runs')}
     <li>${g.w('Ended')}: the last day is over</li>
 </ul>
 <p>The window of a client shows its entries too, see ${g.see('clients')}. A click on one opens it.</p>
-${g.note(html`If a client is deleted, its entries are deleted too. The question before that says how many there are.`)}`,
+${g.note(html`If a client is deleted, its entries are deleted too. The question before that says how many there are. An entry that checkouts belong to cannot be deleted on its own. Give it an end instead.`)}`,
     },
 };

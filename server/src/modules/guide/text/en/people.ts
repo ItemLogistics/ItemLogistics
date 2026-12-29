@@ -51,6 +51,7 @@ ${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
     ['Set items aside in prepared orders and hand them over', g.yes, g.yes, g.yes, g.no],
     ['See contracts', g.yes, g.yes, g.yes, g.yes],
     ['Add, change and delete contracts', g.yes, g.yes, g.no, g.no],
+    ['Assign contracts to checkouts', g.yes, g.yes, g.yes, g.no],
     ['Send items out for service and take them back', g.yes, g.yes, g.no, g.no],
     ['Move items and boxes by scanning, use check places', g.yes, g.yes, g.yes, g.no],
     ['Work on the Terminal', g.yes, g.yes, g.yes, g.no],

@@ -8,6 +8,7 @@ import { attrs, html, join, jsonData, type Html } from '../../pages/html.ts';
 import { scanKeepKey } from '../../pages/layout/flags.ts';
 import { languageScripts, pwaScript, styleSheets } from '../../pages/layout/head.ts';
 import { languageLinks, tokenField } from '../../pages/layout/nav.ts';
+import { serviceField } from '../../pages/layout/service-field.ts';
 import { assetNumberValue, servicesValue } from '../../pages/layout/tail.ts';
 import { kept, slot, slotInline } from '../../pages/parts.ts';
 import { decodeRaw } from '../../signin/csrf.ts';
@@ -86,7 +87,7 @@ const warnings = (): Html => join(WARNINGS.map(([id, text, tone, look, picture])
                 <div id="${id}" class="alert alert-${tone} d-none ${look}">${icon(picture, 'me-1')}${slotInline(text)}</div>`));
 
 /** A reusable item: to whom and how many, and below it who has some. */
-const checkOut = (t: T, jobs: boolean): Html => html`<div id="term-reusable" class="d-none">
+const checkOut = (ctx: PageContext, jobs: boolean, { t } = ctx.texts): Html => html`<div id="term-reusable" class="d-none">
                     <div id="term-checkout-box">
                         <div id="term-client">
                             <label class="form-label fs-6 fw-semibold mb-1" for="term-client-input">${t('Borrower')}</label>
@@ -94,7 +95,7 @@ const checkOut = (t: T, jobs: boolean): Html => html`<div id="term-reusable" cla
                                 <input type="text" id="term-client-input" class="form-control term-input" placeholder="${t('Search name…')}" autocomplete="off" />
                                 ${kept('term-client-id')}${slot('term-client-dd', 'client-list d-none')}
                             </div>
-                        </div>
+                        </div>${serviceField(ctx, 'term-service', { box: 'mb-2', label: 'form-label fs-6 fw-semibold mb-1', select: 'form-select term-input' })}
                         <div class="d-flex align-items-center gap-2 mb-2">${quantity('term-co-qty', 230,
                             html`<button type="button" class="btn btn-outline-secondary term-step-btn" onclick="termStep('term-co-qty',-1)">−</button>`,
                             html`<button type="button" class="btn btn-outline-secondary term-step-btn" onclick="termStep('term-co-qty',1)">+</button>`, t('Qty'))}</div>
@@ -126,7 +127,7 @@ const itemCard = (ctx: PageContext, canRestock: boolean): Html => {
                     ${slotInline('term-stock-badge', 'badge fs-6 d-none')}
                 </div>${warnings()}
                 ${slot('term-stats', 'row g-2 text-center mb-3')}
-                ${checkOut(t, jobs)}
+                ${checkOut(ctx, jobs)}
                 ${adjust(ctx.texts, jobs, canRestock)}
                 ${slot('term-kit', 'd-none', { 'data-can-restock': canRestock ? '1' : '0' })}${nextItem(t)}
             `, { look: '' });
@@ -200,7 +201,8 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/write-off.js')}"></script>
     <script src="${a.asset('/js/item-level.js')}"></script>
     <script src="${a.asset('/js/check-in-undo.js')}"></script>
-    <script src="${a.asset('/js/client-pick.js')}"></script>
+    <script src="${a.asset('/js/client-pick.js')}"></script>${ctx.services === null ? '' : html`
+    <script src="${a.asset('/js/service-pick.js')}"></script>`}
     <script src="${a.asset('/js/scan-pieces.js')}"></script>
     <script src="${a.asset('/js/scan-machines.js')}"></script>
     <script src="${a.asset('/js/scan-list-core.js')}"></script>

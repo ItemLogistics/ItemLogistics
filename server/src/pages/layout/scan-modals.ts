@@ -8,6 +8,7 @@ import { windowHead } from '../sheet.ts';
 import { leave, popup, popupBody, popupFoot } from '../window.ts';
 import { scanKeepKey, type FrameFlags } from './flags.ts';
 import { hazardSigns, signalWord } from './item-parts.ts';
+import { serviceField } from './service-field.ts';
 
 type T = PageContext['texts']['t'];
 
@@ -89,7 +90,7 @@ const notesField = (t: T, id: string): Html =>
     html`<div class="il-f il-full"><label for="${id}">${t('Notes')}</label><input id="${id}" type="text" class="form-control" placeholder="${t('Optional')}" /></div>`;
 
 /** What is booked on the item (scanner-book.js): hand out and take back, or use and refill. For a Viewer scanner-item.js shows no form. */
-const bookings = (t: T, jobsOn: boolean, canWrite: boolean): Html => html`<div id="reusable-actions" class="d-none">
+const bookings = (ctx: PageContext, jobsOn: boolean, canWrite: boolean, { t } = ctx.texts): Html => html`<div id="reusable-actions" class="d-none">
                             <div class="il-book">
                                 <div id="checkout-client" class="il-f il-full">
                                     <label for="checkout-client-input">${t('Client')}</label>
@@ -100,7 +101,7 @@ const bookings = (t: T, jobsOn: boolean, canWrite: boolean): Html => html`<div i
                                         <div id="checkout-client-dd" class="client-list d-none"></div>
                                     </div>
                                     <div id="checkout-client-err" class="il-err d-none" role="alert">${t('Please enter a name.')}</div>
-                                </div>
+                                </div>${serviceField(ctx, 'checkout-service', { box: 'il-f il-full', select: 'form-select' })}
                                 ${numberField(t, 'action-qty', jobsOn)}
                                 ${jobsOn ? jobField(t, 'action-job') : ''}
                                 ${notesField(t, 'action-notes')}
@@ -201,7 +202,7 @@ export function scanModals(ctx: PageContext, { canWrite, canBookList, jobsOn, lo
                     ${slot('scanner-action-alert', 'd-none alert py-2 px-3 mb-2', { role: 'alert' })}
                     <div class="d-none" id="scanner-result">
                         ${card(t, canWrite)}
-                        ${bookings(t, jobsOn, canWrite)}
+                        ${bookings(ctx, jobsOn, canWrite)}
                         ${slot('scan-location', 'd-none')}
                         ${others(t, lookupOn, canWrite)}
                         <button type="button" class="btn il-btn il-btn-quiet mt-3 w-100" onclick="resetScanner()"><i class="bi bi-arrow-left"></i>${t('Scan Another Item')}</button>

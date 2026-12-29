@@ -97,7 +97,7 @@
                    '" aria-pressed="' + (s[0] === show) + '">' + escHtml(s[1]) + ' ' + rowsOf(s[0]).length + '</button>';
         }).join('');
         var rows = rowsOf(show).map(function (r) {
-            var details = [r.jobNumber && t('Job {0}', r.jobNumber), r.kitName && t('Kit: {0}', r.kitName)].filter(Boolean).join(', ');
+            var details = [r.jobNumber && t('Job {0}', r.jobNumber), serviceText(r), r.kitName && t('Kit: {0}', r.kitName)].filter(Boolean).join(', ');
             var ended   = r.endedAt && r.standing !== 'Used' ? window.fmtUtc(r.endedAt, 'date') + (r.writtenOffBy ? ', ' + r.writtenOffBy : '') : '';
             return '<tr><td><span class="fw-semibold">' + escHtml(r.itemName) + '</span>' +
                         (r.serialNumber ? '<div class="text-muted small text-break">S/N ' + escHtml(r.serialNumber) + '</div>' : '') +

@@ -1,6 +1,6 @@
 <div class="il-inv-head il-srv-head">
 <h1 class="mb-0">
-"Verträge"
+"S <i>Sub Services</i>"
 </h1>
 <div>
 <button class="btn il-btn il-btn-go" id="service-add" type="button">
@@ -10,26 +10,18 @@
 </button>
 </div>
 </div>
-<section aria-label="Verträge" class="il-sheet il-inv" id="services-list">
+<section aria-label="S <i>Sub Services</i>" class="il-sheet il-inv" id="services-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Nummer oder Kunde…" type="search">
+<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Nummer oder Kunde…" type="search" value="s">
 <button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
 </button>
 </div>
-<input name="client" type="hidden" value="1">
-<a aria-label="Entfernen: Kunde: Ada Example" class="il-chip il-srv-whose" href="/Services">
-<span>
-"Kunde: Ada Example"
-</span>
-<i aria-hidden="true" class="bi bi-x-lg">
-</i>
-</a>
 <span class="il-inv-count">
 <span>
-"7 Einträge"
+"9 Einträge"
 </span>
 <a href="/Services">
 "Filter zurücksetzen"
@@ -37,13 +29,13 @@
 </span>
 <div class="il-inv-sort">
 <select aria-label="Anzeigen" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
-<option selected="selected" value="current">
-"Nicht beendet"
+<option value="current">
+"Nicht beendet oder noch ausgeliehen"
 </option>
 <option value="ended">
 "Beendet"
 </option>
-<option value="all">
+<option selected="selected" value="all">
 "Alles"
 </option>
 </select>
@@ -70,9 +62,45 @@
 <th class="il-srv-state" scope="col">
 "Status"
 </th>
+<th class="il-srv-out" scope="col">
+"Ausleihen"
+</th>
 </tr>
 </thead>
 <tbody>
+<tr class="il-line" data-service="66004">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S old"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+<span class="il-srv-word">
+"Ende"
+</span>
+"<date>"
+</td>
+<td class="il-srv-state">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Beendet"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
 <tr class="il-line" data-service="66001">
 <td>
 <button class="il-cl-name" type="button">
@@ -108,6 +136,15 @@
 "Aktiv"
 </span>
 </td>
+<td class="il-srv-out">
+<span class="il-srv-word">
+"Ausleihen"
+</span>
+"2"
+<span class="il-bad">
+"1 verloren"
+</span>
+</td>
 </tr>
 <tr class="il-line" data-service="66002">
 <td>
@@ -135,6 +172,8 @@
 </i>
 "Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66005">
@@ -165,6 +204,8 @@
 "Aktiv"
 </span>
 </td>
+<td class="il-srv-out">
+</td>
 </tr>
 <tr class="il-line" data-service="66008">
 <td>
@@ -192,6 +233,8 @@
 </i>
 "Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66003">
@@ -225,6 +268,8 @@
 "Noch nicht begonnen"
 </span>
 </td>
+<td class="il-srv-out">
+</td>
 </tr>
 <tr class="il-line" data-service="66007">
 <td>
@@ -252,6 +297,8 @@
 </i>
 "Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66006">
@@ -281,6 +328,38 @@
 "Aktiv"
 </span>
 </td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66009">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S other"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"S Other"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
 </tr>
 </tbody>
 </table>
@@ -290,7 +369,7 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="service-title">
-"Vertrag"
+"S <i>Sub Services</i>"
 </h2>
 <button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
@@ -303,6 +382,8 @@
 </div>
 </div>
 <div id="service-facts">
+</div>
+<div id="service-out">
 </div>
 </div>
 <div class="modal-footer">
@@ -398,6 +479,8 @@
 <option value="S later">
 </option>
 <option value="S old">
+</option>
+<option value="S other">
 </option>
 <option value="S record">
 </option>

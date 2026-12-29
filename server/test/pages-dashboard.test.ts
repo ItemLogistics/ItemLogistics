@@ -35,7 +35,7 @@ const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCou
 const TODAY = '2026-12-21';
 const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
 const OUT: OutRow = { itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 31, isKit: false, checkedOutBy: 'alex', clientName: null, quantity: 1,
-    jobNumber: null, notes: null, daysOut: 12, serial: null };
+    jobNumber: null, notes: null, daysOut: 12, serial: null, service: null };
 const DUE: DueRow = { itemId: 5, itemName: 'Glue', itemLocation: null, sku: null, quantity: 3, date: '2026-12-28', isPast: false };
 const LOW: LowStockRow = { itemId: 7, itemName: 'A <b>', itemLocation: '', sku: 'S-1', available: -3, minimum: 1, isConsumable: true };
 const LOST: LostRow = { itemId: 9, itemName: 'Saw', itemLocation: null, lastCheckedOutBy: 'kim', quantity: 4, lostAt: '2025-03-01 10:20:30.4567', serial: null, wasIn: null };
@@ -116,6 +116,15 @@ test('a lost part says which machine it was in last, instead of who had it (#11)
     const row = (lang: string): string => textOf(rowOf(pageOf({ ...FULL, lost: list({ ...LOST, serial: 'S1', wasIn }) }, { lang }), 'Saw'));
     assert.equal(row('en'), 'Saw S/N S1 · Last installed in Adapter &lt;b&gt; (S/N A1), in Laptop (S/N L1) · Since Mar 1, 2025 4 pieces');
     assert.ok(row('de').startsWith('Saw S/N S1 · Zuletzt eingebaut in Adapter &lt;b&gt; (S/N A1), in Laptop (S/N L1) · Seit '), row('de'));
+});
+
+test('what a checkout belongs to (#461) under the name of the module, last below the name, overdue or not; nothing while the module is off', () => {
+    const under = { ...OUT, jobNumber: 'J1', service: 'SLA <b>' }, both = { ...FULL, overdue: list(under), otherOut: list({ ...under, itemName: 'Saw', daysOut: 1 }) };
+    const said = (options: ContextOptions): string[] => ['Drill', 'Saw'].map((name) => textOf(pageOf({ ...both, lost: NONE, inCheck: NONE }, options).split(`<b>${name}</b>`)[1]!.split('</small>')[0]!));
+    assert.deepEqual(said({ services: '' }), ['With alex · Shelf · Job J1 · Contract: SLA &lt;b&gt;', 'With alex · Shelf · Contract: SLA &lt;b&gt;']);
+    assert.deepEqual(said({ services: '', lang: 'de' }).map((text) => text.split(' · ').at(-1)), Array(2).fill('Vertrag: SLA &lt;b&gt;'));
+    assert.ok(said({ services: 'Sub <i>' }).every((text) => text.endsWith(' · Sub &lt;i&gt;: SLA &lt;b&gt;')));
+    assert.deepEqual(said({ modules: allOn('services') }), ['With alex · Shelf · Job J1', 'With alex · Shelf']);
 });
 
 test('the groups in their order, each with its number, its rows and what there is to do', () => {

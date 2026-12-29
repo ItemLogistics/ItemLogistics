@@ -2,6 +2,8 @@
 // it belongs, who has it, who had it, and what can be said about it. Built from the status that was asked for with the piece
 // (item.unit, itemStatus in site.js). Every page has this file, also that of a Viewer, who has no scan-pieces.js and no buttons.
 
+// What a checkout belongs to of what is agreed with its client (#461), under the name of the module; '' without one, and on a page from before the module was on
+window.serviceText = function (record) { return record.service && window.serviceNames ? t('{0}: {1}', serviceNames.one, record.service.name) : ''; };
 // The serial number of a checkout, '' without one
 window.serialText = function (record) { return record.unit ? 'S/N ' + record.unit.serialNumber : ''; };
 
@@ -126,7 +128,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
 
     function day(at: string | null): string { return at ? fmtUtc(at, 'date') : ''; }    // imported data may have no day
     function line(parts: string[]): string { return parts.filter(Boolean).map(escHtml).join(' · '); }
-    function withJob(record: CheckoutRecord, parts: string[]): string { return line(parts.concat(record.jobNumber ? [t('Job {0}', record.jobNumber)] : [])); }
+    function withJob(record: CheckoutRecord, parts: string[]): string { return line(parts.concat(record.jobNumber ? [t('Job {0}', record.jobNumber)] : [], serviceText(record))); }
 
     // What is out without a number and can be this piece: each checkout of a person, and one in check for each place or prepared order, the oldest
     function mayBe(item: ItemFigures): CheckoutRecord[] {

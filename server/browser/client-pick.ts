@@ -52,6 +52,7 @@ window.clientField = function (input, idField, list, on) {
         idField.value = client.id as /* a field writes it as text */ never;
         input.value = client.displayName;
         if (on.chosen) on.chosen(client);
+        window.servicePick?.check(client);
     }
 
     // The field was closed, emptied for the next item or changed while the answer was on its way
@@ -140,6 +141,7 @@ window.clientField = function (input, idField, list, on) {
         if (input.value.trim().indexOf(scanned) !== 0) scans++;    // emptied or typed over
         clearTimeout(timer!);
         if (input.value.trim()) timer = setTimeout(search, 200); else close();
+        window.servicePick?.check();
     });
     input.addEventListener('keydown', function (e) {
         if (e.isComposing) return;
@@ -212,7 +214,10 @@ window.clientPick = function (box, look, on, store) {
         touch();
         show();
     }
-    function show() { views.forEach(function (one) { one.draw(); one.changed(client); }); }
+    function show() {
+        views.forEach(function (one) { one.draw(); one.changed(client); });
+        window.servicePick?.check(client);
+    }
     function redraw() { views.forEach(function (one) { one.draw(); }); }
 
     function touch() {
@@ -309,10 +314,11 @@ window.clientPick = function (box, look, on, store) {
 window.clientPick.IDLE = 10 * 60 * 1000;
 
 // The clients kept for one tab (kept-client.js), one for each account: forgets those of other accounts, or without `mine`, the key
-// of the account signed in (clientKeepKey in pages/layout/flags.ts), all of them, as signing out does, also on the Terminal.
+// of the account signed in (clientKeepKey in pages/layout/flags.ts), all of them, as signing out does, also on the Terminal. With each goes what was
+// chosen for it (service-pick.js).
 window.clientPick.forget = function (mine) {
     try {
-        Object.keys(sessionStorage).forEach(function (key) { if (key.startsWith('it-client-') && key !== mine) sessionStorage.removeItem(key); });
+        Object.keys(sessionStorage).forEach(function (key) { if (key.startsWith('it-client-') && (!mine || key !== mine && key !== mine + '-service')) sessionStorage.removeItem(key); });
     } catch (x) { /* no storage */ }
 };
 document.addEventListener('pwa-release', function (e) {

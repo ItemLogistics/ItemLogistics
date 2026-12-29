@@ -32,7 +32,7 @@ const historyJson = (r: CheckoutRow): Json => ({
     checkedOutAt: apiDate(r.checkedOutAt), checkedInAt: apiDate(r.checkedInAt), writtenOffAt: apiDate(r.writtenOffAt),
     writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes, standing: r.standing, daysOut: r.daysOut,
     endedAt: apiDate(endedAt(r)), isOverdue: isOverdue(r),
-    ...(r.serial === null ? {} : { serialNumber: r.serial }),
+    ...(r.serial === null ? {} : { serialNumber: r.serial }), ...(r.service === null ? {} : { service: { ...r.service } }),
 });
 
 /** The state show names; null for a text that names none. */

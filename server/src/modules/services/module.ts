@@ -4,7 +4,7 @@ import de from './de.json' with { type: 'json' };
 // "service" is the word of the code: a "contract" is what the tests in tests/contract hold. The rules are in stock/services.ts
 export const services = {
     key: 'services', name: N('Contracts'), icon: 'bi-file-earmark-text', enabledByDefault: false,
-    description: N('Keep what is agreed with a client, such as maintenance, software updates or response times.'),
+    description: N('Keep what is agreed with a client, such as maintenance, software updates or response times. The matching entry can be chosen at a checkout.'),
     tables: ['ClientServices'],
     form: {
         name: {

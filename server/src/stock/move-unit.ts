@@ -153,6 +153,7 @@ export interface Taker {
     readonly person: string;
     readonly clientId: number | null;
     readonly jobNumber: string | null;
+    readonly serviceId: number | null;
 }
 
 /** The piece of a row; refused when there is none, or the row wants more than this one. */
@@ -163,9 +164,9 @@ function pieceIn(change: StockChange, item: StockItem, row: UnitRow): Unit {
     return pieceOf(change, item.id, row.unitId);
 }
 
-export function takeUnit(change: StockChange, item: StockItem, row: UnitRow, { person, clientId, jobNumber }: Taker, before: Before | null): void {
+export function takeUnit(change: StockChange, item: StockItem, row: UnitRow, { person, clientId, jobNumber, serviceId }: Taker, before: Before | null): void {
     const { id } = pieceIn(change, item, row);
-    checkOut(change, { itemId: item.id, checkedOutBy: person, quantity: 1, notes: null, clientId, jobNumber, unitId: id, recordId: row.recordId },
+    checkOut(change, { itemId: item.id, checkedOutBy: person, quantity: 1, notes: null, clientId, jobNumber, unitId: id, recordId: row.recordId, serviceId },
         before?.free.get(id)?.can);
 }
 

@@ -101,7 +101,7 @@
         if (types(e)) {
             // The first keys came into the desk field, and the window took the cursor since
             if (burst && now - burst.at < GAP) { own = { code: burst.code, at: burst.at }; noSearch(); burst = null; desk.clear(); }
-            if (!own || now - own.at >= GAP) own = { code: '', place: isField ? place : null, before: isField ? place.value : '', client: isField ? clientOf(place).value : '' } as DeskOwnKeys;
+            if (!own || now - own.at >= GAP) own = { code: '', place: isField ? place : null, before: isField ? place.value : '', client: isField ? clientOf(place).value : '', service: isField ? window.servicePick?.value(serviceOf(place)) : null } as DeskOwnKeys;
             own.code += e.key;
             own.at = now;
         } else if (e.key === 'Enter') {
@@ -116,6 +116,10 @@
     }
     // The hidden field with the client of a borrower
     function clientOf(place: HTMLInputElement): { value?: string } { return place.matches('[role=combobox]') && place.parentElement!.querySelector<HTMLInputElement>('input[type=hidden]') || {}; }
+    // What was chosen of what is agreed with that client (#461)
+    function serviceOf(place: HTMLInputElement) { return place.form && place.form.querySelector<HTMLSelectElement>('[data-service-pick] select'); }
+    // A scan typed into a choice in the view of an item, which has given it back (service-pick.js): dealt with like one typed into another field there
+    window.deskTake = function (code) { taken = performance.now(); entered(code, code, {}); };
     // Gives the field of a borrower, else null. A field may have been drawn anew in the middle of the scan
     function giveBack(scan: DeskOwnKeys) {
         var place = scan.place && (scan.place.isConnected ? scan.place : document.getElementById(scan.place.id) as HTMLInputElement | null);
@@ -124,6 +128,7 @@
         if (!place.matches('[role=combobox]')) return null;
         clientOf(place).value = scan.client;
         place.dispatchEvent(new Event('scan-taken'));
+        if (serviceOf(place)) window.servicePick?.set(serviceOf(place)!, scan.service ?? null);
         return place;
     }
     // Somebody works in the scan window: a scan of before no longer takes the place of what it shows (windowUsed, scanner.js)
@@ -278,6 +283,7 @@
             }
             clientOf(borrower).value = '';
             borrower.value = code;
+            window.servicePick?.check();
             borrower.focus();
             borrower.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         }

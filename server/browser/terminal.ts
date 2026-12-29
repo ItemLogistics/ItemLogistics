@@ -68,6 +68,13 @@ window.termSearch = () => {
     if (entered) lookUp(findItems(entered, codeInField !== entered), entered);
 };
 
+// Read by the camera, or typed by a scanner where no code belongs
+function codeRead(text: string) {
+    searchInput.value = text;
+    codeInField = searchInput.value.trim();    // as termSearch reads it: the field drops line breaks
+    termSearch();
+}
+
 searchInput.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
@@ -218,6 +225,15 @@ function showPicked() {
     if ($id('term-kit-text')) $('term-kit-text').textContent = client ? t('Check out to {0}', client.displayName) : t('Check Out Kit');
 }
 
+// What is agreed with the client (#461), for the item and for the kit on the card. The client picked for everything has it, else the one of the card's field
+window.servicePick?.keeps(picked.get);
+function addServices(id: string, clientId: string) {
+    const select = $id(id) as HTMLSelectElement | null;
+    if (select) window.servicePick?.add(select, () => picked.get()?.id ?? (parseInt(($id(clientId) as HTMLInputElement | null)?.value ?? '', 10) || null), { field: searchInput, scan: codeRead });
+    window.servicePick?.check();
+}
+addServices('term-service', 'term-client-id');
+
 // A customer number was scanned. If an item was scanned just before, it is for this client. Let go of by hand (×) meanwhile: named (#51).
 function takeClient(client: FoundClient, no: number, before: Promise<ItemStatus | null>, since?: number, code?: string) {
     if (no > pickNo && picked.late(since)) showAlert(t('{0}: ignored, the client was removed.', code || client.displayName), 'warning');
@@ -251,42 +267,10 @@ function bringBack(item: ItemStatus) {
 function loadItemKeepingTyped(item: ItemStatus) {
     var typed = ['term-client-input', 'term-client-id', 'term-co-qty', 'term-co-job', 'term-adjust-qty', 'term-adjust-job', 'term-kit-co-qty', 'term-kit-job']
         .filter($id).map(function (id) { return { id: id, value: inputOf(id).value }; });
+    var chosen = ['term-service', 'term-kit-service'].filter($id).map(function (id) { return { id: id, value: window.servicePick ? servicePick!.value($id(id)) : null }; });
     loadItem(item);
     typed.forEach(function (field) { if ($id(field.id)) inputOf(field.id).value = field.value; });
-}
-
-function showLocation(location: FoundLocation) {
-    var no = lookupNo;
-    trail.show(location, function (box) { if (no === lookupNo) drawLocation(location, box); });
-}
-// before: the location scanned directly before this one, or null (box-card.js)
-function drawLocation(location: FoundLocation, before: LocationFound | null) {
-    hideAllCards();
-    showIf('term-location', true);
-    var item = lastItem, no = lookupNo, mine = unbooked;
-    showLocationCard($('term-location-box'), location, item,
-        { title: 'fw-bold fs-3 lh-sm', move: 'btn btn-primary term-btn term-btn-lg w-100', second: 'btn btn-outline-primary term-btn term-btn-lg w-100', row: 'btn btn-outline-secondary term-btn text-start' },
-        {
-            open: termPick, scans: scans, box: before,
-            openBox: function (inner) { trail.end(); lookUp(findLocation(inner.code), inner.code); },
-            sending: function () { trail.used(location); },
-            moved: function (message) {
-                if (lastItem === item) lastItem = null;
-                if (unbooked === mine) unbooked = nothingUnbooked;
-                trail.changed();
-                done(message || t('{0} moved to {1}.', scanPieces.title(item!), location.name));
-            },
-            boxMoved: done,
-            failed: function (message) { showAlert(message || t('Action failed.')); }
-        });
-    // Said, and the card is drawn with what is there now
-    function done(message: string) {
-        showAlert(message, 'success');
-        if (no !== lookupNo) return;    // the next item was scanned meanwhile
-        findLocation(location.code)
-            .then(function (now) { if (no === lookupNo && now) showLocation(now); })
-            .catch(function () {});
-    }
+    chosen.forEach(function (field) { if ($id(field.id)) window.servicePick?.set($(field.id), field.value); });
 }
 
 /** Forgets what is on the page and what was scanned before it. An answer still on its way comes too late. */
@@ -331,6 +315,7 @@ async function bookItem(button: string, url: string, body: object, says: (answer
     try {
         const said = await says(await apiPost(url, body, $(button) as HTMLButtonElement));
         if (how.job && no === lookupNo) clearJobNumber(how.job);
+        window.servicePick?.check();
         showAlert(said, 'success');
         refresh(no);
     } catch (message) {
@@ -348,7 +333,7 @@ window.termCheckout = () => {
     }
     const quantity = unit ? 1 : quantityIn('term-co-qty');    // one piece is one: its field is not shown
     if (quantity === null) return;
-    const sent = { itemId: id, checkedOutBy: to.name, clientId: to.id, quantity, notes: null, jobNumber: jobNumberFrom('term-co-job'),
+    const sent = { itemId: id, checkedOutBy: to.name, clientId: to.id, quantity, notes: null, jobNumber: jobNumberFrom('term-co-job'), serviceId: window.servicePick?.value($id('term-service')) || undefined,
         ...(unit && { unitId: unit.id, recordId: saidThere($('term-reusable')) }) };
     const says = async (answer: Response) => t('Checked out to {0}.', (await answer.json() as CheckoutRecord).checkedOutBy);
     bookItem('term-checkout-btn', '/api/inventory/checkout', sent, says, { job: 'term-co-job', failed: t('Check out failed.') });
@@ -461,9 +446,7 @@ window.termStartScan = function (ignored) {
         onResult: function (text, picture, near, format, counted) {
             if (scans.on()) { scans.camera(text, picture, near, format, counted); return; }
             termStopScan();
-            searchInput.value = text;
-            codeInField = searchInput.value.trim();    // as termSearch reads it: the field drops line breaks
-            termSearch();
+            codeRead(text);
             cameraScan = { no: lookupNo, code: text };
         },
         onError: (error) => {

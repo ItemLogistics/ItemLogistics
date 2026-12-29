@@ -328,6 +328,18 @@ function cardPage() {
 }
 const inside = (node, name) => name in node.attributes ? node : node.children.reduce((found, child) => found ?? inside(child, name), null);
 
+test('which checkout is meant: each says what it belongs to of what is agreed with the client (#461), of an item and of a piece with a serial number', () => {
+    const page = cardPage(), textOf = node => node.text ?? node.children.map(textOf).join('');
+    vm.runInContext(webText('js/unit-card.js'), page);
+    Object.assign(page, { fmtUtc: at => at.slice(0, 10), serviceNames: { one: 'Contract' } });
+    const open = [{ ...anna, jobNumber: 'J1', service: { id: 3, name: 'SLA <b>' } }, ben], about = { id: 1, serialNumber: 'FXC', state: 'free', location: 'Shelf A', maybeOut: true, record: null, history: [], canBe: { there: true, records: [anna.id, ben.id], lost: false } };
+    for (const [more, name] of [[{}, 'Anna'], [{ unit: about, serials: { active: 1, withoutNumber: 1, outWithout: 4 } }, 'This is the one from Anna']]) {
+        const asked = page.scanListCore.meaning(row(drill({ activeCheckouts: open, ...more })), null), said = page.scanListCore.choices(asked, { btn: 'b' }).children.map(textOf);
+        assert.ok(said.some(text => text.startsWith(name) && text.endsWith(' · J1 · Contract: SLA <b>')), said.join(' | '));
+        assert.equal(said.filter(text => text.includes('Contract')).length, 1, 'one without an entry says nothing');
+    }
+});
+
 test('the button of the card: a second tap after a lost answer is the same request, another quantity a new one', async () => {
     const page = cardPage(), sent = [], said = [];
     let answer = () => Promise.reject('No connection.');

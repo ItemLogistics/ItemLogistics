@@ -1,3 +1,5 @@
+/** Contract: Managed updates; '' without an entry, or while the module is off */
+declare function serviceText(record: { service?: ServiceNamed }): string;
 /** S/N FXC; '' without a piece */
 declare function serialText(record: { unit?: { serialNumber: string } | null }): string;
 /** Inventory number: 4711; '' without one, or while the module is off */

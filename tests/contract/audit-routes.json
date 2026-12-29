@@ -131,6 +131,7 @@
 "POST /api/sds/lookup": "rows",
 "POST /api/sds/{id:int}/delete": "rows",
 "POST /api/services/add": "rows",
+"POST /api/services/assign": "rows",
 "POST /api/services/change": "rows",
 "POST /api/services/delete": "rows",
 "POST /api/updates/package/{id}": "none: a file on its way to the updater; the wish to install it has the entry",

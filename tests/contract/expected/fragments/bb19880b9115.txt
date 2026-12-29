@@ -1,17 +1,17 @@
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Kunden"
+"Clients"
 </h1>
 <div>
 <button class="btn il-btn" data-bs-target="#clientImportModal" data-bs-toggle="modal" type="button">
 <i aria-hidden="true" class="bi bi-upload">
 </i>
-"Importieren"
+"Import"
 </button>
 <button class="btn il-btn il-btn-go" onclick="openClientEdit(null)" type="button">
 <i aria-hidden="true" class="bi bi-person-plus">
 </i>
-"Kunde hinzufügen"
+"Add Client"
 </button>
 </div>
 </div>
@@ -20,35 +20,35 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="client-import-title">
-"Kunden aus CSV importieren"
+"Import clients from CSV"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Clients?handler=ImportCsv" enctype="multipart/form-data" method="post">
 <div class="modal-body">
 <p class="text-muted small mb-3">
-"CSV-Spalten (Kopfzeile erforderlich):"
+"CSV columns (header row required):"
 <br>
 <code>
 "FirstName, LastName, Number, Phone, Email, DateOfBirth, Address, Notes"
 </code>
 <br>
-"Die Spalten sind durch Kommas oder durch Semikolons getrennt. Auch deutsche Spaltennamen sind möglich, und die Meldung nach dem Import nennt die nicht verwendeten Spalten."
+"A comma or a semicolon separates the columns. German column names work too, and the message after the import names the columns that were not used."
 <br>
-"Nur ein Name ist nötig, auch eine einzelne Spalte"
+"Only a name is needed, and a single"
 <code>
 "Name"
 </code>
-"reicht aus. Datumsangaben in der Form <date> oder <date>. Kunden, deren Name bereits vorhanden ist, werden übersprungen."
+"column also works. Dates look like <date> or <date>. Clients whose name is already on file are skipped."
 <code>
 "Number"
 </code>
-"ist die Kundennummer. Jede gehört nur zu einem Kunden."
+"is the customer number. Each one belongs to one client only."
 </p>
 <div class="il-form">
 <label for="client-csv">
-"CSV-Datei"
+"CSV File"
 <span class="text-danger">
 "*"
 </span>
@@ -58,10 +58,10 @@
 <div class="form-check">
 <input class="form-check-input" id="client-csv-numbers" name="giveNumbers" onchange="document.getElementById('client-csv-template').disabled = !this.checked" type="checkbox" value="true">
 <label class="form-check-label" for="client-csv-numbers">
-"Einträgen ohne Nummer eine Nummer geben"
+"Give a number to entries without one"
 </label>
 </div>
-<select aria-label="Nummernvorlage" class="form-select mt-1 d-none" disabled="" id="client-csv-template" name="numberTemplateId">
+<select aria-label="Number template" class="form-select mt-1 d-none" disabled="" id="client-csv-template" name="numberTemplateId">
 <option value="2">
 "C-0004"
 </option>
@@ -71,10 +71,10 @@
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Abbrechen"
+"Cancel"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Importieren"
+"Import"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -82,18 +82,18 @@
 </div>
 </div>
 </div>
-<section aria-label="Kunden" class="il-sheet il-inv">
+<section aria-label="Clients" class="il-sheet il-inv">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Telefon oder Kundennummer…" type="search">
-<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name, phone or customer number…" type="search">
+<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
 </button>
 </div>
 <span class="il-inv-count">
 <span>
-"6 Kunden"
+"7 clients"
 </span>
 </span>
 </form>
@@ -104,13 +104,13 @@
 "Name"
 </th>
 <th scope="col">
-"Telefon"
+"Phone"
 </th>
 <th class="il-cl-more" scope="col">
-"Adresse"
+"Address"
 </th>
 <th class="il-cl-more" scope="col">
-"Geburtsdatum"
+"Date of Birth"
 </th>
 </tr>
 </thead>
@@ -207,6 +207,25 @@
 <td class="il-cl-more">
 </td>
 </tr>
+<tr class="il-line" data-client-id="66001">
+<td>
+<button class="il-cl-name" type="button">
+<span aria-hidden="true" class="client-list-avatar" data-name="S Other">
+</span>
+<span>
+<b>
+"S Other"
+</b>
+</span>
+</button>
+</td>
+<td class="il-cl-phone">
+</td>
+<td class="il-cl-more">
+</td>
+<td class="il-cl-more">
+</td>
+</tr>
 <tr class="il-line" data-client-id="8">
 <td>
 <button class="il-cl-name" type="button">
@@ -258,9 +277,9 @@
 <span aria-hidden="true" class="client-list-avatar d-none" id="view-avatar">
 </span>
 <h2 class="modal-title" id="view-title">
-"Kunde"
+"Client"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body" id="view-modal-body">
@@ -269,15 +288,15 @@
 <button class="btn il-btn il-btn-risk" id="view-delete-btn" type="button">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
-"Löschen"
+"Delete"
 </button>
 <button class="btn il-btn" id="view-edit-btn" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
-"Bearbeiten"
+"Edit"
 </button>
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Schließen"
+"Close"
 </button>
 </div>
 </div>
@@ -288,9 +307,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="edit-modal-title">
-"Kunde"
+"Client"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body">
@@ -298,7 +317,7 @@
 </div>
 <div class="il-form">
 <label for="edit-firstname">
-"Vorname"
+"First Name"
 <span class="text-danger">
 "*"
 </span>
@@ -306,39 +325,39 @@
 <div>
 <input class="form-control" id="edit-firstname" type="text">
 <div class="text-danger small d-none mt-1" id="edit-firstname-err">
-"Erforderlich."
+"Required."
 </div>
 </div>
 <label for="edit-lastname">
-"Nachname"
+"Last Name"
 </label>
 <input class="form-control" id="edit-lastname" type="text">
 <label for="edit-number">
-"Kundennummer"
+"Customer number"
 </label>
 <div>
-<input autocomplete="off" class="form-control" id="edit-number" maxlength="50" placeholder="Eingeben oder scannen…" type="text">
-<select aria-label="Nummernvorlage" class="form-select mt-1 d-none" id="edit-number-template">
+<input autocomplete="off" class="form-control" id="edit-number" maxlength="50" placeholder="Type or scan…" type="text">
+<select aria-label="Number template" class="form-select mt-1 d-none" id="edit-number-template">
 </select>
 </div>
 <label for="edit-phone">
-"Telefon"
+"Phone"
 </label>
 <input class="form-control" id="edit-phone" type="tel">
 <label for="edit-email">
-"E-Mail"
+"Email"
 </label>
 <input class="form-control" id="edit-email" type="email">
 <label for="edit-address">
-"Adresse"
+"Address"
 </label>
 <input class="form-control" id="edit-address" type="text">
 <label for="edit-dob">
-"Geburtsdatum"
+"Date of Birth"
 </label>
 <input class="form-control" id="edit-dob" type="date">
 <label for="edit-notes">
-"Notizen"
+"Notes"
 </label>
 <textarea class="form-control" id="edit-notes" rows="3">
 </textarea>
@@ -346,12 +365,12 @@
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Abbrechen"
+"Cancel"
 </button>
 <button class="btn il-btn il-btn-go" id="btn-save-client" onclick="saveClient()" type="button">
 <i aria-hidden="true" class="bi bi-floppy">
 </i>
-"Speichern"
+"Save"
 </button>
 </div>
 </div>
@@ -362,28 +381,29 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="client-delete-title">
-"Kunde löschen"
+"Delete Client"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body">
 <div class="d-none alert alert-danger py-2 px-3 mb-3" id="client-delete-alert" role="alert">
 </div>
 <p class="il-cl-question">
+"Delete"
 <strong id="delete-client-name">
 </strong>
-"löschen? Das lässt sich nicht rückgängig machen."
+"? This cannot be undone."
 </p>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Abbrechen"
+"Cancel"
 </button>
 <button class="btn il-btn il-btn-risk" id="btn-delete-client" onclick="deleteClient()" type="button">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
-"Löschen"
+"Delete"
 </button>
 </div>
 </div>

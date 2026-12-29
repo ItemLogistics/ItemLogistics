@@ -400,7 +400,7 @@
 "Verträge"
 </b>
 <small>
-"Festhalten, was mit einem Kunden vereinbart ist, etwa Wartung, Softwareupdates oder Reaktionszeiten."
+"Festhalten, was mit einem Kunden vereinbart ist, etwa Wartung, Softwareupdates oder Reaktionszeiten. Bei einer Ausleihe lässt sich der passende Eintrag auswählen."
 </small>
 <small class="il-mod-hint">
 "Zum Einrichten aktivieren"

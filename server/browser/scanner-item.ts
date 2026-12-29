@@ -70,6 +70,7 @@ function emptyScanForms(): void {
     for (const id of ['action-job', 'consume-job']) clearJobNumber(id);
     for (const id of ['action-qty', 'consume-qty']) scanField(id).value = '1';
     for (const id of ['action-notes', 'consume-notes', 'checkout-client-input', 'checkout-client-id']) scanField(id).value = '';
+    window.servicePick?.check();
 }
 
 // "Out of Stock" or "Low Stock" below the name. Of a piece its own card says where it is

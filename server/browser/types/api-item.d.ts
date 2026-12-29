@@ -83,6 +83,9 @@ interface CheckoutRecord {
     unit?: UnitName & { removed?: true };
     check?: CheckMark;
     installed?: InstalledIn;
+    /** What it belongs to of what is agreed with its client (#461); mayAssign: it is out, and its client has any such entry */
+    service?: ServiceNamed;
+    mayAssign?: true;
 }
 
 /** A checkout that was just checked in. */
@@ -127,6 +130,8 @@ interface KitCheckout {
     notes: string | null;
     clientId: number | null;
     jobNumber: string | null;
+    service?: ServiceNamed;
+    mayAssign?: true;
 }
 
 interface KitShortage {

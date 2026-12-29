@@ -26,7 +26,7 @@
         var base: ScanTarget | null = null;        // the client picked for everything: where the list goes when no shelf is set
         var pending: ScanListBooking | null = null;     // a booking without an answer: { at, n, target, body }. The list stays as it is until it is sent again or discarded.
         var keepKey = options && options.keep || null, kept: ScanListBooking | null = null;    // the booking kept on this device
-        var account = options && options.account || '', accountName = options && options.name || '';
+        var requests = core.requests(options && options.account || '', options && options.name || '');
         var reopened = false;   // the open booking is from an earlier page
         var heard: ScanNews | null = null;       // what another tab learned about the open booking while this page asked about it itself
         var refused: string | null = null;     // why the last booking was refused, under the button
@@ -58,6 +58,10 @@
         var whoId = h('input', { type: 'hidden' });
         var found = h('div', { class: 'client-list d-none' });
         var personBox = h('div', { class: 'position-relative mb-2' }, who, whoId, found);
+        // What is agreed with the client (#461): a list for somebody without an entry has none, and the page without that module neither
+        var serviceBox = h('div');
+        serviceBox.innerHTML = window.servicePick ? servicePick!.html('scan-list-service', { box: 'mb-2', label: 'form-label fs-6 fw-semibold mb-1', select: look.input.replace('form-control', 'form-select') }) : '';
+        var service = serviceBox.querySelector('select');
         var job = options && options.jobs
             ? h('input', { type: 'text', class: look.input + ' mb-2', maxlength: '50', placeholder: t('Job number (optional)'), 'aria-label': t('Job number'), autocomplete: 'off' })
             : null;
@@ -71,7 +75,7 @@
                 h('div', { class: 'fw-semibold fs-5' }, t('Scanned items'), ' ', countBadge),
                 h('button', { type: 'button', class: look.btn + ' px-3', 'data-act': 'clear' }, t('Empty the list'))),
             undoBox, empty, rowsBox,
-            whereTo, placeBar, personBox, job || '', sendButton, note, discardButton);
+            whereTo, placeBar, personBox, service ? serviceBox : '', job || '', sendButton, note, discardButton);
 
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
         // gets back what it had (scanKeys.field). While a booking is on its way or open, nothing in them changes.
@@ -177,6 +181,9 @@
             else if (news) dropped(news);
         });
 
+        // The list is another request with another choice
+        if (service) servicePick!.add(service, function () { return target && target.clientId || null; }, { field: on.field, changed: changed, scan: on.scan && function (code) { on.scan!(code, '', undefined, false); } });
+
         // typing: the field already shows what was typed
         function setTarget(next: ScanTarget | null, typing?: boolean) {
             target = next;
@@ -189,6 +196,7 @@
                 who.value = target && target.person ? target.person : '';
                 whoId.value = target && target.clientId ? target.clientId as /* a field writes it as text */ never : '';    // a client stays a client when a scan is put back
             }
+            window.servicePick?.check();
             changed();
         }
 
@@ -241,9 +249,7 @@
             var booking = pending;
             checking = true;
             draw();
-            apiFetch('/api/scan/move/' + encodeURIComponent(booking.body.requestId), { headers: accountHeader() })
-                .then(refuseOtherAccount).then(throwIfFailed)
-                .then(function (r) { return r.json() as Promise<ScanBooking | null>; })
+            requests.discard(booking.body.requestId)
                 .then(function (answer) {
                     checking = false;
                     if (answer && answer.booked) { finish(booking, answer.result, t('The booking had been saved after all.') + ' '); return; }
@@ -267,8 +273,8 @@
                     checking = false;
                     if (heard) { dropped(heard); return; }    // another tab knows meanwhile
                     draw();
-                    on.failed(e === signedOut() ? t('Signed out. Sign in again in a new tab; the list stays here.')
-                        : e === otherAccount() ? e
+                    on.failed(e === requests.signedOut() ? t('Signed out. Sign in again in a new tab; the list stays here.')
+                        : e === requests.otherAccount() ? e
                         : t('Whether the booking was saved cannot be checked now, so the list stays locked. {0}', typeof e === 'string' ? e : t('Action failed.')));
                 });
         }
@@ -302,6 +308,7 @@
             discardButton.disabled = sending || checking;
             who.readOnly = !!busy();
             if (job) job.readOnly = !!busy();
+            if (service) service.disabled = !!busy();
 
             // Under the button, where it was tapped: why nothing was booked, or what to do about the open booking
             note.className = pending ? 'alert alert-warning py-2 px-3 mt-2 mb-0' : refused ? 'text-danger fw-semibold mt-2' : 'd-none';
@@ -314,17 +321,6 @@
                 again = null;
                 if (node) core.flash(node);
             }
-        }
-
-        function signedOut() { return t('You have been signed out. Nothing was saved.'); }
-        // Another account signed in on this device meanwhile (in another tab): the list is not its own, and stays as it is
-        function otherAccount() { return t('This list belongs to another sign-in. Sign in as {0} to send or discard it.', accountName); }
-        function accountHeader(): Record<string, string> { return account ? { 'X-Scan-Account': account } : {}; }
-        function refuseOtherAccount(r: Response) { if (r.status === 409) throw otherAccount(); return r; }
-
-        // Known not to have reached the booking: no network, signed out, another account, not allowed
-        function savedNothing(message: string) {
-            return message === noConnection() || message === signedOut() || message === otherAccount() || message === t('You do not have permission to do that.');
         }
 
         function keep(booking: ScanListBooking) {
@@ -342,7 +338,7 @@
         }
 
         // at: when it was first sent
-        function build(): ScanListBooking { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null) }; }
+        function build(): ScanListBooking { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null, window.servicePick?.value(service)) }; }
 
         function send() {
             if (sending || checking) return;
@@ -352,14 +348,7 @@
             sending = true;
             keep(booking);
             draw();
-            apiFetch('/api/scan/move', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, accountHeader()), body: JSON.stringify(booking.body) })
-                .then(refuseOtherAccount)
-                .then(function (r): Promise<ScanMoved> {
-                    if (r.ok) return r.json() as Promise<ScanMoved>;
-                    if (r.status !== 400) return (throwIfFailed(r) as Promise<Response>).then(function () { throw t('Action failed.'); });
-                    return r.text().then(function (text) { throw text.trim() ? JSON.parse(text) : t('This page is out of date. Reload it and try again.'); })
-                        .catch(function (e) { throw e instanceof SyntaxError ? { error: t('Something went wrong ({0}).', r.status) } : e; });
-                })
+            requests.send(booking.body)
                 .then(function (result) {
                     sending = false;
                     finish(booking, result);
@@ -392,11 +381,11 @@
                     }
                     var message = typeof e === 'string' ? e : t('Action failed.');
                     // Without an answer the list stays as it is until it is sent again or discarded, so it cannot be booked twice
-                    if (!savedNothing(message)) pending = booking;
+                    if (!requests.savedNothing(message)) pending = booking;
                     if (pending === booking && heard) { dropped(heard); return; }    // another tab knows meanwhile
                     if (pending !== booking) unkeep(booking);
                     // Sent again: whether the first one was saved is still not known
-                    else if (message === signedOut()) message = t('Signed out. Sign in again in a new tab; the list stays here.');
+                    else if (message === requests.signedOut()) message = t('Signed out. Sign in again in a new tab; the list stays here.');
                     draw();
                     on.failed(message);
                 });
@@ -480,6 +469,7 @@
                     rows = booking.rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: !!row.moveAll, error: null }; });
                     if (job) job.value = booking.body.jobNumber || '';
                     setTarget(booking.target);
+                    if (service) servicePick!.set(service, booking.body.serviceId || null);
                     kept = pending = { at: booking.at, n: booking.n, target: booking.target, body: booking.body };
                     requestId = booking.body.requestId;
                     reopened = true;

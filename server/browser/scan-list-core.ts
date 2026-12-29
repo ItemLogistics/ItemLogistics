@@ -265,7 +265,7 @@
     // What is sent: the rows as the server books them. check: whether the page took the place for a check place; the server
     // refuses the list when that is no longer so. unsaid: from the shelf without having been chosen. Only a row about a piece with a serial number has unitId, and only a list into
     // a machine names one.
-    function request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null): ScanRequest {
+    function request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null): ScanRequest {
         return Object.assign({
             requestId: requestId,
             rows: rows.map(function (row) {
@@ -279,7 +279,38 @@
             to: target && target.person ? target.person : null,
             clientId: target && target.clientId || null,
             jobNumber: jobNumber
-        }, target && target.machine ? scanMachines.into(target.machine) : null);
+        }, serviceId ? { serviceId: serviceId } : null, target && target.machine ? scanMachines.into(target.machine) : null);
+    }
+
+    // The two requests about a list. Each names the account the page is for; the server refuses it (409) when another account signed in on this device
+    // meanwhile (in another tab): the list is not its own, and stays as it is
+    function requests(account: string, accountName: string): ScanRequests {
+        var headers: Record<string, string> = account ? { 'X-Scan-Account': account } : {};
+        function signedOut() { return t('You have been signed out. Nothing was saved.'); }
+        function otherAccount() { return t('This list belongs to another sign-in. Sign in as {0} to send or discard it.', accountName); }
+        function refuseOther(r: Response) { if (r.status === 409) throw otherAccount(); return r; }
+        return {
+            signedOut: signedOut,
+            otherAccount: otherAccount,
+            // Known not to have reached the booking: no network, signed out, another account, not allowed
+            savedNothing: function (message) {
+                return message === noConnection() || message === signedOut() || message === otherAccount() || message === t('You do not have permission to do that.');
+            },
+            send: function (body) {
+                return apiFetch('/api/scan/move', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify(body) })
+                    .then(refuseOther)
+                    .then(function (r): Promise<ScanMoved> {
+                        if (r.ok) return r.json() as Promise<ScanMoved>;
+                        if (r.status !== 400) return (throwIfFailed(r) as Promise<Response>).then(function () { throw t('Action failed.'); });
+                        return r.text().then(function (text) { throw text.trim() ? JSON.parse(text) : t('This page is out of date. Reload it and try again.'); })
+                            .catch(function (e) { throw e instanceof SyntaxError ? { error: t('Something went wrong ({0}).', r.status) } : e; });
+                    });
+            },
+            discard: function (requestId) {
+                return apiFetch('/api/scan/move/' + encodeURIComponent(requestId), { headers: headers }).then(refuseOther).then(throwIfFailed)
+                    .then(function (r) { return r.json() as Promise<ScanBooking | null>; });
+            }
+        };
     }
 
     // What the Terminal says when it opens (keeping.open): the bookings too old to send again, which were removed, and
@@ -322,7 +353,7 @@
             return h('button', { type: 'button', class: (chosen ? look.chosen || look.btn + ' active' : look.btn) + ' text-start text-wrap', 'data-act': 'whose', 'data-record': r.id, 'aria-pressed': String(chosen) },
                 chosen ? h('i', { class: 'bi bi-check-circle-fill me-2' }) : null,
                 h('span', { class: 'fw-semibold' }, r.label || r.checkedOutBy), r.label ? null : h('span', { class: 'ms-1' }, '×' + r.quantity),
-                h('span', { class: 'small ms-2' + (chosen ? '' : ' text-muted') }, (r.checkedOutAt ? fmtUtc(r.checkedOutAt, 'date') : '') + (r.jobNumber ? ' · ' + r.jobNumber : '')));
+                h('span', { class: 'small ms-2' + (chosen ? '' : ' text-muted') }, (r.checkedOutAt ? fmtUtc(r.checkedOutAt, 'date') : '') + (r.jobNumber ? ' · ' + r.jobNumber : '') + (serviceText(r) && ' · ' + serviceText(r))));
         })) as ['div', ElementAttributes, ...HTMLElement[]]);
     }
 
@@ -407,6 +438,6 @@
     }
 
     window.scanListCore = { MAX: MAX, DAYS: DAYS, PREFIX: PREFIX, keeping: keeping, meaning: meaning, count: count, buttonText: buttonText, doneText: doneText,
-        request: request, openText: openText, h: h, icon: icon, isCounted: isCounted, rowNode: rowNode, choices: choices, flash: flash, newId: newId, setQuantity: setQuantity, settle: settle,
+        request: request, requests: requests, openText: openText, h: h, icon: icon, isCounted: isCounted, rowNode: rowNode, choices: choices, flash: flash, newId: newId, setQuantity: setQuantity, settle: settle,
         groupsOf: groupsOf, named: named, notAside: notAside, whose: whose, free: free, fromShelf: fromShelf, tooMany: tooMany, takesShelf: takesShelf };
 }());

@@ -79,6 +79,12 @@ test('a free piece: its number and its place, nothing to press', () => {
 test('out, in check: who has it since when, and it comes back from its own record only', () => {
     const others = [out(3, 'Ben')], lent = piece({ state: 'out', record: out(1, 'Anna <x>', { jobNumber: 'J1' }) }, { activeCheckouts: others });
     assert.deepEqual([card(lent, viewer).says, card(lent, viewer).acts], ['S/N FXC Checked Out Shelf A Anna &lt;x&gt; 2026-12-11 · Job J1', []]);
+    // What it belongs to of what is agreed with the client (#461), under the name of that module; a page that does not know the module says nothing
+    const under = card.bind(null, piece({ state: 'out', record: out(1, 'Anna', { jobNumber: 'J1', service: { id: 3, name: 'SLA <b>' } }) }), viewer);
+    assert.equal(under().says, 'S/N FXC Checked Out Shelf A Anna 2026-12-11 · Job J1');
+    page.serviceNames = { one: 'Contract' };
+    assert.equal(under().says, 'S/N FXC Checked Out Shelf A Anna 2026-12-11 · Job J1 · Contract: SLA &lt;b&gt;');
+    delete page.serviceNames;
     const c = card(lent, staff);
     assert.deepEqual(c.acts, ['back']);
     c.box.press('back');

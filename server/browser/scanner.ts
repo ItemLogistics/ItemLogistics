@@ -194,6 +194,7 @@ window.resetScanner = () => {
     showScanPart('scanner-idle', true);
     if (!listOn() || !scans!.listing()) showScanPart('scanner-action-alert', false);    // scans not taken stay named
     for (const id of ['modal-manual-sku', 'checkout-client-input', 'checkout-client-id']) scanField(id).value = '';
+    window.servicePick?.check();
 };
 
 // ── The client everything is booked on: the one that is kept, in the desk as well (kept-client.js) ──
@@ -214,6 +215,11 @@ picked.view(scanPart('scan-for'), {
     },
     failed: function (message) { showToast(message, 'danger'); }
 });
+
+// What is agreed with the client (#461), for the item on the card. The client kept has it, else the one of the card's own field
+window.servicePick?.keeps(picked.get, document.getElementById('desk-for')?.dataset.keep);
+for (const select of document.querySelectorAll<HTMLSelectElement>('#checkout-service'))
+    window.servicePick?.add(select, () => picked.get()?.id ?? (parseInt(scanField('checkout-client-id').value) || null), { field: skuInput, scan: codeRead });
 
 // A customer number was scanned. If an item was scanned just before, it is for this client. Let go of by hand (×) meanwhile: named (#51).
 // Whoever may not book has nothing to do for the client here, and gets the client itself.

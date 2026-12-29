@@ -42,6 +42,9 @@ function setupBooking(frame: HTMLElement) {
     clientField(byId('co-by'), byId('co-client-id'), byId('co-client-dd'), { failed });
     _forClient = clientPick(byId('adjust-for'), { button: 'btn btn-link p-0', bar: 'mb-0 py-2 px-3', ask: 'il-join', input: 'form-control', close: 'btn il-btn il-btn-sq' }, { changed() {}, failed });
     bookForm(byId<HTMLFormElement>('co-form'), handleCheckOut);
+    // What is agreed with the client (#461), while the module is on
+    const service = document.getElementById('co-service') as HTMLSelectElement | null;
+    if (service) window.servicePick?.add(service, () => Number(byId('co-client-id').value) || null, { scan: code => deskTake(code) });
     bookForm(byId<HTMLFormElement>('adjust-form'), handleConsume);
 }
 
@@ -110,7 +113,7 @@ async function openItem(id: number, how: ItemOpening = {}): Promise<void> {
 }
 
 // Nothing of the item before stays: neither its message, its name and its buttons nor what was typed for it. Bars stand in for the next one
-const FORMS_EMPTY = { 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '', 'co-unit': '', 'co-serial': '' };
+const FORMS_EMPTY = { 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '', 'co-unit': '', 'co-serial': '', 'co-service': '' };
 function emptyView(name: string) {
     clearAlert('modal-alert');
     setText('modal-item-name', name);
@@ -124,6 +127,7 @@ function emptyView(name: string) {
     for (const id of ['modal-image-col', 'modal-info-col', 'btn-switch-edit', 'btn-delete-item', 'co-client-dd', 'co-client-err', 'modal-content']) document.getElementById(id)?.classList.add('d-none');
     document.getElementById('serials-section')?.removeAttribute('data-condition-set');    // what was proposed for a piece (unit-card.js)
     _forClient?.release();
+    window.servicePick?.check();
     showBars(true);
 }
 function showBars(isWaiting: boolean) { document.getElementById('modal-loading')!.classList.toggle('d-none', !isWaiting); }
@@ -301,11 +305,12 @@ function showDetails(s: ItemDetails) {
 
 // One checkout: who has how many since when, with the controls of the role. All texts are escaped here, controls are markup.
 // record: the Id of one in a machine or in check, for what is asked below (parts-card.js, write-off.js)
-function outRow({ who, quantity, when, jobNumber, notes, serial, record }: OutRow, extra = '', controls = '') {
+function outRow({ who, quantity, when, jobNumber, service, assign, notes, serial, record }: OutRow, extra = '', controls = '') {
     const row = controls && `<div class="il-out-do">${controls}</div>`, isBeside = !extra && !controls.includes('<input');
     return `<div class="il-out"${record ? ` data-record="${record}"` : ''}>
         <div class="il-out-say"><p><b>${esc(who)}</b> <span>${serial ? esc(serial) : `x${quantity}`}</span> <span class="text-muted">${esc(when)}</span>
             ${jobNumber ? `<span class="text-muted">${t('Job {0}', esc(jobNumber))}</span>` : ''}
+            ${service ? `<span class="text-muted">${esc(service)}</span>` : ''}${assign ?? ''}
             ${notes ? `<span class="text-muted">${esc(notes)}</span>` : ''}</p>${isBeside ? row : extra}</div>
         ${isBeside ? '' : row}
     </div>`;
@@ -327,7 +332,7 @@ window.showAllOut = function (button) {
 
 const noteField = (id: string) => `<input type="text" id="${id}" class="form-control" placeholder="${esc(t('Notes'))}" aria-label="${esc(t('Notes'))}">`;
 
-const sayRecord = (c: CheckoutRecord, when: string): OutRow => ({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, notes: c.notes, serial: serialText(c) });
+const sayRecord = (c: CheckoutRecord, when: string): OutRow => ({ who: holderText(c), when, quantity: c.quantity, jobNumber: c.jobNumber, service: serviceText(c), notes: c.notes, serial: serialText(c) });
 
 function activeRow(c: CheckoutRecord) {
     const days = Math.floor((Date.now() - Date.parse(c.checkedOutAt)) / 86400000), when = days <= 0 ? t('today') : tn(days, '{0} day ago', '{0} days ago');
@@ -336,7 +341,7 @@ function activeRow(c: CheckoutRecord) {
     // Of several pieces in a machine it is asked first how many come out: that question has a note of its own
     const back = _canBook ? `${c.installed && c.quantity > 1 ? '' : noteField('ci-notes-' + c.id)}
                 <button type="button" class="btn il-btn" onclick="handleCheckIn(${c.id}, ${!!c.check})"><i class="bi bi-box-arrow-in-down"></i>${returnText(c)}</button>` : '';
-    return outRow({ ...sayRecord(c, when), record: (c.installed || c.check) && c.id }, lost, back);
+    return outRow({ ...sayRecord(c, when), assign: _canBook ? window.serviceLink?.button(c, 'record') : '', record: (c.installed || c.check) && c.id }, lost, back);
 }
 
 // Pieces in machines (#11) come after people and check, under a heading of their own. A row is one record, as it is booked

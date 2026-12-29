@@ -10,10 +10,10 @@ import { layout } from '../../pages/layout/index.ts';
 import { field, input, kept, message, needed, slot, textarea, waiting } from '../../pages/parts.ts';
 import { state, windowHead } from '../../pages/sheet.ts';
 import { leave, popup, popupBody, popupFoot } from '../../pages/window.ts';
-import { serviceState, type ClientService, type ServiceState } from '../../stock/service-read.ts';
+import { serviceState, type countsUnder, type ClientService, type ServiceState } from '../../stock/service-read.ts';
 import { NAME_MAX, NUMBER_MAX } from '../../stock/services.ts';
 
-/** current: what has not ended */
+/** current: what has not ended, or has something out under it */
 export type Shown = 'current' | 'ended' | 'all';
 
 export interface ServicesView {
@@ -26,6 +26,8 @@ export interface ServicesView {
     readonly count: number;
     /** Admin and Manager */
     readonly canManage: boolean;
+    /** They and Staff: what is out can be put under an entry */
+    readonly canAssign: boolean;
     /** The names that were used before, for the form */
     readonly names: readonly string[];
     /** The entry whose window opens with the page (?open=) */
@@ -34,10 +36,15 @@ export interface ServicesView {
     readonly add: boolean;
 }
 
+/** How much is out and how much was lost under an entry, by its Id (countsUnder in stock/service-read.ts) */
+export type Counts = ReturnType<typeof countsUnder>;
+const NOTHING_OUT: Counts = new Map();
+
 /** The entries the page shows. */
-export function chosen(services: readonly ClientService[], today: string, query: string | null, show: Shown): ClientService[] {
+export function chosen(services: readonly ClientService[], today: string, query: string | null, show: Shown, out: Counts = NOTHING_OUT): ClientService[] {
     const text = query === null ? '' : upperOrdinal(trimNet(query));
-    return services.filter((service) => (show === 'all' || (serviceState(service, today) === 'ended') === (show === 'ended'))
+    const isEnded = (service: ClientService): boolean => serviceState(service, today) === 'ended';
+    return services.filter((service) => (show === 'all' || (show === 'ended' ? isEnded(service) : !isEnded(service) || (out.get(service.id)?.open ?? 0) > 0))
         && (text === '' || [service.name, service.number, service.client.name].some((value) => value !== null && upperOrdinal(value).includes(text))));
 }
 
@@ -51,8 +58,8 @@ function stateWord({ texts: { t } }: PageContext, is: ServiceState): Html {
 }
 
 /** The whole row opens the entry with the mouse; its name is a button, for the keyboard. */
-function row(ctx: PageContext, today: string, service: ClientService): Html {
-    const { texts } = ctx, { t } = texts, { id, name, client, number, startsOn, endsOn } = service;
+function row(ctx: PageContext, today: string, service: ClientService, out: Counts): Html {
+    const { texts } = ctx, { t } = texts, { id, name, client, number, startsOn, endsOn } = service, { open, lost } = out.get(id) ?? { open: 0, lost: 0 };
     const day = (word: string, value: string): Html => html`<span class="il-srv-word">${word} </span>${shortDate(texts, value)}`;
     return html`
             <tr class="il-line" data-service="${id}">
@@ -62,18 +69,19 @@ function row(ctx: PageContext, today: string, service: ClientService): Html {
                 <td>${startsOn === null ? '' : day(t('Start'), startsOn)}</td>
                 <td>${endsOn === null ? t('No end') : day(t('End'), endsOn)}</td>
                 <td class="il-srv-state">${stateWord(ctx, serviceState(service, today))}</td>
+                <td class="il-srv-out">${open + lost === 0 ? '' : html`<span class="il-srv-word">${t('Checkouts')} </span>${open}${lost === 0 ? '' : html` <span class="il-bad">${t('{0} lost', lost)}</span>`}`}</td>
             </tr>`;
 }
 
 /** The rows of the list, one after the other. */
-export function* rowsOfServices(ctx: PageContext, today: string, services: readonly ClientService[]): Generator<Html> {
-    for (const service of services) yield row(ctx, today, service);
+export function* rowsOfServices(ctx: PageContext, today: string, services: readonly ClientService[], out: Counts = NOTHING_OUT): Generator<Html> {
+    for (const service of services) yield row(ctx, today, service, out);
 }
 
 function list(ctx: PageContext, { query, show, client, count }: ServicesView, rows: Html): Html {
     const { t, tn } = ctx.texts, isPlain = query === null && client === null && show === 'current';
     const without = [query === null ? null : `q=${urlEncode(query)}`, show === 'current' ? null : `show=${show}`].filter((part) => part !== null).join('&');
-    const options: readonly (readonly [Shown, string])[] = [['current', t('Not ended')], ['ended', t('Ended')], ['all', t('Everything')]];
+    const options: readonly (readonly [Shown, string])[] = [['current', t('Not ended or still out')], ['ended', t('Ended')], ['all', t('Everything')]];
     const whose = client === null ? '' : `${t('Client')}: ${client.name ?? '-'}`;
     return html`
 <section class="il-sheet il-inv" id="services-list" aria-label="${ctx.services!.all}">
@@ -106,6 +114,7 @@ function list(ctx: PageContext, { query, show, client, count }: ServicesView, ro
                 <th scope="col">${t('Start')}</th>
                 <th scope="col">${t('End')}</th>
                 <th scope="col" class="il-srv-state">${t('Status')}</th>
+                <th scope="col" class="il-srv-out">${t('Checkouts')}</th>
             </tr>
         </thead>
         <tbody>${rows}
@@ -120,7 +129,8 @@ function windows(ctx: PageContext, { canManage, names }: ServicesView): Html {
     return html`${popup({ id: 'serviceViewModal', name: 'service-title', look: 'il-win il-srv-win', stands: 'scrollable' }, html`${windowHead(texts, 'service-title', ctx.services!.one)}${popupBody(html`
         ${message('service-alert')}
         ${waiting('service-wait', { later: true })}
-        ${slot('service-facts')}`)}${popupFoot(html`${canManage ? html`
+        ${slot('service-facts')}
+        ${slot('service-out')}`)}${popupFoot(html`${canManage ? html`
             <button type="button" class="btn il-btn il-btn-risk" id="service-delete"><i class="bi bi-trash" aria-hidden="true"></i>${t('Delete')}</button>
             <button type="button" class="btn il-btn" id="service-edit"><i class="bi bi-pencil" aria-hidden="true"></i>${t('Edit')}</button>` : ''}
             ${leave(t('Close'))}`)}`)}${canManage ? html`
@@ -148,7 +158,7 @@ ${popup({ id: 'serviceDeleteModal', name: 'service-delete-title', look: 'il-win 
 
 /** The page around its rows (rowsOfServices). */
 export function servicesPage(ctx: PageContext, view: ServicesView, rows: Html): Html {
-    const { t } = ctx.texts, { canManage, open, add, client } = view, { all } = ctx.services!;
+    const { t } = ctx.texts, { canManage, canAssign, open, add, client } = view, { all } = ctx.services!;
     const body = html`
 <div class="il-inv-head il-srv-head">
     <h1 class="mb-0">${all}</h1>${canManage ? html`
@@ -159,8 +169,9 @@ export function servicesPage(ctx: PageContext, view: ServicesView, rows: Html): 
 ${list(ctx, view, rows)}
 ${windows(ctx, view)}`;
     const scripts = html`
-${jsonData('services-page', { open, ...(add ? { add } : {}), ...(client === null || client.name === null ? {} : { client: { ...client } }) })}
+${jsonData('services-page', { open, ...(add ? { add } : {}), ...(canAssign ? { canAssign } : {}), ...(client === null || client.name === null ? {} : { client: { ...client } }) })}
 <script src="${ctx.assets.asset('/js/service-words.js')}"></script>
+<script src="${ctx.assets.asset('/js/service-out.js')}"></script>
 <script src="${ctx.assets.asset('/js/services.js')}"></script>
 `;
     return layout(ctx, { title: all, active: 'Services', body, scripts });

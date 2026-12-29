@@ -1,0 +1,9 @@
+<script id="services-page" type="application/json">
+"{\"open\":null,\"canAssign\":true}"
+</script>
+<script src="/js/service-words.js?v=<v>">
+</script>
+<script src="/js/service-out.js?v=<v>">
+</script>
+<script src="/js/services.js?v=<v>">
+</script>

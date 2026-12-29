@@ -90,7 +90,7 @@ const PAGES: Readonly<Record<string, (o: ContextOptions) => Html>> = {
     inventory: (o) => inventoryFrame(signed(o), { canWrite: isWriter(o), query: inventoryQuery('/Inventory'), list: {} as InventoryList })(html``),
     clients: (o) => clientsPage(signed(o), { canManage: isWriter(o), query: null, count: 0, open: null, services: false, mapLinks: true, templates: [], imported: null, problem: null }, html``),
     'clients-services': (o) => clientsPage(signed(o), { canManage: isWriter(o), query: null, count: 0, open: null, services: true, mapLinks: true, templates: [], imported: null, problem: null }, html``),
-    services: (o) => servicesPage(signed({ services: '', ...o }), { query: null, show: 'current', client: null, today: '2026-12-26', count: 0, canManage: isWriter(o), names: [], open: null, add: false }, html``),
+    services: (o) => servicesPage(signed({ services: '', ...o }), { query: null, show: 'current', client: null, today: '2026-12-26', count: 0, canManage: isWriter(o), canAssign: o.roles?.includes('Viewer') !== true, names: [], open: null, add: false }, html``),
     orders: (o) => ordersPage(signed(o), { ended: false, today: '2026-12-26', count: 0, open: null, canBook: o.roles?.includes('Viewer') !== true, locations: [] }, html``),
     dashboard: (o) => dashboardPage(signed(o), SUMMARY, '2026-12-26'),
     'dashboard-notice': (o) => dashboardPage(signed(o), SUMMARY, '2026-12-26', NOTICE),
@@ -109,6 +109,7 @@ test('the pages: an admin with all modules on loads the list of the page, everyb
     same(PAGES['orders']!({ modules: allOn('orders') }).toString(), 'orders-off');
     for (const name of ['orders', 'services']) same(PAGES[name]!({ roles: ['Viewer'] }).toString(), `${name}-viewer`);
     same(PAGES['terminal']!({ modules: allOn('machines') }).toString(), 'terminal-no-machines');
+    same(PAGES['terminal']!({ modules: allOn('services') }).toString(), 'terminal-no-services');
 });
 
 test('the pages without a sign-in: the public view, the login and the first setup; the others load a part of the login', () => {
