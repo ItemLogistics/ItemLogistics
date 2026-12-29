@@ -12,6 +12,7 @@ import { state, windowHead } from '../../pages/sheet.ts';
 import { leave, popup, popupBody, popupFoot } from '../../pages/window.ts';
 import { serviceState, type countsUnder, type ClientService, type ServiceState } from '../../stock/service-read.ts';
 import { NAME_MAX, NUMBER_MAX } from '../../stock/services.ts';
+import { reports } from '../dashboard/view/parts.ts';
 
 /** current: what has not ended, or has something out under it */
 export type Shown = 'current' | 'ended' | 'all';
@@ -169,7 +170,7 @@ export function servicesPage(ctx: PageContext, view: ServicesView, rows: Html): 
 ${list(ctx, view, rows)}
 ${windows(ctx, view)}`;
     const scripts = html`
-${jsonData('services-page', { open, ...(add ? { add } : {}), ...(canAssign ? { canAssign } : {}), ...(client === null || client.name === null ? {} : { client: { ...client } }) })}
+${jsonData('services-page', { open, ...(add ? { add } : {}), ...(canAssign ? { canAssign } : {}), ...(reports(ctx) ? { canReport: true } : {}), ...(client === null || client.name === null ? {} : { client: { ...client } }) })}
 <script src="${ctx.assets.asset('/js/service-words.js')}"></script>
 <script src="${ctx.assets.asset('/js/service-out.js')}"></script>
 <script src="${ctx.assets.asset('/js/services.js')}"></script>

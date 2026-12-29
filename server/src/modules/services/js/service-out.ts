@@ -2,7 +2,9 @@
 // the way to the item. Admin, Manager and Staff can also put what is out with the same client under this entry, several at once: that is the way for what
 // was out before there was an entry, and for a renewal, which is a new one. Nothing comes back for it, and its days go on.
 //
-// box: gets the section. entry: as the server gives it. on.open(itemId): an item was chosen. on.assign(rows): only for those who may; sends what is ticked
+// The report has what ended too. The link to it is there when it has a checkout of the entry: one of a kit without any other item is not in it.
+//
+// box: gets the section. entry: as the server gives it. on.open(itemId): an item was chosen. on.canReport: who looks may open the reports. on.assign(rows): only for those who may; sends what is ticked
 (function () {
     const about = ({ kitCheckoutId, serialNumber, quantity, checkedOutBy, checkedOutAt }: ServiceOut) =>
         [kitCheckoutId !== null && t('Kit'), serialNumber ? `S/N ${serialNumber}` : `x${quantity}`, checkedOutBy, t('since {0}', fmtUtc(checkedOutAt, 'date'))].filter(Boolean).join(' · ');
@@ -14,9 +16,11 @@
     const choice = (line: ServiceOut, i: number) => `<label class="il-ord-row"><span><b>${escHtml(nameOf(line))}</b><small>${escHtml([about(line), serviceText(line)].filter(Boolean).join(' · '))}</small></span>` +
         `<span class="il-ord-end"><input type="checkbox" class="form-check-input" data-line="${i}"></span></label>`;
 
-    window.serviceOut = (box, { out, lost, others }, { open, assign }) => {
+    window.serviceOut = (box, { id, out, lost, others, inReport }, { open, assign, canReport }) => {
         const rows = [...out.map((line) => row(line, line.isOverdue ? sign('bi-exclamation-triangle', t('Overdue')) : '')), ...lost.map((line) => row(line, sign('bi-x-circle', t('Lost'))))];
-        box.innerHTML = `<div class="il-bar"><h3 class="mb-0">${escHtml(t('Out under it'))}</h3></div>${rows.join('') || `<p class="text-muted mb-0">${escHtml(t('Nothing is out under it.'))}</p>`}`;
+        // Without a first day of its own the report would begin 30 days ago
+        const report = canReport && inReport ? `<a href="/Reports?tab=checkout&amp;show=All&amp;from=&amp;service=${id}">${escHtml(t('Show in the report'))}</a>` : '';
+        box.innerHTML = `<div class="il-bar"><h3 class="mb-0">${escHtml(t('Out under it'))}</h3>${report}</div>${rows.join('') || `<p class="text-muted mb-0">${escHtml(t('Nothing is out under it.'))}</p>`}`;
         for (const button of box.querySelectorAll<HTMLElement>('[data-item]')) button.addEventListener('click', () => open(Number(button.dataset.item)));
         if (!assign || !others.length) return;
 

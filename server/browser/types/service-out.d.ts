@@ -3,6 +3,8 @@ declare function serviceOut(box: HTMLElement, entry: ServiceFull, on: ServiceOut
 
 interface ServiceOutHandlers {
     open(itemId: number): void;
+    /** Whoever sees it may open the reports, and they are on */
+    readonly canReport: boolean;
     /** Left out for who may not. Ends once there is an answer */
     assign?(rows: Pick<ServiceOut, 'recordId' | 'kitCheckoutId'>[]): Promise<void>;
 }

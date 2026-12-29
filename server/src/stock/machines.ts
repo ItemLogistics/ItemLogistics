@@ -55,6 +55,8 @@ export interface Whereabouts {
     /** Who has it, while it is out */
     readonly holder: string | null;
     readonly client: MachineClient | null;
+    /** What was agreed with that client that its checkout belongs to (#461), by Id, only when it says one; it can lead nowhere */
+    readonly serviceId?: number;
     /** Its shelf while it is free, the check place while it is in check */
     readonly location: string | null;
     /** The prepared order it is set aside in (#454), only then: it is in check without a place */
@@ -146,13 +148,14 @@ function standingOf(r: Row): Standing {
         return { ...FREE, state: 'check', location: textOrNull(r['CheckName']), ...(order === null ? {} : { order }) };
     }
     // Also of a piece in a machine: it stands when that machine is gone, as an older release shows it
-    return { ...FREE, state: 'out', holder: String(r['CheckedOutBy']), client: clientOf(r), since: String(r['CheckedOutAt']) };
+    const serviceId = intOrNull(r['ServiceId'], 'ServiceId');
+    return { ...FREE, state: 'out', holder: String(r['CheckedOutBy']), client: clientOf(r), ...(serviceId === null ? {} : { serviceId }), since: String(r['CheckedOutAt']) };
 }
 
 /** Numbered pieces by their Id; which: their Ids, as the right side of IN. */
 const ownMachines = (db: Db, start: string, which: string, ...values: readonly bigint[]): Map<number, OwnMachine> =>
     new Map(all(db, `${start} SELECT ${ITEM_COLUMNS}, "u"."Id" AS "UnitId", "u"."SerialNumber", "s"."Name" AS "Shelf", "r"."Id" AS "RecordId", "r"."IsLost",
-            "r"."CheckedOutBy", "r"."CheckedOutAt", "r"."InstalledInUnitId", "r"."InstalledInClientMachineId", ${MARK_COLUMNS},
+            "r"."CheckedOutBy", "r"."CheckedOutAt", "r"."InstalledInUnitId", "r"."InstalledInClientMachineId", "r"."ServiceId", ${MARK_COLUMNS},
             "c"."Id" AS "ClientId", "c"."FirstName", "c"."LastName",
             CASE WHEN "r"."Id" IS NULL AND "i"."OutForMaintenanceCount" > 0 THEN EXISTS (SELECT 1 FROM "CheckoutRecords" AS "x"
                 LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "x"."UnitId" AND "n"."RetiredAt" IS NULL

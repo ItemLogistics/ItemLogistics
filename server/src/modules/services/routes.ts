@@ -3,7 +3,8 @@
 //        this one, ?show=ended or all instead of those that have not ended or have something out, ?open= opens the window of one, ?add=1 the form for a new one
 //   GET /api/services/{id:int}              every signed-in visitor   {id, name, number, startsOn, endsOn, state, client: {id, name}, notes, out, lost, others}: what is out
 //        under it, what was lost there, and what else is out with its client, each a list of {recordId, kitCheckoutId, itemId, name, serialNumber, quantity, checkedOutBy,
-//        checkedOutAt, isOverdue, service}. One of the two Ids is null; serialNumber, isOverdue: true and service {id, name} only when there is something to say
+//        checkedOutAt, isOverdue, service}. One of the two Ids is null; serialNumber, isOverdue: true and service {id, name} only when there is something to say. And
+//        inReport: true, only when the report Checked Out has a checkout of it, open or ended
 //   GET /api/clients/{id:int}/services      every signed-in visitor   [{id, name, number, startsOn, endsOn, state}], what has ended last
 // and for Admin and Manager, a booking each (stock/booking.ts), whose answer is the entry without the three lists:
 //   POST /api/services/add      {requestId, clientId, name, number, startsOn, endsOn, notes}   requestId can be left out: the same one again adds nothing
@@ -30,7 +31,7 @@ import { clientById } from '../../stock/borrower.ts';
 import { daysOut } from '../../stock/checkouts.ts';
 import { Refused } from '../../stock/change.ts';
 import { isOverdueAfter } from '../../stock/due.ts';
-import { countsUnder, listServices, outBeside, outUnder, serviceById, serviceJson as serviceOf, serviceState, usedNames, type ClientService, type OutLine, type ServiceOf } from '../../stock/service-read.ts';
+import { countsUnder, listServices, outBeside, outUnder, reportedServices, serviceById, serviceJson as serviceOf, serviceState, usedNames, type ClientService, type OutLine, type ServiceOf } from '../../stock/service-read.ts';
 import { addService, changeService, deleteService, linkServices, type Linked } from '../../stock/services.ts';
 import { roles } from '../../visitor.ts';
 import { bookingRoutes, STAFF, WRITERS } from '../stock/booking.ts';
@@ -78,7 +79,8 @@ export function registerServiceRoutes(app: Hono, deps: PageDeps, texts: Texts, n
             const service = serviceById(d, id);
             if (service === null) return null;
             const { open, lost } = outUnder(d, service.id), none: ServiceOf = () => ({});
-            return { ...serviceJson(service, todayOf(d)), out: linesJson(open, none, true), lost: linesJson(lost, none, false), others: linesJson(outBeside(d, service), serviceOf(d), true) };
+            return { ...serviceJson(service, todayOf(d)), out: linesJson(open, none, true), lost: linesJson(lost, none, false), others: linesJson(outBeside(d, service), serviceOf(d), true),
+                ...(reportedServices(d, service.id).size === 0 ? {} : { inReport: true }) };
         });
         return answer === null ? empty(c, 404) : ok(c, answer);
     });

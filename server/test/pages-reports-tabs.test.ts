@@ -41,7 +41,7 @@ const lostRow = (quantity: number): LostRow => ({
     writtenOffAt: null, writtenOffBy: null, serial: null, asset: null, condition: null, direct: false, wasIn: null,
 });
 const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
-    filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 }, expected: false, prepared: false,
+    filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 }, expected: false, prepared: false, services: null,
 }));
 const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = []): string =>
     text(lostTab(ctx, { from: null, to: null, writtenOff }, { rows, total: rows.reduce((sum, r) => sum + r.quantity, 0) }));

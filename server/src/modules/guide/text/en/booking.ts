@@ -182,7 +182,7 @@ ${g.part(null, 'What is out already')}
     <li>For one checkout, open the item and click ${g.w('Assign entry')} beside it. ${g.w('No entry')} takes the entry away again.</li>
     <li>For several at once, open the entry and click ${g.w('Assign checkouts')}. Tick what belongs to it and click ${g.w('Save')}.</li>
 </ul>
-<p>At a renewal, add the new entry first, then use ${g.w('Assign checkouts')} there. ${g.w('Out under it')} in the window of an entry shows what is with the client under it, and what was lost.</p>
+<p>At a renewal, add the new entry first, then use ${g.w('Assign checkouts')} there. ${g.w('Out under it')} in the window of an entry shows what is with the client under it, and what was lost. ${g.w('Show in the report')} beside it lists all its checkouts, also the finished ones, for Admins, Managers and Viewers, see ${g.see('reports')}.</p>
 
 ${g.part(null, 'What still runs')}
 <p>The list shows what has not ended, the earliest end first. What has ended stays at the top as long as something is still out under it. ${g.w('Ended')} or ${g.w('Everything')} at the right shows the rest. Search by name, number or client.</p>

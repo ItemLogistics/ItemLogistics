@@ -142,7 +142,7 @@ test('installed parts: each with its machine and who has that now, by machine an
     assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: OTHER }), [every[3]]);
     assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: 99 }), []);
     for (const [client, expected] of [[null, { all: 11, here: 11 }], [ACME, { all: 11, here: 8 }], [OTHER, { all: 11, here: 1 }], [99, { all: 11, here: 0 }]] as const)
-        assert.deepEqual(await seed.read((db) => installedPieces(db, client)), expected);
+        assert.deepEqual(await seed.read((db) => installedPieces(db, { clientId: client })), expected);
     // The laptop comes back, and its parts with it
     seed.run(`UPDATE CheckoutRecords SET CheckedInAt = '${at(NOW)}' WHERE UnitId = 11`);
     assert.deepEqual(await parts(seed, { ...REPORT, show, clientId: ACME }), [every[2]]);

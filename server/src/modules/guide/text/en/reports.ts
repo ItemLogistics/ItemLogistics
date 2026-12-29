@@ -36,11 +36,12 @@ ${g.part(null, 'Finding a checkout')}
 ${g.steps([
     html`Open ${g.path('Reports', 'Checked Out')}.`,
     html`Under ${g.w('Show')}, choose what to list: what is out now, what was returned, lost or written off, or ${g.w('Everything')}.`,
-    html`Choose a client, or type into ${g.w('Item or person')}. A part of the name is enough. The SKU, serial number, location and job number work too.`,
+    html`Choose a client, or type into ${g.w('Item or person')}. A part of the name is enough. The SKU, serial number, location and job number work too, and so does the name of a ${g.see('contracts', 'contract')}.`,
     html`Click ${g.w('Apply')}.`,
 ])}
 <p>The lists of finished checkouts start with the last 30 days. For an earlier time, change ${g.w('Ended from')} and ${g.w('To')}.</p>
 <p>What is out for more than 7 days is marked as overdue. Pieces ${g.see('check-places', 'in check')} are never overdue.</p>
+<p>As soon as there are ${g.see('contracts', 'contracts')}, a field with the name of that module lists what belongs to one of them, or to any with ${g.w('With any entry')}. What is ${g.w('Installed')} in a machine belongs to the same one as the checkout of the machine. After a part has come out, this is no longer known.</p>
 
 ${g.part(null, 'Counting the stock')}
 ${g.steps([
@@ -101,7 +102,7 @@ ${g.part(null, 'How long entries are kept')}
 
 ${g.part(null, 'Exporting')}
 <p>Admins, Managers and Viewers open ${g.w('Reports')} and click ${g.w('Export inventory (CSV)')}. The file holds all items. Some reports have ${g.w('Export CSV')} instead, which saves the list of the report. The checkouts of one client can be saved in the window of the client, by Staff too.</p>
-<p>The headings in the files are always English. Only the column of the ${g.see('additional-number')} has the name that an Admin gave the number. While there are ${g.see('conditions', 'conditions')}, ${g.w('Serial numbers')} and ${g.w('Lost Items')} have the condition of each piece in the last column. The file of ${g.w('Checked Out')} ends with <code>CheckPlace</code>, the check place of what is in check. Commas stand between the columns. In the lists of the reports and of a client it is semicolons if the app is shown in German.</p>
+<p>The headings in the files are always English. Only the columns of the ${g.see('additional-number')} and of the contracts can have a name that an Admin chose. While there are ${g.see('conditions', 'conditions')}, ${g.w('Serial numbers')} and ${g.w('Lost Items')} have the condition of each piece in the last column. <code>CheckPlace</code> in the file of ${g.w('Checked Out')} is the check place of what is in check. While there are ${g.see('contracts', 'contracts')}, this file and that of a client name the one of each checkout in the last column. It is called ${g.file('Contract')}, or has the name that an Admin gave the module. Commas stand between the columns. In the lists of the reports and of a client it is semicolons if the app is shown in German.</p>
 ${g.note(html`A cell that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> gets an apostrophe in front, so that no spreadsheet takes it for a formula. The import removes it again.`)}
 
 ${g.part(null, 'Importing')}

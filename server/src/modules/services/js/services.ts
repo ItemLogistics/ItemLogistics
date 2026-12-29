@@ -4,9 +4,10 @@
 //   open     the Id of the entry whose window opens with the page (?open=), or null
 //   add      true: the form for a new one opens with the page (?add=1)
 //   canAssign true: what is out can be put under an entry (service-out.js)
+//   canReport true: the window of an entry leads to the report with its checkouts
 //   client   { id, name } of the client the list is narrowed down to, which a new entry is for unless another one is chosen
 (function () {
-    const { open: opensFirst, add: adds = false, canAssign = false, client: whose = null } = JSON.parse(document.getElementById('services-page')!.textContent!) as ServicesPage;
+    const { open: opensFirst, add: adds = false, canAssign = false, canReport = false, client: whose = null } = JSON.parse(document.getElementById('services-page')!.textContent!) as ServicesPage;
     const part = (id: string) => document.getElementById(id)!;
     const field = (name: string) => part(`service-${name}`) as HTMLInputElement;
     const button = (id: string) => document.getElementById(id) as HTMLButtonElement | null;
@@ -82,6 +83,7 @@
             part('service-facts').innerHTML = factsHtml(entry);
             serviceOut(part('service-out'), entry, {
                 open(itemId) { frame('View').hide(); void openItemModal(itemId); },
+                canReport,
                 ...(canAssign && { assign: (rows) => assign(id, rows) })
             });
             for (const [i, go] of [() => edit(entry), () => askDelete(entry)].entries()) {

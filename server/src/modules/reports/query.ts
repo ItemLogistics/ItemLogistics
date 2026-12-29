@@ -77,11 +77,17 @@ function exact(url: string, name: string, value: string): boolean {
 const day = (url: string, name: string): string | null => parseDateInput(joined(url, name));
 const days = (url: string): Days => ({ from: day(url, 'from'), to: day(url, 'to') });
 
-function checkouts(url: string, today: string): CheckoutFilter {
+/** What was agreed with a client (#461): the Id of an entry, or any. One that does not exist finds nothing, as with a client. Not asked for while there is none. */
+function service(url: string, { services }: Gates): Pick<CheckoutFilter, 'service'> {
+    const asked = trimNet(joined(url, 'service')), one = asked === 'any' ? asked : tryParseInt(asked);
+    return services && one !== null ? { service: one } : {};
+}
+
+function checkouts(url: string, gates: Gates, today: string): CheckoutFilter {
     const asked = joined(url, 'show'), state = reportChoice(asked, CHECKOUT_STATES, 'Out');
     // What was used is no checkout; its lines are only in the window of a client
     const show = REPORT_VIEWS.find((view) => equalsIgnoreCase(view, trimNet(asked))) ?? (state === 'Used' ? 'Out' : state);
-    const shared = { clientId: tryParseInt(joined(url, 'client')), text: text(url, 'q'), withUsed: false, withInstalled: true };
+    const shared = { clientId: tryParseInt(joined(url, 'client')), ...service(url, gates), text: text(url, 'q'), withUsed: false, withInstalled: true };
     if (isOpen(show)) return { show, ...shared, from: null, to: null, onlyOverdue: canBeOverdue(show) && exact(url, 'overdue', 'true') };
     // Without a first day in the address the last 30 days, or the list would hold everything that ever came back
     const from = queryValues(url, 'from').length > 0 ? day(url, 'from') : addDays(today, -DEFAULT_DAYS);
@@ -123,7 +129,7 @@ export function reportQuery(url: string, gates: Gates, today: string): ReportQue
     const writtenOff = exact(url, 'show', 'writtenoff');
     return {
         tab: tabOf(isBlank(tab) ? null : tab!, gates),
-        checkouts: checkouts(url, today),
+        checkouts: checkouts(url, gates, today),
         jobs: {
             client: text(url, 'client'), jobNumber: text(url, 'job'), item: text(url, 'item'),
             show: reportChoice(joined(url, 'show'), JOB_LINES, 'All'),

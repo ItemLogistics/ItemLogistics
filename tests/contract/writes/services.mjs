@@ -2,6 +2,7 @@
 // the contract test shows the app without them; the rows of lib/service-fixtures.mjs are there for this area only, and the module is on for each request
 // (`setting`), but for those that say so. First what is read, then each change and what it refuses, and at the end the checkouts that
 // name an entry, which are never refused for it. A refusal writes nothing, so it is sent in both languages.
+import { REPORT_FINGERPRINT } from '../cases/fingerprints.mjs';
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { S, setUpServices } from '../lib/service-fixtures.mjs';
 
@@ -9,6 +10,10 @@ const ON = { 'module.services.enabled': 'true' }, NAMED = { ...ON, 'module.servi
 const both = c => [c, { ...c, name: `${c.name}-de`, lang: 'de' }];
 const get = (name, path, more = {}) => ({ name, method: 'GET', path, identity: 'viewer', setting: ON, ...more });
 const page = (name, path, more = {}) => both(get(name, path, { fingerprint: true, ...more }));
+// Reports > Checked Out, only what is of this area: the page, and its file
+const report = (name, query, more) => page(`services-report-${name}`, `/Reports?tab=checkout&${query}`, { fingerprint: REPORT_FINGERPRINT, ...more });
+const file = (name, path, more) => both(get(`services-csv-${name}`, path, { bytes: true, ...more }));
+const EVERY = 'show=All&from=&q=s+drill', HISTORY = { route: '/api/clients/{id:int}/history.csv' };
 /** The same request while the module is off. */
 const off = c => ({ ...c, name: `${c.name}-off`, setting: undefined });
 const post = (name, action, json, more = {}) => ({ name, path: `/api/services/${action}`, json, identity: 'manager', setting: ON, idTable: 'ClientServices', ...more });
@@ -47,6 +52,14 @@ export default [
     off(get('services-page', '/Services')),
     // The window of a client gets a part more, and is as ever while the module is off
     ...page('services-clients', '/Clients', { identity: 'manager' }), ...page('services-clients', '/Clients', { identity: 'manager' }).map(off),
+
+    // The report: one entry, any, one without a checkout, one of another client than the filter says; and as ever while the module is off, also when asked for one
+    ...report('all', EVERY), ...report('read', `${EVERY}&service=${S.read}`), ...report('any', `${EVERY}&service=any`), ...report('unused', `service=${S.planned}`, { identity: 'admin' }),
+    ...report('other', `client=${F.client}&service=${S.other}`), ...report('named', `client=${F.client}&service=${S.read}`, { identity: 'manager', setting: NAMED }),
+    ...report('read', `${EVERY}&service=${S.read}`).map(off),
+    ...file('report', `/Reports?handler=ExportCheckoutsCsv&${EVERY}`), ...file('report-read', `/Reports?handler=ExportCheckoutsCsv&${EVERY}&service=${S.read}`, { setting: NAMED }),
+    ...file('report-read', `/Reports?handler=ExportCheckoutsCsv&${EVERY}&service=${S.read}`).map(off),
+    ...file('client', `/api/clients/${F.client}/history.csv`, HISTORY), ...file('client', `/api/clients/${F.client}/history.csv`, HISTORY).map(off),
 
     post('service-add', 'add', { requestId: 'services-add', clientId: F.client, ...FIELDS }),
     // The same request once more: the same answer, and nothing is written

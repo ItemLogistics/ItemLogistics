@@ -1,4 +1,4 @@
-// The names the report lists look up by Id (#65 step 9): the items and the clients; and the client of a checkout.
+// The names the report lists look up by Id (#65 step 9): the items and the clients; and the client of a checkout, with what was agreed with it.
 import { all, type Db } from '../../../db/db.ts';
 import { isInside, standing, textColumn, type CheckoutRecord } from '../../../stock/checkouts.ts';
 import { int32, pagedRows } from '../../../stock/items.ts';
@@ -35,3 +35,7 @@ export const clientNames = (db: Db): Map<number, ClientNames> =>
  */
 export const clientIdOf = (r: CheckoutRecord, where: Where): number | null =>
     r.clientId ?? (r.installedIn !== null && isInside(standing(r)) ? where(r.installedIn).client?.id ?? null : null);
+
+/** What was agreed with the client that a checkout belongs to (#461), by Id; it can lead nowhere. A part in a machine follows the machine's own checkout, as with its client. */
+export const serviceIdOf = (r: CheckoutRecord, where: Where): number | null =>
+    r.serviceId ?? (r.installedIn !== null && isInside(standing(r)) ? where(r.installedIn).serviceId ?? null : null);

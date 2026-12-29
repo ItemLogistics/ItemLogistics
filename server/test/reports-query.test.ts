@@ -10,7 +10,7 @@ import { textsOf } from './report-helpers.ts';
 
 const TODAY = '2026-03-31';
 const EVERY = Object.fromEntries(MODULES.map((m) => [m.key, true]));
-const ADMIN: Gates = { roles: ['Admin'], modules: EVERY, reconcile: true, conditions: [] };
+const ADMIN: Gates = { roles: ['Admin'], modules: EVERY, reconcile: true, conditions: [], services: false };
 const query = (text: string, gates: Gates = ADMIN): ReportQuery => reportQuery(`http://127.0.0.1/Reports${text}`, gates, TODAY);
 const tab = (text: string, gates?: Gates): string => query(text, gates).tab.name;
 
@@ -37,7 +37,7 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
     assert.equal(tab('?tab=audit', without('audit')), 'stock');
     assert.equal(tab('?tab=Valuation', viewer), 'stock');
     assert.equal(tab('?tab=Valuation', { ...ADMIN, roles: ['Manager'] }), 'valuation');
-    assert.deepEqual(TABS.filter((x) => x.shown({ roles: ['Viewer'], modules: {}, reconcile: true, conditions: [] })).map((x) => x.name),
+    assert.deepEqual(TABS.filter((x) => x.shown({ roles: ['Viewer'], modules: {}, reconcile: true, conditions: [], services: false })).map((x) => x.name),
         ['stock', 'checkout', 'lost', 'inventory', 'expiry', 'activity']);
 });
 

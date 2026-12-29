@@ -3,6 +3,7 @@ interface ServicesPage {
     readonly open: number | null;
     readonly add?: true;
     readonly canAssign?: true;
+    readonly canReport?: true;
     readonly client?: { readonly id: number; readonly name: string };
 }
 

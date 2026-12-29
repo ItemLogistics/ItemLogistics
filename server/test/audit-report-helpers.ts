@@ -68,6 +68,6 @@ export const ids = (page: HistoryPage): number[] => page.rows.map(({ entry }) =>
 export const report = (seed: Seed, query: Partial<HistoryQuery> = {}, { lang = 'en', ...options }: Partial<ReportOptions> & { lang?: string } = {}): Promise<HistoryReport> =>
     seed.read((db) => historyReport(db, { ...NO_QUERY, ...query }, { texts: textsOf(lang), modules: allOn(), zone: 'Europe/Berlin', ownZone: true, hosted: false, viewer: null, ...options }));
 
-export const queryOf = (query: string): HistoryQuery => reportQuery(`http://node/Reports${query}`, { modules: allOn(), roles: ['Admin'], reconcile: true, conditions: [] }, '2026-06-02').audit;
+export const queryOf = (query: string): HistoryQuery => reportQuery(`http://node/Reports${query}`, { modules: allOn(), roles: ['Admin'], reconcile: true, conditions: [], services: false }, '2026-06-02').audit;
 export const page = (query: string, shown: HistoryReport, lang = 'en'): string =>
     [...auditTab(context({ lang, roles: ['Admin'], path: '/Reports' }), queryOf(query), shown, T0)].join('');

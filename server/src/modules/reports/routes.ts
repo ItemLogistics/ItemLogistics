@@ -33,6 +33,7 @@ import { pendingReconciliations } from '../../stock/kits.ts';
 import { installedByItem } from '../../stock/machines.ts';
 import { asideByItem } from '../../stock/order-lines.ts';
 import { placesAbove } from '../../stock/place-tree.ts';
+import { listServices, reportedServices, showsServices } from '../../stock/service-read.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
 import { language, roles, user } from '../../visitor.ts';
 import { assetNumberName, shownAssetNumberName } from '../asset-number/name.ts';
@@ -40,6 +41,7 @@ import { historyExport, historyReport, type HistoryQuery, type Refusal } from '.
 import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
+import { serviceColumn, servicesName, shownServices } from '../services/name.ts';
 import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, piecesCsv, type AuditFile, type PieceColumns, type Place } from './csv.ts';
 import { activityReport } from './data/activity.ts';
 import { checkoutList, inMachines, installedPieces, offersExpected } from './data/checkout-list.ts';
@@ -55,7 +57,7 @@ import { HANDLERS, readersOf, type Gates, type Handler } from './tabs.ts';
 import { activityTab } from './view/activity.ts';
 import { auditTab } from './view/audit.ts';
 import { barcodesTab } from './view/barcodes.ts';
-import { checkoutsTab } from './view/checkouts.ts';
+import { checkoutsTab, type ServiceChoices } from './view/checkouts.ts';
 import { expiryTab } from './view/expiry.ts';
 import { inventoryTab } from './view/inventory.ts';
 import { jobsTab } from './view/jobs.ts';
@@ -84,6 +86,14 @@ const lost = (db: Db, { lost: view }: ReportQuery, zone: string, texts: { readon
 
 const heldPieces = (db: Db): Held => ({ inCheck: inCheckByItem(db), installed: installedByItem(db), aside: asideByItem(db) });
 
+/** What the list of the checkouts can be narrowed down to (#461): the entries with a checkout in it, and the one it is narrowed down to now. */
+function serviceChoices(db: Db, { texts: { t } }: PageContext, { service }: ReportQuery['checkouts']): ServiceChoices | null {
+    const names = showsServices(db) ? shownServices(t, servicesName(db)) : null;
+    if (names === null) return null;
+    const reported = reportedServices(db);
+    return { name: names.one, entries: listServices(db).filter(({ id }) => id === service || reported.has(id)) };
+}
+
 /** Reads what the tab shows; its markup is made when it is asked for, after the read. */
 async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone, today: day, viewer }: Moment, signal: AbortSignal): Promise<Iterable<Html>> {
     const { lang, texts } = ctx;
@@ -94,8 +104,8 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         case 'stock': return stockTab(ctx, stockReport(await reportItems(db)), day, heldPieces(db));
         case 'checkout': {
             const machines = inMachines(db), rows = await checkoutList(db, query.checkouts, { zone, now, unknown, holder, machines });
-            const installed = await installedPieces(db, query.checkouts.clientId, machines);
-            return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed, expected: await offersExpected(db, installed.all, machines), prepared: asideByItem(db).pieces.size > 0 });
+            const installed = await installedPieces(db, query.checkouts, machines);
+            return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed, expected: await offersExpected(db, installed.all, machines), prepared: asideByItem(db).pieces.size > 0, services: serviceChoices(db, ctx, query.checkouts) });
         }
         case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }), assetName());
         case 'pieces': return piecesTab(ctx, { filter: query.pieces, rows: await pieceList(db, query.pieces, lang, holder), name: assetName(), conditions: conditions(db) });
@@ -124,7 +134,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
 }
 
 const gatesOf = (db: Db, c: Context): Gates =>
-    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: read(db, kits.form.reconcileEnabled), conditions: conditions(db) });
+    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: read(db, kits.form.reconcileEnabled), conditions: conditions(db), services: showsServices(db) });
 
 const columnsOf = (db: Db): PieceColumns => ({ asset: assetNumberName(db), conditions: anyCondition(db) });
 
@@ -219,9 +229,9 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
             return sendFile('inventory', await inventoryCsv(items, tags, serials, signal), items.length);
         }
         case 'ExportCheckoutsCsv': {
-            const { rows, filter } = await read(async (db, { checkouts: filter }) => ({ filter, rows: await checkoutList(db, filter, { zone, now, unknown, holder }) }));
-            const { show, clientId, from, to, onlyOverdue, text } = filter;
-            return sendFile('checkouts', await checkoutsCsv(rows, lang, signal), rows.length, filtersOf({ show, clientId, from, to, onlyOverdue }, { text }));
+            const { rows, filter, column } = await read(async (db, { checkouts: filter }) => ({ filter, column: serviceColumn(db), rows: await checkoutList(db, filter, { zone, now, unknown, holder }) }));
+            const { show, clientId, service = null, from, to, onlyOverdue, text } = filter;
+            return sendFile('checkouts', await checkoutsCsv(rows, lang, signal, { service: column }), rows.length, filtersOf({ show, clientId, service, from, to, onlyOverdue }, { text }));
         }
         case 'ExportJobsCsv': {
             const found = await read(async (db, { jobs: filter }) => (isOn(db, 'jobs') ? { filter, jobs: await jobReport(db, filter, { lang, now, deleted: t('Deleted item') }) } : null));

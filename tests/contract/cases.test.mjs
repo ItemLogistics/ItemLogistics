@@ -97,7 +97,7 @@ test('the masks of the reports, the odd spellings and the kept year sit only on 
                 const at = `${kind}/${area}.mjs: ${c.name}`;
                 const { maskDays, relative, keepYear } = c.fingerprint ?? {};
                 const inventory = kind === 'writes' && area === 'inventory-data';
-                const reports = kind === 'writes' ? REPORT_AREAS.includes(area) || (['asset-number', 'conditions', 'write-off'].includes(area) && c.path.startsWith('/Reports'))
+                const reports = kind === 'writes' ? REPORT_AREAS.includes(area) || (['asset-number', 'conditions', 'services', 'write-off'].includes(area) && c.path.startsWith('/Reports'))
                     : area === 'reports' || area === 'reports-odd' || (area === 'fingerprints' && /^reports(-|$)/.test(c.name));
                 if (!reports && (maskDays || relative || c.maskColumns)) odd.push(`${at}: a mask of the reports`);
                 if ((c.lenient ?? false) !== (['reports-odd', 'inventory-page'].includes(area) && c.lenient === true)) odd.push(`${at}: lenient`);

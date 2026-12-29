@@ -9,6 +9,8 @@
 // Its row says where the machine is now, and has the client who has that. withInstalled: with a client, the parts in the machines
 // the client has now are listed too, as the report wants it. One that came out again is found without a client only: nobody
 // stored where its machine was then. Those expected back from the client have a list of their own as well.
+//
+// What a checkout belongs to that was agreed with its client (#461) is a filter too. A part has what the checkout of its machine has.
 import { get, type Db } from '../../../db/db.ts';
 import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
@@ -27,11 +29,17 @@ import { serviceJson, type ServiceName } from '../../../stock/service-read.ts';
 import type { Installed } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { isInstalled, isOpen, type CheckoutShow } from '../query.ts';
-import { clientIdOf, clientNames, itemNames } from './lookups.ts';
+import { clientIdOf, clientNames, itemNames, serviceIdOf } from './lookups.ts';
+
+/** Only what belongs to this entry, by its Id, or to any */
+export type ServiceFilter = number | 'any';
+type Service = NonNullable<ServiceName['service']> | null;
 
 export interface CheckoutFilter {
     readonly show: CheckoutShow;
     readonly clientId: number | null;
+    /** Left out: everything, also what belongs to none */
+    readonly service?: ServiceFilter;
     readonly text: string | null;
     /** The days yyyy-MM-dd a checkout ended in; what is still out is always listed */
     readonly from: string | null;
@@ -75,7 +83,7 @@ export interface CheckoutRow {
     /** The name of that machine; of one that was deleted since only this is left */
     readonly machine: string | null;
     /** What was agreed with the client that it belongs to (#461) */
-    readonly service: ServiceName['service'] | null;
+    readonly service: Service;
 }
 
 export interface ListOptions {
@@ -117,25 +125,30 @@ function uses(movements: readonly StockMovement[]): { first: StockMovement; used
 export const machinePlace = ({ installed, standing: state }: Pick<CheckoutRow, 'installed' | 'standing'>): (string | null)[] => (installed === null || !isInside(state) ? []
     : [...installed.in, installed.holder ?? null, installed.location ?? null, ...installed.locationIn ?? []]);
 
-/** Where the machines are and what is in them or was lost there, for the reads of one page: each is read once, when it is asked for first. */
+/** Where the machines are and what is in them or was lost there, and what each checkout belongs to, for the reads of one page: each is read once, when it is asked for first. */
 export interface InMachines {
     readonly where: Where;
     records(): Promise<readonly CheckoutRecord[]>;
+    service(r: CheckoutRecord): Service;
 }
 export function inMachines(db: Db): InMachines {
     let read: Promise<readonly CheckoutRecord[]> | null = null;
-    return { where: machinesLater(db), records: () => read ??= installedCheckouts(db) };
+    const where = machinesLater(db), serviceOf = serviceJson(db);
+    return { where, records: () => read ??= installedCheckouts(db), service: (r) => serviceOf({ serviceId: serviceIdOf(r, where) }).service ?? null };
 }
+
+const isUnder = (service: Service, asked: ServiceFilter | undefined): boolean => asked === undefined || (service !== null && (asked === 'any' || service.id === asked));
 
 /** What is in a machine that this client has now, or was lost there. */
 const installedWith = async (client: number, { where, records }: InMachines): Promise<CheckoutRecord[]> =>
     (await records()).filter((r) => where(r.installedIn!).client?.id === client);
 
-/** How many pieces are installed: all, and those in the machines of the client the list is about. */
-export async function installedPieces(db: Db, clientId: number | null, machines: InMachines = inMachines(db)): Promise<{ readonly all: number; readonly here: number }> {
+/** How many pieces are installed: all, and those in the machines the list is about, of a client or under an entry. */
+export async function installedPieces(db: Db, { clientId, service }: Pick<CheckoutFilter, 'clientId' | 'service'>, machines: InMachines = inMachines(db)): Promise<{ readonly all: number; readonly here: number }> {
     const all = sumOf([...installedByItem(db).values()]);
-    if (all === 0 || clientId === null) return { all, here: all };
-    return { all, here: sumOf((await installedWith(clientId, machines)).filter((r) => standing(r) === 'Installed').map((r) => r.quantity)) };
+    if (all === 0 || (clientId === null && service === undefined)) return { all, here: all };
+    const inside = clientId === null ? await machines.records() : await installedWith(clientId, machines);
+    return { all, here: sumOf(inside.filter((r) => standing(r) === 'Installed' && isUnder(machines.service(r), service)).map((r) => r.quantity)) };
 }
 
 /** Whether the list of what is expected back is offered: while the question is asked, or something is. installed: how many pieces are in machines. */
@@ -152,7 +165,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     const records = clientId === null ? await (isInstalled(show) ? machines.records() : isOpen(show) ? activeCheckouts(db) : allCheckouts(db))
         : [...clientCheckouts(db, clientId), ...(filter.withInstalled ? await installedWith(clientId, machines) : [])];
     const [items, clients, kits] = [await itemNames(db), clientNames(db), await kitCheckouts(db)];
-    const nowTicks = msToTicks(now), serviceOf = serviceJson(db);
+    const nowTicks = msToTicks(now);
     const { start, end } = dayRange(zone, filter.from, filter.to);
 
     const about = ({ itemId, kitCheckoutId, clientId: client }: Pick<CheckoutRecord, 'itemId' | 'kitCheckoutId' | 'clientId'>, shelf: string | null = null) => {
@@ -167,13 +180,13 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     // What is in a box is found by its shelf too (#23)
     const above = placesAbove(db), around = (place: string | null): string[] => (place === null ? [] : above.get(place) ?? []).map((p) => p.name);
     const found = (row: CheckoutRow): boolean => text === null
-        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber, row.serial, ...around(row.itemLocation), ...around(row.checkPlace),
+        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber, row.serial, row.service?.name ?? null, ...around(row.itemLocation), ...around(row.checkPlace),
             ...machinePlace(row)]
             .some((value) => value !== null && containsIgnoreCase(value, text));
     const listed: { row: CheckoutRow; out: bigint; ended: bigint | null }[] = [];
     const add = (row: CheckoutRow): void => {
         const at = endedAt(row), ended = at === null ? null : efTicks(at);
-        if ((ended === null || (ended >= start && ended <= end)) && (!filter.onlyOverdue || isOverdue(row)) && found(row))
+        if ((ended === null || (ended >= start && ended <= end)) && (!filter.onlyOverdue || isOverdue(row)) && isUnder(row.service, filter.service) && found(row))
             listed.push({ row, out: efTicks(row.checkedOutAt), ended });
     };
     await inTurns(records, (r) => {
@@ -189,7 +202,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             checkedOutBy: installed !== null ? installed.machine : r.check === null ? r.checkedOutBy : holder(r.check.place, r.checkedOutBy), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
             standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed, expectedBack, machine: installed?.machine ?? (r.inMachine ? r.checkedOutBy : null),
-            service: serviceOf(r).service ?? null,
+            service: machines.service(r),
         });
     });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))

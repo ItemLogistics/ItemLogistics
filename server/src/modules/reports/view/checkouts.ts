@@ -10,6 +10,7 @@ import { utcTime } from '../../../pages/utc-time.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { holderIn } from '../../../stock/check-places.ts';
 import { endedAt } from '../../../stock/checkouts.ts';
+import type { ClientService } from '../../../stock/service-read.ts';
 import { namesText, withText } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import { canBeOverdue, CHECKOUT_STATES, isInstalled, isOpen, REPORT_VIEWS, type CheckoutShow } from '../query.ts';
@@ -22,6 +23,13 @@ const FIRST_ROWS = 50;
 const stateText = (ctx: PageContext, state: CheckoutShow): string =>
     state === 'All' ? ctx.texts.t('Everything') : state === 'People' ? ctx.texts.t('With people') : state === 'ExpectedBack' ? ctx.texts.t('Expected back') : standingText(ctx.texts, standingOf(state));
 
+/** What is agreed with the clients (#461), as a filter. */
+export interface ServiceChoices {
+    /** What a single one is called */
+    readonly name: string;
+    readonly entries: readonly ClientService[];
+}
+
 export interface CheckoutsData {
     readonly filter: CheckoutFilter;
     readonly rows: readonly CheckoutRow[];
@@ -32,6 +40,19 @@ export interface CheckoutsData {
     readonly expected: boolean;
     /** Whether anything is set aside in a prepared order (#454) */
     readonly prepared: boolean;
+    /** null: there is nothing of it, or its module is off */
+    readonly services: ServiceChoices | null;
+}
+
+/** An entry in the filter: two clients can have one of the same name. */
+const entryText = ({ texts: { t } }: PageContext, { client, name }: ClientService): string => t('{0}: {1}', client.name, name);
+
+/** The filter by entry in words. */
+function serviceText(ctx: PageContext, { filter: { service }, services }: CheckoutsData): string | null {
+    if (service === undefined || services === null) return null;
+    if (service === 'any') return ctx.texts.t('With any entry');
+    const entry = services.entries.find(({ id }) => id === service);
+    return ctx.texts.t('{0}: {1}', services.name, entry === undefined ? '-' : entryText(ctx, entry));
 }
 
 /** The choices of the list: what is installed or set aside only while something is, what is expected back only while that is asked or something is; and each while it is shown. */
@@ -42,15 +63,31 @@ const choices = ({ filter, installed, expected, prepared }: CheckoutsData): Chec
 };
 
 /** The filter in words, for the print. */
-function activeFilter(ctx: PageContext, { filter, clients }: CheckoutsData): string[] {
-    const { t } = ctx.texts;
+function activeFilter(ctx: PageContext, data: CheckoutsData): string[] {
+    const { t } = ctx.texts, { filter, clients } = data;
     return [
         filter.show === 'Out' ? null : stateText(ctx, filter.show),
         filter.clientId === null ? null : `${t('Client')}: ${clients.get(filter.clientId)?.name ?? '-'}`,
+        serviceText(ctx, data),
         filter.text === null ? null : `${t('Search')}: ${filter.text}`,
         filter.onlyOverdue ? t('Overdue Only (>7 days)') : null,
         periodText(ctx.texts, filter),
     ].filter((text) => text !== null);
+}
+
+/** Which entry the list is about: all, any, or one of those with a checkout. */
+function serviceSelect(ctx: PageContext, { filter, services }: CheckoutsData): Html | string {
+    if (services === null) return '';
+    const { t } = ctx.texts, byName = cultureCompareIgnoreCase(ctx.lang);
+    const entries = sortBy(services.entries.map((entry) => [String(entry.id), entryText(ctx, entry)] as const), ([, a], [, b]) => byName(a, b));
+    return html`
+    <div>
+        <label for="co-entry" class="text-break">${services.name}</label>
+        <select id="co-entry" name="service" class="form-select" autocomplete="off">${
+    join([['', t('All')] as const, ['any', t('With any entry')] as const, ...entries].map(([value, words]) => html`
+            <option value="${value}"${attrs({ selected: value === String(filter.service ?? '') ? 'selected' : null })}>${words}</option>`))}
+        </select>
+    </div>`;
 }
 
 function form(ctx: PageContext, data: CheckoutsData, plain: boolean): Html {
@@ -74,7 +111,7 @@ function form(ctx: PageContext, data: CheckoutsData, plain: boolean): Html {
     join(sortBy(clients, ([, a], [, b]) => byName(a.name, b.name)).map(([id, client]) => html`
             <option value="${id}"${attrs({ selected: id === filter.clientId ? 'selected' : null })}>${client.name}</option>`))}
         </select>
-    </div>
+    </div>${serviceSelect(ctx, data)}
     <div>
         <label for="co-text">${t('Item or person')}</label>
         <input type="search" id="co-text" name="q" class="form-control"${attrs({ value: filter.text })} autocomplete="off" />
@@ -102,7 +139,7 @@ function form(ctx: PageContext, data: CheckoutsData, plain: boolean): Html {
 function installedLink(ctx: PageContext, { filter, installed }: CheckoutsData): Html | string {
     if (filter.show !== 'Out' || filter.text !== null || filter.onlyOverdue || installed.here === 0) return '';
     return html`
-<p class="il-rep-more"><a href="/Reports?tab=checkout&show=Installed${filter.clientId === null ? '' : html`&client=${filter.clientId}`}">${ctx.texts.t('Installed: {0}', installed.here)}</a></p>`;
+<p class="il-rep-more"><a href="/Reports?tab=checkout&show=Installed${filter.clientId === null ? '' : html`&client=${filter.clientId}`}${filter.service === undefined ? '' : html`&service=${filter.service}`}">${ctx.texts.t('Installed: {0}', installed.here)}</a></p>`;
 }
 
 function total(ctx: PageContext, show: CheckoutShow, rows: readonly CheckoutRow[], plainOut: boolean): Html {
@@ -133,15 +170,19 @@ function total(ctx: PageContext, show: CheckoutShow, rows: readonly CheckoutRow[
 </div>${held}`;
 }
 
-function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boolean): Html {
+/** Below an item: its job, and what was agreed with the client that it belongs to. */
+const itsLines = ({ texts: { t } }: PageContext, { jobNumber, service }: CheckoutRow, services: ServiceChoices | null): Html => html`${jobNumber === null ? '' : html`
+                            <div class="text-muted small fw-normal">${t('Job {0}', jobNumber)}</div>`}${service === null || services === null ? '' : html`
+                            <div class="text-muted small fw-normal text-break">${t('{0}: {1}', services.name, service.name)}</div>`}`;
+
+function rowOf(ctx: PageContext, row: CheckoutRow, index: number, { filter, services }: CheckoutsData): Html {
     const { t } = ctx.texts;
-    const overdue = isOverdue(row);
+    const overdue = isOverdue(row), onlyOut = isOpen(filter.show);
     return html`
                     <tr class="${overdue ? 'il-paper-warn' : ''}"${attrs({ style: index < FIRST_ROWS ? null : 'display:none!important' })}>
                         <td class="fw-semibold">
                             ${row.itemName}${serialLine(row.serial)}${row.kitName === null ? '' : html`
-                            <div class="text-muted small fw-normal">${t('Kit: {0}', row.kitName)}</div>`}${row.jobNumber === null ? '' : html`
-                            <div class="text-muted small fw-normal">${t('Job {0}', row.jobNumber)}</div>`}
+                            <div class="text-muted small fw-normal">${t('Kit: {0}', row.kitName)}</div>`}${itsLines(ctx, row, services)}
                         </td>${onlyOut ? html`
                         <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, row.itemLocation)}</td>` : ''}
                         <td class="text-muted small d-none d-lg-table-cell">${row.sku ?? '-'}</td>
@@ -161,13 +202,12 @@ const list = (ctx: PageContext, columns: readonly Column[], lines: Iterable<Html
     tableSheet(columns, lines, { id: 'checkout-table', rows: 'rco-tbody', foot: pager(ctx, PAGERS.checkouts) });
 
 /** What is installed: the machine with those it is in, and who has it or where it stands. */
-function installedTable(ctx: PageContext, rows: readonly CheckoutRow[]): Generator<Html> {
+function installedTable(ctx: PageContext, { rows, services }: CheckoutsData): Generator<Html> {
     const { t } = ctx.texts;
     return list(ctx, [[t('Item')], [t('Machine')], [t('With')], [t('Qty'), `${NUMBER} ${FROM_SM}`], [t('Installed since'), FROM_MD]], rows.values().map((row, index) => html`
                     <tr${attrs({ style: index < FIRST_ROWS ? null : 'display:none!important' })}>
                         <td class="fw-semibold">
-                            ${row.itemName}${serialLine(row.serial)}${row.jobNumber === null ? '' : html`
-                            <div class="text-muted small fw-normal">${t('Job {0}', row.jobNumber)}</div>`}
+                            ${row.itemName}${serialLine(row.serial)}${itsLines(ctx, row, services)}
                         </td>
                         <td class="text-break">${namesText(t, row.installed!)}</td>
                         <td>${withText(t, row.installed!) || '-'}${row.expectedBack ? expectedBack(ctx) : ''}</td>
@@ -177,19 +217,19 @@ function installedTable(ctx: PageContext, rows: readonly CheckoutRow[]): Generat
 }
 
 /** What is out has its place and its days, any other list when a checkout ended and how. */
-function checkoutTable(ctx: PageContext, rows: readonly CheckoutRow[], onlyOut: boolean): Generator<Html> {
-    const { t } = ctx.texts;
+function checkoutTable(ctx: PageContext, data: CheckoutsData): Generator<Html> {
+    const { t } = ctx.texts, onlyOut = isOpen(data.filter.show);
     const place: Column[] = onlyOut ? [[t('Location'), FROM_MD]] : [];
     const end: Column[] = onlyOut ? [[t('Days Out'), NUMBER]] : [[t('Ended')], [t('Status')]];
     return list(ctx, [[t('Item')], ...place, [t('SKU'), FROM_LG], [t('Checked Out By')], [t('Client'), FROM_MD], [t('Qty'), `${NUMBER} ${FROM_SM}`], [t('Date Out'), FROM_MD], ...end],
-        rows.values().map((row, index) => rowOf(ctx, row, index, onlyOut)));
+        data.rows.values().map((row, index) => rowOf(ctx, row, index, data)));
 }
 
 export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<Html> {
     const { t } = ctx.texts;
     const { filter, rows } = data;
     const onlyOut = isOpen(filter.show), isOut = filter.show === 'Out';
-    const plain = isOut && filter.clientId === null && filter.text === null && !filter.onlyOverdue;
+    const plain = isOut && filter.clientId === null && filter.service === undefined && filter.text === null && !filter.onlyOverdue;
     const active = activeFilter(ctx, data);
     if (!onlyOut) yield zoneNote(ctx);
     yield form(ctx, data, plain);
@@ -198,5 +238,5 @@ export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<
     yield total(ctx, filter.show, rows, isOut && (plain || rows.length > 0));
     yield html`${installedLink(ctx, data)}`;
     if (rows.length === 0) return;
-    yield* isInstalled(filter.show) ? installedTable(ctx, rows) : checkoutTable(ctx, rows, onlyOut);
+    yield* isInstalled(filter.show) ? installedTable(ctx, data) : checkoutTable(ctx, data);
 }

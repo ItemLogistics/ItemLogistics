@@ -1,5 +1,5 @@
 <script id="services-page" type="application/json">
-"{\"open\":null,\"add\":true,\"canAssign\":true,\"client\":{\"id\":1,\"name\":\"Ada Example\"}}"
+"{\"open\":null,\"canReport\":true}"
 </script>
 <script src="/js/service-words.js?v=<v>">
 </script>

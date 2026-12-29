@@ -2,7 +2,7 @@
 // same in every language and is never translated.
 import type { Db } from '../../db/db.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
-import { hasServices } from '../../stock/service-read.ts';
+import { hasServices, showsServices } from '../../stock/service-read.ts';
 import { read } from '../manifest.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { services } from './module.ts';
@@ -12,6 +12,9 @@ export const servicesName = (db: Db): string | null => (hasServices(db) ? trimNe
 
 /** The heading of a column in a CSV file: a chosen name as it is, else an English one, as every other heading has. The file quotes it. */
 export const headedService = (name: string): string => name || 'Contract';
+
+/** The heading of the last column of a file with checkouts; null: there is none, as the module is off or nothing is agreed with anybody. */
+export const serviceColumn = (db: Db): string | null => (showsServices(db) ? headedService(servicesName(db) ?? '') : null);
 
 /** all: in the menu, of the page and of a list; one: the label of a single one. */
 export interface ServiceNames { readonly all: string; readonly one: string }

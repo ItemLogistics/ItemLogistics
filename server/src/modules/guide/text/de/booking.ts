@@ -182,7 +182,7 @@ ${g.part(null, 'Was schon ausgeliehen ist')}
     <li>Für eine Ausleihe den Artikel öffnen und daneben auf ${g.w('Assign entry')} klicken. ${g.w('No entry')} nimmt den Eintrag wieder weg.</li>
     <li>Für mehrere auf einmal den Eintrag öffnen und auf ${g.w('Assign checkouts')} klicken. Ankreuzen, was dazugehört, und auf ${g.w('Save')} klicken.</li>
 </ul>
-<p>Bei einer Verlängerung zuerst den neuen Eintrag anlegen, dann dort ${g.w('Assign checkouts')} benutzen. ${g.w('Out under it')} im Fenster eines Eintrags zeigt, was dazu beim Kunden ist und was verloren ging.</p>
+<p>Bei einer Verlängerung zuerst den neuen Eintrag anlegen, dann dort ${g.w('Assign checkouts')} benutzen. ${g.w('Out under it')} im Fenster eines Eintrags zeigt, was dazu beim Kunden ist und was verloren ging. Daneben führt ${g.w('Show in the report')} Administratoren, Manager und Betrachter zu allen Ausleihen des Eintrags, auch den beendeten, siehe ${g.see('reports')}.</p>
 
 ${g.part(null, 'Was noch läuft')}
 <p>Die Liste zeigt, was nicht beendet ist, das früheste Ende zuerst. Was beendet ist, bleibt ganz oben, solange dazu noch etwas ausgeliehen ist. ${g.w('Ended')} oder ${g.w('Everything')} rechts zeigt den Rest. Suchen lässt sich nach Name, Nummer oder Kunde.</p>

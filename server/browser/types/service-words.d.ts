@@ -14,6 +14,8 @@ interface ServiceFull extends ServiceBrief {
     readonly out: readonly ServiceOut[];
     readonly lost: readonly ServiceOut[];
     readonly others: readonly ServiceOut[];
+    /** The report Checked Out has a checkout of it, open or ended */
+    readonly inReport?: true;
 }
 /** A checkout, or a kit that is out: one of the two Ids is null. */
 interface ServiceOut {

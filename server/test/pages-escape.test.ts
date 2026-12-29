@@ -17,7 +17,7 @@ import type { PieceRow } from '../src/modules/reports/data/pieces.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
 import { activityTab } from '../src/modules/reports/view/activity.ts';
 import { barcodesTab } from '../src/modules/reports/view/barcodes.ts';
-import { checkoutsTab } from '../src/modules/reports/view/checkouts.ts';
+import { checkoutsTab, type ServiceChoices } from '../src/modules/reports/view/checkouts.ts';
 import { expiryTab } from '../src/modules/reports/view/expiry.ts';
 import { inventoryTab } from '../src/modules/reports/view/inventory.ts';
 import { jobsTab } from '../src/modules/reports/view/jobs.ts';
@@ -121,7 +121,7 @@ const reportItem = (v: string): ReportItem => ({
 });
 const checkoutRow = (v: string): CheckoutRow => ({
     id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, checkPlace: null, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
-    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: null, expectedBack: false, machine: null, service: null,
+    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: null, expectedBack: false, machine: null, service: { id: 1, name: v },
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
@@ -131,6 +131,7 @@ const pieceRow = (v: string): PieceRow => ({
     itemName: v, sku: v, serial: v, asset: v, condition: { id: 1, name: v, color: v }, location: v, state: 'Checked out', person: v, storedBy: v, clientName: `${v}2`, check: null, installed: null, machine: null, expectedBack: false,
 });
 const NONE_ASIDE = { pieces: new Map<number, number>(), consumables: new Map<number, number>() };
+const SERVICES = (v: string): ServiceChoices => ({ name: v, entries: [{ id: 1, client: { id: 7, name: v }, name: v, number: v, startsOn: null, endsOn: null, notes: v }] });
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, { inCheck: new Map([[1, 1]]), installed: new Map([[1, 2]]), aside: NONE_ASIDE }),
     inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], { inCheck: new Map(), installed: new Map([[1, 2]]), aside: NONE_ASIDE }, new Map([[1, new Map([[v, 2]])]]), new Map([[v, [{ id: 1, name: v }]]])),
@@ -147,14 +148,14 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
         overdueCount: 1, dueSoonCount: 0, outCount: 1,
     }),
     checkout: (v) => checkoutsTab(ctx, {
-        filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows: [checkoutRow(v), { ...checkoutRow(v), standing: 'In check', checkPlace: v }],
-        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: true, prepared: true,
+        filter: { show: 'Out', clientId: 7, service: 1, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows: [checkoutRow(v), { ...checkoutRow(v), standing: 'In check', checkPlace: v }],
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: true, prepared: true, services: SERVICES(v),
     }),
     'checkout&show=Installed': (v) => checkoutsTab(ctx, {
         filter: { show: 'Installed', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true },
         rows: ([{ state: 'out', holder: v }, { state: 'out', client: { id: 7, name: v } }, { state: 'free', location: v, locationIn: [v] }, { state: 'check', location: v }] as const)
             .map((at) => ({ ...checkoutRow(v), standing: 'Installed', installed: { machine: v, in: [v], ...at }, expectedBack: true, machine: v })),
-        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: false, prepared: false,
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: false, prepared: false, services: SERVICES(v),
     }),
     jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{
         jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],
@@ -165,7 +166,7 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
         { ...pieceRow(v), state: 'Installed', person: null, installed: { machine: v, in: [v], state: 'out', holder: v }, machine: v, expectedBack: true },
         { ...pieceRow(v), state: 'Lost', person: null, installed: { machine: v, in: [v], state: 'free', location: v }, machine: v }] }),
 };
-const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true, conditions: [] };
+const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true, conditions: [], services: false };
 
 test('the Reports page (#65 step 9): no text of a tab, a filter or the export link adds structure, and each reads back', () => {
     for (const [tab, rows] of Object.entries(REPORT_TABS)) {
