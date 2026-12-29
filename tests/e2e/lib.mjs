@@ -249,8 +249,14 @@ export function ageSession(file, token, ms) {
 // apiPost(page, url, data, options): page.request.post with the RequestVerificationToken header of the page, as the
 // fetch of site.js adds it: a changing request of a signed-in browser needs the token of its sign-in (#65 step 5).
 export async function apiPost(page, url, data, options = {}) {
-  const token = await page.evaluate(() =>
+  const read = () => page.evaluate(() =>
     (document.getElementById('af-token') || document.querySelector('input[name="__RequestVerificationToken"]'))?.value ?? '');
+  // A page that reads itself again just now: the token is that of the page after it. Nothing was sent yet
+  const token = await read().catch(async error => {
+    if (!/Execution context was destroyed/.test(error.message)) throw error;
+    await page.waitForLoadState();
+    return read();
+  });
   return page.request.post(url, { data, ...options, headers: { RequestVerificationToken: token, ...options.headers } });
 }
 

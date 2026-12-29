@@ -114,16 +114,16 @@ function resetFields(values: Record<string, string>) {
 // scanner, a short code, a second Enter) and a key held down. A person who types that fast is told to press Enter again, in the
 // message alertId of the window, wherever that Enter would have done something.
 // A number field gets back what it had before a scan, or 3 pieces become 3705. In the view of an item desk-scan.js takes a scan
-// before it comes here and deals with its code.
+// before it comes here and deals with its code. A field that takes scans itself (data-own-scans) deals with its scans too; here only an Enter too soon is held.
 function holdScans(win: HTMLElement, alertId = 'modal-alert') {
     const CALM = 300, keys = scanKeys!.reader();
     let last = -Infinity;
     win.addEventListener('keydown', e => {
-        const at = e.target as HTMLInputElement, isField = scanKeys!.kind(at) === 'field', isCalm = e.timeStamp - last >= CALM;
+        const at = e.target as HTMLInputElement, kind = scanKeys!.kind(at), isField = kind === 'field', isCalm = e.timeStamp - last >= CALM;
         if (e.ctrlKey || e.altKey || e.metaKey) return;
         if (e.key !== 'Enter') {
             if (e.key?.length !== 1) return;
-            if (e.key === ' ' && !isField && !isCalm) e.preventDefault();    // a space in a code presses no button either
+            if (e.key === ' ' && !isField && kind !== 'own' && !isCalm) e.preventDefault();    // a space in a code presses no button either
             last = e.timeStamp;
             keys.key(e.key, e.timeStamp, at, isField ? at.value : null);
             return;
@@ -138,7 +138,7 @@ function holdScans(win: HTMLElement, alertId = 'modal-alert') {
             // In the field of the borrower an Enter looks for the client until one is chosen: that is not held back
             const books = at.form && (isField ? at !== borrower || !!at.form.querySelector<HTMLInputElement>('[type=hidden]')?.value : at.type === 'submit');
             if (books) showAlert(alertId, t('Press Enter again to book.'), 'info');
-            else if (!isField && at.matches('button, a')) showAlert(alertId, t('Press Enter again.'), 'info');
+            else if (kind === 'own' || !isField && at.matches('button, a')) showAlert(alertId, t('Press Enter again.'), 'info');
             return;
         }
         if (at.type !== 'number' || scan.before === null || scan.place!.id !== at.id) return;
