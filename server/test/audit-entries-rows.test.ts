@@ -39,10 +39,10 @@ test('the keys, the columns of the log and the Ids of other rows are those of th
             if (!('columns' in listed)) continue;
             const key = all(db, `PRAGMA table_xinfo(${ident(table)})`).filter((c) => Number(c['pk']) > 0).sort((a, b) => Number(a['pk']) - Number(b['pk']));
             assert.deepEqual(keyOf(table), key.map((c) => String(c['name'])), table);
-            // A new Id gets the name of its row, unless somebody says here that it is stored without: a client, its machine, an account, a checkout, and the item
+            // A new Id gets the name of its row, unless somebody says here that it is stored without: a client, its machine, an account, a checkout, the contract of a client, and the item
             // in a prepared order, whose name is looked up where it is shown
             const ids = Object.keys(listed.columns).filter((column) => /Id$/.test(column) && typeof listed.columns[column] === 'object' && !(column in NAMED));
-            assert.deepEqual(ids.filter((column) => !['CheckoutRecordId', 'ClientId', 'CreatedByUserId', 'InstalledForClientId', 'InstalledInClientMachineId', 'InventoryItemId', 'KitCheckoutId', 'UserId'].includes(column)), [], table);
+            assert.deepEqual(ids.filter((column) => !['CheckoutRecordId', 'ClientId', 'CreatedByUserId', 'InstalledForClientId', 'InstalledInClientMachineId', 'InventoryItemId', 'KitCheckoutId', 'ServiceId', 'UserId'].includes(column)), [], table);
         }
     });
 });
@@ -125,7 +125,7 @@ test('random rows through every table: no error, every recorded row is in one en
     const next = dice(236), tables = Object.keys(TABLES).filter((table) => !table.startsWith('Audit') && !isDerived(table) && table !== 'SchemaMigrations');
     const secrets = new Set(Object.entries(TABLES).flatMap(([table, listed]) => ('columns' in listed
         ? Object.keys(listed.columns).filter((column) => listed.columns[column] === 'secret').map((column) => `${table}.${column}`) : [])));
-    assert.equal(secrets.size, 7);
+    assert.equal(secrets.size, 10);
     const schema = readFileSync(CURRENT_SQL, 'utf8');
     for (let round = 0; round < 40; round++) {
         const db = openDb(':memory:');

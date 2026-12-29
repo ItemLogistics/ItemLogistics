@@ -198,6 +198,29 @@
     ]
   },
   {
+    "module": "services",
+    "node": [
+      "routes/table.ts",
+      "stock/service-read.ts"
+    ],
+    "routes": [
+      "GET /Services",
+      "GET /Services/Index",
+      "GET /api/services/{id:int}",
+      "GET /api/clients/{id:int}/services",
+      "POST /api/services/add",
+      "POST /api/services/change",
+      "POST /api/services/delete"
+    ],
+    "pages": [
+      "pages/services",
+      "fingerprints/services",
+      "fingerprints/services-alias",
+      "settings/settings-modules",
+      "settings/settings-modules-services"
+    ]
+  },
+  {
     "module": "numbers",
     "node": [
       "modules/clients/routes.ts",

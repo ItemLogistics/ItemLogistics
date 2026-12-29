@@ -7,7 +7,7 @@ const N = (text: string): string => text;
 
 /** What an entry is about: AuditEntries.EntityType. InventoryItem and User are the names the activity log has for them. */
 export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'Condition' | 'NumberTemplate' | 'Client' | 'ClientMachine' | 'Vendor'
-    | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting' | 'PreparedOrder';
+    | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting' | 'PreparedOrder' | 'ClientService';
 
 /**
  * A stored column whose value is not always stored, or not as it is:
@@ -88,7 +88,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
             WrittenOffAt: { label: N('Written off on') }, WrittenOffBy: { label: N('Written off by') },
             KitCheckoutId: { label: N('Checkout of the kit') }, UnitId: { label: N('Serial number') },
             InstalledInUnitId: { label: N('Installed in') }, InstalledInClientMachineId: { label: N('Installed in') }, ComesBack: { label: N('Comes back') },
-            InstalledForClientId: { label: N('Comes back from') },
+            InstalledForClientId: { label: N('Comes back from') }, ServiceId: { label: N('Contract') },
         },
     },
     // A thing of its own (#11); the client it belongs to is in it by Id
@@ -97,6 +97,14 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
         columns: {
             Id: 'key', ClientId: { label: N('Client') }, Name: { label: N('Machine') }, Number: { label: N('Serial number') }, NumberKey: 'skip',
             CreatedAt: { label: N('Created on') },
+        },
+    },
+    // What is agreed with a client (#461). What it is called, its number and the notes can say something about a person, and are not kept here
+    ClientServices: {
+        thing: 'ClientService', owner: 'Id',
+        columns: {
+            Id: 'key', ClientId: { label: N('Client') }, Name: 'secret', Number: 'secret', StartsOn: { label: N('Start') }, EndsOn: { label: N('End') }, Notes: 'secret',
+            CreatedAt: { label: N('Created on') }, UpdatedAt: 'skip',
         },
     },
     Clients: {
@@ -146,7 +154,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
             Id: 'key', KitItemId: 'key', CheckedOutBy: { label: N('Borrower'), only: 'without-client' }, Quantity: { label: N('Number of kits') },
             CheckedOutAt: { label: N('Date Out') }, CheckedInAt: { label: N('Returned on') }, IsLost: { label: N('Lost') },
             Notes: { label: N('Notes') }, ClientId: { label: N('Client') }, JobNumber: { label: N('Job number') },
-            NeedsReconciliation: { label: N('To be reconciled') }, ReconciledAt: { label: N('Reconciled on') },
+            NeedsReconciliation: { label: N('To be reconciled') }, ReconciledAt: { label: N('Reconciled on') }, ServiceId: { label: N('Contract') },
         },
     },
     KitComponents: {

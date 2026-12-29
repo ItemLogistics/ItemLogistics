@@ -44,7 +44,7 @@ properties), and imports name the `.ts` file.
 
 `src/modules`: `texts` (translations, language switch), `app-manifest`, `dashboard`, `inventory` (the Inventory page, the import of
 items), `stock` (the routes of the bookings and items), `clients`, `terminal`, `public-view`, `reports`,
-`labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `orders` (the prepared orders: their page and routes; the stock functions are in `stock/order-*.ts`), `email` (the mail
+`labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `orders` (the prepared orders: their page and routes; the stock functions are in `stock/order-*.ts`), `services` (the contracts of the clients: their page and routes; the stock functions are in `stock/services.ts` and `stock/service-read.ts`), `email` (the mail
 server and who gets mails), `webhooks` (their endpoints), `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
 `public-api`, `search` (the full-text search), `audit` (the switch of the audit history, its screen with "Check now" (`panel.ts`, `check-now.ts`), and what its report and the tab "History" of an item read and say: `read.ts`, `describe.ts`, `itself.ts`; the page is in `reports`),
 `machines` (parts in machines: the routes, and the scripts that put them in and add a machine without an entry, only there while the module is on) and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`

@@ -87,7 +87,7 @@ export interface WholeEntry {
 const THINGS: Readonly<Record<string, string>> = {
     InventoryItem: N('Item'), Location: N('Location'), Category: N('Category'), Tag: N('Tag'), Condition: N('Condition'), NumberTemplate: N('Number template'), Client: N('Client'),
     ClientMachine: N('Machine'), Vendor: N('Vendor'), ProductMetadata: N('Product Metadata'), User: N('Account'), ApiKey: N('API key'),
-    WebhookEndpoint: N('Webhook'), AppSetting: N('Setting'), PreparedOrder: N('Prepared order'), Server: N('Server'),
+    WebhookEndpoint: N('Webhook'), AppSetting: N('Setting'), PreparedOrder: N('Prepared order'), ClientService: N('Contract'), Server: N('Server'),
 };
 const ORIGINS: Readonly<Record<From, string>> = {
     page: N('Page'), terminal: N('Terminal'), api: N('Public API'), cli: N('Command line'), server: N('Server'), taken: N('Taken over from other data'),
@@ -108,10 +108,15 @@ export function kindText({ t }: PageTexts, kind: Kind): string {
     }
 }
 
-/** The secret columns that a person has a word for. A stamp goes with a password or a role, and an old key with the new one. */
+/** The secret columns that a person has a word for, some only in their table. A stamp goes with a password or a role, and an old key with the new one. */
 const SECRETS: Readonly<Record<string, string | null>> = {
     PasswordHash: N('Password'), SecurityStamp: null, KeyHash: N('Key'), PreviousKeyHash: null, Secret: N('Secret'), ForName: N('For'), Wanted: N('Wanted'),
+    'ClientServices.Name': N('Name'), 'ClientServices.Number': N('Number'), 'ClientServices.Notes': N('Notes'),
 };
+function secretWord(table: string, name: string): string | null {
+    const key = [`${table}.${name}`, name].find((key) => Object.hasOwn(SECRETS, key));
+    return key === undefined ? name : SECRETS[key] ?? null;
+}
 
 /** The names of the values of an event (audit/events.ts). */
 const VALUES: Readonly<Record<string, string>> = {
@@ -122,7 +127,7 @@ const VALUES: Readonly<Record<string, string>> = {
 };
 
 const YES_NO = new Set(['LocationRequired', 'IsPublic', 'IsMetadataMatched', 'AllowPartial', 'IsLost', 'ComesBack', 'NeedsReconciliation', 'Enabled', 'IsActive', 'LeftStock']);
-const DAYS = new Set(['ExpiryDate', 'PurchaseDate', 'DateOfBirth', 'LastMaintainedDate', 'ReviewOn']);
+const DAYS = new Set(['ExpiryDate', 'PurchaseDate', 'DateOfBirth', 'LastMaintainedDate', 'ReviewOn', 'StartsOn', 'EndsOn']);
 const TIME = /(?:[a-z]At|^Timestamp)$/;
 /** The columns with a number for each of these words, all of them kept in English (modules/texts/stored.ts). */
 const WORDS: Readonly<Record<string, readonly string[]>> = {
@@ -234,12 +239,18 @@ export class Describer {
         }
         // Such a name is a text of ours: the "unknown name" of a failed sign-in
         if (id === null) return { kind, name: type === 'User' && then !== null ? t(then) : then, href: null };
+        // Only what it is called today: its entries hold no name of it (audit/tables.ts)
+        if (type === 'ClientService') return { kind, name: this.#service(id, taken), href: taken ? null : names.page(type, id) };
         if (taken) return { kind, name: type === 'User' ? names.account(then) : then, href: null };
         const href = names.page(type, id), today = names.today(type, id);
         if (type === 'Client') return { kind: href === null ? null : kind, name: names.client(id), href };
         if (type === 'User') return { kind, name: names.account(then ?? names.everKnown(type, id), id) ?? `#${id}`, href };
         // What it was called then; a machine by what it is called now, as its entries hold only its number
         return { kind, name: this.#short((type === 'ClientMachine' ? today ?? then : then ?? today) || `#${id}`), href };
+    }
+
+    #service(id: number, taken: boolean): string {
+        return this.#short((taken ? null : this.#o.names.today('ClientService', id)) ?? `#${id}`);
     }
 
     #short(text: string): string {
@@ -354,7 +365,7 @@ export class Describer {
         const names = new Set([...Object.keys(columns), ...Object.keys(old), ...Object.keys(now), ...Object.keys(hidden)]);
         for (const name of names) {
             const column = Object.hasOwn(columns, name) ? columns[name] : undefined;
-            const label = typeof column === 'object' ? column.label : Object.hasOwn(SECRETS, name) ? SECRETS[name] : name;
+            const label = typeof column === 'object' ? column.label : secretWord(table, name);
             // The name of the account is beside its Id
             if (label === null || label === undefined || (table === 'StockMovements' && 'new' in row && isRepeated(entry, name, now[name])) || (name === 'UserId' && (old['Username'] ?? now['Username']) !== undefined)) continue;
             if (name in hidden) {
@@ -393,6 +404,7 @@ export class Describer {
         if (TIME.test(name)) return this.#time(value);
         if (name in NAMED || NUMBERS.has(name)) return `#${String(value)}`;
         if (id !== null && (name === 'ClientId' || name === 'InstalledForClientId')) return taken ? `#${id}` : names.client(id);
+        if (id !== null && name === 'ServiceId') return this.#service(id, taken);
         if (id !== null && name === 'InventoryItemId') return (taken ? null : names.everKnown('InventoryItem', id)) || `#${id}`;
         if (id !== null && name === 'InstalledInClientMachineId') return (taken ? null : names.today('ClientMachine', id)) || `#${id}`;
         if (id !== null && (name === 'UserId' || name === 'CreatedByUserId')) return (taken ? null : names.account(null, id)) ?? `#${id}`;

@@ -25,7 +25,7 @@ import { USER_HEADER } from '../src/visitor.ts';
 import { accessTo, execute, failing, folderOf } from './any-db.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { addSession, NOW, signinDb } from './signin-helpers.ts';
-import { justSent, longer, rows, setting } from './step7-helpers.ts';
+import { justSent, longer, rows, setting, sql } from './step7-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
 const KEY = 'secrets-test-'.padEnd(43, 'k'), LOCAL = '0123456789ABCDEF'.repeat(4);
@@ -108,6 +108,16 @@ const order = (name: string, field: (marker: string) => { forName?: string; want
     stored: (app) => column(app, `PreparedOrders.${name}`).filter((value) => value.startsWith('mArK3r')),
 });
 
+const service = (name: string, field: string): { write(app: App, marker: string): Promise<unknown>; stored(app: App): string[]; remove(app: App): Promise<unknown> } => ({
+    write: async ({ file, json }, marker) => {
+        sql(file, "INSERT INTO Clients (Id, FirstName, CreatedAt, UpdatedAt) SELECT 77, 'Bea', '2026-01-01', '2026-01-01' WHERE NOT EXISTS (SELECT 1 FROM Clients WHERE Id = 77)");
+        const input = (at: string) => ({ name: 'Maintenance', [field]: `${marker}${at}` }), added = await json('/api/services/add', { clientId: 77, ...input('new') });
+        await json('/api/services/change', { id: added['id'], ...input('edit') });
+    },
+    stored: (app) => column(app, `ClientServices.${name}`).filter((value) => value.startsWith('mArK3r')),
+    remove: async ({ file, send }) => { for (const { Id } of rows(file, `SELECT Id FROM ClientServices WHERE substr(${name}, 1, 6) = 'mArK3r'`)) await send('/api/services/delete', { id: Number(Id) }, { json: true }); },
+});
+
 /** Every secret: how it is written, twice so that there is an old value too, what is stored of it, and how it goes again. */
 const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>; stored(app: App): string[]; remove?(app: App): Promise<unknown> }> = {
     'module.email.smtpPassword': {
@@ -145,6 +155,8 @@ const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>
     },
     // Who gets a prepared order and what is wanted (#454), no secrets, but a deleted client must not live on here
     'PreparedOrders.ForName': order('ForName', (marker) => ({ forName: marker })), 'PreparedOrders.Wanted': order('Wanted', (marker) => ({ wanted: marker })),
+    // What is agreed with a client (#461): the same
+    'ClientServices.Name': service('Name', 'name'), 'ClientServices.Number': service('Number', 'number'), 'ClientServices.Notes': service('Notes', 'notes'),
     'Users.PasswordHash': {
         // By an admin with a new account and an edit, by the link of a mail, by the script on the server, and the own one
         write: async ({ db, file, send, json }, marker) => {

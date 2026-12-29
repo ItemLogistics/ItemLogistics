@@ -143,7 +143,7 @@ state: `title`, `active`, `returnUrl`, `search` (of the list, in the desk field)
 without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates, `maskPort` the listening port
 on the network tab of Settings, `maskIds` the text of elements that count what the run itself makes. The reports count from
 the day of the run: `maskDays`, `relative` and `keepYear` mask that (`lib/report-masks.mjs`). `expected/assets.json` holds
-every `?v=` (`switchedOnPage` adds those of a module off in the seed), `first-run.json` the setup page before the first admin (`first-admin.mjs`, its `?v=` too). Phase A runs its two
+every `?v=` (`switchedOnPages` adds those of the modules off in the seed), `first-run.json` the setup page before the first admin (`first-admin.mjs`, its `?v=` too). Phase A runs its two
 test files one after the other, as the dashboard shows their sign-ins. `cases/heads.mjs` covers the HEAD rows of the pages,
 `minimal` rows of `routes.json`; those of `/Inventory` are in `cases/inventory-page.mjs`.
 
@@ -277,6 +277,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   `lib/condition-fixtures.mjs`, reads and changes what has a condition and the list in the settings, also with a standard location that is put into another
   one or deleted, and removes them again. The dashboard: `server/test/condition-place.test.ts`. `write-off` does the same for what is written off without being lost.
 - **The prepared orders (#454).** Their module is off in the seed, which has none. `orders` adds those of `lib/order-fixtures.mjs`, one in each state, reads them and the page with the module on (`setting`) and off, books with every refusal, and removes them again.
+- **The contracts of the clients (#461).** Their module is off in the seed, which has none. `services` adds those of `lib/service-fixtures.mjs`, one in each state and some that checkouts name, reads them, the page and a client with the module on (`setting`) and off, adds, changes and deletes with every refusal, and removes them again.
 - **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and pieces,
   the scan of a client's machine, and the machines of a client. Then it installs parts by lists of scanned items: from the
   shelf, from a person, from another machine, into a client's machine, and what is refused, above all a machine inside
@@ -436,7 +437,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed or on no
   route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json` does not hold
   exactly the keys of the cases.
-- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units`, `asset-number`, `conditions`, `write-off`, `orders` and `machines`
+- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units`, `asset-number`, `conditions`, `write-off`, `orders`, `services` and `machines`
   (`/api` writes on rows of their own), `page-stock`, `page-catalog`, `page-config`, `page-clients`, `page-auth`), then the
   writes that end a sign-in, in this order: `page-users` (each on a user of its own), the reset of the admin password through
   the local API (`writes/admin.mjs`, which ends the admin's sign-in) and the restore (`writes/restore.mjs`, which ends every

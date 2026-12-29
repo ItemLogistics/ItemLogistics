@@ -27,7 +27,7 @@ const REPORT_TABS = ['checkout', 'lost', 'inventory', 'kits', 'reconcile', 'jobs
     'activity', 'valuation', 'forecast'];
 const SETTINGS_TABS = ['general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules', 'categories',
     'tags', 'conditions', 'locations', 'numbers', 'vendors', 'info'];
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'asset-number', 'machines', 'lookup', 'search', 'audit'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'services', 'asset-number', 'machines', 'lookup', 'search', 'audit'];
 // The reports count from the day of the run: the times, the dates of rows set relative to it and what is still out
 // (lib/report-masks.mjs)
 export const REPORT_FINGERPRINT = { maskTimes: true, maskDays: true, relative: ['jobs-duration', 'jobs-total', 'days-out'] };
@@ -74,6 +74,8 @@ export default [
     fp('clients-open-text', '/Clients?open=abc&q=', { identities: ['admin'] }),
     // The prepared orders (#454): their module is off in the seed, which has none. More: writes/orders.mjs
     fp('orders', '/Orders'),
+    // The same for the contracts of the clients (#461): writes/services.mjs
+    fp('services', '/Services'), fp('services-alias', '/Services/Index', { identities: ['viewer'] }),
     fp('reports', '/Reports', { identities: READERS, fingerprint: REPORT_FINGERPRINT }),
     ...REPORT_TABS.map(tab => fp(`reports-${tab}`, `/Reports?tab=${tab}`, { identities: READERS, fingerprint: REPORT_FINGERPRINT })),
     fp('settings', '/Settings', { identities: READERS }),

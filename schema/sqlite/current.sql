@@ -103,7 +103,7 @@ CREATE TABLE "CheckoutRecords" (
     "InstalledInUnitId" INTEGER NULL,
     "InstalledInClientMachineId" INTEGER NULL,
     "ComesBack" INTEGER NULL,
-    "InstalledForClientId" INTEGER NULL,
+    "InstalledForClientId" INTEGER NULL, "ServiceId" INTEGER NULL,
     FOREIGN KEY ("KitCheckoutId") REFERENCES "KitCheckouts" ("Id") ON DELETE CASCADE,
     FOREIGN KEY ("UnitId") REFERENCES "ItemUnits" ("Id") ON DELETE SET NULL,
     FOREIGN KEY ("InstalledInUnitId") REFERENCES "ItemUnits" ("Id"),
@@ -118,6 +118,19 @@ CREATE TABLE "ClientMachines" (
     "NumberKey" TEXT NOT NULL,
     "CreatedAt" TEXT NOT NULL,
     FOREIGN KEY ("ClientId") REFERENCES "Clients" ("Id")
+);
+
+CREATE TABLE "ClientServices" (
+    "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "ClientId" INTEGER NOT NULL,
+    "Name" TEXT NOT NULL,
+    "Number" TEXT NULL,
+    "StartsOn" TEXT NULL,
+    "EndsOn" TEXT NULL,
+    "Notes" TEXT NULL,
+    "CreatedAt" TEXT NOT NULL,
+    "UpdatedAt" TEXT NOT NULL,
+    FOREIGN KEY ("ClientId") REFERENCES "Clients" ("Id") ON DELETE CASCADE
 );
 
 CREATE TABLE "Clients" (
@@ -213,7 +226,7 @@ CREATE TABLE "KitCheckouts" (
     "JobNumber" TEXT NULL,
     "NeedsReconciliation" INTEGER NOT NULL,
     "ReconciledAt" TEXT NULL
-);
+, "ServiceId" INTEGER NULL);
 
 CREATE TABLE "KitComponents" (
     "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -522,6 +535,8 @@ CREATE INDEX "IX_CheckoutRecords_InventoryItemId" ON "CheckoutRecords" ("Invento
 
 CREATE INDEX "IX_CheckoutRecords_KitCheckoutId" ON "CheckoutRecords" ("KitCheckoutId");
 
+CREATE INDEX "IX_CheckoutRecords_ServiceId" ON "CheckoutRecords" ("ServiceId");
+
 CREATE INDEX "IX_CheckoutRecords_UnitId" ON "CheckoutRecords" ("UnitId");
 
 CREATE UNIQUE INDEX "IX_CheckoutRecords_UnitId_Open" ON "CheckoutRecords" ("UnitId") WHERE "UnitId" IS NOT NULL AND ("CheckedInAt" IS NULL OR "IsLost" <> 0);
@@ -529,6 +544,8 @@ CREATE UNIQUE INDEX "IX_CheckoutRecords_UnitId_Open" ON "CheckoutRecords" ("Unit
 CREATE UNIQUE INDEX "IX_ClientMachines_ClientId_NumberKey" ON "ClientMachines" ("ClientId", "NumberKey");
 
 CREATE INDEX "IX_ClientMachines_NumberKey" ON "ClientMachines" ("NumberKey");
+
+CREATE INDEX "IX_ClientServices_ClientId" ON "ClientServices" ("ClientId");
 
 CREATE INDEX "IX_Clients_Number" ON "Clients" ("Number" COLLATE NOCASE);
 
@@ -728,3 +745,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0001_start', '2000-
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0002_asset_number', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0003_conditions', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0004_prepared_orders', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0005_client_services', '2000-01-01 00:00:00');

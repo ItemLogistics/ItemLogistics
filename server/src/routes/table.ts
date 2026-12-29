@@ -207,6 +207,13 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/orders/{id:int}/putback', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/orders/{id:int}/handover', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/orders/{id:int}/cancel', roles: 'Admin,Manager,Staff' },
+    // What is agreed with the clients (#461)
+    { method: 'GET', pattern: '/Services', roles: SIGNED_IN, page: true, aliases: ['/Services/Index'], module: 'services' },
+    { method: 'GET', pattern: '/api/services/{id:int}', roles: SIGNED_IN, module: 'services' },
+    { method: 'GET', pattern: '/api/clients/{id:int}/services', roles: SIGNED_IN, module: 'services' },
+    { method: 'POST', pattern: '/api/services/add', roles: 'Admin,Manager', module: 'services' },
+    { method: 'POST', pattern: '/api/services/change', roles: 'Admin,Manager', module: 'services' },
+    { method: 'POST', pattern: '/api/services/delete', roles: 'Admin,Manager', module: 'services' },
     { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
     // Kits and maintenance (step 10e)
     { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN, module: 'kits' },

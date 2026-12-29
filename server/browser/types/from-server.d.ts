@@ -15,3 +15,5 @@ declare var modules: Readonly<Record<string, boolean>> | undefined;
 declare var costCurrency: string | undefined;
 /** What the additional number of a piece is called (#457); only while its module is on. */
 declare var assetNumberName: string | undefined;
+/** What the contracts of the clients are called (#461): all of them, such as in the menu, and a single one. Only there while the module is on. */
+declare var serviceNames: { readonly all: string; readonly one: string };

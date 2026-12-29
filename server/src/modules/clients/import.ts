@@ -6,6 +6,7 @@
 // number template imports nothing. A row with a problem is left out and named; a name on file, or twice in the file, is
 // counted as skipped.
 import { columnKey } from '../../lib/csv-columns.ts';
+import { isDay } from '../../lib/date-input.ts';
 import { trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
 import { BadQuote, itemCsvForm, itemCsvRecords, type ItemCsvRecord } from '../../lib/item-csv.ts';
 import type { StockChange } from '../../stock/change.ts';
@@ -54,12 +55,6 @@ export function clientColumns(header: readonly string[]): { readonly columns: Re
 const DATES: readonly [RegExp, year: number, month: number, day: number][] = [
     [/^(\d{4})-(\d{1,2})-(\d{1,2})$/, 1, 2, 3], [/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, 3, 2, 1], [/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, 3, 1, 2],
 ];
-
-/** Whether yyyy-MM-dd is a day of the calendar, from year 1 on. */
-export function isDay(text: string): boolean {
-    const date = new Date(`${text}T00:00:00Z`);
-    return /^\d{4}-\d\d-\d\d$/.test(text) && !text.startsWith('0000') && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
-}
 
 /** A date of birth as yyyy-MM-dd; null when it is none of the forms, or no day. */
 export function birthDate(text: string): string | null {

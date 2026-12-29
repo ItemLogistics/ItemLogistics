@@ -1,0 +1,452 @@
+<div class="il-inv-head il-srv-head">
+<h1 class="mb-0">
+"Verträge"
+</h1>
+<div>
+<button class="btn il-btn il-btn-go" id="service-add" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Eintrag hinzufügen"
+</button>
+</div>
+</div>
+<section aria-label="Verträge" class="il-sheet il-inv" id="services-list">
+<form class="il-inv-order" method="get">
+<div class="il-inv-search">
+<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Nummer oder Kunde…" type="search">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<input name="client" type="hidden" value="1">
+<a aria-label="Entfernen: Kunde: Ada Example" class="il-chip il-srv-whose" href="/Services">
+<span>
+"Kunde: Ada Example"
+</span>
+<i aria-hidden="true" class="bi bi-x-lg">
+</i>
+</a>
+<span class="il-inv-count">
+<span>
+"7 Einträge"
+</span>
+<a href="/Services">
+"Filter zurücksetzen"
+</a>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Anzeigen" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<option selected="selected" value="current">
+"Nicht beendet"
+</option>
+<option value="ended">
+"Beendet"
+</option>
+<option value="all">
+"Alles"
+</option>
+</select>
+</div>
+</form>
+<table class="il-cl il-srv">
+<thead>
+<tr>
+<th scope="col">
+"Name"
+</th>
+<th scope="col">
+"Kunde"
+</th>
+<th scope="col">
+"Nummer"
+</th>
+<th scope="col">
+"Beginn"
+</th>
+<th scope="col">
+"Ende"
+</th>
+<th class="il-srv-state" scope="col">
+"Status"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="il-line" data-service="66001">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S <b>updates</b>"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+"S-1; \"x\""
+</td>
+<td>
+<span class="il-srv-word">
+"Beginn"
+</span>
+"<date>"
+</td>
+<td>
+<span class="il-srv-word">
+"Ende"
+</span>
+"<date>"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66002">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"=S+1"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66005">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S change"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+"S-2"
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66008">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S kit"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66003">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S later"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+<span class="il-srv-word">
+"Beginn"
+</span>
+"<date>"
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-calendar-event">
+</i>
+"Noch nicht begonnen"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66007">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S record"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66006">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S remove"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="service-title" class="modal fade il-win il-srv-win" id="serviceViewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-title">
+"Vertrag"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="service-wait">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="service-facts">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn il-btn-risk" id="service-delete" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Löschen"
+</button>
+<button class="btn il-btn" id="service-edit" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+"Bearbeiten"
+</button>
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Schließen"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="service-edit-title" class="modal fade il-win il-srv-win" id="serviceEditModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-edit-title">
+"Eintrag hinzufügen"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-edit-alert" role="alert">
+</div>
+<div class="il-form il-fields">
+<div class="il-f il-full" id="service-for-line">
+<label for="service-for">
+"Kunde"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<div class="position-relative">
+<input autocomplete="off" class="form-control" id="service-for" placeholder="Name oder Kundennummer…" type="text">
+<input id="service-client" type="hidden">
+<div class="client-list d-none" id="service-clients">
+</div>
+</div>
+</div>
+<div class="il-f il-full">
+<label for="service-name">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="service-name" list="service-names" maxlength="100" type="text">
+</div>
+<div class="il-f il-full">
+<label for="service-number">
+"Nummer"
+</label>
+<input autocomplete="off" class="form-control" id="service-number" maxlength="50" placeholder="Eingeben oder scannen…" type="text">
+</div>
+<div class="il-f il-half">
+<label for="service-start">
+"Beginn"
+</label>
+<input class="form-control" id="service-start" type="date">
+</div>
+<div class="il-f il-half">
+<label for="service-end">
+"Ende"
+</label>
+<input class="form-control" id="service-end" type="date">
+</div>
+<div class="il-f il-full">
+<label for="service-notes">
+"Notizen"
+</label>
+<textarea class="form-control" id="service-notes" rows="3">
+</textarea>
+</div>
+</div>
+<datalist id="service-names">
+<option value="=S+1">
+</option>
+<option value="S <b>updates</b>">
+</option>
+<option value="S change">
+</option>
+<option value="S kit">
+</option>
+<option value="S later">
+</option>
+<option value="S old">
+</option>
+<option value="S record">
+</option>
+<option value="S remove">
+</option>
+</datalist>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" id="service-save" type="button">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Speichern"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="service-delete-title" class="modal fade il-win il-srv-win" id="serviceDeleteModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-delete-title">
+"Löschen"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-delete-alert" role="alert">
+</div>
+<p class="mb-0">
+<strong id="service-delete-name">
+</strong>
+"löschen? Das lässt sich nicht rückgängig machen."
+</p>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-risk" id="service-delete-go" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Löschen"
+</button>
+</div>
+</div>
+</div>
+</div>

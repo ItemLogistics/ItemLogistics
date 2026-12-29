@@ -1,4 +1,4 @@
-// The Clients page: the list, the window of a client with what is prepared for it (#454), its machines (client-machines.js) and its checkouts, the windows to add, change and delete one. The page writes
+// The Clients page: the list, the window of a client with what is prepared for it (#454), its machines (client-machines.js), what is agreed with it (client-services.js) and its checkouts, the windows to add, change and delete one. The page writes
 // before this script <script type="application/json" id="clients-page">:
 //   mapLinks   whether an address links to a map site (Settings, "Connections to the internet")
 //   open       the Id of the client whose window opens with the page (?open=), or null
@@ -143,20 +143,23 @@
         box.innerHTML = '<div class="text-center py-4"><span class="spinner-border spinner-border-sm text-muted"></span></div>';
         for (const [it] of next) if (it) it.disabled = true;
         frame('View').show();
-        const machines = document.createElement('div');
+        const machines = document.createElement('div'), agreed = document.createElement('div');
         machines.id = 'client-machines';
+        agreed.id = 'client-services';
         try {
             const [client, checkouts, prepared] = await Promise.all([
                 apiGet<ClientDetails>(`/api/clients/${id}`),
                 apiGet<ClientCheckout[] | null>(`/api/clients/${id}/history`).catch(() => null),
                 hasOrders ? apiGet<OrderBrief[]>(`/api/orders?client=${id}`).then(preparedHtml, message => `<p class="text-danger" role="alert">${escHtml(message)}</p>`) : '',
-                clientMachines(machines, id, { mayChange: !!next[0]![0], open(itemId, unit) { frame('View').hide(); openItemModal(itemId, { unit }); } })
+                clientMachines(machines, id, { mayChange: !!next[0]![0], open(itemId, unit) { frame('View').hide(); openItemModal(itemId, { unit }); } }),
+                window.clientServices?.(agreed, id, !!next[0]![0])
             ]);
             if (turn !== viewTurn) return;    // another client was opened since
             const name = client.displayName;
             showHead(name);
             box.innerHTML = contactCard(client) + prepared;
             if (machines.hasChildNodes()) box.append(machines);
+            if (agreed.hasChildNodes()) box.append(agreed);
             if (checkouts?.length) {
                 box.insertAdjacentHTML('beforeend', '<div id="client-history"></div>');
                 showCheckouts(id, checkouts, 'All');
@@ -255,7 +258,26 @@
         part('delete-client-name').textContent = name;
         part('client-delete-alert').classList.add('d-none');
         frame('Delete').show();
+        if (window.modules?.services) void sayWhatGoesToo(id);
     };
+    // What is agreed with the client (#461) goes with it. How much that is, is read when the question is asked: the first entry of all can be newer than
+    // this page. The button waits for it, and when it cannot be read the question says that there may be some.
+    let countTurn = 0;
+    async function sayWhatGoesToo(id: number) {
+        const turn = ++countTurn, go = button('btn-delete-client'), line = document.createElement('p');
+        line.id = 'delete-client-services';
+        line.className = 'il-cl-question mb-0';
+        line.setAttribute('role', 'status');
+        document.getElementById(line.id)?.remove();
+        part('delete-client-name').closest('p')!.after(line);
+        go.disabled = true;
+        const said = await apiGet<unknown[]>(`/api/clients/${id}/services`).then(
+            ({ length: n }) => (n ? tn(n, '{0} entry under "{1}" is deleted too.', '{0} entries under "{1}" are deleted too.', serviceNames.all) : ''),
+            () => t('Entries under "{0}" are deleted too, if there are any.', serviceNames.all));
+        if (turn !== countTurn) return;
+        line.textContent = said;
+        go.disabled = false;
+    }
 
     // A refusal is shown in the window, with the client it belongs to; so it stays open while the request runs
     async function remove() {

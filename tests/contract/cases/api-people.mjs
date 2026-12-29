@@ -1,4 +1,4 @@
-// The clients, vendors and prepared orders APIs (cookie sign-in only).
+// The clients, vendors, prepared orders and contracts APIs (cookie sign-in only).
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 export default [
@@ -25,4 +25,7 @@ export default [
     { name: 'orders', path: '/api/orders' },
     { name: 'orders-ended', path: '/api/orders?show=ended' },
     { name: 'order-missing', path: `/api/orders/${F.missing}`, route: '/api/orders/{id:int}' },
+    // The contracts of the clients (#461): their module is off in the seed, which has none. More: writes/services.mjs
+    { name: 'service-off', module: 'services', path: `/api/services/${F.missing}`, route: '/api/services/{id:int}' },
+    { name: 'client-services-off', module: 'services', path: `/api/clients/${F.client}/services`, route: '/api/clients/{id:int}/services' },
 ];

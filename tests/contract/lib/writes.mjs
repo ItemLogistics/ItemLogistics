@@ -108,13 +108,13 @@ import { N } from './notify-fixtures.mjs';
 // reports-zones) read every row too, so they come right after reads, which only reads; each removes its own rows again. inventory-data
 // (#65 step 10h: the list of every item) does the same right after them. page-items-edge and page-import (step 10h) add
 // rows of their own, which stay, when they start, after page-items; units (#10: pieces with a serial number), asset-number
-// (#457: their additional number) and machines (#11: parts installed in one) do the same. conditions and write-off (#455) and orders (#454: the prepared orders) remove their rows again.
+// (#457: their additional number) and machines (#11: parts installed in one) do the same. conditions and write-off (#455) orders (#454: the prepared orders) and services (#461: the contracts of the clients) remove their rows again.
 // lookups-online is phase L (PHASE_L_AREAS): phase B skips it; run.sh runs it after phase B, on a copy of the data from
 // before phase B, against the fake upstream. signin-brake (#65 step 8) sends the failed sign-ins and reset requests that
 // reach the brake, on users of its own, right before the last areas.
 export const WRITE_AREAS = ['pages-data', 'reads', 'reports-data', 'reports-csv', 'reports-zones', 'inventory-data',
     'stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan', 'ntfy', 'notify', 'lookups',
-    'lookups-online', 'settings-network', 'page-items', 'page-items-edge', 'page-import', 'units', 'asset-number', 'conditions', 'write-off', 'orders', 'machines', 'page-stock', 'page-catalog', 'page-config',
+    'lookups-online', 'settings-network', 'page-items', 'page-items-edge', 'page-import', 'units', 'asset-number', 'conditions', 'write-off', 'orders', 'services', 'machines', 'page-stock', 'page-catalog', 'page-config',
     'page-clients', 'page-auth', 'signin-brake', 'page-users', 'admin', 'restore'];
 export const PHASE_L_AREAS = ['lookups-online'];
 // The areas of the direct run (run-direct.sh, #65 step 11): against an app without the reverse proxy in front, where the

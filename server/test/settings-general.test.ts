@@ -61,7 +61,7 @@ test('the three tabs for every role and language: the whole content and the scri
 
 test('the email module off: the line about the emails leads to the list of the modules, and nothing else changes, as recorded', async (t) => {
     const digest = (await contract('lib/digest.mjs')).htmlDigest as (html: string) => Record<string, unknown>;
-    const on = settingsApp(t, { off: ['orders'] }), off = settingsApp(t, { off: ['email', 'orders'] });
+    const on = settingsApp(t, { off: ['orders', 'services'] }), off = settingsApp(t, { off: ['email', 'orders', 'services'] });
     for (const lang of LANGS) {
         const key = `settings/settings-notifications|admin|${lang}|off:email`;
         const want = (recorded('modules-off-email', key) as unknown as { body: Record<string, unknown> }).body;

@@ -7,7 +7,7 @@ export type Kind = (typeof KINDS)[number];
 
 const THINGS: Readonly<Record<Thing | 'Server', Kind>> = {
     InventoryItem: 'items', Location: 'catalogue', Category: 'catalogue', Tag: 'catalogue', Condition: 'catalogue', NumberTemplate: 'catalogue', ProductMetadata: 'catalogue',
-    Client: 'clients', ClientMachine: 'clients', Vendor: 'clients', User: 'accounts', ApiKey: 'settings', WebhookEndpoint: 'settings', AppSetting: 'settings',
+    Client: 'clients', ClientMachine: 'clients', ClientService: 'clients', Vendor: 'clients', User: 'accounts', ApiKey: 'settings', WebhookEndpoint: 'settings', AppSetting: 'settings',
     PreparedOrder: 'stock', Server: 'server',
 };
 

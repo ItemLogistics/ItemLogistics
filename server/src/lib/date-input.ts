@@ -230,6 +230,12 @@ function readForm(r: Reader, form: readonly string[], p: Parts): boolean {
     return true;
 }
 
+/** Whether yyyy-MM-dd is a day of the calendar, from year 1 on. */
+export function isDay(text: string): boolean {
+    const date = new Date(`${text}T00:00:00Z`);
+    return /^\d{4}-\d\d-\d\d$/.test(text) && !text.startsWith('0000') && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
 /** The date as yyyy-MM-dd, or null. */
 export function parseDateInput(text: string | null | undefined): string | null {
     if (text === null || text === undefined) return null;

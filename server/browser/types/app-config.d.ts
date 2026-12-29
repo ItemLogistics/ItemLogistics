@@ -7,4 +7,5 @@ interface AppConfigBlock {
     readonly modules?: Readonly<Record<string, boolean>>;
     readonly currency?: string;
     readonly assetNumber?: string;
+    readonly services?: typeof serviceNames;
 }

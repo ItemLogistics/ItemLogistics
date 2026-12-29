@@ -57,6 +57,8 @@ export default [
     ...pair('save-module-kits', 'SaveModule', { key: 'kits', reconcileEnabled: 'false', mode: 'remain' }, { key: 'kits', reconcileEnabled: 'true', mode: 'used' }),
     ...pair('save-module-machines', 'SaveModule', { key: 'machines', ask: 'true' }, { key: 'machines' }),
     // Off in the seed; an empty name is that of the app
+    post('save-module-services-en', 'SaveModule', { key: 'services', name: ' Sub Services <1> ' }, { setting: { 'module.services.enabled': 'true' } }),
+    post('save-module-services-de', 'SaveModule', { key: 'services', name: '' }, { lang: 'de', setting: { 'module.services.enabled': 'true' }, after: 'save-module-services-en', cleanup: true }),
     post('save-module-asset-number-en', 'SaveModule', { key: 'asset-number', name: ' Bücher-Nr. <1> ' }, { setting: { 'module.asset-number.enabled': 'true' } }),
     post('save-module-asset-number-de', 'SaveModule', { key: 'asset-number', name: '' },
         { lang: 'de', setting: { 'module.asset-number.enabled': 'true' }, after: 'save-module-asset-number-en', cleanup: true }),

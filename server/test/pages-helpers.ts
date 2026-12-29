@@ -20,8 +20,8 @@ export const CLAIM = 'buwGImTZlGwaBbFimjb5WkQz0SB2b_LXB26FVzQVP50';
 
 export const allOn = (off: string | null = null): ModuleMap => Object.fromEntries(MODULES.map((m) => [m.key, m.key !== off]));
 
-/** The modules as the contract test records a page: all but the additional number (#457) and the prepared orders (#454), which are off there as in a new installation. */
-export const recordedModules = (off: string | null = null): ModuleMap => ({ ...allOn(off), 'asset-number': false, orders: false });
+/** The modules as the contract test records a page: all but the additional number (#457), the prepared orders (#454) and the contracts (#461), which are off there as in a new installation. */
+export const recordedModules = (off: string | null = null): ModuleMap => ({ ...allOn(off), 'asset-number': false, orders: false, services: false });
 
 export interface ShellOptions {
     readonly user?: Partial<ShellUser> | null;
@@ -57,6 +57,8 @@ export interface ContextOptions extends ShellOptions {
     readonly assetNumber?: string;
     /** Whether the frame links to the prepared orders (#454); left out: while their module is on */
     readonly ordersShown?: boolean;
+    /** The name an admin gave the contracts (#461), '' for that of the app; left out: '' while their module is on */
+    readonly services?: string;
     /** The places each location is in (#23) */
     readonly above?: Above;
 }
@@ -65,7 +67,8 @@ export function context(options: ContextOptions = {}): PageContext {
     const signed = options.user !== undefined && options.user !== null;
     return makeContext({ texts, assets }, {
         lang: options.lang ?? 'en', roles: signed ? options.roles ?? ['Admin'] : [], shell: shell(options),
-        modules: signed ? options.modules ?? allOn() : {}, currency: options.currency ?? '$', assetNumber: options.assetNumber, ordersShown: options.ordersShown ?? (signed && (options.modules ?? allOn())['orders'] === true), above: options.above,
+        modules: signed ? options.modules ?? allOn() : {}, currency: options.currency ?? '$', assetNumber: options.assetNumber, ordersShown: options.ordersShown ?? (signed && (options.modules ?? allOn())['orders'] === true),
+        services: options.services ?? (signed && (options.modules ?? allOn())['services'] === true ? '' : null), above: options.above,
     });
 }
 

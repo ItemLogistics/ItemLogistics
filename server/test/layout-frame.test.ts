@@ -21,7 +21,7 @@ const current = (part: string): string[] => [...part.matchAll(/<a\b[^>]*aria-cur
 const ACCOUNT = ['/Account'];
 
 test('a phone reaches what the desk shows, for each role and with the reports switched off', () => {
-    const common = ['/', '/Inventory', '/Clients', '/Orders', '/UserGuide', ...ACCOUNT];
+    const common = ['/', '/Inventory', '/Clients', '/Orders', '/Services', '/UserGuide', ...ACCOUNT];
     const wanted: Readonly<Record<string, readonly string[]>> = {
         Admin: [...common, '/Reports', '/Settings', '/Terminal'], Manager: [...common, '/Reports', '/Settings', '/Terminal'],
         Viewer: [...common, '/Reports', '/Settings'], Staff: [...common, '/Terminal'],
@@ -45,6 +45,19 @@ test('the prepared orders have a link for every role while their module is on, a
     }
 });
 
+test('the contracts have a link after the prepared orders for every role while their module is on; a chosen name stands there as text, all of it in the title', () => {
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) for (const on of [true, false]) {
+        const { desk, bar, menu } = frame({ roles: [role], modules: allOn(on ? null : 'services') });
+        assert.deepEqual([desk, menu, bar].map((part) => links(part).includes('/Services')), [on, on, false], `${role} ${on}`);
+        if (on) for (const part of [desk, menu]) assert.equal(links(part)[links(part).indexOf('/Services') - 1], '/Orders', role);
+    }
+    const shown = (services: string, lang: string): string[] => ['desk', 'menu'].map((part) => /<a href="\/Services"[^>]*>.*?<\/a>/s.exec(frame({ services, lang })[part as 'desk'])![0]);
+    for (const [services, lang, name] of [['', 'en', 'Contracts'], ['', 'de', 'Vertr\u00e4ge'], ['Sub Services', 'de', 'Sub Services'], ['<b>"x"', 'en', '&lt;b&gt;&quot;x&quot;']] as const)
+        for (const link of shown(services, lang)) assert.ok(link.includes(` title="${name}"`) && link.includes(`<span class="nav-name">${name}</span>`), link);
+    // No other link has the class that cuts a name off
+    assert.equal(frame({}).page.match(/nav-name/g)?.length, 2);
+});
+
 test('the scan window has what the role may do: to refill, edit and add an item is for Admin and Manager', () => {
     for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) {
         const { page } = frame({ roles: [role], modules: allOn(null) }), scan = page.slice(page.indexOf('id="scannerModal"'), page.indexOf('id="metadataInfoModal"'));
@@ -56,7 +69,7 @@ test('the scan window has what the role may do: to refill, edit and add an item 
 });
 
 test('the open page is marked once in the desk and once on the phone, and on no other link', () => {
-    const PAGES: Readonly<Record<Active, string>> = { Dashboard: '/', Inventory: '/Inventory', Clients: '/Clients', Orders: '/Orders', Reports: '/Reports', Settings: '/Settings', UserGuide: '/UserGuide' };
+    const PAGES: Readonly<Record<Active, string>> = { Dashboard: '/', Inventory: '/Inventory', Clients: '/Clients', Orders: '/Orders', Services: '/Services', Reports: '/Reports', Settings: '/Settings', UserGuide: '/UserGuide' };
     for (const [active, href] of Object.entries(PAGES)) {
         const { page, desk, bar, menu } = frame({}, active as Active);
         assert.deepEqual([current(desk), current(bar + menu)], [[href], [href]], active);

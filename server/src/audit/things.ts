@@ -20,14 +20,14 @@ export const keyOf = (table: string): readonly string[] => KEYS[table] ?? ID;
 
 /**
  * The column that names a row. A client and its machine are known by their number: their names are nowhere but in the values about them.
- * So is a prepared order, whose number is its Id.
+ * So is a prepared order, whose number is its Id, and what is agreed with a client, whose own number is not kept (tables.ts).
  */
 export const NAMES: Readonly<Record<string, string>> = {
-    ApiKeys: 'Name', AppSettings: 'Key', Categories: 'Name', ClientMachines: 'Number', Clients: 'Number', Conditions: 'Name', InventoryItems: 'Name',
+    ApiKeys: 'Name', AppSettings: 'Key', Categories: 'Name', ClientMachines: 'Number', Clients: 'Number', ClientServices: 'Id', Conditions: 'Name', InventoryItems: 'Name',
     ItemUnits: 'SerialNumber', Locations: 'Name', NumberTemplates: 'Prefix', PreparedOrders: 'Id', ProductMetadata: 'Name', Tags: 'Name', Users: 'Username', Vendors: 'Name', WebhookEndpoints: 'Url',
 };
 
-/** The columns with the Id of a row whose name is stored beside it. A client, its machines, an account and a checkout are stored by Id only. */
+/** The columns with the Id of a row whose name is stored beside it. A client, its machines and contracts, an account and a checkout are stored by Id only. */
 export const NAMED: Readonly<Record<string, string>> = {
     CategoryId: 'Categories', ComponentItemId: 'InventoryItems', ConditionId: 'Conditions', ConsumableItemId: 'InventoryItems', InstalledInUnitId: 'ItemUnits', LocationId: 'Locations',
     NumberTemplateId: 'NumberTemplates', ParentId: 'Locations', SelectedMetadataId: 'ProductMetadata', TagId: 'Tags', UnitId: 'ItemUnits',
