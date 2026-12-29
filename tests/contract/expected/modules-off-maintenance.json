@@ -41,8 +41,8 @@
 "api-people/vendor|apikey|en|off:maintenance": {"status":401,"type":"","body":""},
 "api-people/vendor|tray|de|off:maintenance": {"status":401,"type":"","body":""},
 "api-people/vendor|tray|en|off:maintenance": {"status":401,"type":"","body":""},
-"inventory-page/state-maintenance|admin|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"c84776bf7636","body":"a08a4c2d3211","scripts":"bdc5b676223a","page":{"title":"Inventar - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
-"inventory-page/state-maintenance|admin|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"6f9c58430ee5","body":"575d423efb08","scripts":"bdc5b676223a","page":{"title":"Inventory - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
+"inventory-page/state-maintenance|admin|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"150f9a4e2360","body":"a08a4c2d3211","scripts":"bdc5b676223a","page":{"title":"Inventar - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
+"inventory-page/state-maintenance|admin|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"15291d8fd8e5","body":"575d423efb08","scripts":"bdc5b676223a","page":{"title":"Inventory - ItemLogistics","active":["/Inventory","/Inventory"],"returnUrl":"%2FInventory%3Fstate%3Dmaint","user":{"menu":"Contract Admin","name":"Contract Admin"}}}},
 "inventory/maintenance-status|anonymous|de|off:maintenance": {"status":401,"type":"","body":""},
 "inventory/maintenance-status|anonymous|en|off:maintenance": {"status":401,"type":"","body":""},
 "inventory/maintenance-status|admin|de|off:maintenance": {"status":404,"type":"","body":""},
@@ -333,10 +333,10 @@
 "settings/settings-modules-maintenance|apikey|en|off:maintenance": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmaintenance","body":""},
 "settings/settings-modules-maintenance|tray|de|off:maintenance": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmaintenance","body":""},
 "settings/settings-modules-maintenance|tray|en|off:maintenance": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmaintenance","body":""},
-"fingerprints/terminal|admin|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"e0e7280c7455","body":"","scripts":""}},
-"fingerprints/terminal|admin|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"d6776fa0f829","body":"","scripts":""}},
-"fingerprints/terminal|manager|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"1a5fe1468ac4","body":"","scripts":""}},
-"fingerprints/terminal|manager|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"5c00d705135e","body":"","scripts":""}},
-"fingerprints/terminal|staff|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"afd227935ed4","body":"","scripts":""}},
-"fingerprints/terminal|staff|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"e4a4dfae8e56","body":"","scripts":""}}
+"fingerprints/terminal|admin|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"0ad8f60b9131","body":"","scripts":""}},
+"fingerprints/terminal|admin|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"a6583751eda7","body":"","scripts":""}},
+"fingerprints/terminal|manager|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"6a12b58ae1f6","body":"","scripts":""}},
+"fingerprints/terminal|manager|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"0c2acfb5ec9f","body":"","scripts":""}},
+"fingerprints/terminal|staff|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"eaa194b4bb88","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"7bcee65ea387","body":"","scripts":""}}
 }

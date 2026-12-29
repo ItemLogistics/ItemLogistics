@@ -6,7 +6,7 @@
 // What needs an answer has a line of its own and stays until it is answered or closed, while the scans go on: where a piece with a serial number
 // was ("where" of the server), which of several matches was meant, and a booking the server did not answer, which is sent again with the same number.
 (function () {
-    const HOLD = 800;         // ms between the two codes of one box: the label of its item and that of its serial number (as in scan-several.js)
+    const HOLD = 800;         // ms between the two codes of one box: the label of its item and that of its serial number (as in scan-camera.js)
     const BACK = 500;         // ms more for a maker's code nobody knows, which may be on a box that is turned slowly
     const SAME = 200;         // ms between two keys of the same code, however slow the scanner
     const KEPT = 50;          // codes of the camera that are remembered

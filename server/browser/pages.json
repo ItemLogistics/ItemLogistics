@@ -4,10 +4,10 @@
         "item-level", "check-in-undo", "inventory-book", "inventory-edit", "inventory-detail", "item-panel",
         "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "item-units",
         "upc-lookup", "barcode-scanner", "location-card", "parts-card", "box-card", "unit-card", "unit-software", "write-off",
-        "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several", "install", "machine-form",
+        "scan-pieces", "scan-machines", "scan-list-core", "scan-sending", "scan-list", "scan-keys", "scan-feedback", "scan-messages", "scan-camera", "scan-several", "install", "machine-form",
         "search-text", "desk-field", "desk-scan", "desk-keys", "scanner-item", "scanner-book", "scanner-add", "scanner"
     ],
-    "viewer": { "with": "frame", "without": ["service-pick", "service-link", "item-audit", "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several", "install", "machine-form"] },
+    "viewer": { "with": "frame", "without": ["service-pick", "service-link", "item-audit", "scan-pieces", "scan-machines", "scan-list-core", "scan-sending", "scan-list", "scan-keys", "scan-feedback", "scan-messages", "scan-camera", "scan-several", "install", "machine-form"] },
     "all-off": { "with": "frame", "without": ["own-number", "service-pick", "service-link", "unit-software", "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "install", "machine-form", "search-text"] },
     "no-audit": { "with": "frame", "without": ["item-audit"] },
     "no-cost": { "with": "frame", "without": ["item-cost"] },
@@ -69,8 +69,8 @@
 
     "terminal": [
         "theme", "i18n", "app-config", "barcode-scanner", "site", "tag-input", "location-card", "parts-card", "box-card", "unit-card", "unit-software", "write-off",
-        "item-level", "check-in-undo", "client-pick", "service-pick", "scan-pieces", "scan-machines", "scan-list-core", "scan-list", "scan-keys", "scan-feedback", "scan-several",
-        "install", "machine-form", "terminal-item", "terminal-kits", "terminal", "pwa"
+        "item-level", "check-in-undo", "client-pick", "service-pick", "scan-pieces", "scan-machines", "scan-list-core", "scan-sending", "scan-list", "scan-keys", "scan-feedback", "scan-messages", "scan-camera", "scan-several",
+        "install", "machine-form", "terminal-item", "terminal-kits", "terminal-book", "terminal", "pwa"
     ],
     "terminal-no-machines": { "with": "terminal", "without": ["install", "machine-form"] },
     "terminal-no-services": { "with": "terminal", "without": ["service-pick"] },

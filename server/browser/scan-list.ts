@@ -1,6 +1,6 @@
 // "Scan several": items scanned one after the other, one "Where to" for all of them, and one button that books them
 // together. Nothing is booked if one row is refused, and that row turns red. Used by the Terminal; the scan window can use
-// it the same way (#8).
+// it the same way (#8). How it is sent, kept on the device and discarded is in scan-sending.js, which comes before this file.
 //
 // box: the element for the list. look: the classes of its parts { btn, chosen, remove, input, big, close }.
 // on.done(message, kitsBack): booked, the list is empty again. kitsBack: [{ kitId, name }], kits whose parts are all
@@ -13,37 +13,22 @@
 // on.typed(): optional, each key in it; what it gives back is undone for a scan. on.notice(message): optional, news that
 // is not an error. on.twice(message): optional, a piece with a serial number was scanned that is in the list; it counts
 // once. options.jobs: with the field for the job number. options.keep: the key under which the bookings on
-// their way or without an answer are kept on this device (see keeping).
+// their way or without an answer are kept on this device (see keeping in scan-list-core.js).
 // options.account, options.name: the account the page is for and its name. Every request about a list names the account;
 // the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
-    var core = window.scanListCore, MAX = core.MAX, keeping = core.keeping;
-    var meaning = core.meaning, count = core.count, isCounted = core.isCounted, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId, h = core.h, icon = core.icon;
+    var core = window.scanListCore, MAX = core.MAX;
+    var meaning = core.meaning, count = core.count, isCounted = core.isCounted, buttonText = core.buttonText, newId = core.newId, h = core.h, icon = core.icon;
     var pieces = window.scanPieces;    // pieces with a serial number (#10)
 
     window.scanList = function (box, look, on, options) {
-        var rows: ScanRow[] = [], drawn: ScanRow[] = [], target: ScanTarget | null = null, requestId = newId(), sending = false, checking = false;    // drawn: the rows as drawn
+        var rows: ScanRow[] = [], drawn: ScanRow[] = [], target: ScanTarget | null = null, requestId = newId();    // drawn: the rows as drawn
         var base: ScanTarget | null = null;        // the client picked for everything: where the list goes when no shelf is set
-        var pending: ScanListBooking | null = null;     // a booking without an answer: { at, n, target, body }. The list stays as it is until it is sent again or discarded.
-        var keepKey = options && options.keep || null, kept: ScanListBooking | null = null;    // the booking kept on this device
-        var requests = core.requests(options && options.account || '', options && options.name || '');
-        var reopened = false;   // the open booking is from an earlier page
-        var heard: ScanNews | null = null;       // what another tab learned about the open booking while this page asked about it itself
         var refused: string | null = null;     // why the last booking was refused, under the button
         var emptied: ScanRow[] | null = null, emptiedTimer: number | null = null;    // the rows before "Empty the list", for a short while
         var again: ScanRow | null = null;       // the row scanned once more, shown for a moment
-        // Why the list cannot be changed now, or '' when it can. Nothing is dropped without saying so.
-        function busy() {
-            return checking ? t('Checking whether the booking was saved. Wait a moment.')
-                : sending ? t('A booking is being sent. Wait a moment.')
-                : pending ? t('The open booking has to be sent again or discarded first.') : '';
-        }
-        // The same for a scan, which is not kept
-        function busyScan() {
-            return checking ? t('Checking whether the booking was saved. Scan it again afterwards.')
-                : sending ? t('A booking is being sent. Scan it again afterwards.')
-                : pending ? t('The open booking has to be sent again or discarded first. Scan it again afterwards.') : '';
-        }
+        var sender = scanSending({ rows: function () { return rows; }, build: build, booked: booked, emptyList: emptyList, fill: fill, anew: anew, refused: refuse, changed: changed, draw: draw }, on, options);
+        var busy = sender.busy;    // why the list cannot be changed now, or '' when it can
 
         var countBadge = h('span', { class: 'badge bg-secondary' }, '0');
         var empty = h('div', { class: 'text-muted mb-2' }, t('Scan items one after the other. They are booked together.'));
@@ -140,8 +125,8 @@
             var button = (e.target as Element).closest<HTMLButtonElement>('[data-act]');
             if (!button || button.disabled) return;
             var at = button.closest<HTMLElement>('[data-i]'), row = at ? rows[+at.dataset.i!] : null;
-            if (button.dataset.act === 'send') { send(); return; }
-            if (button.dataset.act === 'discard') { discard(); return; }
+            if (button.dataset.act === 'send') { sender.send(); return; }
+            if (button.dataset.act === 'discard') { sender.discard(); return; }
             if (busy()) { on.failed(busy()); return; }
             switch (button.dataset.act) {
                 case 'unplace': setTarget(base); return;
@@ -161,24 +146,6 @@
             if (!(e.target as Element).matches('[data-qty]') || busy() || (e.target as Element).hasAttribute('data-settled')) return;
             core.setQuantity(drawn[+(e.target as Element).closest<HTMLElement>('[data-i]')!.dataset.i!]!, (e.target as HTMLInputElement).value);
             changed();
-        });
-
-        // A reload or leaving the page would lose the list, unless it is kept on the device. Signing out here forgets every
-        // booking the device keeps for the account, also those of other tabs, so it asks first.
-        window.addEventListener('beforeunload', function (e) {
-            var out = !!(window.signingOut && window.signingOut());
-            var lost = (rows.length || pending) && (out || !(kept && keeping.has(keepKey!, kept.body.requestId)));
-            if (!lost && !(out && keepKey && keeping.size(keepKey))) return;
-            e.preventDefault();
-            e.returnValue = '';
-        });
-
-        // Another tab of the account learned what became of the open booking: this copy goes, so that it is not booked
-        // twice. A request of this page about it that is on its way answers for itself.
-        window.addEventListener('storage', function (e) {
-            var news = pending && keepKey && e.key === keepKey ? keeping.heard(e.newValue, pending.body.requestId) : null;
-            if (news && (sending || checking)) heard = news;
-            else if (news) dropped(news);
         });
 
         // The list is another request with another choice
@@ -218,76 +185,12 @@
             changed();
         }
 
-        // Booked, discarded or refused in another tab: sent, the list is empty again; otherwise it can be brought back
-        function dropped(news: ScanNews) {
-            pending = null;
-            kept = null;
-            reopened = false;
-            heard = null;
-            if (news.news === 'booked') {
-                rows = [];
-                if (job) job.value = '';
-                setTarget(base);
-            } else emptyList(true);
-            draw();
-            (on.notice || on.failed)(news.news === 'booked' ? t('This list was sent in another tab.')
-                : news.news === 'discarded' ? t('This list was discarded in another tab.') : t('This list was refused in another tab: {0}', news.reason));
-        }
-
         function undo() {
             if (!emptied) return;
             rows = emptied;
             emptied = null;
             clearTimeout(emptiedTimer!);
             changed();
-        }
-
-        // The server is asked first. Saved: as after an answer. Not saved: the list can be changed again, and sending it
-        // books it. No answer: it stays open.
-        function discard() {
-            if (!pending || sending || checking) return;
-            var booking = pending;
-            checking = true;
-            draw();
-            requests.discard(booking.body.requestId)
-                .then(function (answer) {
-                    checking = false;
-                    if (answer && answer.booked) { finish(booking, answer.result, t('The booking had been saved after all.') + ' '); return; }
-                    // Not booked, and the server will not book it any more. Another tab may have said so first: then it is its list.
-                    var news = heard;
-                    pending = null;
-                    unkeep(booking, 'discarded');
-                    if (news) { dropped(news); return; }
-                    (on.notice || on.failed)(t('Not saved. The list can be changed again.'));
-                    // Show what is out now, in case something changed meanwhile
-                    rows.forEach(function (row) {
-                        itemStatus(row.item.id, row.item.unit).then(function (item) {
-                            if (!item || rows.indexOf(row) < 0) return;
-                            row.item = item;
-                            draw();
-                        }).catch(function () {});
-                    });
-                    changed();
-                })
-                .catch(function (e) {
-                    checking = false;
-                    if (heard) { dropped(heard); return; }    // another tab knows meanwhile
-                    draw();
-                    on.failed(e === requests.signedOut() ? t('Signed out. Sign in again in a new tab; the list stays here.')
-                        : e === requests.otherAccount() ? e
-                        : t('Whether the booking was saved cannot be checked now, so the list stays locked. {0}', typeof e === 'string' ? e : t('Action failed.')));
-                });
-        }
-
-        // Booked: the list is empty again
-        function finish(booking: ScanListBooking, result: ScanMoved | null, before?: string) {
-            pending = null;
-            unkeep(booking, 'booked');
-            rows = [];
-            if (job) job.value = '';
-            // Like the card of one item: the next list is for someone or somewhere new, unless the page sets it again
-            setTarget(null);
-            on.done((before || '') + doneText(booking.n, booking.target), result && result.kitsBack || []);
         }
 
         function draw() {
@@ -300,20 +203,20 @@
             drawn = rows.slice();
             rowsBox.replaceChildren.apply(rowsBox, rows.map(function (row, i) { return core.rowNode(row, i, target, look, !!busy()); }).reverse());
             rowsBox.classList.toggle('opacity-75', !!busy());
-            label.textContent = pending ? t('Send again') : buttonText(rows, target);
+            label.textContent = sender.isOpen() ? t('Send again') : buttonText(rows, target);
             label.className = 'text-break' + (target && target.machine ? ' text-wrap' : '');    // the name of a machine can be long
             if (machines) machines.draw();
-            sendButton.disabled = sending || checking || !pending && (!rows.length || !!machines && machines.isOpen() || !count(rows, target) || rows.some(function (row) { return !!meaning(row, target).problem; }));
-            discardButton.classList.toggle('d-none', !pending);
-            discardButton.disabled = sending || checking;
+            sendButton.disabled = sender.isOut() || !sender.isOpen() && (!rows.length || !!machines && machines.isOpen() || !count(rows, target) || rows.some(function (row) { return !!meaning(row, target).problem; }));
+            discardButton.classList.toggle('d-none', !sender.isOpen());
+            discardButton.disabled = sender.isOut();
             who.readOnly = !!busy();
             if (job) job.readOnly = !!busy();
             if (service) service.disabled = !!busy();
 
             // Under the button, where it was tapped: why nothing was booked, or what to do about the open booking
-            note.className = pending ? 'alert alert-warning py-2 px-3 mt-2 mb-0' : refused ? 'text-danger fw-semibold mt-2' : 'd-none';
-            note.textContent = pending
-                ? (reopened ? t('This booking was still open when the page was closed.') + ' ' : '') + t('No answer from the server. The booking may have been saved. “Send again” books it only once. “Discard” asks the server first: if it was saved, the list is emptied; if not, the list can be changed again.')
+            note.className = sender.isOpen() ? 'alert alert-warning py-2 px-3 mt-2 mb-0' : refused ? 'text-danger fw-semibold mt-2' : 'd-none';
+            note.textContent = sender.isOpen()
+                ? (sender.isReopened() ? t('This booking was still open when the page was closed.') + ' ' : '') + t('No answer from the server. The booking may have been saved. “Send again” books it only once. “Discard” asks the server first: if it was saved, the list is emptied; if not, the list can be changed again.')
                 : refused || '';
 
             if (again) {
@@ -323,72 +226,38 @@
             }
         }
 
-        function keep(booking: ScanListBooking) {
-            if (!keepKey) return;
-            kept = keeping.save(keepKey, { at: booking.at, n: booking.n, target: booking.target, body: booking.body,
-                rows: rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: row.moveAll }; }) }) ? booking : null;
-        }
-
-        // news: what became of it, for the other tabs (see keeping.forget)
-        function unkeep(booking: ScanListBooking, news?: ScanNews['news'] | null, reason?: string | null) {
-            if (keepKey) keeping.forget(keepKey, booking.body.requestId, news, reason);
-            kept = null;
-            reopened = false;
-            heard = null;
-        }
-
         // at: when it was first sent
         function build(): ScanListBooking { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null, window.servicePick?.value(service)) }; }
 
-        function send() {
-            if (sending || checking) return;
-            // The open booking goes again as it was, with its id: booked at most once
-            if (!pending && on.canSend && !on.canSend()) return;
-            var booking = pending || build();
-            sending = true;
-            keep(booking);
+        // Booked: the list is empty again. back: to the client picked for everything, else it goes nowhere
+        function booked(back: boolean) {
+            rows = [];
+            if (job) job.value = '';
+            setTarget(back ? base : null);
+        }
+
+        // A booking of an earlier page: the list as it was sent, and as the same request
+        function fill(booking: ScanListBooking, sent: ScanRow[]) {
+            rows = sent;
+            if (job) job.value = booking.body.jobNumber || '';
+            setTarget(booking.target);
+            if (service) servicePick!.set(service, booking.body.serviceId || null);
+            requestId = booking.body.requestId;
+        }
+
+        // The whole list was refused, not one row: nothing was saved, so it is a new request. asks: the machine went to a client meanwhile
+        function anew(asks?: boolean) {
+            requestId = newId();
+            if (asks && target && target.machine) target.machine.asks = true;
+        }
+
+        // Nothing was booked: why, under the button too. at: the row it is about, which is brought into view
+        function refuse(why: string, at?: number | null) {
+            refused = why;
             draw();
-            requests.send(booking.body)
-                .then(function (result) {
-                    sending = false;
-                    finish(booking, result);
-                })
-                .catch(function (e) {
-                    sending = false;
-                    if (e && typeof e === 'object' && 'error' in e) {
-                        // Refused: nothing was saved. The red row is brought into view, the reason is under the button too.
-                        pending = null;
-                        var row = e.row !== null && e.row !== undefined ? rows[e.row] : null;
-                        unkeep(booking, e.discarded ? 'discarded' : row ? 'refused' : null, e.error);
-                        if (e.discarded) {
-                            // Discarded before (another tab, another device, a Discard whose answer was lost): it may have
-                            // been booked as another list, so it is not offered to send again, only to bring back
-                            emptyList(true);
-                            refused = t('This list was discarded, perhaps in another tab or on another device. Check before scanning it again.');
-                            draw();
-                            on.failed(refused);
-                            return;
-                        }
-                        if (row) row.error = e.error;
-                        // The whole list refused: nothing was saved, so it is a new request. asks: the machine went to a client meanwhile
-                        else { requestId = newId(); if (e.asks && target && target.machine) target.machine.asks = true; }
-                        refused = t('Nothing was saved: {0}', e.error);
-                        draw();
-                        var node = row && rowsBox.querySelector('[data-i="' + e.row + '"]');
-                        if (node) node.scrollIntoView({ block: 'center' });
-                        on.failed(refused);
-                        return;
-                    }
-                    var message = typeof e === 'string' ? e : t('Action failed.');
-                    // Without an answer the list stays as it is until it is sent again or discarded, so it cannot be booked twice
-                    if (!requests.savedNothing(message)) pending = booking;
-                    if (pending === booking && heard) { dropped(heard); return; }    // another tab knows meanwhile
-                    if (pending !== booking) unkeep(booking);
-                    // Sent again: whether the first one was saved is still not known
-                    else if (message === requests.signedOut()) message = t('Signed out. Sign in again in a new tab; the list stays here.');
-                    draw();
-                    on.failed(message);
-                });
+            var node = at === null || at === undefined ? null : rowsBox.querySelector('[data-i="' + at + '"]');
+            if (node) node.scrollIntoView({ block: 'center' });
+            on.failed(why);
         }
 
         var list: ScanList = {
@@ -458,25 +327,9 @@
             // Why the list cannot be changed now: a booking on its way, or one without an answer that waits to be sent
             // again or discarded. '' when it can. lockedScan: the same for a scan.
             locked: busy,
-            lockedScan: busyScan,
-            // The oldest booking earlier pages left open on this device: locked again, to be sent again or discarded. Says
-            // which were too old to send again (removed) and how many more wait: { text, warning }, or null.
-            reopen: function () {
-                var open = keepKey && !rows.length && !pending ? keeping.open(keepKey, Date.now()) : null;
-                if (!open) return null;
-                if (open.booking) {
-                    var booking = open.booking;
-                    rows = booking.rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: !!row.moveAll, error: null }; });
-                    if (job) job.value = booking.body.jobNumber || '';
-                    setTarget(booking.target);
-                    if (service) servicePick!.set(service, booking.body.serviceId || null);
-                    kept = pending = { at: booking.at, n: booking.n, target: booking.target, body: booking.body };
-                    requestId = booking.body.requestId;
-                    reopened = true;
-                    draw();
-                }
-                return core.openText(open);
-            }
+            lockedScan: sender.busyScan,
+            // The oldest booking earlier pages left open on this device (scan-sending.js)
+            reopen: sender.reopen
         };
         draw();
         return list;

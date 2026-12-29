@@ -1,11 +1,22 @@
-// The cards of the scan window: that of the scanned item with its numbers, picture, safety data and who has it, and that of a
-// scanned location. What they show is in scanner.js, which comes after this file: here are only functions. The first three are for
-// all scripts of the window.
+// The cards of the scan window: that of the scanned item with its numbers, picture, safety data and who has it, that of a
+// scanned location, and the list of matches to choose from. What they show is in scanner.js, which comes after this file: here are
+// only functions. The first three are for all scripts of the window.
 
 function scanPart(id: string): HTMLElement { return document.getElementById(id)!; }
 function scanField(id: string): HTMLInputElement { return document.getElementById(id) as HTMLInputElement; }
 // Some parts are only on the pages of those who may use them
 function showScanPart(id: string, isShown: boolean): void { document.getElementById(id)?.classList.toggle('d-none', !isShown); }
+
+// Empties the item card, so nothing of the item before stays visible.
+function clearCard(title: string): void {
+    currentItem = null;
+    listed = {};
+    scanPart('item-name').textContent = title;
+    for (const id of ['item-meta', 'item-stats']) scanPart(id).replaceChildren();
+    for (const id of ['item-stock-badge', 'item-edit-link', 'item-image-container', 'scan-warning', 'scan-maintenance-warning', 'reusable-actions', 'consumable-actions',
+        'not-found', 'search-results-picker', 'quick-add-form', 'checkout-client-dd', 'checkout-client-err', 'scan-location']) showScanPart(id, false);
+    clearScanSafety();
+}
 
 // ── What the safety data sheets of the item warn of, while the module sds is on: one signal word and the signs of all sheets ──
 function clearScanSafety(): void { drawScanSafety([]); }
@@ -200,4 +211,38 @@ function showMachine(machine: ClientMachine): void {
     apiGet<ClientMachine>('/api/machines/client/' + machine.id).then(function (now) {
         if (no === lookupNo) machineCard(locationBox(), now, { title: 'fw-bold fs-5', row: 'btn il-btn' }, { open: lookupById });
     }).catch(function (message) { if (no === lookupNo) { clearCard(''); showActionAlert(message || t('Action failed.')); } });
+}
+
+// ── Nothing was found, or several matches to choose from ──
+function showNotFound(): void {
+    clearCard('');
+    showScanPart('not-found', true);
+}
+
+window.pickListedLocation = function () { if (listed.location) listOn() ? scans!.take(Promise.resolve(listed.location), listed.location.name, { chosen: true }) : showLocation(listed.location); };
+window.pickListedClient = function () { if (listed.client) listOn() ? scans!.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before!); };
+window.pickListedMachine = function (id) {
+    var found = (listed.items || []).find(function (r) { return r.machine && r.machine.id === id; }) as FoundMachine | undefined;
+    if (found && listOn()) scans!.take(Promise.resolve(found), found.machine.name, { chosen: true });
+    else if (found) lookUp(t('Loading…'), found.machine.name, function () { return Promise.resolve(found!); });
+};
+
+function showPickDialog(results: FoundChoices, query: string, before: Promise<ItemStatus | null>): void {
+    clearCard(results[0]!.similar ? t('Nothing found for "{0}". These items have similar words.', query) : t('Select an item'));
+    listed = { location: results.find(function (r) { return r.contents; }) as FoundLocation | undefined, client: results.find(function (r) { return r.displayName; }) as FoundClient | undefined, before: before, items: results };
+    // The label of a location must not become the SKU of a new item. The list takes only items that are there.
+    showScanPart('picker-add-item', !isLocationLabel(query) && !listOn());
+    showScanPart('search-results-picker', true);
+    scanPart('search-results-list').innerHTML = results.map((r) => {
+        if (r.contents) return '<button type="button" class="btn il-btn text-start" onclick="pickListedLocation()">' +
+            '<i class="bi bi-geo-alt"></i><span>' + escHtml(r.name) + '</span></button>';
+        if (r.displayName) return '<button type="button" class="btn il-btn text-start" onclick="pickListedClient()">' +
+            '<i class="bi bi-person"></i><span>' + escHtml(r.displayName) + '</span></button>';
+        if (r.machine) return '<button type="button" class="btn il-btn text-start" onclick="pickListedMachine(' + r.machine.id + ')">' +
+            '<i class="bi bi-pc-display"></i><span>' + escHtml(r.machine.name) + '</span><span class="il-pick-say">' + escHtml(machineSays(r.machine)) + '</span></button>';
+        const item = r as FoundAs<ItemRow>;
+        return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + item.id + (item.unit ? ', { id: ' + item.unit.id + ' }' : '') + ')">' +
+            '<span>' + escHtml(item.name) + '</span>' + (item.unit ? '<span class="il-pick-say">' + escHtml([serialText(item), assetText(item.unit)].filter(Boolean).join(' · ')) + '</span>' : '') + (item.location ? '<span class="il-pick-say">' + escHtml(placeText(item)) + '</span>' : '') +
+            '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, item.availableQuantity)) + '</span></button>';
+    }).join('') + (results.first ? '<p class="small text-muted mt-2 mb-0">' + escHtml(t('These are the first {0} hits. More words narrow the search down.', results.first)) + '</p>' : '');
 }

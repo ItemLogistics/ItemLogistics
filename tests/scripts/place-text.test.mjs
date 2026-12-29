@@ -73,7 +73,7 @@ test('the lists of matches in the scan window and on the Terminal', () => {
     const { page, only, nothing, el } = cards('scanner-item.js'), items = above => [{ id: 1, name: 'Drill', availableQuantity: 1, itemType: 1, ...at(above) }, { id: 2, name: 'Saw', availableQuantity: 1, itemType: 1, location: null }];
     nothing('clearCard', 'hideAllCards');
     Object.assign(page, { isLocationLabel: () => false, listOn: () => false });
-    only('scanner.js', 'showPickDialog');
+    only('scanner-item.js', 'showPickDialog');
     only('terminal.js', 'showPicker');
     reads(above => { page.showPickDialog(items(above), 'x'); return el('search-results-list').innerHTML; }, 1);
     reads(above => { page.showPicker(items(above)); return el('term-picker-list').innerHTML; }, 1);
