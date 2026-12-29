@@ -21,6 +21,7 @@
     "db-schema-file.test.ts": "schema/sqlite/current.sql against a file the migrator makes",
     "db-search.test.ts": "the migrator makes the full-text index of SQLite again",
     "db-services.test.ts": "the migration of the contracts on a SQLite file; postgres-services.test.ts has PostgreSQL",
+    "db-software.test.ts": "the migration of the software on a SQLite file; postgres-software.test.ts has PostgreSQL",
     "db-shared.test.ts": "the rules of one SQLite file with several connections, and its -wal file",
     "db-sqlite.test.ts": "db/sqlite.ts, the opener of a SQLite file",
     "db-start-use.test.ts": "migrate at a start on a SQLite file",

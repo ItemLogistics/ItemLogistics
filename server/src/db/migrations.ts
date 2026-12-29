@@ -9,6 +9,7 @@ import { assetNumber } from './v0002-asset-number.ts';
 import { conditions } from './v0003-conditions.ts';
 import { preparedOrders } from './v0004-prepared-orders.ts';
 import { clientServices } from './v0005-client-services.ts';
+import { software } from './v0006-software.ts';
 
 /** Every statement of a start schema, in the order they run. */
 export const statementsOf = ({ tables, indexes, triggers, rows }: StartText): string[] => [...tables, ...indexes, ...triggers, ...rows];
@@ -23,4 +24,4 @@ export const start: Migration = {
     postgres: statementsOf(POSTGRES_START),
 };
 
-export const MIGRATIONS: readonly Migration[] = [start, assetNumber, conditions, preparedOrders, clientServices];
+export const MIGRATIONS: readonly Migration[] = [start, assetNumber, conditions, preparedOrders, clientServices, software];

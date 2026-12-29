@@ -71,7 +71,7 @@ CREATE TABLE "Categories" (
     "Color" TEXT NULL,
     "LocationRequired" INTEGER NOT NULL,
     "NumberTemplateId" INTEGER NULL
-);
+, "HasSoftware" INTEGER NULL);
 
 CREATE TABLE "CheckPlaces" (
     "LocationId" INTEGER NOT NULL PRIMARY KEY,
@@ -153,6 +153,15 @@ CREATE TABLE "Conditions" (
     "Color" TEXT NULL,
     "LocationId" INTEGER NULL,
     FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE SET NULL
+);
+
+CREATE TABLE "DeviceSoftware" (
+    "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "SoftwareId" INTEGER NOT NULL,
+    "UnitId" INTEGER NOT NULL,
+    "CreatedAt" TEXT NOT NULL,
+    FOREIGN KEY ("SoftwareId") REFERENCES "SoftwareEntries" ("Id") ON DELETE CASCADE,
+    FOREIGN KEY ("UnitId") REFERENCES "ItemUnits" ("Id") ON DELETE CASCADE
 );
 
 CREATE TABLE "InventoryItemTags" (
@@ -451,6 +460,25 @@ CREATE TABLE "Sessions" (
     FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
 
+CREATE TABLE "SoftwareEntries" (
+    "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "Name" TEXT NOT NULL,
+    "Version" TEXT NULL,
+    "Seats" INTEGER NULL,
+    "LicenceKey" TEXT NULL,
+    "EndsOn" TEXT NULL,
+    "RemindDays" INTEGER NULL,
+    "CheckEvery" INTEGER NULL,
+    "CheckUnit" INTEGER NULL,
+    "NextCheckOn" TEXT NULL,
+    "CheckedOn" TEXT NULL,
+    "CheckedBy" TEXT NULL,
+    "EndSeenFor" TEXT NULL,
+    "Notes" TEXT NULL,
+    "CreatedAt" TEXT NOT NULL,
+    "UpdatedAt" TEXT NOT NULL
+);
+
 CREATE TABLE "StockMovements" (
     "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "InventoryItemId" INTEGER NOT NULL,
@@ -550,6 +578,10 @@ CREATE INDEX "IX_ClientServices_ClientId" ON "ClientServices" ("ClientId");
 CREATE INDEX "IX_Clients_Number" ON "Clients" ("Number" COLLATE NOCASE);
 
 CREATE UNIQUE INDEX "IX_Conditions_Name" ON "Conditions" ("Name");
+
+CREATE UNIQUE INDEX "IX_DeviceSoftware_SoftwareId_UnitId" ON "DeviceSoftware" ("SoftwareId", "UnitId");
+
+CREATE INDEX "IX_DeviceSoftware_UnitId" ON "DeviceSoftware" ("UnitId");
 
 CREATE INDEX "IX_InventoryItemTags_TagId" ON "InventoryItemTags" ("TagId");
 
@@ -746,3 +778,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0002_asset_number',
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0003_conditions', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0004_prepared_orders', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0005_client_services', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0006_software', '2000-01-01 00:00:00');

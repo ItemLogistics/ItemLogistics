@@ -357,7 +357,7 @@ window.maintenanceWarning = (item) => {
 // Copies the text of a field or an element, and says whether that worked. Plain http has no clipboard, and the browser may refuse it: then
 // the text is selected and copied by the old command, or by hand.
 window.copyText = async (from) => {
-    const field = from instanceof HTMLInputElement ? from : null;
+    const field = from instanceof HTMLInputElement || from instanceof HTMLTextAreaElement ? from : null;
     try {
         await navigator.clipboard.writeText(field ? field.value : from.textContent!);
         return true;

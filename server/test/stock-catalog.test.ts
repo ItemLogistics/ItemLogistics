@@ -69,8 +69,8 @@ test('a new category: its name and colour trimmed, a blank colour none, and what
     assert.equal(await s.book((c) => addCategory(c, input({ name: ' Tools ', color: ' #112233 ', locationRequired: true }))), 1);
     assert.equal(await s.book((c) => addCategory(c, input({ name: 'Öl', color: ' ' }))), 2);
     assert.deepEqual(all(s, 'Categories'), [
-        { Id: 1, Name: 'Tools', Color: '#112233', LocationRequired: 1, NumberTemplateId: null },
-        { Id: 2, Name: 'Öl', Color: null, LocationRequired: 0, NumberTemplateId: null },
+        { Id: 1, Name: 'Tools', Color: '#112233', LocationRequired: 1, NumberTemplateId: null, HasSoftware: null },
+        { Id: 2, Name: 'Öl', Color: null, LocationRequired: 0, NumberTemplateId: null, HasSoftware: null },
     ]);
     const before = s.whole();
     for (const [name, message] of [[null, 'Category name is required.'], [' \u00a0', 'Category name is required.'], ['TOOLS', "A category named 'TOOLS' already exists."],
@@ -88,9 +88,9 @@ test('a category changed: what the form does not hold stays, its own name in ano
     const id = await s.book((c) => addCategory(c, input({ name: 'Öl', color: '#112233', locationRequired: true, template })));
     s.category('Tools');
     assert.deepEqual(await s.book((c) => editCategory(c, id, input({ name: ' öl ' }))), { withoutLocation: 0 });
-    assert.deepEqual(all(s, 'Categories')[0], { Id: id, Name: 'öl', Color: null, LocationRequired: 1, NumberTemplateId: template });
+    assert.deepEqual(all(s, 'Categories')[0], { Id: id, Name: 'öl', Color: null, LocationRequired: 1, NumberTemplateId: template, HasSoftware: null });
     await s.book((c) => editCategory(c, id, input({ name: 'Fluids', color: '#445566', locationRequired: false, template: null })));
-    assert.deepEqual(all(s, 'Categories')[0], { Id: id, Name: 'Fluids', Color: '#445566', LocationRequired: 0, NumberTemplateId: null });
+    assert.deepEqual(all(s, 'Categories')[0], { Id: id, Name: 'Fluids', Color: '#445566', LocationRequired: 0, NumberTemplateId: null, HasSoftware: null });
     const before = s.whole();
     for (const [at, name, message] of [[id, '', 'Category name is required.'], [999, '', 'Category name is required.'], [999, 'Tools', 'Category 999 not found.'],
         [id, 'tools', "A category named 'tools' already exists."]] as const)
@@ -108,7 +108,7 @@ test('two names that differ only in the case of an accented letter: each row can
         await s.book((c) => editCategory(c, i + 1, input({ name, color: '#112233', locationRequired: true })));
         await s.book((c) => editTag(c, i + 1, name));
     }
-    assert.deepEqual(all(s, 'Categories'), names.map((Name, i) => ({ Id: i + 1, Name, Color: '#112233', LocationRequired: 1, NumberTemplateId: null })));
+    assert.deepEqual(all(s, 'Categories'), names.map((Name, i) => ({ Id: i + 1, Name, Color: '#112233', LocationRequired: 1, NumberTemplateId: null, HasSoftware: null })));
     assert.deepEqual(s.names('Tags').sort(), [...names].sort());
     const before = s.whole();
     assert.equal(await refusal(s.book((c) => editCategory(c, 1, input({ name: 'ärzte' })))), "A category named 'ärzte' already exists.");

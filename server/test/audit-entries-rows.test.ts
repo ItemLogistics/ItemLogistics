@@ -125,7 +125,7 @@ test('random rows through every table: no error, every recorded row is in one en
     const next = dice(236), tables = Object.keys(TABLES).filter((table) => !table.startsWith('Audit') && !isDerived(table) && table !== 'SchemaMigrations');
     const secrets = new Set(Object.entries(TABLES).flatMap(([table, listed]) => ('columns' in listed
         ? Object.keys(listed.columns).filter((column) => listed.columns[column] === 'secret').map((column) => `${table}.${column}`) : [])));
-    assert.equal(secrets.size, 10);
+    assert.equal(secrets.size, 12);
     const schema = readFileSync(CURRENT_SQL, 'utf8');
     for (let round = 0; round < 40; round++) {
         const db = openDb(':memory:');

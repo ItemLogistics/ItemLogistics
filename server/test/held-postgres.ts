@@ -1,4 +1,4 @@
-// The frozen database of 1.0.0 in PostgreSQL, for the tests of a migration on it (asset-number-cases.ts, condition-cases.ts, order-cases.ts, service-cases.ts).
+// The frozen database of 1.0.0 in PostgreSQL, for the tests of a migration on it (asset-number-cases.ts, condition-cases.ts, order-cases.ts, service-cases.ts, software-cases.ts).
 import type { TestContext } from 'node:test';
 import type { Held } from './asset-number-cases.ts';
 import { psql } from './postgres-helpers.ts';

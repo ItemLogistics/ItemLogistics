@@ -146,6 +146,34 @@ h3 + .il-ord-item { border-top: 0; }
 .il-srv-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .il-win.il-srv-win .modal-footer { display: flex; }
 
+/* ── Software and licences on devices (#459): modules/software ─── */
+
+/* The list is that of the clients with other columns; on a phone the end and the seats stand below the name */
+@media screen {
+    .il-soft tr { grid-template-columns: minmax(0, 3fr) 110px 90px minmax(0, 2fr) 130px; align-items: center; }
+    .il-soft-word { display: none; }
+    #software-list .il-inv-sort .form-select { max-width: 300px; }
+}
+@media screen and (max-width: 899.98px) {
+    .il-soft thead { display: none; }
+    .il-soft tbody tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 4px 8px 10px; }
+    .il-soft td:first-child { flex: 1 0 100%; }
+    .il-soft td.il-soft-end { order: 1; }
+    .il-soft td:is(:empty, .il-soft-check) { display: none; }
+    .il-soft-word { display: inline; }
+}
+.il-soft-win :is(.modal-title, dd, p) { overflow-wrap: anywhere; }
+:is(.il-soft, .il-soft-win dd) .il-st { margin-left: 6px; }
+.il-soft-notes { white-space: pre-line; }
+.il-win.il-soft-win .modal-footer { display: flex; }
+#software-key-part { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--il-line); }
+.il-soft-key { font-family: var(--bs-font-monospace); }
+.il-soft-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.il-soft-hint { margin-top: 5px; color: var(--il-mute); font-size: 13px; }
+.il-soft-win .il-check { margin-top: 6px; }
+.il-f .il-soft-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.il-soft-remind .form-control { width: 84px; }
+
 /* ── The item window ─── */
 
 /* While an item is read, bars in the place of its texts; a light runs over them from left to right */
@@ -196,6 +224,6 @@ h3 + .il-ord-item { border-top: 0; }
 /* The list of the clients on paper */
 @media print {
     .il-cl tr { display: table-row; }
-    .il-cl tr::before, .il-cl .client-list-avatar, .il-ord-word, .il-srv-word { display: none; }
+    .il-cl tr::before, .il-cl .client-list-avatar, .il-ord-word, .il-srv-word, .il-soft-word { display: none; }
     .il-cl :is(th, td) { padding: 3px 5px; border-top: 1px solid var(--il-line); font-size: .8rem; }
 }

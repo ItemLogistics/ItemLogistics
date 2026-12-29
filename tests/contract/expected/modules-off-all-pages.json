@@ -68,5 +68,19 @@
 "pages/services|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
 "pages/services|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
 "pages/services|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
-"pages/services|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""}
+"pages/services|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
+"pages/software|anonymous|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSoftware","body":""},
+"pages/software|anonymous|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSoftware","body":""},
+"pages/software|admin|de|off:all": {"status":404,"type":"","body":""},
+"pages/software|admin|en|off:all": {"status":404,"type":"","body":""},
+"pages/software|manager|de|off:all": {"status":404,"type":"","body":""},
+"pages/software|manager|en|off:all": {"status":404,"type":"","body":""},
+"pages/software|viewer|de|off:all": {"status":404,"type":"","body":""},
+"pages/software|viewer|en|off:all": {"status":404,"type":"","body":""},
+"pages/software|staff|de|off:all": {"status":404,"type":"","body":""},
+"pages/software|staff|en|off:all": {"status":404,"type":"","body":""},
+"pages/software|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSoftware","body":""},
+"pages/software|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSoftware","body":""},
+"pages/software|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSoftware","body":""},
+"pages/software|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSoftware","body":""}
 }

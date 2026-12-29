@@ -1,0 +1,40 @@
+// The rows of the write area software (#459): software and licences in each state, and an item with four pieces that have some of them, one of the pieces
+// removed. Added when the area starts and removed when it is over, as those of service-fixtures.mjs.
+import { SEED_TIME as T, SEED_TIME_LATER as T2 } from './fixtures.mjs';
+import { dbFile, inWrite } from './app-db.mjs';
+import { adder } from './item-write-fixtures.mjs';
+
+// The ids are those of service-fixtures.mjs, whose rows are gone by then
+const REUSABLE = 1, FIRST = 66001, ITEM = FIRST;
+
+// licence, plain, system, ended: only the reads are about them. Every day is long over or far off, so that no state changes with the day of a run.
+// used: a device has it. full: all its seats are in use
+const ENTRIES = {
+    licence: { Name: 'S <b>office</b>', Version: '"2026"; x', Seats: 10, LicenceKey: 'S-KEY-1', EndsOn: '2099-12-31', RemindDays: 60, CheckEvery: 1, CheckUnit: 1, NextCheckOn: '2099-01-31', CheckedOn: '2026-01-01', CheckedBy: 'S Ada', Notes: 'S by phone\nonly' },
+    plain: { Name: '=S+1', Seats: 1 }, system: { Name: 'S system', Version: '13' }, ended: { Name: 'S system', Version: '9', EndsOn: '2025-12-31' }, late: { Name: 'S late', Version: '9', EndsOn: '2025-12-31' },
+    // Two that are told apart by their end
+    twice: { Name: 'S twice', Seats: 2, EndsOn: '2099-06-30' }, twiceToo: { Name: 'S twice', Seats: 2 },
+    change: { Name: 'S change', Seats: 3, LicenceKey: 'S-KEY-2' }, unkey: { Name: 'S unkey', Seats: 3, LicenceKey: 'S-KEY-3' }, rename: { Name: 'S rename', Version: '1' }, remove: { Name: 'S remove', Seats: 1, LicenceKey: 'S-KEY-4', Notes: 'S gone' },
+    full: { Name: 'S full', Seats: 2 },
+};
+const UNITS = ['one', 'two', 'three', 'removed'];
+const ids = names => Object.fromEntries(names.map((name, i) => [name, FIRST + i]));
+export const S = { ...ids(Object.keys(ENTRIES)), item: ITEM, unit: ids(UNITS) };
+
+export function setUpSoftware({ dataDir }) {
+    const file = dbFile(dataDir);
+    inWrite(file, db => {
+        const { add, item } = adder(db);
+        for (const [name, more] of Object.entries(ENTRIES)) add('SoftwareEntries', { Id: S[name], CreatedAt: T, UpdatedAt: T, ...more });
+        item(ITEM, 'S laptop', REUSABLE, 3);
+        for (const name of UNITS) add('ItemUnits', { Id: S.unit[name], InventoryItemId: ITEM, SerialNumber: `S-${name}`, SerialKey: `S-${name}`.toUpperCase(), CreatedAt: T, LeftStock: 0, ...(name === 'removed' ? { RetiredAt: T2 } : {}) });
+        [['system', 'one'], ['system', 'two'], ['late', 'three'], ['licence', 'one'], ['full', 'one'], ['full', 'two'], ['remove', 'removed']]
+            .forEach(([entry, unit], i) => add('DeviceSoftware', { Id: FIRST + i, SoftwareId: S[entry], UnitId: S.unit[unit], CreatedAt: T }));
+    });
+    return () => inWrite(file, db => {
+        for (const table of ['DeviceSoftware', 'SoftwareEntries']) db.prepare(`DELETE FROM ${table} WHERE Id >= ?`).run(FIRST);
+        db.prepare('DELETE FROM ItemUnits WHERE InventoryItemId = ?').run(ITEM);
+        db.prepare('DELETE FROM InventoryItems WHERE Id = ?').run(ITEM);
+        db.prepare("DELETE FROM ScanRequests WHERE substr(RequestId, 1, 9) = 'software-'").run();
+    });
+}

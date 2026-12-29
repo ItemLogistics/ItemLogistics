@@ -274,10 +274,10 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   far above the seed's, so no list of another area shows a serial number.
 - **The additional number of a piece (#457).** The module is off in the seed, so only the records of `asset-number` show it. That area switches it on for each request (`setting`), reads a piece, a list, the search, the scan and the reports with their files, once more with the module off, then enters, changes and clears numbers, with every refusal and a removed serial number that comes back. Rows: `lib/asset-number-fixtures.mjs`.
 - **The condition of a piece (#455).** The seed has none, so only the records of `conditions` show one. That area adds the rows of
-  `lib/condition-fixtures.mjs`, reads and changes what has a condition and the list in the settings, also with a standard location that is put into another
-  one or deleted, and removes them again. The dashboard: `server/test/condition-place.test.ts`. `write-off` does the same for what is written off without being lost.
+  `lib/condition-fixtures.mjs`, reads and changes what has a condition and the list in the settings, also with a standard location that is put into another one or deleted, and removes them again. The dashboard: `server/test/condition-place.test.ts`. `write-off` does the same for what is written off without being lost.
 - **The prepared orders (#454).** Their module is off in the seed, which has none. `orders` adds those of `lib/order-fixtures.mjs`, one in each state, reads them and the page with the module on (`setting`) and off, books with every refusal, and removes them again.
 - **The contracts of the clients (#461).** Their module is off in the seed, which has none. `services` adds those of `lib/service-fixtures.mjs`, one in each state and some that checkouts name, with what is out under them, reads them, the page, a client, its history with its file, the status of an item and a kit, and Reports > Checked Out with its filter and its file, with the module on (`setting`), named and off, adds, changes and deletes with every refusal, gives what is out another entry or none, books a checkout, a list, a kit and a hand over with an entry that fits or does not, and removes them again.
+- **The software and the licences (#459).** Their module is off in the seed, which has none. `software` adds those of `lib/software-fixtures.mjs`, in each state and some that are on devices, reads them and the page with the module on (`setting`) and off, has the key of a licence shown, which one route alone does, adds, changes and deletes with every refusal, and removes them again.
 - **Parts in a machine (#11).** `machines` first reads its rows as they are seeded: the status of installed items and pieces,
   the scan of a client's machine, and the machines of a client. Then it installs parts by lists of scanned items: from the
   shelf, from a person, from another machine, into a client's machine, and what is refused, above all a machine inside
@@ -437,7 +437,7 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed or on no
   route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json` does not hold
   exactly the keys of the cases.
-- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units`, `asset-number`, `conditions`, `write-off`, `orders`, `services` and `machines`
+- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `units`, `asset-number`, `conditions`, `write-off`, `orders`, `services`, `software` and `machines`
   (`/api` writes on rows of their own), `page-stock`, `page-catalog`, `page-config`, `page-clients`, `page-auth`), then the
   writes that end a sign-in, in this order: `page-users` (each on a user of its own), the reset of the admin password through
   the local API (`writes/admin.mjs`, which ends the admin's sign-in) and the restore (`writes/restore.mjs`, which ends every

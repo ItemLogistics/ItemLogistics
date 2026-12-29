@@ -76,6 +76,8 @@ export default [
     fp('orders', '/Orders'),
     // The same for the contracts of the clients (#461): writes/services.mjs
     fp('services', '/Services'), fp('services-alias', '/Services/Index', { identities: ['viewer'] }),
+    // The same for the software and the licences (#459): writes/software.mjs
+    fp('software', '/Software'), fp('software-alias', '/Software/Index', { identities: ['viewer'] }),
     fp('reports', '/Reports', { identities: READERS, fingerprint: REPORT_FINGERPRINT }),
     ...REPORT_TABS.map(tab => fp(`reports-${tab}`, `/Reports?tab=${tab}`, { identities: READERS, fingerprint: REPORT_FINGERPRINT })),
     fp('settings', '/Settings', { identities: READERS }),

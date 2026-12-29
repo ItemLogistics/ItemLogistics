@@ -28,4 +28,6 @@ export default [
     // The contracts of the clients (#461): their module is off in the seed, which has none. More: writes/services.mjs
     { name: 'service-off', module: 'services', path: `/api/services/${F.missing}`, route: '/api/services/{id:int}' },
     { name: 'client-services-off', module: 'services', path: `/api/clients/${F.client}/services`, route: '/api/clients/{id:int}/services' },
+    // The software and the licences (#459): their module is off in the seed, which has none. More: writes/software.mjs
+    { name: 'software-off', module: 'software', path: `/api/software/${F.missing}`, route: '/api/software/{id:int}' },
 ];

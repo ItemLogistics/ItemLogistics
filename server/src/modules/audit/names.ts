@@ -4,6 +4,7 @@
 import { firstAdmin } from '../../activity/recent.ts';
 import { get, ident, int, scalar, type Db } from '../../db/db.ts';
 import { NAMES, OWN_TABLE } from '../../audit/things.ts';
+import { labelOf } from '../../stock/software-label.ts';
 import { displayName } from '../dashboard/summary.ts';
 import type { ModuleMap } from '../registry.ts';
 import type { PageTexts } from '../../pages/texts.ts';
@@ -13,6 +14,7 @@ const PAGES: Readonly<Record<string, readonly [href: (id: number) => string, mod
     InventoryItem: [(id) => `/Inventory?open=${id}`],
     Client: [(id) => `/Clients?open=${id}`],
     ClientService: [(id) => `/Services?open=${id}`, 'services'],
+    Software: [(id) => `/Software?open=${id}`, 'software'],
     Location: [() => '/Settings?tab=locations'],
     Category: [() => '/Settings?tab=categories'],
     Tag: [() => '/Settings?tab=tags'],
@@ -55,6 +57,9 @@ export class Names {
             // One whose client is gone counts as none (stock/service-read.ts)
             const row = get(this.#db, 'SELECT "s"."Name" FROM "ClientServices" AS "s" INNER JOIN "Clients" AS "c" ON "c"."Id" = "s"."ClientId" WHERE "s"."Id" = ?', int(id));
             name = row === undefined ? null : String(row['Name']);
+        } else if (table === 'SoftwareEntries') {
+            const row = get(this.#db, 'SELECT "Name", "Version" FROM "SoftwareEntries" WHERE "Id" = ?', int(id));
+            name = row === undefined ? null : labelOf(String(row['Name']), row['Version'] as string | null);
         } else {
             const found = get(this.#db, `SELECT ${ident(NAMES[table]!)} AS "Name" FROM ${ident(table)} WHERE "Id" = ?`, int(id));
             name = found === undefined ? null : String(found['Name'] ?? '');

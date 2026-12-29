@@ -1,0 +1,5 @@
+<script id="software-page" type="application/json">
+"{\"open\":null}"
+</script>
+<script src="/js/software.js?v=<v>">
+</script>

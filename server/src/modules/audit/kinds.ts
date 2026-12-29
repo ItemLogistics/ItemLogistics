@@ -8,7 +8,7 @@ export type Kind = (typeof KINDS)[number];
 const THINGS: Readonly<Record<Thing | 'Server', Kind>> = {
     InventoryItem: 'items', Location: 'catalogue', Category: 'catalogue', Tag: 'catalogue', Condition: 'catalogue', NumberTemplate: 'catalogue', ProductMetadata: 'catalogue',
     Client: 'clients', ClientMachine: 'clients', ClientService: 'clients', Vendor: 'clients', User: 'accounts', ApiKey: 'settings', WebhookEndpoint: 'settings', AppSetting: 'settings',
-    PreparedOrder: 'stock', Server: 'server',
+    PreparedOrder: 'stock', Software: 'catalogue', Server: 'server',
 };
 
 /** What is done with the stock of an item; about any other thing these actions say nothing of the kind. */
@@ -21,7 +21,7 @@ const EVENTS: ReadonlyMap<string, Kind> = new Map([
     ...['Login', 'SignedOut', 'SignInFailed', 'PasswordResetRequested'].map((action) => [action, 'accounts'] as const),
     ...['Exported', 'BackupDownloaded', 'BackupRestored'].map((action) => [action, 'data'] as const),
     ...['CertificateChanged', 'TestSent'].map((action) => [action, 'settings'] as const),
-    ['ItemsImported', 'items'], ['ClientsImported', 'clients'], ['LookupCacheCleared', 'catalogue'],
+    ['ItemsImported', 'items'], ['ClientsImported', 'clients'], ['LookupCacheCleared', 'catalogue'], ['LicenceKeyShown', 'catalogue'],
 ]);
 
 /** A type that is no thing of ours is the name of a table whose row led to none (audit/things.ts), or of another release. */

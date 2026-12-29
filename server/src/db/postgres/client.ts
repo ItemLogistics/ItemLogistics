@@ -24,7 +24,8 @@ export { ConnectError, Lost, NotKnown, PostgresError } from './errors.ts';
 
 /** The names that came with a migration after the first (migrations.ts); test/postgres-prepare.test.ts finds one that is missing. */
 const ADDED = ['AssetNumber', 'AssetKey', 'Conditions', 'ConditionId', 'PreparedOrders', 'ForName', 'Wanted', 'ReviewOn', 'ReadyAt', 'ReadyBy', 'CreatedBy', 'EndedAt', 'EndedBy', 'Outcome',
-    'PreparedRecords', 'OrderId', 'HandedOverAt', 'PreparedConsumables', 'HandedOver', 'ClientServices', 'ServiceId', 'StartsOn', 'EndsOn'];
+    'PreparedRecords', 'OrderId', 'HandedOverAt', 'PreparedConsumables', 'HandedOver', 'ClientServices', 'ServiceId', 'StartsOn', 'EndsOn',
+    'SoftwareEntries', 'Version', 'Seats', 'LicenceKey', 'RemindDays', 'CheckEvery', 'CheckUnit', 'NextCheckOn', 'CheckedOn', 'CheckedBy', 'EndSeenFor', 'DeviceSoftware', 'SoftwareId', 'HasSoftware'];
 /** Every table and column, for the translator. */
 export const NAMES: ReadonlySet<string> = new Set([...ADDED, ...TABLES.flatMap((t) => [t.name, ...t.columns.map((c) => c.name)]), ...Object.entries(SEARCH_TABLES).flatMap(([name, columns]) => [name, ...columns])]);
 

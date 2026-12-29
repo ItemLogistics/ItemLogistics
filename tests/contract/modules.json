@@ -222,6 +222,29 @@
     ]
   },
   {
+    "module": "software",
+    "node": [
+      "pages/layout/nav.ts",
+      "routes/table.ts",
+      "stock/software-read.ts"
+    ],
+    "routes": [
+      "GET /Software",
+      "GET /Software/Index",
+      "GET /api/software/{id:int}",
+      "POST /api/software/add",
+      "POST /api/software/change",
+      "POST /api/software/delete",
+      "POST /api/software/{id:int}/key"
+    ],
+    "pages": [
+      "pages/software",
+      "fingerprints/software",
+      "fingerprints/software-alias",
+      "settings/settings-modules"
+    ]
+  },
+  {
     "module": "numbers",
     "node": [
       "modules/clients/routes.ts",
