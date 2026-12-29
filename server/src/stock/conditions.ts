@@ -3,25 +3,29 @@
 // piece is and whether it can be handed out never depends on it, and nothing but a person changes it (unit-condition.ts): no booking of the
 // piece does, and a removed serial number that comes back has it still. No webhook, push or mail, not the public page and not /api/v1 has it.
 //
+// Its colour is that of its name, as for a tag, or the one that was chosen for it. A stored text that is none of the palette counts as none.
+//
 // As long as there is no condition nothing of this is shown but the tab of the settings: every answer is built with the functions here,
 // which then add nothing. An Id at a piece that leads to no condition counts as none, as 1.0.0 could leave one (db/v0003-conditions.ts).
 //
 // A condition can have a standard location, where its pieces are kept. It is only proposed, by a button on the card of such a piece
 // (browser/location-card.ts putOffer). Whether it is a check place is looked up each time. One that is gone counts as none, and one that is
 // renamed stays. When two are put together the conditions go along, and when one is deleted they have none (locations.ts).
-import { all, get, int, run, type Db } from '../db/db.ts';
+import { all, get, int, run, type Db, type Row } from '../db/db.ts';
+import { paletteColor } from '../lib/color.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { Refused, type StockChange } from './change.ts';
-import { intOrNull } from './dto.ts';
+import { intOrNull, textOrNull } from './dto.ts';
 import { placeOr, type Place } from './item-location.ts';
 import { int32, pagedRows, REUSABLE } from './items.ts';
 import { checkConditionLength, nameTaken } from './names.ts';
 import type { Condition } from './units.ts';
 
+const listed = (r: Row): Condition => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), color: paletteColor(textOrNull(r['Color'])) });
+
 /** Every condition by its name. */
-export const conditions = (db: Db): Condition[] => all(db, 'SELECT "Id", "Name" FROM "Conditions" ORDER BY "Name", "Id"')
-    .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']) }));
+export const conditions = (db: Db): Condition[] => all(db, 'SELECT "Id", "Name", "Color" FROM "Conditions" ORDER BY "Name", "Id"').map(listed);
 
 /** Where the pieces with a condition are kept. */
 export interface StandardPlace extends Place {
@@ -34,11 +38,11 @@ export interface PlacedCondition extends Condition {
 }
 
 /** Every condition by its name, with its standard location as it is now. */
-export const placedConditions = (db: Db): PlacedCondition[] => all(db, `SELECT "c"."Id", "c"."Name", "l"."Id" AS "PlaceId", "l"."Name" AS "Place", "k"."LocationId" AS "CheckId"
+export const placedConditions = (db: Db): PlacedCondition[] => all(db, `SELECT "c"."Id", "c"."Name", "c"."Color", "l"."Id" AS "PlaceId", "l"."Name" AS "Place", "k"."LocationId" AS "CheckId"
     FROM "Conditions" AS "c" LEFT JOIN "Locations" AS "l" ON "l"."Id" = "c"."LocationId" LEFT JOIN "CheckPlaces" AS "k" ON "k"."LocationId" = "l"."Id" ORDER BY "c"."Name", "c"."Id"`)
     .map((r) => {
         const place = intOrNull(r['PlaceId'], 'PlaceId');
-        return { id: int32(r['Id'], 'Id'), name: String(r['Name']), place: place === null ? null : { id: place, name: String(r['Place']), check: r['CheckId'] !== null } };
+        return { ...listed(r), place: place === null ? null : { id: place, name: String(r['Place']), check: r['CheckId'] !== null } };
     });
 
 export const anyCondition = (db: Db): boolean => get(db, 'SELECT 1 FROM "Conditions" LIMIT 1') !== undefined;
@@ -93,21 +97,30 @@ function ensureFree(change: StockChange, name: string, exceptId?: number): void 
     if (nameTaken(change.db, 'Conditions', name, exceptId)) throw new Refused(change.t("A condition named '{0}' already exists.", name));
 }
 
-/** Makes a condition; its name as it is stored. place: the Id of its standard location, null for none. */
-export function addCondition(change: StockChange, entered: string | null, place: number | null = null): string {
+/** The colour to store: none when blank, else one of the palette. */
+function chosenColor({ t }: StockChange, entered: string | null): string | null {
+    if (isBlank(entered)) return null;
+    const color = paletteColor(trimNet(entered!));
+    if (color === null) throw new Refused(t('Choose a color from the list.'));
+    return color;
+}
+
+/** Makes a condition; its name as it is stored. place: the Id of its standard location, null for none. color: null for that of its name. */
+export function addCondition(change: StockChange, entered: string | null, place: number | null = null, color: string | null = null): string {
     const name = required(change, entered);
     ensureFree(change, name);
     const at = place === null ? null : int(placeOr(change, place).id);
-    run(change.db, 'INSERT INTO "Conditions" ("Name", "LocationId") VALUES (?, ?)', name, at);
+    run(change.db, 'INSERT INTO "Conditions" ("Name", "Color", "LocationId") VALUES (?, ?, ?)', name, chosenColor(change, color), at);
     return name;
 }
 
-/** Another name, another standard location or both. place: its Id, null for none; undefined: it stays as it is. */
-export function editCondition(change: StockChange, id: number, entered: string | null, place?: number | null): void {
+/** Another name, standard location or colour. place: its Id, null for none; color: null for that of its name; undefined: it stays as it is. */
+export function editCondition(change: StockChange, id: number, entered: string | null, place?: number | null, color?: string | null): void {
     const name = required(change, entered), old = get(change.db, 'SELECT "Name" FROM "Conditions" WHERE "Id" = ?', int(id));
     if (old === undefined) throw notFound(change);
     // A name that stays is not checked, as for a tag
     if (name !== String(old['Name'])) ensureFree(change, name, id);
+    if (color !== undefined) run(change.db, 'UPDATE "Conditions" SET "Color" = ? WHERE "Id" = ?', chosenColor(change, color), int(id));
     if (place !== undefined) run(change.db, 'UPDATE "Conditions" SET "LocationId" = ? WHERE "Id" = ?', place === null ? null : int(placeOr(change, place).id), int(id));
     run(change.db, 'UPDATE "Conditions" SET "Name" = ? WHERE "Id" = ?', name, int(id));
 }

@@ -106,7 +106,7 @@ reports('the filter: any, none, one of them, one that is not there; the page, th
 reports('what is lost and what was written off has the condition of its piece below the serial number and last in the file', async (s) => {
     const { get, drill, units } = await setUp(s);
     await s.lose(await s.out(drill, units[3]!, { by: 'Lee' }));
-    const { text: page } = await get('?tab=lost');
+    const page = textIn((await get('?tab=lost')).text);
     assert.equal(page.match(/Condition: Test device/g)?.length, 1);
     assert.equal(page.match(/Condition/g)?.length, 1, 'a piece without one has no line');
     const lines = await file(get, '?handler=ExportLostCsv');
@@ -116,7 +116,7 @@ reports('what is lost and what was written off has the condition of its piece be
     switched(s, 'asset-number', false);
     await s.writeOff(Number(s.recordsOf(drill).find((r) => r['UnitId'] === units[2])!['Id']));
     const off = '&show=writtenoff&from=&to=';
-    assert.match((await get(`?tab=lost${off}`, { lang: 'de' })).text, /Zustand: Test device/);
+    assert.match(textIn((await get(`?tab=lost${off}`, { lang: 'de' })).text), /Zustand: Test device/);
     assert.ok((await file(get, `?handler=ExportLostCsv${off}`))[1]!.endsWith(',D3,,Test device'));
 });
 

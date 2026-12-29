@@ -99,6 +99,14 @@ function onSettingsRow(buttons: string, open: (row: DOMStringMap) => void): void
 
 const settingsField = (id: string) => document.getElementById(id) as HTMLInputElement;
 
+// The colour of a category or a condition is one of the buttons, and the hidden field beside them is what the form sends
+const COLOUR_FORMS = ['addCat', 'editCat', 'addCondition', 'editCondition'] as const;
+function chooseColour(form: typeof COLOUR_FORMS[number], chosen: string): void {
+    settingsField(`${form}Color`).value = chosen;
+    for (const button of document.querySelectorAll<HTMLElement>(`#${form}Swatches .swatch-btn`)) button.setAttribute('aria-pressed', String(button.dataset.color === chosen));
+}
+for (const form of COLOUR_FORMS) onSettingsRow(`#${form}Swatches .swatch-btn`, ({ color }) => chooseColour(form, color!));
+
 if (document.getElementById('manageCategoryModal')) {
     const items = settingsItemWindow({
         window: 'manageCategoryModal', prefix: 'mgr-cat', name: 'mgr-cat-name', list: 'mgr-cat-in-list',
@@ -112,13 +120,6 @@ if (document.getElementById('manageCategoryModal')) {
     });
     window.mgrCatAddItem = items.add;
 
-    // The colour is one of the buttons, and the hidden field beside them is what the form sends
-    const colour = (form: 'addCat' | 'editCat', chosen: string) => {
-        settingsField(`${form}Color`).value = chosen;
-        for (const button of document.querySelectorAll<HTMLElement>(`#${form}Swatches .swatch-btn`)) button.setAttribute('aria-pressed', String(button.dataset.color === chosen));
-    };
-    for (const form of ['addCat', 'editCat'] as const) onSettingsRow(`#${form}Swatches .swatch-btn`, ({ color }) => colour(form, color!));
-
     onSettingsRow('.js-manage-category', ({ id, name }) => items.open(id!, name!));
     onSettingsRow('.js-edit-category', ({ id, name, color, locationRequired, template }) => {
         settingsField('editCatId').value = id!;
@@ -126,7 +127,7 @@ if (document.getElementById('manageCategoryModal')) {
         settingsField('editCatLocationRequired').checked = locationRequired === 'true';
         const templates = document.getElementById('editCatNumberTemplate') as HTMLSelectElement | null;    // only when the module is on
         if (templates) templates.value = template!;
-        colour('editCat', color!);
+        chooseColour('editCat', color!);
         openSettingsWindow('editCategoryModal');
     });
 }
@@ -151,10 +152,11 @@ if (document.getElementById('manageTagModal')) {
     });
 }
 
-onSettingsRow('.js-edit-condition', ({ id, name, place }) => {
+onSettingsRow('.js-edit-condition', ({ id, name, color, place }) => {
     settingsField('editConditionId').value = id!;
     settingsField('editConditionName').value = name!;
     settingsField('editConditionPlace').value = place!;
+    chooseColour('editCondition', color!);
     openSettingsWindow('editConditionModal');
 });
 

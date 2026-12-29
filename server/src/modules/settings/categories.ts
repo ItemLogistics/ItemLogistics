@@ -17,11 +17,11 @@ import { int32 } from '../../stock/items.ts';
 import { freeNumbers, isOn, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { flag, jsonAnswer, number, textOrNull } from './answer.ts';
 import { bookClick, bookForm } from './booking.ts';
+import { colorField } from './color-field.ts';
 import { itemWindow, pager, PAGERS, twoLists } from './item-list.ts';
 import type { Request, Run, TabContent } from './types.ts';
 
 const TAB = 'categories';
-const COLORS = ['#0d6efd', '#198754', '#dc3545', '#ffc107', '#fd7e14', '#6f42c1', '#d63384', '#0dcaf0', '#20c997', '#6c757d', '#212529'];
 
 interface CategoryRow {
     readonly id: number;
@@ -97,17 +97,6 @@ function* list(ctx: PageContext, raw: Uint8Array | null, rows: readonly Category
     </div>`;
 }
 
-/** The colours to pick from; the hidden field color holds the chosen one. */
-const colorField = ({ texts: { t } }: PageContext, prefix: 'addCat' | 'editCat'): Html => html`
-                            <span class="il-set-label" id="${prefix}ColorLabel">${t('Color')} <small>${t('(optional)')}</small></span>
-                            <div>
-                                <input type="hidden" name="color" id="${prefix}Color" value="">
-                                <div class="il-set-colors" id="${prefix}Swatches" role="group" aria-labelledby="${prefix}ColorLabel">
-                                    <button type="button" class="swatch-btn" data-color="" title="${t('None')}" aria-pressed="true"><i class="bi bi-slash-lg" aria-hidden="true"></i></button>${join(COLORS.map((color) => html`
-                                    <button type="button" class="swatch-btn" data-color="${color}" title="${color}" aria-pressed="false" style="background:${color}"></button>`))}
-                                </div>
-                            </div>`;
-
 /** The number template of the category. Only sent when it is shown, so a category keeps its own while the module is off. */
 const templateField = ({ texts: { t } }: PageContext, id: string, forItems: readonly Template[]): Html => (forItems.length === 0 ? html`` : html`
                             <label for="${id}">${t('Number template')}</label>
@@ -136,7 +125,7 @@ const windows = (ctx: PageContext, raw: Uint8Array | null, forItems: readonly Te
                     <div class="modal-body">
                         <div class="il-form">
                             <label for="add-category-name">${t('Name')} <span class="text-danger">*</span></label>
-                            <input name="name" id="add-category-name" class="form-control" required maxlength="100">${colorField(ctx, 'addCat')}
+                            <input name="name" id="add-category-name" class="form-control" required maxlength="100">${colorField(ctx, 'addCat', t('None'))}
                             <div class="form-check il-full">
                                 <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="addCatLocationRequired">
                                 <label class="form-check-label" for="addCatLocationRequired">${t('Items need a location')}</label>
@@ -157,7 +146,7 @@ const windows = (ctx: PageContext, raw: Uint8Array | null, forItems: readonly Te
                     <div class="modal-body">
                         <div class="il-form">
                             <label for="editCatName">${t('Name')} <span class="text-danger">*</span></label>
-                            <input name="name" id="editCatName" class="form-control" required maxlength="100">${colorField(ctx, 'editCat')}
+                            <input name="name" id="editCatName" class="form-control" required maxlength="100">${colorField(ctx, 'editCat', t('None'))}
                             <div class="form-check il-full">
                                 <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="editCatLocationRequired">
                                 <input type="hidden" name="locationRequired" value="false">

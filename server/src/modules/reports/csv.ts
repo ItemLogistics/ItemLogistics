@@ -82,7 +82,7 @@ export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSi
     const separator = csvSeparator(lang);
     return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber', 'Machine', ...(asset === null ? [] : [headedAssetNumberName(asset)]), ...(conditions ? ['Condition'] : [])], separator),
         rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.direct && r.storedBy === '' ? 'On the shelf' : r.wasIn === null ? r.storedBy : '', r.clientName, r.jobNumber,
-            r.direct ? '' : csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset]), ...(conditions ? [r.condition] : [])], separator)), signal);
+            r.direct ? '' : csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset]), ...(conditions ? [r.condition?.name ?? null] : [])], separator)), signal);
 }
 
 /** The pieces with a serial number. What is in check, or was lost there, has its place in a column of its own and nobody in that of a person. */
@@ -90,7 +90,7 @@ export function piecesCsv(rows: readonly PieceRow[], lang: string, { asset, cond
     const separator = csvSeparator(lang);
     return parts(csvLine(['Item', 'SKU', 'SerialNumber', ...(asset === null ? [] : [headedAssetNumberName(asset)]), 'Location', 'Status', 'Person', 'Client', 'Machine', 'CheckPlace', ...(conditions ? ['Condition'] : [])], separator),
         rows.values().map((r) => csvLine([r.itemName, r.sku, r.serial, ...(asset === null ? [] : [r.asset]), r.location, stateOf({ expectedBack: r.expectedBack, standing: r.state }), r.person, r.clientName,
-            r.machine, r.check?.place ?? null, ...(conditions ? [r.condition] : [])], separator)), signal);
+            r.machine, r.check?.place ?? null, ...(conditions ? [r.condition?.name ?? null] : [])], separator)), signal);
 }
 
 function inventoryCell(text: string | null): string {

@@ -1,113 +1,113 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Einstellungen"
+"Settings"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Passwort ändern"
+"Change Password"
 </option>
 <option value="/Settings?tab=categories">
-"Kategorien"
+"Categories"
 </option>
 <option value="/Settings?tab=tags">
-"Schlagwörter"
+"Tags"
 </option>
 <option selected="selected" value="/Settings?tab=conditions">
-"Zustände"
+"Conditions"
 </option>
 <option value="/Settings?tab=locations">
-"Lagerorte"
+"Locations"
 </option>
 <option value="/Settings?tab=numbers">
-"Nummernvorlagen"
+"Number Templates"
 </option>
 <option value="/Settings?tab=vendors">
-"Dienstleister"
+"Vendors"
 </option>
 <option value="/Settings?tab=info">
-"App-Info"
+"App Info"
 </option>
 </select>
-<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
+<nav aria-label="Settings" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Passwort ändern"
+"Change Password"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Inventar"
+"Inventory"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Kategorien"
+"Categories"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Schlagwörter"
+"Tags"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=conditions">
 <i aria-hidden="true" class="bi bi-bandaid">
 </i>
 <span>
-"Zustände"
+"Conditions"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Lagerorte"
+"Locations"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Nummernvorlagen"
+"Number Templates"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Dienstleister"
+"Vendors"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Über"
+"About"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App-Info"
+"App Info"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep il-set">
 <div class="il-set-head">
 <h2>
-"Zustände"
+"Conditions"
 </h2>
 <button class="btn il-btn il-btn-go" data-bs-target="#addConditionModal" data-bs-toggle="modal" type="button">
 <i aria-hidden="true" class="bi bi-plus-lg">
 </i>
-"Zustand hinzufügen"
+"Add Condition"
 </button>
 </div>
 <p class="il-set-say">
-"Ein Zustand ist nur ein Hinweis: Ob ein Stück ausgeliehen werden kann, hängt davon ab, wo es ist."
+"A condition is only a hint: where a piece is decides whether it can be checked out."
 </p>
 <div class="il-sheet il-set-sheet">
 <div class="table-responsive">
@@ -115,13 +115,13 @@
 <thead>
 <tr>
 <th>
-"Zustand"
+"Condition"
 </th>
 <th class="text-end">
-"Stücke"
+"Pieces"
 </th>
 <th class="text-end">
-"Aktionen"
+"Actions"
 </th>
 </tr>
 </thead>
@@ -136,13 +136,13 @@
 "2"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68002" data-name="=C <b>demo</b>; \"x\"" data-place="" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="" data-id="68002" data-name="=C <b>demo</b>; \"x\"" data-place="" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="=C <b>demo</b>; \"x\"" data-pieces="2" data-retired="1" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68002">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -152,24 +152,24 @@
 </tr>
 <tr>
 <td data-condition="">
-<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+<span class="badge rounded-pill" style="background:#dc3545">
 "C Broken"
 </span>
 <small>
-"Standard-Lagerort: C check (Prüfplatz)"
+"Standard location: C check (Check place)"
 </small>
 </td>
 <td class="text-end">
 "4"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68001" data-name="C Broken" data-place="68002" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="#dc3545" data-id="68001" data-name="C Broken" data-place="68002" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="C Broken" data-pieces="4" data-retired="1" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68001">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -179,7 +179,7 @@
 </tr>
 <tr>
 <td data-condition="">
-<span class="badge rounded-pill" style="background:#6f42c1">
+<span class="badge rounded-pill text-dark" style="background:#ffc107">
 "C edit"
 </span>
 </td>
@@ -187,13 +187,13 @@
 "0"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68003" data-name="C edit" data-place="" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="#ffc107" data-id="68003" data-name="C edit" data-place="" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="C edit" data-pieces="0" data-retired="0" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68003">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -211,13 +211,13 @@
 "0"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68004" data-name="C editDe" data-place="" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="" data-id="68004" data-name="C editDe" data-place="" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="C editDe" data-pieces="0" data-retired="0" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68004">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -231,20 +231,20 @@
 "C kept"
 </span>
 <small>
-"Standard-Lagerort: C kept"
+"Standard location: C kept"
 </small>
 </td>
 <td class="text-end">
 "0"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68007" data-name="C kept" data-place="68003" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="" data-id="68007" data-name="C kept" data-place="68003" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="C kept" data-pieces="0" data-retired="0" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68007">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -258,20 +258,20 @@
 "C moved"
 </span>
 <small>
-"Standard-Lagerort: C moved"
+"Standard location: C moved"
 </small>
 </td>
 <td class="text-end">
 "0"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68008" data-name="C moved" data-place="68004" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="" data-id="68008" data-name="C moved" data-place="68004" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="C moved" data-pieces="0" data-retired="0" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68008">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -289,13 +289,13 @@
 "1"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68005" data-name="C remove" data-place="" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="" data-id="68005" data-name="C remove" data-place="" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="C remove" data-pieces="1" data-retired="0" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68005">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -313,13 +313,13 @@
 "1"
 </td>
 <td class="il-set-acts">
-<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-id="68006" data-name="C removeDe" data-place="" title="Bearbeiten" type="button">
+<button class="btn il-btn il-btn-quiet il-btn-sq js-edit-condition" data-color="" data-id="68006" data-name="C removeDe" data-place="" title="Edit" type="button">
 <i aria-hidden="true" class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteCondition" data-name="C removeDe" data-pieces="1" data-retired="0" method="post" onsubmit="return confirmDeleteCondition(this.dataset)">
 <input name="conditionId" type="hidden" value="68006">
-<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Löschen" type="submit">
+<button class="btn il-btn il-btn-quiet il-btn-risk il-btn-sq" title="Delete" type="submit">
 <i aria-hidden="true" class="bi bi-trash">
 </i>
 </button>
@@ -336,23 +336,23 @@
 <div>
 <select class="form-select" onchange="pgSz('conds-pg',this.value)">
 <option value="5">
-"5 / Seite"
+"5 / page"
 </option>
 <option selected="" value="10">
-"10 / Seite"
+"10 / page"
 </option>
 <option value="50">
-"50 / Seite"
+"50 / page"
 </option>
 <option value="100">
-"100 / Seite"
+"100 / page"
 </option>
 </select>
 <button class="btn il-btn il-btn-sq" id="conds-pg-prev" onclick="pgGo('conds-pg',-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 <span class="visually-hidden">
-"Vorherige Seite"
+"Previous page"
 </span>
 </button>
 <span id="conds-pg-lbl">
@@ -361,7 +361,7 @@
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 <span class="visually-hidden">
-"Nächste Seite"
+"Next page"
 </span>
 </button>
 </div>
@@ -372,9 +372,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="add-condition-title">
-"Zustand hinzufügen"
+"Add Condition"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=AddCondition" method="post">
@@ -386,25 +386,60 @@
 "*"
 </span>
 </label>
-<div>
 <input class="form-control" id="add-condition-name" maxlength="100" name="name" required="">
-<div class="form-text">
-"Die Farbe ergibt sich automatisch aus dem Namen."
+<span class="il-set-label" id="addConditionColorLabel">
+"Color"
+<small>
+"(optional)"
+</small>
+</span>
+<div>
+<input id="addConditionColor" name="color" type="hidden" value="">
+<div aria-describedby="addConditionColorHint" aria-labelledby="addConditionColorLabel" class="il-set-colors" id="addConditionSwatches" role="group">
+<button aria-pressed="true" class="swatch-btn" data-color="" title="Automatic, from the name" type="button">
+<i aria-hidden="true" class="bi bi-slash-lg">
+</i>
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0d6efd" style="background:#0d6efd" title="Blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#198754" style="background:#198754" title="Green" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#dc3545" style="background:#dc3545" title="Red" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#ffc107" style="background:#ffc107" title="Yellow" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#fd7e14" style="background:#fd7e14" title="Orange" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6f42c1" style="background:#6f42c1" title="Violet" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#d63384" style="background:#d63384" title="Pink" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0dcaf0" style="background:#0dcaf0" title="Light blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#20c997" style="background:#20c997" title="Turquoise" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6c757d" style="background:#6c757d" title="Grey" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#212529" style="background:#212529" title="Black" type="button">
+</button>
+</div>
+<div class="form-text" id="addConditionColorHint">
+"The first choice takes the color from the name."
 </div>
 </div>
 <label for="add-condition-place">
-"Standard-Lagerort"
+"Standard location"
 </label>
 <div>
 <select autocomplete="off" class="form-select" id="add-condition-place" name="location">
 <option value="">
-"Kein Standard-Lagerort"
+"No standard location"
 </option>
 <option value="80001">
-"B check (Prüfplatz)"
+"B check (Check place)"
 </option>
 <option value="68002">
-"C check (Prüfplatz)"
+"C check (Check place)"
 </option>
 <option value="68003">
 "C kept"
@@ -449,13 +484,13 @@
 "Shelf A"
 </option>
 <option value="50003">
-"U check (Prüfplatz)"
+"U check (Check place)"
 </option>
 <option value="50002">
 "U own shelf"
 </option>
 <option value="50004">
-"U scan check (Prüfplatz)"
+"U scan check (Check place)"
 </option>
 <option value="50001">
 "U shelf"
@@ -468,17 +503,17 @@
 </option>
 </select>
 <div class="form-text">
-"Beim Scannen eines solchen Stücks wird angeboten, es dort abzulegen. Jeder andere Lagerort bleibt möglich."
+"Scanning such a piece offers to put it there. Any other place stays possible."
 </div>
 </div>
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Abbrechen"
+"Cancel"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Anlegen"
+"Create"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -491,9 +526,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="edit-condition-title">
-"Zustand bearbeiten"
+"Edit Condition"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=EditCondition" method="post">
@@ -507,19 +542,59 @@
 </span>
 </label>
 <input class="form-control" id="editConditionName" maxlength="100" name="name" required="">
+<span class="il-set-label" id="editConditionColorLabel">
+"Color"
+<small>
+"(optional)"
+</small>
+</span>
+<div>
+<input id="editConditionColor" name="color" type="hidden" value="">
+<div aria-describedby="editConditionColorHint" aria-labelledby="editConditionColorLabel" class="il-set-colors" id="editConditionSwatches" role="group">
+<button aria-pressed="true" class="swatch-btn" data-color="" title="Automatic, from the name" type="button">
+<i aria-hidden="true" class="bi bi-slash-lg">
+</i>
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0d6efd" style="background:#0d6efd" title="Blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#198754" style="background:#198754" title="Green" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#dc3545" style="background:#dc3545" title="Red" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#ffc107" style="background:#ffc107" title="Yellow" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#fd7e14" style="background:#fd7e14" title="Orange" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6f42c1" style="background:#6f42c1" title="Violet" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#d63384" style="background:#d63384" title="Pink" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0dcaf0" style="background:#0dcaf0" title="Light blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#20c997" style="background:#20c997" title="Turquoise" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6c757d" style="background:#6c757d" title="Grey" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#212529" style="background:#212529" title="Black" type="button">
+</button>
+</div>
+<div class="form-text" id="editConditionColorHint">
+"The first choice takes the color from the name."
+</div>
+</div>
 <label for="editConditionPlace">
-"Standard-Lagerort"
+"Standard location"
 </label>
 <div>
 <select autocomplete="off" class="form-select" id="editConditionPlace" name="location">
 <option value="">
-"Kein Standard-Lagerort"
+"No standard location"
 </option>
 <option value="80001">
-"B check (Prüfplatz)"
+"B check (Check place)"
 </option>
 <option value="68002">
-"C check (Prüfplatz)"
+"C check (Check place)"
 </option>
 <option value="68003">
 "C kept"
@@ -564,13 +639,13 @@
 "Shelf A"
 </option>
 <option value="50003">
-"U check (Prüfplatz)"
+"U check (Check place)"
 </option>
 <option value="50002">
 "U own shelf"
 </option>
 <option value="50004">
-"U scan check (Prüfplatz)"
+"U scan check (Check place)"
 </option>
 <option value="50001">
 "U shelf"
@@ -583,17 +658,17 @@
 </option>
 </select>
 <div class="form-text">
-"Beim Scannen eines solchen Stücks wird angeboten, es dort abzulegen. Jeder andere Lagerort bleibt möglich."
+"Scanning such a piece offers to put it there. Any other place stays possible."
 </div>
 </div>
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Abbrechen"
+"Cancel"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Speichern"
+"Save"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">

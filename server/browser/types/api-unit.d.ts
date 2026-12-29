@@ -5,6 +5,8 @@
 interface PieceCondition {
     id: number;
     name: string;
+    /** The one chosen for it, #rrggbb; null: that of its name. Not in an answer of the release before */
+    color?: string | null;
 }
 
 /** One a piece can get. */

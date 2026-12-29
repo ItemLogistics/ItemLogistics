@@ -10,10 +10,10 @@ window.serialText = function (record) { return record.unit ? 'S/N ' + record.uni
 window.assetText = function (unit) { return unit && unit.assetNumber ? (window.assetNumberName || t('Inventory number')) + ': ' + unit.assetNumber : ''; };
 window.assetHtml = function (unit) { return unit.assetNumber ? ' <span data-asset>' + escHtml(assetText(unit)) + '</span>' : ''; };
 
-// ── The condition of a piece (#455) ── A word an admin or a manager chose, such as "Broken", in the colour of its name. The server sends it only
+// ── The condition of a piece (#455) ── A word an admin or a manager chose, such as "Broken", in the colour chosen for it or that of its name. The server sends it only
 // while there is a condition at all, and beside the pieces what they can get (conditions)
 window.conditionHtml = function (unit) {
-    return unit.condition ? ' <span class="il-condition" data-condition title="' + t('Condition') + '">' + tagPillHtml(unit.condition.name) + '</span>' : '';
+    return unit.condition ? ' <span class="il-condition" data-condition title="' + t('Condition') + '">' + conditionPillHtml(unit.condition) + '</span>' : '';
 };
 
 // The button that opens what the piece can get, right behind the element after(), and closes it again. They are buttons and no list to choose from: a code that is
@@ -36,7 +36,7 @@ function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { 
         if (box) box.remove();
         box = null;
         if (!isOpen) return;
-        var choices: { id: number | null; html: string }[] = conditions.map(function (c) { return { id: c.id, html: tagPillHtml(c.name) }; });
+        var choices: { id: number | null; html: string }[] = conditions.map(function (c) { return { id: c.id, html: conditionPillHtml(c) }; });
         var is = chosen();
         if (now !== null || is !== null) choices.push({ id: null, html: escHtml(t('No condition')) });
         box = document.createElement('div');

@@ -1,10 +1,12 @@
-// Tags: their colour, how one looks, and the field of the windows "Add item" and "Edit item" in which they are chosen. Needs
+// Tags: their colour, how one and the condition of a piece look, and the field of the windows "Add item" and "Edit item" in which they are chosen. Needs
 // site.js (escHtml).
 (() => {
     // A tag has no colour of its own, it comes from its name. The Tags tab of the settings gets it from the server
-    // (modules/settings/tags.ts), so colours, their order and the sum are the same there (test/tag-field.test.ts).
+    // (modules/settings/tags.ts, lib/color.ts), so colours, their order and the sum are the same there (test/tag-field.test.ts).
     const COLOURS = ['#0d6efd', '#198754', '#dc3545', '#ffc107', '#fd7e14', '#6f42c1', '#d63384', '#0dcaf0', '#20c997', '#6c757d', '#212529'];
     const NEEDS_DARK_TEXT = new Set(['#ffc107', '#0dcaf0', '#20c997']);
+    // The same for a colour that was chosen for a condition: there it is the text with more contrast
+    const NEEDS_DARK_TEXT_CHOSEN = new Set([...NEEDS_DARK_TEXT, '#fd7e14']);
     const MOST_OFFERED = 8;
 
     // Letter by letter, as the server does it: a whole word would give the last sigma another form, and İ two characters
@@ -23,10 +25,15 @@
         return { colour, dark: NEEDS_DARK_TEXT.has(colour) };
     };
 
+    const pillHtml = (name: string, colour: string, dark: boolean): string => `<span class="badge rounded-pill${dark ? ' text-dark' : ''}" style="background:${colour}">${escHtml(name)}</span>`;
     window.tagPillHtml = name => {
         const { colour, dark } = lookOf(name);
-        return `<span class="badge rounded-pill${dark ? ' text-dark' : ''}" style="background:${colour}">${escHtml(name)}</span>`;
+        return pillHtml(name, colour, dark);
     };
+    // The condition of a piece (#455), as conditionPill() of the server draws it. Without a colour of the palette, as in an answer from before
+    // there were any, it is that of its name
+    window.conditionPillHtml = ({ name, color }) =>
+        color && COLOURS.includes(color) ? pillHtml(name, color, NEEDS_DARK_TEXT_CHOSEN.has(color)) : tagPillHtml(name);
 
     const nameOf = (tag: string | ItemTag): string => (typeof tag === 'string' ? tag : tag.name);
     const make = <K extends keyof HTMLElementTagNameMap>(tag: K, look: string, style = ''): HTMLElementTagNameMap[K] => {

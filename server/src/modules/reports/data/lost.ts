@@ -9,6 +9,7 @@ import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
 import { lostCheckouts, writtenOffCheckouts, type CheckoutRecord } from '../../../stock/checkouts.ts';
 import { isDirect } from '../../../stock/dto.ts';
 import { machinesLater } from '../../../stock/machines.ts';
+import type { Condition } from '../../../stock/units.ts';
 import type { MachineNames } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import type { Days } from '../query.ts';
@@ -38,7 +39,7 @@ export interface LostRow {
     /** The additional number of that piece (#457), which is shown only while its module is on. */
     readonly asset: string | null;
     /** The condition of that piece (#455) */
-    readonly condition: string | null;
+    readonly condition: Condition | null;
     /** The machine it was in, and while it is lost those that one is in now; null: it was in none. */
     readonly wasIn: MachineNames | null;
 }

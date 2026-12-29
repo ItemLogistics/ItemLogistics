@@ -94,6 +94,7 @@
     .il-rep :not(tr).il-paper-ok   { color: var(--il-ok); }
     .il-rep :not(tr).il-paper-warn { color: var(--il-warn); }
     .il-rep :not(tr).il-paper-bad  { color: var(--il-bad); }
+    .il-rep .il-condition .badge { padding: 0; border: 0 !important; font: inherit; color: inherit !important; }
     .il-rep .il-open    { border: 0; }
     /* Paper is narrower than the screen sizes that show these columns */
     th[class*="-table-cell"], td[class*="-table-cell"] { display: table-cell !important; }

@@ -215,10 +215,45 @@
 "*"
 </span>
 </label>
-<div>
 <input class="form-control" id="add-condition-name" maxlength="100" name="name" required="">
-<div class="form-text">
-"Conditions are coloured automatically from their name."
+<span class="il-set-label" id="addConditionColorLabel">
+"Color"
+<small>
+"(optional)"
+</small>
+</span>
+<div>
+<input id="addConditionColor" name="color" type="hidden" value="">
+<div aria-describedby="addConditionColorHint" aria-labelledby="addConditionColorLabel" class="il-set-colors" id="addConditionSwatches" role="group">
+<button aria-pressed="true" class="swatch-btn" data-color="" title="Automatic, from the name" type="button">
+<i aria-hidden="true" class="bi bi-slash-lg">
+</i>
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0d6efd" style="background:#0d6efd" title="Blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#198754" style="background:#198754" title="Green" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#dc3545" style="background:#dc3545" title="Red" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#ffc107" style="background:#ffc107" title="Yellow" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#fd7e14" style="background:#fd7e14" title="Orange" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6f42c1" style="background:#6f42c1" title="Violet" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#d63384" style="background:#d63384" title="Pink" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0dcaf0" style="background:#0dcaf0" title="Light blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#20c997" style="background:#20c997" title="Turquoise" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6c757d" style="background:#6c757d" title="Grey" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#212529" style="background:#212529" title="Black" type="button">
+</button>
+</div>
+<div class="form-text" id="addConditionColorHint">
+"The first choice takes the color from the name."
 </div>
 </div>
 <label for="add-condition-place">
@@ -276,6 +311,46 @@
 </span>
 </label>
 <input class="form-control" id="editConditionName" maxlength="100" name="name" required="">
+<span class="il-set-label" id="editConditionColorLabel">
+"Color"
+<small>
+"(optional)"
+</small>
+</span>
+<div>
+<input id="editConditionColor" name="color" type="hidden" value="">
+<div aria-describedby="editConditionColorHint" aria-labelledby="editConditionColorLabel" class="il-set-colors" id="editConditionSwatches" role="group">
+<button aria-pressed="true" class="swatch-btn" data-color="" title="Automatic, from the name" type="button">
+<i aria-hidden="true" class="bi bi-slash-lg">
+</i>
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0d6efd" style="background:#0d6efd" title="Blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#198754" style="background:#198754" title="Green" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#dc3545" style="background:#dc3545" title="Red" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#ffc107" style="background:#ffc107" title="Yellow" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#fd7e14" style="background:#fd7e14" title="Orange" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6f42c1" style="background:#6f42c1" title="Violet" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#d63384" style="background:#d63384" title="Pink" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#0dcaf0" style="background:#0dcaf0" title="Light blue" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#20c997" style="background:#20c997" title="Turquoise" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#6c757d" style="background:#6c757d" title="Grey" type="button">
+</button>
+<button aria-pressed="false" class="swatch-btn" data-color="#212529" style="background:#212529" title="Black" type="button">
+</button>
+</div>
+<div class="form-text" id="editConditionColorHint">
+"The first choice takes the color from the name."
+</div>
+</div>
 <label for="editConditionPlace">
 "Standard location"
 </label>

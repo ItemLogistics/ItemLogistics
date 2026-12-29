@@ -263,7 +263,7 @@
 </span>
 </td>
 <td data-condition="">
-<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+<span class="badge rounded-pill" style="background:#dc3545">
 "C Broken"
 </span>
 </td>
@@ -292,7 +292,7 @@
 </span>
 </td>
 <td data-condition="">
-<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+<span class="badge rounded-pill" style="background:#dc3545">
 "C Broken"
 </span>
 </td>

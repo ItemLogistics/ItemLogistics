@@ -4,7 +4,7 @@
 "Berichte"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=c%20read&numbered=">
+<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=c%20read&numbered=&condition=any">
 <i aria-hidden="true" class="bi bi-download">
 </i>
 "CSV exportieren"
@@ -163,10 +163,10 @@
 "Zustand"
 </label>
 <select autocomplete="off" class="form-select" id="pc-condition" name="condition">
-<option selected="selected" value="">
+<option value="">
 "Alle"
 </option>
-<option value="any">
+<option selected="selected" value="any">
 "Mit Zustand"
 </option>
 <option value="none">
@@ -208,10 +208,10 @@
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Suche: c read"
+"Filter: Zustand: Mit Zustand, Suche: c read"
 </p>
 <p class="text-muted">
-"4 Stück"
+"3 Stück"
 </p>
 <div class="il-sheet">
 <div class="table-responsive">
@@ -263,7 +263,7 @@
 </span>
 </td>
 <td data-condition="">
-<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+<span class="badge rounded-pill" style="background:#dc3545">
 "C Broken"
 </span>
 </td>
@@ -292,7 +292,7 @@
 </span>
 </td>
 <td data-condition="">
-<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+<span class="badge rounded-pill" style="background:#dc3545">
 "C Broken"
 </span>
 </td>
@@ -327,33 +327,6 @@
 </td>
 <td>
 "Cora Client"
-</td>
-</tr>
-<tr>
-<td class="fw-semibold">
-"C read"
-</td>
-<td class="text-muted small d-none d-lg-table-cell">
-"C-READ"
-</td>
-<td class="text-break">
-"C-shelf"
-</td>
-<td class="text-muted small d-none d-md-table-cell">
-"C shelf"
-</td>
-<td class="small">
-<span class="il-st il-st-ok">
-<i aria-hidden="true" class="bi bi-check-circle">
-</i>
-"Auf Lager"
-</span>
-</td>
-<td data-condition="">
-"-"
-</td>
-<td>
-"-"
 </td>
 </tr>
 </tbody>
