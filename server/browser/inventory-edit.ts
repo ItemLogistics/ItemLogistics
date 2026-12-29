@@ -54,7 +54,7 @@ async function openEditModal(id: number) {
 // Where pieces are that have to come back before the item can be converted, and the serial numbers that have to go
 function convertHolds(item: EditedItem) {
     const isReusable = item.itemType === 'Reusable', out = isReusable ? outCount(item) : 0, lost = isReusable ? item.lostCount : 0;
-    const away = [out > 0 && t('{0} checked out', out), item.inCheck && t('In check: {0}', item.inCheck), item.installed && t('Installed: {0}', item.installed), lost > 0 && t('{0} lost', lost)];
+    const away = [out > 0 && t('{0} checked out', out), item.inCheck && t('In check: {0}', item.inCheck), item.prepared && t('Set aside: {0}', item.prepared), item.installed && t('Installed: {0}', item.installed), lost > 0 && t('{0} lost', lost)];
     return { away: away.filter(text => typeof text === 'string'), numbered: isReusable ? item.serials?.active ?? 0 : 0 };
 }
 
@@ -65,10 +65,10 @@ function convertPart(item: EditedItem) {
     const say = (text: string) => `<p class="text-muted small mb-0">${text}</p>`;
     if (item.itemType === 'Kit') return say(t('A kit is a bundle of other items; its type cannot be changed.'));
     if (!_canWrite) return say(t('Item type cannot be changed after creation.'));
-    const target = item.itemType === 'Reusable' ? 'Consumable' : 'Reusable', { away, numbered } = convertHolds(item);
-    if (away.length === 0 && numbered === 0)
+    const target = item.itemType === 'Reusable' ? 'Consumable' : 'Reusable', { away, numbered } = convertHolds(item), held = item.setAside?.[0];
+    if (!held && away.length === 0 && numbered === 0)
         return `<button type="button" class="btn il-btn" id="convert-type-btn" data-target-type="${target}" onclick="handleConvertTypeClick()">${convertLabel(target)}</button>`;
-    const reason = away.length === 0
+    const reason = held ? t('Cannot convert: prepared order {0} has pieces of it. Put them back first.', held.order.id) : away.length === 0
         ? tn(numbered, 'Cannot convert: {0} piece has a serial number. Remove the serial numbers first.', 'Cannot convert: {0} pieces have a serial number. Remove the serial numbers first.')
         : t('Convert to {0} — check in all units first ({1})', t(target),
             [...away, ...(numbered ? [tn(numbered, '{0} piece with a serial number', '{0} pieces with a serial number')] : [])].join(', '));
@@ -84,9 +84,9 @@ function showEditType(item: EditedItem) {
 // Safety context: for reusables, show what's currently out so the total isn't set below outstanding checkouts by accident.
 function showEditStock(item: EditedItem) {
     const qtyHelp = document.getElementById('edit-quantity-help')!, isReusable = item.itemType === 'Reusable';
-    qtyHelp.textContent = !isReusable ? '' : t('{0} checked out · {1} lost · {2} available', outCount(item), item.lostCount || 0, item.availableQuantity)
-        + (item.inCheck ? ' · ' + t('In check: {0}', item.inCheck) : '') + (item.installed ? ' · ' + t('Installed: {0}', item.installed) : '');
-    qtyHelp.classList.toggle('d-none', !isReusable);
+    qtyHelp.textContent = !isReusable ? (item.setAside ? t('Set aside: {0}', asideCount(item)) : '') : t('{0} checked out · {1} lost · {2} available', outCount(item), item.lostCount || 0, item.availableQuantity)
+        + (item.inCheck ? ' · ' + t('In check: {0}', item.inCheck) : '') + (item.prepared ? ' · ' + t('Set aside: {0}', item.prepared) : '') + (item.installed ? ' · ' + t('Installed: {0}', item.installed) : '');
+    qtyHelp.classList.toggle('d-none', !qtyHelp.textContent);
 }
 
 // A serial number was added or removed in the window (item-units.js), which is saved at once: the item has this quantity now and so many

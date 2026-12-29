@@ -12,6 +12,7 @@ import { cultureCompareIgnoreCase } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
 import { inTurns, sortInTurns, turn } from '../../../lib/event-loop.ts';
 import { pieceCheckouts, standing, textColumn, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
+import { holderInEnglish, type Holder, type OrderRef } from '../../../stock/check-places.ts';
 import { allItems, codePointOrder, int32, pagedRows, REUSABLE, type StockItem } from '../../../stock/items.ts';
 import { machineAt } from '../../../stock/machine-status.ts';
 import { allInMaintenance, comesBack, machinesLater } from '../../../stock/machines.ts';
@@ -48,8 +49,10 @@ export interface PieceRow {
     readonly person: string | null;
     /** The client it is out to, or the one who has the machine it is in */
     readonly clientName: string | null;
-    /** In check, or lost from there: place is null when that location is gone */
-    readonly check: { readonly place: string | null } | null;
+    /** In check, or lost from there: place is null when that location is gone. order: it is set aside in that prepared order (#454), storedBy names it */
+    readonly check: { readonly place: string | null; readonly order?: OrderRef } | null;
+    /** Who has it or had it as the record holds it, in English; null without one */
+    readonly storedBy: string | null;
     /** The machine it is in or was lost in, and where that is now */
     readonly installed: Omit<Installed, 'stays'> | null;
     /** The name of that machine; of one that was deleted since only this is left */
@@ -126,8 +129,8 @@ async function withoutRecord(db: Db, pieces: readonly Piece[]): Promise<Map<numb
 const hasIt = (asked: PieceFilter['condition'], condition: Condition | null): boolean =>
     asked === null || (asked === 'any' ? condition !== null : asked === 'none' ? condition === null : condition?.id === asked);
 
-/** The pieces the filter leaves, by the name of their item in the language and then the serial number. */
-export async function pieceList(db: Db, { text, onlyNumbered, condition: asked }: PieceFilter, lang: string): Promise<PieceRow[]> {
+/** The pieces the filter leaves, by the name of their item in the language and then the serial number. holder: the request's text for who has what is set aside, which the filter finds it by. */
+export async function pieceList(db: Db, { text, onlyNumbered, condition: asked }: PieceFilter, lang: string, holder: Holder = holderInEnglish): Promise<PieceRow[]> {
     const pieces = await activePieces(db), records = new Map<number, CheckoutRecord>();
     for (const record of await pieceCheckouts(db)) records.set(record.unitId!, record);
     const free = await withoutRecord(db, pieces.filter(({ id }) => !records.has(id)));
@@ -138,15 +141,15 @@ export async function pieceList(db: Db, { text, onlyNumbered, condition: asked }
         if (onlyNumbered && asset === null || !hasIt(asked, condition)) return;
         const about = { itemName: item.name, sku, serial, asset, condition, location: shelf ?? item.location }, r = records.get(id);
         let row: PieceRow, words: (string | null)[] = [];
-        if (r === undefined) row = { ...about, state: free.get(id)!, person: null, clientName: null, check: null, installed: null, machine: null, expectedBack: false };
+        if (r === undefined) row = { ...about, state: free.get(id)!, person: null, clientName: null, check: null, installed: null, machine: null, expectedBack: false, storedBy: null };
         else {
             const state = standing(r), at = r.installedIn === null ? null : where(r.installedIn), clientId = clientIdOf(r, where);
             const installed = at === null ? null : machineAt(r.installedIn!, r.checkedOutBy, at, above), machine = installed?.machine ?? (r.inMachine ? r.checkedOutBy : null);
             row = {
                 ...about, state, person: r.check !== null || machine !== null ? null : r.checkedOutBy, clientName: clientId === null ? null : clients.get(clientId)?.name ?? null,
-                check: r.check, installed, machine, expectedBack: at !== null && state === 'Installed' && comesBack(r, at),
+                check: r.check, storedBy: r.checkedOutBy, installed, machine, expectedBack: at !== null && state === 'Installed' && comesBack(r, at),
             };
-            words = [row.person, row.clientName, machine, r.check?.place ?? null, ...around(r.check?.place ?? null), ...machinePlace({ installed, standing: state })];
+            words = [row.person, row.clientName, ...(r.check?.order === undefined ? [] : [holder(null, r.checkedOutBy), r.check.order.location]), machine, r.check?.place ?? null, ...around(r.check?.place ?? null), ...machinePlace({ installed, standing: state })];
         }
         if (text === null || [item.name, sku, serial, asset, row.location, ...around(row.location), ...words].some((word) => word !== null && containsIgnoreCase(word, text)))
             listed.push({ row, item: item.id, key });

@@ -75,7 +75,7 @@ body { overflow: hidden auto; }
 .term-level .il-level { flex: 1; margin: 5px 0; }
 .term-level > span { font-size: 13px; color: var(--il-mute); }
 #term-stats .il-sw { display: inline-block; }
-.term-level ~ :is([data-in-check], [data-installed])::before {
+.term-level ~ :is([data-in-check], [data-prepared], [data-installed])::before {
     content: "";
     display: inline-block;
     width: 11px;
@@ -86,6 +86,7 @@ body { overflow: hidden auto; }
     box-shadow: inset 0 0 0 1px var(--il-accent);
     vertical-align: -2px;
 }
+.term-level ~ [data-prepared]::before { background: repeating-linear-gradient(90deg, var(--il-accent) 0 2px, transparent 2px 4px); }
 .term-level ~ [data-installed]::before { background: repeating-linear-gradient(0deg, var(--il-accent) 0 2px, transparent 2px 4px); }
 
 /* ── Buttons: one main colour. Red takes stock away, or stops ─── */
@@ -141,11 +142,12 @@ body { overflow: hidden auto; }
 #term-app:not(.term-listing) > #term-alert.alert-info::before { content: "\f431"; content: "\f431" / ""; }
 #term-app [data-unit] [data-state] { font-weight: 600; color: var(--il-mute); }
 #term-app [data-unit] [data-state="free"] { color: var(--il-ok); }
-#term-app [data-unit] [data-state="check"] { color: var(--il-info); }
+#term-app [data-unit] :is([data-state="check"], [data-state="aside"]) { color: var(--il-info); }
 #term-app [data-unit] [data-state="lost"] { color: var(--il-bad); }
 [data-state="free"]::before { content: "\f26b"; content: "\f26b" / ""; }
 [data-state="out"]::before { content: "\f1c5"; content: "\f1c5" / ""; }
 [data-state="check"]::before { content: "\f28b"; content: "\f28b" / ""; }
+[data-state="aside"]::before { content: "\f171"; content: "\f171" / ""; }
 [data-state="lost"]::before { content: "\f623"; content: "\f623" / ""; }
 
 /* What is to know about the item on the card is a quiet note; only its icon has the colour of the state, and an alarm its border */

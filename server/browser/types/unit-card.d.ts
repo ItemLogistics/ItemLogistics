@@ -22,7 +22,7 @@ declare function needsSerial(item: ItemFigures): boolean;
 /** The sentence that asks for one */
 declare function needsSerialText(item: ItemFigures): string;
 /** Where a piece is, as HTML: with an icon for one in a machine */
-declare function unitState(unit: { state: UnitState; canBe?: UnitCanBe }): string;
+declare function unitState(unit: { state: UnitState; canBe?: UnitCanBe; record?: CheckoutRecord | null }): string;
 /** Whether it can be handed out. */
 declare function canTake(unit: { state: UnitState; canBe?: UnitCanBe }): boolean;
 /** Why a piece in a machine cannot be handed out */

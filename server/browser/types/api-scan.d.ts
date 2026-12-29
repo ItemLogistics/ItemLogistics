@@ -31,6 +31,8 @@ interface LocationFound {
     inside?: { id: number; name: string }[];
     boxes?: LocationBox[];
     itemsWithin?: number;
+    /** The open prepared orders that stand here, by the day they are looked at again. reviewOn: yyyy-MM-dd */
+    orders?: { id: number; name: string; pieces: number; reviewOn: string }[];
 }
 
 /** GET /api/scan: everything a code stands for. */

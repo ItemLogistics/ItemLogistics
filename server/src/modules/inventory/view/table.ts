@@ -24,7 +24,7 @@ const icon = (type: ItemType): string => KIND_ICON[type === REUSABLE ? 'reusable
 const stateWords = ({ t }: PageTexts): Readonly<Record<RowState, readonly [string, string, string]>> => ({
     expired: [t('Expired'), 'calendar-x', 'il-st-bad'], low: [t('Low Stock'), 'exclamation-triangle', 'il-st-warn'],
     incomplete: [t('Incomplete'), 'exclamation-triangle', 'il-st-bad'], lost: [t('Lost'), 'x-circle', 'il-st-bad'],
-    expiring: [t('Expiring soon'), 'clock-history', 'il-st-warn'], check: [t('In check'), 'clipboard-check', 'il-st-info'],
+    expiring: [t('Expiring soon'), 'clock-history', 'il-st-warn'], check: [t('In check'), 'clipboard-check', 'il-st-info'], aside: [t('Prepared'), 'bag-check', 'il-st-info'],
     inst: [t('Installed'), 'pc-display', ''],
     maintenance: [t('Out for maintenance'), 'tools', 'il-st-info'], out: [t('Checked Out'), 'box-arrow-up-right', ''],
 });

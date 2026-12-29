@@ -94,6 +94,7 @@ const BY_STATE: Record<State, string[]> = {
     exp: ['expired', 'expires on day 30'],
     lost: ['late but lost', 'lost', 'lost in a machine'],
     check: ['check', 'check and late'],
+    aside: [], // with prepared orders: orders-readers.test.ts
     inst: ['installed', 'installed and out'],
     out: ['check and late', 'installed and out', 'kit late', 'kit out', 'out'],
     free: [], // below: all but the three with nothing available

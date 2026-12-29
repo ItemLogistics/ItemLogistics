@@ -56,7 +56,7 @@ function figures(item: ItemStatus, left: number): string {
     const low = item.isLowStock ? 'text-warning' : '';
     if (item.itemType === 2)
         return figure(item.buildableQuantity, t('Kits'), item.buildableQuantity > 0 ? 'text-success' : 'text-danger') + figure(item.components?.length ?? 0, t('Items'), 'text-muted');
-    if (item.itemType === 0) return figure(left, t('In Stock'), left > 0 ? low : 'text-danger') + figure(item.minimumQuantity, t('Min Qty'), 'text-muted');
+    if (item.itemType === 0) return figure(left, t('In Stock'), left > 0 ? low : 'text-danger') + figure(item.minimumQuantity, t('Min Qty'), 'text-muted') + asideLines(item, 'btn btn-outline-secondary term-btn px-3');
 
     // The stock bar (item-level.js), and the figures with its patterns, which say the same
     const bar = levelHtml(item), pattern = (part: string) => (bar ? `<i class="il-sw il-level-${part}"></i>` : '');
@@ -106,10 +106,11 @@ function drawHolders(item: ItemStatus) {
         <div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 term-co-item${record.installed || record.check ? ` flex-wrap gap-2" data-record="${record.id}` : ''}">
             <div><span class="fw-semibold">${esc(holderText(record))}</span><span class="text-muted ms-1">${record.unit ? esc(serialText(record)) : `×${record.quantity}`}</span>
                 <div class="text-muted small">${fmtUtc(record.checkedOutAt, 'date')}</div></div>
-            <button class="btn btn-success term-btn px-3" onclick="termCheckin(${record.id},${!!record.check})"><i class="bi bi-box-arrow-in-down me-1"></i>${returnText(record)}</button>
+            ${record.check?.order ? orderLink(record.check.order, 'btn btn-outline-secondary term-btn px-3')
+                : `<button class="btn btn-success term-btn px-3" onclick="termCheckin(${record.id},${!!record.check})"><i class="bi bi-box-arrow-in-down me-1"></i>${returnText(record)}</button>`}
         </div>`).join('');
     // In check it can be written off, too, for Admin and Manager
-    if (mayManage()) for (const record of records.filter((r) => r.check)) {
+    if (mayManage()) for (const record of records.filter((r) => r.check && !r.check.order)) {
         const back = document.querySelector(`#term-active-list [data-record="${record.id}"] > .btn`)!, buttons = document.createElement('div');
         buttons.className = 'd-flex flex-wrap justify-content-end gap-2 ms-auto';
         back.replaceWith(buttons);

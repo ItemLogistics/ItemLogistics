@@ -6,8 +6,8 @@
     // { all, least, parts: [[pattern, pieces], ...] } from the numbers of the status answer, which the page never adds up on its own:
     // null when they do not make up the quantity. The rest up to the minimum is what is missing.
     window.levelParts = function (s) {
-        var inCheck = s.inCheck || 0, installed = s.installed || 0;
-        var parts: [string, number][] = [['on', s.availableQuantity], ['out', s.checkedOutCount - inCheck - installed], ['check', inCheck], ['inst', installed], ['maint', s.outForMaintenanceCount], ['lost', s.lostCount]];
+        var inCheck = s.inCheck || 0, prepared = s.prepared || 0, installed = s.installed || 0;
+        var parts: [string, number][] = [['on', s.availableQuantity], ['out', s.checkedOutCount - inCheck - prepared - installed], ['check', inCheck], ['aside', prepared], ['inst', installed], ['maint', s.outForMaintenanceCount], ['lost', s.lostCount]];
         var sum = parts.reduce(function (n, part) { return n + part[1]; }, 0);
         if (sum !== s.quantity || parts.some(function (part) { return !(part[1] >= 0); })) return null;
         var least = Math.max(s.minimumQuantity, 0), all = Math.max(s.quantity, least, 1);

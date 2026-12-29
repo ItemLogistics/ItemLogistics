@@ -178,6 +178,8 @@ interface ScanListCore {
     settle(rowsBox: Element, drawn: ScanRow[], locked: boolean): void;
     groupsOf(item: ItemFigures): ScanGroup[];
     named(groups: ScanGroup[], id: number | null | undefined): ScanGroup | null;
+    /** Not set aside in a prepared order, which no row books */
+    notAside(group: ScanGroup): boolean;
     /** Asks which group is meant. */
     whose(meaning: ScanMeaning): ScanMeaning;
     /** How many are on the shelf without a serial number */
@@ -201,7 +203,11 @@ interface ScanPieces {
     /** Whether the piece can be one of this group. */
     fits(unit: ItemUnit, group: ScanGroup): boolean;
     choice(group: ScanGroup): ScanGroup;
-    /** Parts that stay with a client in a machine. */
+    /** Set aside in a prepared order: a row about it is refused. */
+    inOrder(group: ScanGroup | CheckoutRecord): boolean;
+    /** Why, as the server says it */
+    aside(item: { name: string; unit?: { serialNumber: string } | null }, group: ScanGroup | CheckoutRecord): ScanMeaning;
+    /** Parts that stay with a client in a machine, and what is set aside: meant only when it is chosen. */
     stays(group: ScanGroup): boolean;
     /** The groups to choose from, null when there is nothing to choose. */
     offered(ask: ScanGroup[]): ScanGroup[] | null;

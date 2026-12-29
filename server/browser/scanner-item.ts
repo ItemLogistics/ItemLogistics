@@ -59,7 +59,7 @@ function loadItemStatus(item: ItemStatus): void {
     if (isReusable && item.lostCount > 0) figures.push([t('Lost'), item.lostCount, 'text-danger']);
     scanPart('item-stats').innerHTML = figures.map(function (f) {
         return '<div><dt>' + f[0] + '</dt><dd' + (f[2] ? ' class="' + f[2] + '"' : '') + '>' + f[1] + '</dd></div>';
-    }).join('') + (isReusable ? checkLine(item) : '');
+    }).join('') + (isReusable ? checkLine(item) : asideLines(item, 'btn il-btn'));
     updateScanStockBadge(item);
     if (isReusable) renderReusableActions(item);
     else if (!isKit && scans) showScanPart('consumable-actions', true);
@@ -104,12 +104,12 @@ function renderReusableActions(item: ItemStatus): void {
     scanPart('checkout-list').innerHTML = checkouts.map(function (c) {
         return '<div class="il-out"' + (c.installed || c.check ? ' data-record="' + c.id + '"' : '') + '><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>' + (c.unit ? escHtml(serialText(c)) : 'x' + c.quantity) + '</span> ' +
             '<span class="text-muted">' + window.fmtUtc(c.checkedOutAt, 'date') + '</span></p></div>' +
-            (scans ? '<div class="il-out-do">' +
+            (c.check && c.check.order ? '<div class="il-out-do">' + orderLink(c.check.order, 'btn il-btn') + '</div>' : scans ? '<div class="il-out-do">' +
             (window.canManage ? '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="doMarkLost(' + c.id + ')">' + t('Mark Lost') + '</button>' : '') +
             '<button type="button" class="btn il-btn" onclick="doCheckin(' + c.id + ',' + !!c.check + ')"><i class="bi bi-box-arrow-in-down"></i>' + escHtml(returnText(c)) + '</button>' +
             '</div>' : '') + '</div>';
     }).join('');
-    if (window.canManage) checkouts.filter(function (c) { return !!c.check; }).forEach(function (c) {
+    if (window.canManage) checkouts.filter(function (c) { return !!c.check && !c.check.order; }).forEach(function (c) {
         var buttons = document.querySelector('#checkout-list [data-record="' + c.id + '"] .il-out-do');
         if (buttons) buttons.prepend(writeOffButton(item, { record: c }, WRITE_OFF, function () { return buttons!; }, { book: doWriteOff }));
     });

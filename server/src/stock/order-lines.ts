@@ -86,6 +86,52 @@ export const consumableIn = (db: Db, item: number): { readonly order: OrderRef; 
     LEFT JOIN "Locations" AS "l" ON "l"."Id" = "o"."LocationId" WHERE "c"."InventoryItemId" = ? ORDER BY "o"."Id"`, int(item))
     .map((r) => ({ order: { id: int32(r['Id'], 'Id'), name: String(r['ForName']), location: textOrNull(r['Place']) }, quantity: int32(r['Quantity'], 'Quantity') }));
 
+/** How much is set aside in all open orders, by the Id of the item; an item without any is not in it. */
+export interface AsideByItem {
+    /** Pieces on records: they count as checked out, and as nothing else a list shows */
+    readonly pieces: ReadonlyMap<number, number>;
+    /** What left the stock of a consumable: it is in no other number of the item */
+    readonly consumables: ReadonlyMap<number, number>;
+}
+export function asideByItem(db: Db): AsideByItem {
+    const byItem = (rows: Row[]): Map<number, number> => new Map(rows.map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
+    return {
+        pieces: byItem(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces" FROM ${SET_ASIDE} WHERE "o"."Id" IS NOT NULL GROUP BY "r"."InventoryItemId" -- any order`)),
+        consumables: byItem(all(db, `SELECT "c"."InventoryItemId", sum("c"."Quantity") AS "Pieces" FROM "PreparedConsumables" AS "c"
+            INNER JOIN "PreparedOrders" AS "o" ON "o"."Id" = "c"."OrderId" AND "o"."EndedAt" IS NULL WHERE "c"."Quantity" > 0 GROUP BY "c"."InventoryItemId" -- any order`)),
+    };
+}
+/** Both of an item. */
+export const asideOf = ({ pieces, consumables }: AsideByItem, item: number): number => (pieces.get(item) ?? 0) + (consumables.get(item) ?? 0);
+
+/** An open order that stands at a location. */
+export type OrderThere = {
+    readonly id: number;
+    readonly name: string;
+    /** What is set aside in it, pieces and consumables */
+    readonly pieces: number;
+    /** yyyy-MM-dd */
+    readonly reviewOn: string;
+};
+/** The open orders that stand at a location, by the day they are looked at again. */
+export function ordersAt(db: Db, location: number): OrderThere[] {
+    const orders = all(db, 'SELECT "Id", "ForName", "ReviewOn" FROM "PreparedOrders" WHERE "LocationId" = ? AND "EndedAt" IS NULL ORDER BY "ReviewOn", "Id"', int(location));
+    if (orders.length === 0) return [];
+    const pieces = new Map<number, number>();
+    for (const r of [
+        ...all(db, `SELECT "o"."Id", sum("r"."Quantity") AS "Pieces" FROM ${SET_ASIDE} WHERE "o"."LocationId" = ? GROUP BY "o"."Id" -- any order`, int(location)),
+        ...all(db, `SELECT "o"."Id", sum("c"."Quantity") AS "Pieces" FROM "PreparedOrders" AS "o" INNER JOIN "PreparedConsumables" AS "c" ON "c"."OrderId" = "o"."Id"
+            WHERE "o"."LocationId" = ? AND "o"."EndedAt" IS NULL GROUP BY "o"."Id" -- any order`, int(location)),
+    ]) {
+        const id = int32(r['Id'], 'Id');
+        pieces.set(id, (pieces.get(id) ?? 0) + int32(r['Pieces'], 'Quantity'));
+    }
+    return orders.map((r) => {
+        const id = int32(r['Id'], 'Id');
+        return { id, name: String(r['ForName']), pieces: pieces.get(id) ?? 0, reviewOn: String(r['ReviewOn']) };
+    });
+}
+
 /** The records set aside in an order as groups (groups.ts), by lineKey: a numbered piece alone, the others of an item together. */
 export function groupsIn(db: Db, order: OrderRef): Map<string, Group> {
     const found = new Map<string, RecordRow[]>();

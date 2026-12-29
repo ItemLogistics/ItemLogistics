@@ -8,6 +8,7 @@
 // Anybody who may book can write a note of any length, so nothing here takes longer than the text is long: the note is cut off first,
 // then the fixed parts of the sentence are looked for one after the other, never with one expression for all of them.
 import { DEFAULT_LANGUAGE, LANGUAGES, type Texts, type Translate } from '../modules/texts/catalog.ts';
+import { orderNumber } from '../stock/check-places.ts';
 import { SENTENCES, TAILS, type Sentence, type Tail } from './sentences.ts';
 
 /** A sentence as the parts between its values; a count is in the part around it, as digits, but never in the last one. */
@@ -154,12 +155,12 @@ function read(action: string, details: string): Reading & { readonly note: strin
     return best === undefined ? null : { ...best, note: details.slice(at) };
 }
 
-const IN_CHECK = 'In check: ', IN_ORDER = /^Prepared order (\d{1,10})$/;
+const IN_CHECK = 'In check: ';
 /** Who has something can be a check place, or a prepared order (stock/check-places.ts storedHolder, storedOrder). */
 function shownValue(t: Translate, value: string): string {
     if (value.startsWith(IN_CHECK)) return t('In check: {0}', value.slice(IN_CHECK.length));
-    const order = IN_ORDER.exec(value);
-    return order === null ? value : t('Prepared order {0}', order[1]!);
+    const order = orderNumber(value);
+    return order === null ? value : t('Prepared order {0}', order);
 }
 
 /** The details of an entry of the log in the language of t; null stays null. */

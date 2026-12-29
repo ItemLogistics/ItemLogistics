@@ -1,7 +1,8 @@
 // The status of one item (#65 step 10b, read only), as CheckoutService.GetItemStatusAsync built it for the item window,
 // the scan window and the Terminal: the item with its counts, its open and lost checkouts, a kit's lines and the kits
 // that are out, and its maintenance. The members and their order are those of ItemStatusDto. Only while something of it is in
-// check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is. The same for what is in
+// check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is. What is set aside in a prepared
+// order (#454) is not in inCheck but in prepared, and its check has order; setAside says it for a consumable, by order. The same for what is in
 // a machine (#11): installed, the number of those pieces, and in each such record, also a lost one, its machine. Only an item
 // with numbered pieces (#10) has serials, how many they are and what is there without a number, and only the status asked for
 // one has unit.
@@ -18,6 +19,7 @@ import { availableOf, byCulture, itemById, type StockItem } from './item-row.ts'
 import { int32, isLowStock, KIT, REUSABLE, type ItemType } from './items.ts';
 import { machinesLater } from './machines.ts';
 import { nextDueDate } from './maintenance-due.ts';
+import { consumableIn } from './order-lines.ts';
 import { locationIn, placesAbove } from './place-tree.ts';
 import { markedJson, unitJson } from './unit-status.ts';
 import { pieceCounts, unitsOf } from './units.ts';
@@ -50,6 +52,12 @@ const kitsOut = (db: Db, kit: number): Json[] =>
             isLost: flag(r['IsLost']), notes: textOrNull(r['Notes']), clientId: intOrNull(r['ClientId'], 'ClientId'), jobNumber: textOrNull(r['JobNumber']),
         }));
 
+/** What of an item is set aside in prepared orders: how many pieces, and of a consumable how much in each. Neither is there without any. */
+export const asideJson = (prepared: number, setAside: ReturnType<typeof consumableIn>): { readonly [name: string]: Json } => ({
+    ...(prepared === 0 ? {} : { prepared }),
+    ...(setAside.length === 0 ? {} : { setAside: setAside.map(({ order, quantity }) => ({ order: { ...order }, quantity })) }),
+});
+
 function dueDate(db: Db, item: number): string | null {
     const r = get(db, 'SELECT "m"."LastMaintainedDate", "m"."IntervalValue", "m"."IntervalUnit" FROM "MaintenanceSchedules" AS "m" WHERE "m"."InventoryItemId" = ? LIMIT 1', int(item));
     return r === undefined ? null
@@ -75,7 +83,8 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
     const removed = new Set([...active, ...lost].some((r) => r.unit !== null) ? unitsOf(db, id).filter((piece) => piece.retired).map((piece) => piece.id) : []);
     const statusJson = (r: RecordRow): Json => (r.unit !== null && removed.has(r.unit.id) ? { ...(asJson(r) as object), unit: { ...r.unit, removed: true } } : asJson(r));
     const serials = pieceCounts(db, item);
-    const inCheck = active.reduce((sum, r) => sum + (marks.has(r.id) ? r.quantity : 0), 0);
+    const pieces = (are: (mark: Mark) => boolean): number => active.reduce((sum, r) => sum + (marks.has(r.id) && are(marks.get(r.id)!) ? r.quantity : 0), 0);
+    const inCheck = pieces((mark) => mark.order === undefined), prepared = pieces((mark) => mark.order !== undefined), setAside = consumableIn(db, id);
     const installed = active.reduce((sum, r) => sum + (r.installedIn === null ? 0 : r.quantity), 0);
     return {
         id: item.id, name: item.name, sku: item.sku, location: item.location, itemType: typeJson(item.type, as),
@@ -93,6 +102,7 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: nu
         outForMaintenanceCount: item.maintenance, nextMaintenanceDue: dueDate(db, item.id),
         maintenanceOut: get(db, 'SELECT 1 FROM "MaintenanceVisits" AS "v" WHERE "v"."InventoryItemId" = ? AND "v"."ReturnedAt" IS NULL LIMIT 1', int(item.id)) !== undefined,
         ...(inCheck === 0 ? {} : { inCheck }),
+        ...asideJson(prepared, setAside),
         ...(installed === 0 ? {} : { installed }),
         ...(serials === null ? {} : { serials: { ...serials } }),
         ...(unit === null ? {} : { unit }),

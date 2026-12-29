@@ -21,7 +21,7 @@ export const kind = (ctx: PageContext, type: TypeName): Html =>
     html`<span class="il-rep-kind il-boxed"><i class="bi bi-${KIND_ICON[KINDS[type]]}" aria-hidden="true"></i>${typeText(ctx.texts, type)}</span>`;
 
 const STANDINGS: Readonly<Record<Standing, readonly [Tone, string]>> = {
-    'Checked out': [null, 'box-arrow-up-right'], 'In check': ['info', 'clipboard-check'], Installed: [null, 'pc-display'], Returned: ['ok', 'check-circle'],
+    'Checked out': [null, 'box-arrow-up-right'], 'In check': ['info', 'clipboard-check'], Prepared: ['info', 'bag-check'], Installed: [null, 'pc-display'], Returned: ['ok', 'check-circle'],
     Lost: ['bad', 'x-circle'], 'Written off': ['bad', 'dash-circle'], Used: [null, 'box'],
 };
 /** What became of a checkout. */

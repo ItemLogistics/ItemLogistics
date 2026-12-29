@@ -252,14 +252,15 @@ function showStock(s: ItemDetails) {
     const bar = document.getElementById('modal-level')!;
     bar.innerHTML = isReusable ? levelHtml(s) : '';
     document.getElementById('modal-stats')!.classList.toggle('il-figs-level', bar.innerHTML !== '');
+    showAside(s);
     setText('modal-stat-qty-label', isReusable ? t('Total') : isKit ? t('Kits Available') : t('In Stock'));
     const numbers = { qty: isKit ? s.buildableQuantity : s.quantity, min: s.minimumQuantity, available: s.availableQuantity, out: outCount(s),
-        check: s.inCheck || 0, inst: s.installed || 0, maint: s.outForMaintenanceCount, lost: s.lostCount };
+        check: s.inCheck || 0, ...(document.getElementById('stat-aside-col') ? { aside: s.prepared || 0 } : {}), inst: s.installed || 0, maint: s.outForMaintenanceCount, lost: s.lostCount };
     for (const [name, number] of Object.entries(numbers)) {
         const col = document.getElementById(`stat-${name}-col`)!;
         setText('modal-stat-' + name, String(number));
         col.classList.toggle('il-figs-none', number === 0);
-        const isShown = name === 'qty' || name === 'min' || isReusable && (number > 0 || !['check', 'inst', 'maint'].includes(name));
+        const isShown = name === 'qty' || name === 'min' || isReusable && (number > 0 || !['check', 'aside', 'inst', 'maint'].includes(name));
         col.classList.toggle('d-none', !isShown);
     }
     document.getElementById('modal-stat-lost')!.classList.toggle('text-danger', s.lostCount > 0);
@@ -271,6 +272,14 @@ function showStock(s: ItemDetails) {
     if (inStock(s) <= 0) headline.classList.add('text-danger');
     else if (s.isLowStock) headline.classList.add('text-warning');
     else if (isReusable || isKit) headline.classList.add('text-success');
+}
+
+// What is set aside in prepared orders (#454): a number of its own, or lines for a consumable. The page has neither until the first item that needs it
+function showAside(s: ItemDetails) {
+    if (s.prepared && !document.getElementById('stat-aside-col')) document.getElementById('stat-check-col')!.insertAdjacentHTML('afterend',
+        `<div id="stat-aside-col"><dt id="modal-stat-aside-label">${t('Prepared')}</dt><dd><i class="il-sw il-level-aside"></i><span id="modal-stat-aside"></span></dd></div>`);
+    document.getElementById('modal-aside')?.remove();
+    if (s.setAside) document.getElementById('modal-stats')!.insertAdjacentHTML('afterend', `<div id="modal-aside" class="mb-3">${asideLines(s, 'btn il-btn')}</div>`);
 }
 
 function setText(id: string, text: string) { document.getElementById(id)!.textContent = text; }
@@ -322,6 +331,7 @@ const sayRecord = (c: CheckoutRecord, when: string): OutRow => ({ who: holderTex
 
 function activeRow(c: CheckoutRecord) {
     const days = Math.floor((Date.now() - Date.parse(c.checkedOutAt)) / 86400000), when = days <= 0 ? t('today') : tn(days, '{0} day ago', '{0} days ago');
+    if (c.check?.order) return outRow(sayRecord(c, when), '', orderLink(c.check.order, 'btn il-btn'));
     const lost = _canWrite ? `<button type="button" class="btn btn-link il-link-risk" onclick="handleMarkLost(${c.id})">${t('Mark Lost')}</button>` : '';
     // Of several pieces in a machine it is asked first how many come out: that question has a note of its own
     const back = _canBook ? `${c.installed && c.quantity > 1 ? '' : noteField('ci-notes-' + c.id)}
@@ -335,7 +345,7 @@ function buildActiveCheckouts(checkouts: CheckoutRecord[]) {
     const installed = rowsOf(true), others = rowsOf(false);
     redraw(document.getElementById('active-checkouts-list')!, (others.length ? outRows(others) : `<p class="text-muted mt-2">${t('No active checkouts.')}</p>`) +
         (installed.length ? `<h3 class="mt-3">${t('Installed')}</h3><div data-installed>${outRows(installed)}</div>` : ''));
-    if (_canWrite) checkouts.filter(c => c.check).forEach(offerWriteOff);
+    if (_canWrite) checkouts.filter(c => c.check && !c.check.order).forEach(offerWriteOff);
 }
 
 function lostRow(c: CheckoutRecord) {

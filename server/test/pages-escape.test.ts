@@ -128,14 +128,15 @@ const lostRow = (v: string): LostRow => ({
     writtenOffAt: TIME, writtenOffBy: v, serial: v, asset: v, condition: { id: 1, name: v, color: v }, direct: false, wasIn: null,
 });
 const pieceRow = (v: string): PieceRow => ({
-    itemName: v, sku: v, serial: v, asset: v, condition: { id: 1, name: v, color: v }, location: v, state: 'Checked out', person: v, clientName: `${v}2`, check: null, installed: null, machine: null, expectedBack: false,
+    itemName: v, sku: v, serial: v, asset: v, condition: { id: 1, name: v, color: v }, location: v, state: 'Checked out', person: v, storedBy: v, clientName: `${v}2`, check: null, installed: null, machine: null, expectedBack: false,
 });
+const NONE_ASIDE = { pieces: new Map<number, number>(), consumables: new Map<number, number>() };
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
-    stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, { inCheck: new Map([[1, 1]]), installed: new Map([[1, 2]]) }),
-    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], { inCheck: new Map(), installed: new Map([[1, 2]]) }, new Map([[1, new Map([[v, 2]])]]), new Map([[v, [{ id: 1, name: v }]]])),
+    stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, { inCheck: new Map([[1, 1]]), installed: new Map([[1, 2]]), aside: NONE_ASIDE }),
+    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], { inCheck: new Map(), installed: new Map([[1, 2]]), aside: NONE_ASIDE }, new Map([[1, new Map([[v, 2]])]]), new Map([[v, [{ id: 1, name: v }]]])),
     kits: (v) => kitsTab(ctx, [{ kit: reportItem(v), buildable: 0, memberCount: 1, shortfalls: [{ item: reportItem(v), perKit: 2, available: 1, short: 1 }], withoutQuantity: [reportItem(v)] }]),
     reconcile: (v) => reconcileTab(ctx, [{ kitCheckoutId: 1, kitItemId: 1, kitName: v, checkedOutBy: v, checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]),
-    expiry: (v) => expiryTab(ctx, { expired: [{ item: reportItem(v), expiry: DAY, days: -1 }], expiring: [{ item: reportItem(v), expiry: DAY, days: 3 }] }),
+    expiry: (v) => expiryTab(ctx, { expired: [{ item: reportItem(v), expiry: DAY, days: -1 }], expiring: [{ item: reportItem(v), expiry: DAY, days: 3 }] }, NONE_ASIDE),
     barcodes: (v) => barcodesTab(ctx, {
         show: 'serials', hasSerials: true, labels: [{ name: v, code: v, place: v, ticked: true, size: v }], withoutSku: 1,
         shared: { rev: 'r', sizes: { sizes: [{ name: v, width: 62, height: 29 }], locations: v, uncategorized: v, categories: { 1: v } }, categoryList: [{ id: 1, name: v }] },
@@ -147,13 +148,13 @@ const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
     }),
     checkout: (v) => checkoutsTab(ctx, {
         filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows: [checkoutRow(v), { ...checkoutRow(v), standing: 'In check', checkPlace: v }],
-        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: true,
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: true, prepared: true,
     }),
     'checkout&show=Installed': (v) => checkoutsTab(ctx, {
         filter: { show: 'Installed', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: true },
         rows: ([{ state: 'out', holder: v }, { state: 'out', client: { id: 7, name: v } }, { state: 'free', location: v, locationIn: [v] }, { state: 'check', location: v }] as const)
             .map((at) => ({ ...checkoutRow(v), standing: 'Installed', installed: { machine: v, in: [v], ...at }, expectedBack: true, machine: v })),
-        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: false,
+        clients: new Map([[7, { name: v, number: v }]]), installed: { all: 2, here: 1 }, expected: false, prepared: false,
     }),
     jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{
         jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],
@@ -222,7 +223,7 @@ test('the Inventory page (#65 step 10h): no text of an item, a category, a tag, 
     const page = (more: Partial<typeof VALUES>): string => {
         const v = { ...VALUES, ...more };
         const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, states: ['low', 'lost', 'check'] as const, tags: [v.tag], serials: [v.serial], pictograms: ['Flammable'] };
-        const list = { asked: [row], categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, similar: true, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true, hasInstalled: true, hasCondition: true };
+        const list = { asked: [row], categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, similar: true, ownNumbers: true, states: new Map([[null, 1]]), kinds: new Map(), hasKits: true, hasInstalled: true, hasCondition: true, hasAside: true };
         const query = { search: v.search, category: 1, state: 'low', type: 'kit', sort: '-qty', item: null, open: 1, row: null, message: `ok:${v.message}` } as const;
         return join([...inventoryBody(ctx, { query, list, canWrite: true }), rowAnswer(ctx, { query, list, canWrite: true })]).toString();
     };

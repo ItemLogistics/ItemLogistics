@@ -23,7 +23,7 @@ window.scanMachines = (function () {
     }
 
     // Whom or what the pieces of a checkout come from
-    function holder(record: ScanGroup | CheckoutRecord): string { return record.installed ? record.installed.machine : record.check ? checkPlace(record) || t('In check') : record.checkedOutBy!; }
+    function holder(record: ScanGroup | CheckoutRecord): string { return record.check && record.check.order ? t('Prepared order {0}', record.check.order.id) : record.installed ? record.installed.machine : record.check ? checkPlace(record) || t('In check') : record.checkedOutBy!; }
     function install(record: ScanGroup | CheckoutRecord | null, ask: ScanGroup[]): ScanMeaning {
         return { kind: 'install', record: record, ask: scanPieces.offered(ask), problem: null, text: !record || !record.id ? t('From the shelf')
             : record.installed ? t('From {0} into this machine', holder(record)) : t('Comes from {0}', holder(record)) };
@@ -33,11 +33,12 @@ window.scanMachines = (function () {
 
     // Pieces without a serial number: the shelf first, then the only other place they can be from
     function byCount(row: ScanRow, machine: ScanMachine): ScanMeaning {
-        var core = scanListCore, item = row.item, free = core.free(item), all = core.groupsOf(item), others = all.filter(not(here(machine)));
+        var core = scanListCore, item = row.item, free = core.free(item), open = core.groupsOf(item), all = open.filter(core.notAside), others = all.filter(not(here(machine)));
         var shelf: ScanGroup | null = free > 0 ? { id: 0, checkedOutBy: t('From the shelf'), quantity: free, checkedOutAt: null, jobNumber: null } : null;
         var ask = shelf ? others.concat([shelf]) : others, chosen = core.named(ask, row.recordId);
         if (!chosen && (free >= row.quantity || !others.length)) {
             if (!free && all.length) return already(item.name, machine);
+            if (!free && open.length) return scanPieces.aside(item, open[0]!);
             chosen = shelf;
         } else if (!chosen) {
             var coming = others.filter(not(scanPieces.stays));
@@ -60,13 +61,16 @@ window.scanMachines = (function () {
         if (machine.unitId === unit.id) return refused(t('{0} cannot be installed in itself.', what));
         if (machine.unitId && isIn(unit.inside, machine.unitId)) return refused(t('{0} cannot be installed in {1}, because {1} is inside {0}.', what, machine.text));
         if (unit.state === 'lost') return refused(scanPieces.isLost(unit));
+        if (unit.record && scanPieces.inOrder(unit.record)) return scanPieces.aside(item, unit.record);
         if (unit.record) return here(machine)(unit.record) ? already(what, machine) : install(unit.record, []);
 
         // Free. It is one of those that are out without a number, or it was on the shelf
         var groups = scanListCore.groupsOf(item), others = groups.filter(not(here(machine))).filter(function (g) { return scanPieces.fits(unit, g); }).map(scanPieces.choice);
         var shelf = scanPieces.shelfOf(item, item.availableQuantity > 0), ask = shelf ? others.concat([shelf]) : others;
         var chosen = scanListCore.named(ask, row.recordId), is = scanPieces.where(row, groups);
-        if (chosen) return install(chosen, ask);
+        if (chosen) return from(chosen);
+        // Out of a prepared order it comes only there
+        function from(group: ScanGroup): ScanMeaning { return scanPieces.inOrder(group) ? Object.assign(scanPieces.aside(item, group), { record: group, ask: scanPieces.offered(ask) }) : install(group, ask); }
         if (is.sure === null) {
             if (!shelf) return refused(scanPieces.notThere(item));
             var there = install(shelf, ask);
@@ -74,7 +78,7 @@ window.scanMachines = (function () {
             return there;
         }
         if (is.held && here(machine)(is.held)) return already(what, machine);
-        if (is.sure && !scanPieces.stays(is.sure)) return install(scanListCore.named(ask, is.sure.id) || scanPieces.choice(is.sure), ask);
+        if (is.sure && (!scanPieces.stays(is.sure) || scanPieces.inOrder(is.sure))) return from(scanListCore.named(ask, is.sure.id) || scanPieces.choice(is.sure));
         if (!is.sure && !is.of) return refused(is.problem!);
         var open = install(null, ask);
         open.ask = ask.length ? ask : null;

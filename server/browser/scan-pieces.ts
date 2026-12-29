@@ -13,6 +13,12 @@ window.scanPieces = (function () {
 
     function refused(problem: string): ScanMeaning { return { kind: 'refused', problem: problem }; }
 
+    // What is set aside in a prepared order (#454) is booked only there: a row about it says which one, as the server does (setAsideIn in unit-write.ts)
+    function inOrder(group: ScanGroup | CheckoutRecord): boolean { return !!group.check && !!group.check.order; }
+    function aside(item: { name: string; unit?: { serialNumber: string } | null }, group: ScanGroup | CheckoutRecord): ScanMeaning {
+        return refused(t('{0} belongs to prepared order {1}. Open it to book it.', title(item), group.check!.order!.id));
+    }
+
     // Whether the piece can be one of these without a number: not if it came back since the last of them went out
     function fits(unit: ItemUnit, group: ScanGroup): boolean {
         var since = Date.parse(group.newest || group.checkedOutAt!);
@@ -20,15 +26,16 @@ window.scanPieces = (function () {
     }
     function choice(group: ScanGroup): ScanGroup {
         return { id: group.id, ids: group.ids, check: group.check, installed: group.installed, checkedOutBy: group.checkedOutBy, checkedOutAt: group.checkedOutAt, jobNumber: group.jobNumber, quantity: 1,
-            label: group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.installed ? machineChoice(group.installed) : group.checkedOutBy) };
+            label: inOrder(group) ? t('This is the one from {0}', t('Prepared order {0}', group.check!.order!.id)) : group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.installed ? machineChoice(group.installed) : group.checkedOutBy) };
     }
-    // Parts that stay with a client in a machine (#11): they are out for years, so a row means them only when they are chosen
-    function stays(group: ScanGroup): boolean { return !!group.installed && group.installed.stays; }
+    // Parts that stay with a client in a machine (#11): they are out for years, so a row means them only when they are chosen. And what is set aside, which is refused then
+    function stays(group: ScanGroup): boolean { return inOrder(group) || !!group.installed && group.installed.stays; }
     // The checkouts to choose from: several, or one that is taken only so
     function offered(ask: ScanGroup[]): ScanGroup[] | null { return ask.length > 1 || ask.some(stays) ? ask : null; }
 
     // It comes back from this checkout, out of a machine, or from the check: into check, or to its place, which a shelf changes for it alone
     function back(item: ItemStatus, record: ScanGroup | CheckoutRecord, place: ScanTarget['place'] | null): ScanMeaning {
+        if (inOrder(record)) return aside(item, record);
         if (place && place.check) return { kind: 'check', record: record,
             text: record.check ? t('Put into check') : record.installed ? t('Take out of {0}, then into check', record.installed.machine) : t('Return from {0}, then into check', record.checkedOutBy),
             problem: record.check && record.check.id === place.id ? t('{0} is already in check at {1}.', title(item), place.name) : null };
@@ -39,8 +46,11 @@ window.scanPieces = (function () {
                 : other ? t('Return from {0}. Usual place becomes {1}', record.checkedOutBy, place!.name) : t('Return from {0}', record.checkedOutBy) };
     }
 
-    // Why a free piece cannot be handed out while nothing of its item is available
+    // Why a free piece cannot be handed out while nothing of its item is available, as the server says it (notOnShelf in unit-write.ts): in a prepared order for certain, or
+    // it helps to return what may be this piece
     function notThere(item: ItemFigures): string {
+        var only = where({ item: item as ItemStatus }, scanListCore.groupsOf(item)).sure;
+        if (only && inOrder(only)) return aside(item, only).problem!;
         return item.serials!.outWithout > 0
             ? t('S/N {0} cannot be handed out: nothing of {1} is available. Return the piece first.', item.unit!.serialNumber, item.name)
             : t('S/N {0} cannot be handed out: nothing of {1} is available.', item.unit!.serialNumber, item.name);
@@ -55,8 +65,9 @@ window.scanPieces = (function () {
     }
 
     // Why a piece that is on this checkout cannot be handed out, as the server says it (heldBy in unit-write.ts)
-    function heldBy(unit: UnitName, group: ScanGroup | CheckoutRecord): string {
-        return group.check ? t('S/N {0} is in check. Release it first.', unit.serialNumber)
+    function heldBy(item: ItemFigures, group: ScanGroup | CheckoutRecord): string {
+        var unit = item.unit!;
+        return inOrder(group) ? aside(item, group).problem! : group.check ? t('S/N {0} is in check. Release it first.', unit.serialNumber)
             : group.installed ? t('S/N {0} is installed in {1}. Take it out first.', unit.serialNumber, group.installed.machine)
             : t('S/N {0} is already checked out to {1}.', unit.serialNumber, group.checkedOutBy);
     }
@@ -79,7 +90,7 @@ window.scanPieces = (function () {
     // Why a free piece is not on the shelf, when there is only one other place for it: nothing is asked then. null: it may be there, or at several
     function away(item: ItemFigures): string | null | undefined {
         var is = where({ item: item as ItemStatus }, scanListCore.groupsOf(item));
-        return is.held ? heldBy(item.unit!, is.held) : is.sure === undefined && !is.of ? is.problem : null;
+        return is.held ? heldBy(item, is.held) : is.sure === undefined && !is.of ? is.problem : null;
     }
     function question(item: ItemFigures): string { return t('Some pieces of {0} are out without a serial number. Choose where S/N {1} was.', item.name, item.unit!.serialNumber); }
     // What a row says when only the server knows where its piece comes from. holder: of the only other place, if there is just one
@@ -98,8 +109,8 @@ window.scanPieces = (function () {
         out.ask = ask;
         out.record = chosen;
         if (chosen && !chosen.id) return out;
-        if (chosen) out.problem = heldBy(unit, chosen);
-        else if (is.held) out.problem = heldBy(unit, is.held);
+        if (chosen) out.problem = heldBy(item, chosen);
+        else if (is.held) out.problem = heldBy(item, is.held);
         else if (is.open) out.text = openText(ask, scanMachines.holder);
         else {
             out.problem = is.problem;
@@ -113,7 +124,7 @@ window.scanPieces = (function () {
         var item = row.item, unit = item.unit!, place = target && target.place, person = target && target.person;
         if (unit.state === 'removed') return refused(t('S/N {0} was removed from this item.', unit.serialNumber));
         if (unit.state === 'lost') return refused(isLost(unit));
-        if (person) return unit.record ? refused(heldBy(unit, unit.record)) : toPerson(row, person, groups);
+        if (person) return unit.record ? refused(heldBy(item, unit.record)) : toPerson(row, person, groups);
         if (unit.record) return back(item, unit.record, place);
 
         // Free. It may be one of those that are out without a number, or it was on the shelf
@@ -123,7 +134,7 @@ window.scanPieces = (function () {
         if (shelf) ask.push(shelf);
         var chosen = scanListCore.named(ask, row.recordId), is = where(row, groups), kind: ScanMeaning['kind'] = place && place.check ? 'check' : 'return', m: ScanMeaning;
         if (chosen) m = chosen === shelf ? fromShelf(item, shelf, place) : back(item, chosen, place);
-        else if (is.sure && !stays(is.sure)) {
+        else if (is.sure && (!stays(is.sure) || inOrder(is.sure))) {
             chosen = scanListCore.named(ask, is.sure.id) || choice(is.sure);
             m = back(item, chosen, place);
         } else if (is.sure === null) {
@@ -148,7 +159,7 @@ window.scanPieces = (function () {
             if (item.unit || !item.serials && !less) return;
             var pieces = rows.filter(function (r) { return r.item.unit && r.item.id === item.id; }).length;
             var most = !item.serials ? all : item.serials.withoutNumber + (target && target.person ? 0
-                : item.serials.outWithout - (item.installed ? scanMachines.apart(row, target && target.machine) : 0));
+                : item.serials.outWithout - (item.installed || item.prepared ? scanMachines.apart(row, target && target.machine) : 0));
             row.less = Math.min(pieces, Math.max(0, all - most));
             row.quantity = all - row.less;
         });
@@ -172,5 +183,5 @@ window.scanPieces = (function () {
     }
     function lessText(row: ScanRow): string { return row.less ? t('Less by {0}: in the list by serial number.', row.less) : ''; }
 
-    return { title: title, same: same, fits: fits, choice: choice, stays: stays, offered: offered, notThere: notThere, isLost: isLost, where: where, away: away, openText: openText, shelfOf: shelfOf, question: question, meaning: meaning, lower: lower, without: without, lessText: lessText };
+    return { title: title, same: same, inOrder: inOrder, aside: aside, fits: fits, choice: choice, stays: stays, offered: offered, notThere: notThere, isLost: isLost, where: where, away: away, openText: openText, shelfOf: shelfOf, question: question, meaning: meaning, lower: lower, without: without, lessText: lessText };
 }());

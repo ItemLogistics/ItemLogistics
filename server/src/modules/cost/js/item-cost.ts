@@ -28,8 +28,8 @@ async function readItemCost(itemId: number | null): Promise<ItemCost | null> {
     } catch { return null; }    // also an answer without a body
 }
 
-/** The tab is there for an item with a cost: that of one piece, and of all there are. */
-async function showItemCost({ id, quantity }: ItemDetails): Promise<void> {
+/** The tab is there for an item with a cost: that of one piece, and of all there are, with what is set aside of a consumable (#454), as the valuation counts it. */
+async function showItemCost({ id, quantity, setAside }: ItemDetails): Promise<void> {
     const show = (isOn: boolean) => {
         document.getElementById('modal-cost-block')!.classList.toggle('d-none', !isOn);
         setTabVisible('view-tab-cost', isOn);
@@ -38,7 +38,7 @@ async function showItemCost({ id, quantity }: ItemDetails): Promise<void> {
     const unit = (await readItemCost(id))?.unitCost;
     if (unit == null || id !== _currentItemId) return;    // another item is open by now
     document.getElementById('modal-cost-unit')!.textContent = costText(unit);
-    document.getElementById('modal-cost-line')!.textContent = costText(unit * quantity);
+    document.getElementById('modal-cost-line')!.textContent = costText(unit * (quantity + (setAside ? asideCount({ setAside }) : 0)));
     show(true);
 }
 

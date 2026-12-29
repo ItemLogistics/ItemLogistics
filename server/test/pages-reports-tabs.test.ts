@@ -41,11 +41,12 @@ const lostRow = (quantity: number): LostRow => ({
     writtenOffAt: null, writtenOffBy: null, serial: null, asset: null, condition: null, direct: false, wasIn: null,
 });
 const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
-    filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 }, expected: false,
+    filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 }, expected: false, prepared: false,
 }));
 const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = []): string =>
     text(lostTab(ctx, { from: null, to: null, writtenOff }, { rows, total: rows.reduce((sum, r) => sum + r.quantity, 0) }));
-const NOTHING: Held = { inCheck: new Map(), installed: new Map() };
+const NONE_ASIDE = { pieces: new Map<number, number>(), consumables: new Map<number, number>() };
+const NOTHING: Held = { inCheck: new Map(), installed: new Map(), aside: NONE_ASIDE };
 const stock = (ctx: PageContext, items: readonly ReportItem[], held = NOTHING): string => text(stockTab(ctx,
     { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY, held));
 const inventory = (ctx: PageContext, items: readonly ReportItem[], own: ReadonlyMap<number, ReadonlyMap<string, number>> = new Map(), held = NOTHING): string =>
@@ -114,7 +115,7 @@ test('Jobs: a part that is expected back says so below its state, as the list of
 });
 
 test('Expiry: what expires today says so, and a single day is one day', () => {
-    const says = (lang: string): (string | undefined)[] => [0, 1, 2].map((days) => text(expiryTab(context({ user: {}, lang }), { expired: [], expiring: [{ item: item({}), expiry: '2026-05-01', days }] }))
+    const says = (lang: string): (string | undefined)[] => [0, 1, 2].map((days) => text(expiryTab(context({ user: {}, lang }), { expired: [], expiring: [{ item: item({}), expiry: '2026-05-01', days }] }, NONE_ASIDE))
         .match(/bi-clock-history" aria-hidden="true"><\/i>([^<]*)<\/span>/)?.[1]);
     assert.deepEqual([says('en'), says('de')], [['today', '1 day', '2 days'], ['heute', '1 Tag', '2 Tage']]);
 });
@@ -145,7 +146,7 @@ test('the serial number of a piece is below the name of its item, in the jobs be
 
 test('Stock and Take Inventory: what is in check and what is installed are lines below the available pieces and not out (#11)', () => {
     const ctx = context({ user: {}, lang: 'de' }), some = [item({ type: 1, checkedOut: 6 })], line = (words: string): string => `<div class="text-muted small fw-normal text-nowrap">${words}</div>`;
-    const held = (inCheck: number, installed: number): Held => ({ inCheck: new Map([[1, inCheck]]), installed: new Map([[1, installed]]) });
+    const held = (inCheck: number, installed: number): Held => ({ inCheck: new Map([[1, inCheck]]), installed: new Map([[1, installed]]), aside: NONE_ASIDE });
     for (const page of [(of: Held) => stock(ctx, some, of), (of: Held) => inventory(ctx, some, undefined, of)]) {
         const out = (of: Held): string => [...page(of).matchAll(/<td class="text-end[^"]* d-lg-table-cell">([^<]*)<\/td>/g)].at(-2)![1]!;
         assert.ok(page(held(1, 2)).includes(`>1${line('In Prüfung: 1')}${line('Eingebaut: 2')}</td>`));

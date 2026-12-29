@@ -296,7 +296,7 @@ test('what an entry says: old and new values in words, first those of the thing 
     for (const show of new Set([...CHECKOUT_STATES, ...REPORT_VIEWS, ...JOB_LINES])) {
         next(about(null, null, 'Exported', { name: null, values: { list: 'checkouts', show }, rows: [] }));
         const [english, german] = [(await lines(seed))[1]!, (await lines(seed, { lang: 'de' }))[1]!].map((line) => line.split(': ')[1]!);
-        assert.ok(show === 'Returned' || show === 'Lost' || show === 'Used' || show === 'Reusable' || show === 'Installed' || english !== show, show);
+        assert.ok(show === 'Returned' || show === 'Lost' || show === 'Used' || show === 'Reusable' || show === 'Installed' || show === 'Prepared' || english !== show, show);
         assert.ok(german !== show && german !== english, show);
     }
     next(about('Location', 1, 'Deleted', { name: 'Shelf', unlinked: 2, rows: [] }), about('User', null, 'SignInFailed', { name: 'unknown name', values: { more: 7 }, rows: [] }));

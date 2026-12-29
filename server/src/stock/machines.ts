@@ -16,7 +16,7 @@ import { displayName } from '../modules/dashboard/summary.ts';
 import { machines } from '../modules/machines/module.ts';
 import { read } from '../modules/manifest.ts';
 import { isOn } from '../modules/registry.ts';
-import { inCheckOf, MARK_COLUMNS, markJoin, setAsideOf } from './check-places.ts';
+import { inCheckOf, MARK_COLUMNS, markJoin, orderIn, setAsideOf, type OrderRef } from './check-places.ts';
 import { flag, intOrNull, linkOf, RECORD_COLUMNS, recordRow, textOrNull, type MachineRef, type RecordRow, type RecordUnit } from './dto.ts';
 import { idsIn } from './in-list.ts';
 import { byCulture, itemById } from './item-row.ts';
@@ -57,6 +57,8 @@ export interface Whereabouts {
     readonly client: MachineClient | null;
     /** Its shelf while it is free, the check place while it is in check */
     readonly location: string | null;
+    /** The prepared order it is set aside in (#454), only then: it is in check without a place */
+    readonly order?: OrderRef;
     /** While it is out: since when, as stored: the loan. In another machine that is with a client: since when it was not at home (awaySince). Null for a client's machine itself. */
     readonly since: string | null;
 }
@@ -139,7 +141,10 @@ function standingOf(r: Row): Standing {
     if (r['RecordId'] === null)
         return allInMaintenance(stockItem(r), flag(r['Unknown'])) ? { ...FREE, state: 'maintenance' } : { ...FREE, location: textOrNull(r['Shelf'] ?? r['Location']) };
     if (flag(r['IsLost'])) return { ...FREE, state: 'lost' };
-    if (r['Marked'] !== null) return { ...FREE, state: 'check', location: textOrNull(r['CheckName']) };
+    if (r['Marked'] !== null) {
+        const order = orderIn(r);
+        return { ...FREE, state: 'check', location: textOrNull(r['CheckName']), ...(order === null ? {} : { order }) };
+    }
     // Also of a piece in a machine: it stands when that machine is gone, as an older release shows it
     return { ...FREE, state: 'out', holder: String(r['CheckedOutBy']), client: clientOf(r), since: String(r['CheckedOutAt']) };
 }
@@ -440,9 +445,9 @@ export const installedByItem = (db: Db): Map<number, number> => new Map(all(db, 
 
 /** The pieces an item counts as checked out, for a refusal: what people have, what is in check, what is installed, and what is set aside, with the numbers of those prepared orders. */
 export function checkedOutOf(db: Db, item: { readonly id: number; readonly checkedOut: number }): { out: number; inCheck: number; installed: number; prepared: number; orders: number[] } {
-    const held = Math.min(item.checkedOut, inCheckOf(db, item.id)), installed = Math.min(item.checkedOut - held, installedOf(db, item.id)), aside = setAsideOf(db, item.id);
-    const prepared = Math.min(held, aside.reduce((sum, { quantity }) => sum + quantity, 0));
-    return { out: item.checkedOut - held - installed, inCheck: held - prepared, installed, prepared, orders: aside.map(({ order }) => order.id) };
+    const aside = setAsideOf(db, item.id), prepared = Math.min(item.checkedOut, aside.reduce((sum, { quantity }) => sum + quantity, 0));
+    const inCheck = Math.min(item.checkedOut - prepared, inCheckOf(db, item.id)), installed = Math.min(item.checkedOut - prepared - inCheck, installedOf(db, item.id));
+    return { out: item.checkedOut - prepared - inCheck - installed, inCheck, installed, prepared, orders: aside.map(({ order }) => order.id) };
 }
 
 /** Joins a checkout record ("i" is its alias) to its machine, whose name and number installedText reads. */

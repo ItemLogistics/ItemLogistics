@@ -18,6 +18,7 @@
         var place = placeText(at);
         if (at.state === 'lost') return t('Installed in {0} (lost)', machine);
         if (at.state === 'maintenance') return t('Installed in {0}, in maintenance', machine);
+        if (at.order) return t('Installed in {0}, in prepared order {1}', machine, at.order.id);
         if (at.state === 'check') return place ? t('Installed in {0}, in check at {1}', machine, place) : t('Installed in {0}, in check', machine);
         if (at.state === 'out' && at.client) return t('Installed in {0}, with client {1}', machine, at.client.name);
         if (at.state === 'out' && at.holder) return t('Installed in {0}, with {1}', machine, at.holder);

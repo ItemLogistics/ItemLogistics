@@ -118,7 +118,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         installed: '<i class="bi bi-pc-display me-1" aria-hidden="true"></i>' + t('Installed') };
 
     // A free one can be with others that are out without a number (canBe, unit-places.ts of the server)
-    window.unitState = function (unit) { return !unit.canBe ? STATES[unit.state]! : unit.canBe.there ? t('Maybe on the shelf') : t('Not on the shelf'); };
+    window.unitState = function (unit) { return unit.record && unit.record.check && unit.record.check.order ? t('Prepared') : !unit.canBe ? STATES[unit.state]! : unit.canBe.there ? t('Maybe on the shelf') : t('Not on the shelf'); };
     // Whether a piece can be handed out: it is on the shelf, or may be. A piece that is somewhere else for certain has no form for it
     window.canTake = function (unit) { return unit.state === 'free' && (!unit.canBe || unit.canBe.there); };
     // Why a piece in a machine cannot be handed out, as the server refuses it (unit-write.ts)
@@ -128,12 +128,12 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     function line(parts: string[]): string { return parts.filter(Boolean).map(escHtml).join(' · '); }
     function withJob(record: CheckoutRecord, parts: string[]): string { return line(parts.concat(record.jobNumber ? [t('Job {0}', record.jobNumber)] : [])); }
 
-    // What is out without a number and can be this piece: each checkout of a person, and one in check for each place, the oldest
+    // What is out without a number and can be this piece: each checkout of a person, and one in check for each place or prepared order, the oldest
     function mayBe(item: ItemFigures): CheckoutRecord[] {
-        var places: (number | null)[] = [];
+        var places: string[] = [];
         return (item.activeCheckouts || []).filter(function (r) { return (!r.unit || r.unit.removed) && scanPieces!.fits(item.unit!, r); })
             .sort(function (a, b) { return Date.parse(a.checkedOutAt) - Date.parse(b.checkedOutAt) || a.id - b.id; })
-            .filter(function (r) { return !r.check || places.indexOf(r.check.id) < 0 && places.push(r.check.id); });
+            .filter(function (r) { var place = r.check && (r.check.order ? 'order ' + r.check.order.id : 'check ' + r.check.id); return !place || places.indexOf(place) < 0 && places.push(place); });
     }
 
     // A piece that may be on the shelf or out without a number: a checkout is asked for it, unless it says that the piece was on the
@@ -161,14 +161,14 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         }
 
         var parts = ['<div><span class="fw-bold fs-5">' + escHtml(serialText({ unit: unit })) + '</span>' +
-            (unit.state === 'removed' ? '' : ' <span class="ms-2" data-state="' + unit.state + '">' + unitState(unit) + '</span>') + '</div>'];
+            (unit.state === 'removed' ? '' : ' <span class="ms-2" data-state="' + (unit.record && unit.record.check && unit.record.check.order ? 'aside' : unit.state) + '">' + unitState(unit) + '</span>') + '</div>'];
         if (unit.assetNumber) parts.push('<div data-asset>' + escHtml(assetText(unit)) + '</div>');
         if (unit.state === 'removed') parts.push('<div class="mt-1">' + t('This number was removed from the item.') + '</div>');
         else if (unit.state !== 'installed') parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(usualPlace(unit)) + '</div>');
 
         if (unit.state === 'out' || unit.state === 'check' || unit.state === 'installed')
             parts.push(row('<span data-holder><b>' + escHtml(holderText(record!)) + '</b> <span class="text-muted">' + withJob(record!, [day(record!.checkedOutAt)]) + '</span></span>',
-                can.book ? (on.lost && can.manage ? button('lost', record!, t('Mark Lost'), '', true) : '') + button('back', record!, returnText(record!), 'box-arrow-in-down') : ''));
+                record!.check && record!.check.order ? orderLink(record!.check.order, look.set) : can.book ? (on.lost && can.manage ? button('lost', record!, t('Mark Lost'), '', true) : '') + button('back', record!, returnText(record!), 'box-arrow-in-down') : ''));
         if (unit.condition || unit.conditions && can.book) parts.push('<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2" data-condition-row><div>' +
             (unit.condition ? t('Condition') + ':' + conditionHtml(unit) : '') + '</div></div>');
         // In a machine: where it belongs comes second, and it cannot be handed out
@@ -186,6 +186,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             if (item.availableQuantity < 1) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces!.notThere(item)) + '</div>');
             else if (unit.canBe) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces!.away(item) || scanPieces!.question(item)) + '</div>', unit.canBe.there ? THERE : '');
             mayBe(item).forEach(function (r) {
+                if (r.check && r.check.order) { parts.push('<div data-one>' + row(escHtml(holderText(r)), orderLink(r.check.order, look.set)) + '</div>'); return; }
                 parts.push('<div data-one>' + row(escHtml(r.check ? t('It was in check at {0}', checkPlace(r) || '-') : t('This is the one from {0}', r.installed ? machineChoice(r.installed) : r.checkedOutBy)) +
                     ' <span class="text-muted">' + withJob(r, [day(r.checkedOutAt)]) + '</span>', button('link-back', r, returnText(r), 'box-arrow-in-down')) + '</div>');
             });
