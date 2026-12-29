@@ -20,6 +20,8 @@ interface ScanSent {
     refused(why: string, row?: number | null): void;
     changed(): void;
     draw(): void;
+    /** What is known of the item of a row now */
+    renew(row: ScanRow, item: ItemStatus): void;
 }
 interface ScanSending {
     /** Why the list cannot be changed now, '' if it can; and the same for a scan */

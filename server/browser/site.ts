@@ -388,7 +388,7 @@ window.copyText = async (from) => {
 
 // The scan window is not on every page; the overview opens it for ?scan=1
 window.quickScan = () => {
-    if (typeof openScannerModal === 'function') openScannerModal(null);
+    if (typeof openScannerModal === 'function') openScannerModal(null, { views: 'tap' });
     else location.href = '/?scan=1';
 };
 

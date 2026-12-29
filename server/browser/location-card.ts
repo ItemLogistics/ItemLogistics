@@ -158,13 +158,23 @@ function checkOffer(location: LocationFound, item: ItemStatus, look: LocationLoo
     if (m.ask && on.scans) {
         var choose = h('button', { type: 'button', class: (m.record ? 'btn btn-link w-100' : look.move) + ' mt-2', 'data-choose': true }, t('Choose in the list'));
         offer.appendChild(choose);
+        offIfBarred(choose, offer, on.scans);
         choose.addEventListener('click', function () { chooseInList(Promise.resolve(location as FoundLocation), location.name, item, on.scans!); });
     }
     return offer;
 }
 
+// While rows of a scan view (#462) wait, a button to the list of everything is off, and says why below it
+function offIfBarred(button: HTMLButtonElement, box: HTMLElement, scans: ScanSeveral): void {
+    var why = scans.views && scans.views.barred();
+    if (!why) return;
+    button.disabled = true;
+    box.append(scanListCore!.h('div', { class: 'text-muted small' }, why));
+}
+
 // Both in "Scan several", where the pieces that are meant can be chosen. location: what the label with this name stands for
 function chooseInList(location: Promise<FoundLocation | null>, name: string, item: ItemStatus, scans: ScanSeveral): void {
+    if (scans.views && !scans.views.everything()) return;    // rows of another view wait, and it says so
     if (!scans.on()) scans.toggle();
     scans.take(Promise.resolve(item as FoundItem), scanPieces!.title(item), { chosen: true });
     scans.take(location, name, { chosen: true });
@@ -189,9 +199,10 @@ window.putOffer = function (item, look, on) {
     var body = isKnown && !isMove ? core.request(core.newId(), [row], target, null) : null;    // the same id as long as the button is there: pressed again after a lost answer it books once
     // It was on the shelf, as the button says. Left open (null), the server would end whatever loan the piece has by now
     if (body && !m.record!.id) body.rows[0]!.recordId = 0;
-    var button = h('button', { type: 'button', class: look, 'data-put': isKnown ? 'book' : 'ask' }, h('span', { class: 'il-put' },
+    var why = !isKnown && on.scans!.views ? on.scans!.views.barred() : '';    // rows of a scan view wait (#462)
+    var button = h('button', { type: 'button', class: look, 'data-put': isKnown ? 'book' : 'ask', disabled: !!why }, h('span', { class: 'il-put' },
         h('span', { class: 'fw-semibold' }, core.icon('bi-geo-alt me-1'), t('Put at {0}', name)),
-        h('span', { class: 'small' }, !isKnown ? t('Choose in the list') : isMove ? t('Usual place: {0}', name) : m.text)));
+        h('span', { class: 'small' }, !isKnown ? why || t('Choose in the list') : isMove ? t('Usual place: {0}', name) : m.text)));
     button.addEventListener('click', function () {
         if (isMove) on.put('/api/inventory/move', { itemId: item.id, locationId: place!.id, unitId: unit.id }, scanPieces!.title(item) + ': ' + t('Usual place: {0}', name));
         else if (body) on.put('/api/scan/move', body, core.doneText(1, target));

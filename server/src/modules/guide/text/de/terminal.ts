@@ -113,4 +113,32 @@ ${g.part(null, 'Wenn etwas nicht klappt')}
 <p>Eine gesperrte Liste bleibt 30 Tage auf diesem Gerät, auch nach dem Schließen der Seite. Von selbst wird sie nie gesendet. Senden kann sie nur das Konto, das sie angelegt hat.</p>
 ${g.warn(html`Eine noch nicht gesendete Liste geht beim Schließen oder Neuladen der Seite verloren. ${g.w('Log out')} am Terminal entfernt auch die eigenen gesperrten Listen. Vorher fragt die App nach.`)}`,
     },
+    'scan-tasks': {
+        title: 'Eine Ansicht für jede Aufgabe',
+        body: (g) => html`
+<p>Mit diesem Modul fragen das Scan-Fenster und das ${g.see('terminal', g.w('Terminal'))} zuerst, was ansteht. Danach bedeutet jeder Scan dasselbe. Administratoren, Manager und Mitarbeiter können die Ansichten nutzen.</p>
+
+${g.part(null, 'Eine Ansicht wählen')}
+<p>Auf dem Handy unten auf ${g.w('Scan')} tippen, sonst im Feld oben auf ${g.w('Open Camera')} oder ${g.w('Scan several')}. Beim ersten Mal bietet ${g.w('What is next?')} die Ansichten an:</p>
+${g.table(['Ansicht', 'Wofür sie da ist'], [
+    [g.w('Check Out'), 'Viele Artikel an eine Person ausgeben'],
+    [g.w('Everything'), html`Scannen wie ohne dieses Modul: ${g.w('One at a time')} oder ${g.see('scan-several', g.w('Scan several'))}, wo das Regal oder der Kunde entscheidet, was passiert`],
+])}
+<p>Beim nächsten Mal öffnet sich dieselbe Ansicht. Jedes Gerät merkt sie sich für jedes Konto. Zum Wechseln auf eine andere Ansicht tippen, auf dem Handy auf ${g.w('Other view')}. Ein Scan wechselt die Ansicht nie.</p>
+<p>Solange gescannte Artikel noch nicht gebucht sind, bleibt die Ansicht. Zuerst buchen oder auf ${g.w('Empty the list')} tippen.</p>
+
+${g.part(null, 'Artikel ausgeben')}
+${g.steps([
+    html`${g.w('Check Out')} öffnen.`,
+    html`Die Kundennummer scannen, oder unter ${g.w('Client')} den Kunden oder einen Namen eintragen. Das geht auch nach den Artikeln.`,
+    'Die Artikel nacheinander scannen.',
+    html`Die große Schaltfläche lesen, zum Beispiel ${g.w('Check out {0} to {1}', 6, 'Muster GmbH')}, und darauf tippen.`,
+])}
+<p>Zurückgegeben wird hier nie etwas, auch nicht, solange das Feld für den Kunden leer ist. Die Schaltfläche sagt dann ${g.w('Scan or enter who gets it')}.</p>
+<p>Wird ein anderer Kunde gescannt, während Artikel warten, fragt die Seite, was gemeint ist. Die Artikel können zuerst ausgeliehen werden, alle an den anderen Kunden gehen, oder nichts ändert sich. Bis zur Antwort zählt kein Scan.</p>
+
+${g.part(null, 'Was nicht in der Liste steht')}
+<p>Manche Scans passen nicht, etwa ein schon ausgeliehener Artikel, ein Kit oder ein unbekannter Code. Unter der Liste stehen sie bei ${g.w('Not in the list')}, mit dem Grund. Die anderen Artikel lassen sich buchen, und die Namen bleiben danach stehen. Das Kreuz entfernt einen.</p>
+<p>${g.w('Details')} öffnet die Karte eines Artikels über der Liste. ${g.w('Back to {0}', 'Ausleihen')} oder der nächste Scan führt dorthin zurück.</p>`,
+    },
 };

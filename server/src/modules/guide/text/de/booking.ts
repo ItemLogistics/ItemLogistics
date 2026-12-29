@@ -16,7 +16,7 @@ ${g.steps([
     html`${g.w('Qty')} einstellen. Notizen sind freiwillig.`,
     html`Auf ${g.w('Check Out')} klicken oder Enter drücken.`,
 ])}
-<p>Steht der Kunde noch nicht in der Liste, unter dem Feld ${g.w('Create “{0}”', '…')} wählen. Mehrere Artikel nacheinander für einen Kunden: siehe ${g.see('pick-client')}.</p>
+<p>Steht der Kunde noch nicht in der Liste, unter dem Feld ${g.w('Create “{0}”', '…')} wählen. Mehrere Artikel nacheinander für einen Kunden: siehe ${g.see('pick-client')}, für einen ganzen Stapel ${g.see('scan-tasks')}.</p>
 <p>Die Stücke sind jetzt nicht mehr verfügbar. Unter ${g.w('Active Checkouts')} steht, wer sie hat und seit wie vielen Tagen.</p>
 <p>Haben die Stücke eines Artikels ${g.see('serial-numbers', 'eigene Seriennummern')}, zuerst das Stück wählen: seine Nummer scannen oder in der Liste ${g.w('Serial numbers')} neben dem Stück auf ${g.w('Check Out')} klicken. Danach wie oben den Kunden wählen und ausleihen. Die Menge ist dabei immer 1.</p>
 

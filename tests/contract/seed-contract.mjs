@@ -8,7 +8,7 @@
 //   - settings that nothing reads (contract.reserved*), where a build before 1.0 had rows of its own, so that every later
 //     setting keeps the id it was recorded with
 //   - base fixtures for the cases: 2 categories, 2 locations, 2 consumables (one low on stock) and 1 reusable item
-//   - every module on but asset-number (#457), orders (#454), services (#461) and software (#459), which stay off as in a new installation (lookup is on by default, as the audit history, which gets no row), so that the module routes answer; the
+//   - every module on but asset-number (#457), orders (#454), services (#461), software (#459) and scan-views (#462), which stay off as in a new installation (lookup is on by default, as the audit history, which gets no row), so that the module routes answer; the
 //     module-off part of the run switches each one off for a while (lib/modules.mjs). The app's time zone is fixed, so that no answer depends on
 //     the zone of the machine.
 //   - for the GET cases (FIXTURES in lib/fixtures.mjs): a kit, a client with one returned and one open checkout, a kit

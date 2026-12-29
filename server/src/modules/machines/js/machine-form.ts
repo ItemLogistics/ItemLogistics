@@ -84,7 +84,7 @@ window.machineForm = (function () {
         // The number of a machine typed by hand. It is looked up in its turn, as a scan is; typedIn of the list takes the answer
         list.who.addEventListener('keydown', function (e) {
             var text = list.who.value.trim();
-            if (e.key !== 'Enter' || e.isComposing || !text || list.whoId.value || list.who.hasAttribute('aria-activedescendant')) return;
+            if (e.key !== 'Enter' || e.isComposing || !text || list.whoId.value || list.who.hasAttribute('aria-activedescendant') || list.off?.()) return;
             e.preventDefault();
             e.stopImmediatePropagation();
             if (list.busy()) { list.failed(list.busy()); return; }
@@ -133,9 +133,9 @@ window.machineForm = (function () {
                 var target = list.target(), client = target !== shown && clientOf(target);
                 shown = target;
                 back.draw();
-                if (form && (isSet(target) || list.busy() || client && form.sendsFor() && form.sendsFor() !== client.id)) close();
+                if (form && (isSet(target) || list.off?.() || list.busy() || client && form.sendsFor() && form.sendsFor() !== client.id)) close();
                 else if (form && client) form.setClient(client);
-                open.classList.toggle('d-none', isSet(target) || !!form || !!list.busy());
+                open.classList.toggle('d-none', isSet(target) || !!form || !!list.busy() || !!list.off?.());
             }
         };
     }

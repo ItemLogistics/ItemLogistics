@@ -113,4 +113,32 @@ ${g.part(null, 'If something goes wrong')}
 <p>A locked list stays on this device for 30 days, also after closing the page. It is never sent by itself. Only the account that made it can send it.</p>
 ${g.warn(html`A list that was not sent yet is lost when the page is closed or loaded again. ${g.w('Log out')} on the Terminal also removes your locked lists. It asks first.`)}`,
     },
+    'scan-tasks': {
+        title: 'A view for each task',
+        body: (g) => html`
+<p>With this module the scan window and the ${g.see('terminal', g.w('Terminal'))} ask first what is to be done. After that every scan means the same. Admins, Managers and Staff can use the views.</p>
+
+${g.part(null, 'Choose a view')}
+<p>Tap ${g.w('Scan')} at the bottom of the phone, or ${g.w('Open Camera')} or ${g.w('Scan several')} in the field at the top. The first time, ${g.w('What is next?')} offers the views:</p>
+${g.table(['View', 'What it is for'], [
+    [g.w('Check Out'), 'Hand out many items to one person'],
+    [g.w('Everything'), html`Scanning as without this module: ${g.w('One at a time')} or ${g.see('scan-several', g.w('Scan several'))}, where the shelf or the client decides what happens`],
+])}
+<p>The next time the same view opens. Each device keeps it for each account. To change it, tap another view, or ${g.w('Other view')} on a phone. A scan never changes the view.</p>
+<p>While scanned items are not booked yet, the view stays. Book them or tap ${g.w('Empty the list')} first.</p>
+
+${g.part(null, 'Hand out items')}
+${g.steps([
+    html`Open ${g.w('Check Out')}.`,
+    html`Scan the customer number, or enter the client or a name under ${g.w('Client')}. This can also be done after the items.`,
+    'Scan the items, one after the other.',
+    html`Read the big button, for example ${g.w('Check out {0} to {1}', 6, 'Muster GmbH')}, and tap it.`,
+])}
+<p>Nothing is ever returned here, even while the field for the client is empty. The button then says ${g.w('Scan or enter who gets it')}.</p>
+<p>If another client is scanned while items wait, the page asks what is meant. The items can be checked out first, all go to the other client, or nothing changes. Until this is answered, no scan counts.</p>
+
+${g.part(null, 'What is not in the list')}
+<p>Some scans do not fit, such as an item that is already checked out, a kit or an unknown code. They are named below the list under ${g.w('Not in the list')}, with the reason. The other items can be booked, and the names stay there afterwards. The cross removes one.</p>
+<p>${g.w('Details')} opens the card of an item over the list. ${g.w('Back to {0}', 'Check Out')} or the next scan leads back to it.</p>`,
+    },
 };

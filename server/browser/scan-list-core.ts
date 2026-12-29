@@ -165,12 +165,21 @@
     // What a row will do there. text: what it means; problem: why it cannot be booked yet; question: the problem is a question
     // to answer, not an error; ask: the checkouts to choose from; serial: serial numbers have to be scanned first (#10).
     // A quantity that is none (row.typed) comes before every other problem.
-    function meaning(row: ScanRow, target: ScanTarget | null): ScanMeaning {
-        var m = booked(row, target);
+    // view (#462), here and below: what the list is for. Missing: everything, as described here
+    function meaning(row: ScanRow, target: ScanTarget | null, view?: ScanView | null): ScanMeaning {
+        var m = view === 'out' ? handedOut(row, target) : booked(row, target);
         return typeof row.typed === 'string' && hasQuantity(row, m) ? Object.assign(m, { problem: noQuantity(), question: false, serial: false }) : m;
     }
     // Whether the row asks how many: not what moves as a whole, nor a piece with a serial number, nor a row that is only a line (isCounted)
     function hasQuantity(row: ScanRow, m: ScanMeaning): boolean { return isCounted(row) && m.kind !== 'move' && m.kind !== 'refused' && !row.item.unit; }
+    // In Check Out nobody chosen yet never means a return: the row is judged as if somebody were
+    function isOpen(target: ScanTarget | null, view?: ScanView | null): boolean { return view === 'out' && !(target && target.person); }
+    function handedOut(row: ScanRow, target: ScanTarget | null): ScanMeaning {
+        if (!isOpen(target, 'out')) return booked(row, target);
+        var m = booked(row, { person: '-' });
+        if (m.text) m.text = t('Check Out');
+        return m;
+    }
     function booked(row: ScanRow, target: ScanTarget | null): ScanMeaning {
         var item = row.item, place = target && target.place, person = target && target.person;
         if (target && target.machine) return scanMachines.meaning(row, target.machine);
@@ -236,17 +245,18 @@
     }
 
     // A move counts once, it takes all pieces. What is already there does not move, nor what is in the list by serial number.
-    function count(rows: ScanRow[], target: ScanTarget | null): number {
+    function count(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): number {
         return rows.reduce(function (sum, row) {
-            var m = meaning(row, target);
+            var m = meaning(row, target, view);
             return sum + (m.kind !== 'move' ? row.quantity : m.here || !row.quantity ? 0 : 1);
         }, 0);
     }
 
-    function buttonText(rows: ScanRow[], target: ScanTarget | null): string {
-        var n = count(rows, target);
+    function buttonText(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): string {
+        var n = count(rows, target, view);
+        if (isOpen(target, view)) return t('Scan or enter who gets it');
         if (!rows.length) return t('Scan the first item');
-        if (rows.some(function (row) { return meaning(row, target).serial; })) return t('Scan the serial number');
+        if (rows.some(function (row) { return meaning(row, target, view).serial; })) return t('Scan the serial number');
         if (target && target.machine) return scanMachines.buttonText(n, target.machine);
         if (target && target.place) return target.place.check ? t('Put {0} into check at {1}', n, target.place.name) : t('Put {0} on {1}', n, target.place.name);
         if (target && target.person) return t('Check out {0} to {1}', n, target.person);
@@ -265,11 +275,11 @@
     // What is sent: the rows as the server books them. check: whether the page took the place for a check place; the server
     // refuses the list when that is no longer so. unsaid: from the shelf without having been chosen. Only a row about a piece with a serial number has unitId, and only a list into
     // a machine names one.
-    function request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null): ScanRequest {
+    function request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null, view?: ScanView | null): ScanRequest {
         return Object.assign({
             requestId: requestId,
             rows: rows.map(function (row) {
-                var m = meaning(row, target);
+                var m = meaning(row, target, view);
                 var sent: ScanRequest['rows'][number] = { itemId: row.item.id, quantity: m.kind === 'move' ? 1 : row.quantity, recordId: m.record && !m.unsaid ? m.record.id : null, moveAll: !!row.moveAll };
                 if (row.item.unit) sent.unitId = row.item.unit.id;
                 return sent;
@@ -279,7 +289,7 @@
             to: target && target.person ? target.person : null,
             clientId: target && target.clientId || null,
             jobNumber: jobNumber
-        }, serviceId ? { serviceId: serviceId } : null, target && target.machine ? scanMachines.into(target.machine) : null);
+        }, serviceId ? { serviceId: serviceId } : null, target && target.machine ? scanMachines.into(target.machine) : null, view ? { view: view } : null);
     }
 
     // The two requests about a list. Each names the account the page is for; the server refuses it (409) when another account signed in on this device
@@ -395,9 +405,9 @@
         return node;
     }
     // One row, as it is drawn: what it is about, what it will do, and its buttons. locked: the list cannot be changed now
-    function rowNode(row: ScanRow, i: number, target: ScanTarget | null, look: ScanLook, locked: boolean): HTMLElement {
+    function rowNode(row: ScanRow, i: number, target: ScanTarget | null, look: ScanLook, locked: boolean, view?: ScanView | null): HTMLElement {
         if (!isCounted(row)) return h('div', { class: 'text-muted small mb-2', 'data-i': i, 'data-less': true }, row.item.name + ': ' + scanPieces.lessText(row));
-        var item = row.item, m = meaning(row, target), problem = row.error || m.problem, failed = !!row.error || !!m.problem && !m.question;
+        var item = row.item, m = meaning(row, target, view), problem = row.error || m.problem, failed = !!row.error || !!m.problem && !m.question;
         var maintenance = maintenanceWarning(item);
         var whose = m.ask ? choices(m, look) : null, less = scanPieces.lessText(row);
         var moveAll = m.canMoveAll ? h('button', { type: 'button', class: look.btn + ' w-100 my-1', 'data-act': 'moveall' },
@@ -407,8 +417,10 @@
             h('input', { type: 'number', min: '1', class: look.input + ' text-center', style: 'max-width:7rem', value: typeof row.typed === 'string' ? row.typed : String(row.quantity), 'data-qty': true, readonly: locked, 'aria-label': t('Quantity') }),
             h('button', { type: 'button', class: look.btn + ' px-4', 'data-act': 'plus', 'aria-label': '+' }, '+'));
         // A piece can be the machine that is filled instead (#11, modules/machines/js/install.ts)
-        var into = !locked && !(target && target.machine) && window.partsInto && partsInto!.fits(item)
+        var into = !locked && !view && !(target && target.machine) && window.partsInto && partsInto!.fits(item)
             ? h('button', { type: 'button', class: look.btn + ' w-100 mt-1', 'data-act': 'into' }, icon('bi-pc-display me-1'), partsInto!.text()) : null;
+        // In a view the card stands over the list, for all that is not done in it
+        var details = !locked && view ? h('button', { type: 'button', class: 'btn btn-link p-0', 'data-act': 'details', 'aria-label': t('Details') + ': ' + scanPieces.title(item) }, t('Details')) : null;
         var colour = failed ? ' border-danger bg-danger-subtle' : problem ? ' border-warning bg-warning-subtle' : '';
         return h('div', { class: 'border rounded-3 p-2 mb-2' + colour, 'data-i': i },
             h('div', { class: 'd-flex align-items-start gap-2' },
@@ -419,7 +431,7 @@
             item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
             maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,
             h('div', { class: 'fw-semibold ' + (failed ? 'text-danger' : problem ? 'text-warning-emphasis' : 'text-primary-emphasis'), 'data-meaning': true }, problem || m.text),
-            less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity, into);
+            less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity, into, details);
     }
 
     // A row scanned once more, shown for a moment
@@ -437,7 +449,7 @@
         return Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
     }
 
-    window.scanListCore = { MAX: MAX, DAYS: DAYS, PREFIX: PREFIX, keeping: keeping, meaning: meaning, count: count, buttonText: buttonText, doneText: doneText,
+    window.scanListCore = { MAX: MAX, DAYS: DAYS, PREFIX: PREFIX, keeping: keeping, meaning: meaning, count: count, buttonText: buttonText, isOpen: isOpen, doneText: doneText,
         request: request, requests: requests, openText: openText, h: h, icon: icon, isCounted: isCounted, rowNode: rowNode, choices: choices, flash: flash, newId: newId, setQuantity: setQuantity, settle: settle,
         groupsOf: groupsOf, named: named, notAside: notAside, whose: whose, free: free, fromShelf: fromShelf, tooMany: tooMany, takesShelf: takesShelf };
 }());

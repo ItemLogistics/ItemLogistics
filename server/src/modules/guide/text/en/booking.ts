@@ -16,7 +16,7 @@ ${g.steps([
     html`Set ${g.w('Qty')}. Notes are optional.`,
     html`Click ${g.w('Check Out')} or press Enter.`,
 ])}
-<p>If the client is not in the list yet, choose ${g.w('Create “{0}”', '…')} below the field. For several items in a row for one client, see ${g.see('pick-client')}.</p>
+<p>If the client is not in the list yet, choose ${g.w('Create “{0}”', '…')} below the field. For several items in a row for one client, see ${g.see('pick-client')}, for a whole pile ${g.see('scan-tasks')}.</p>
 <p>The pieces are no longer available now. ${g.w('Active Checkouts')} shows who has them, and for how many days.</p>
 <p>If the pieces of an item have ${g.see('serial-numbers', 'serial numbers')}, first choose the piece: scan its number, or click ${g.w('Check Out')} beside it in the list ${g.w('Serial numbers')}. Then choose the client and check out as above. The quantity is always 1.</p>
 

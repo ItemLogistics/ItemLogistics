@@ -16,7 +16,7 @@ import { FIXTURES, SEED_TIME } from './fixtures.mjs';
 
 // The modules of the app (server/src/modules/registry.ts), in the order of modules.json, which is the run order.
 export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'services', 'software', 'numbers', 'asset-number',
-    'maintenance', 'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
+    'maintenance', 'machines', 'scan-views', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
 
 // readModules(): the records of modules.json, one per module, see modules.md.
 export const readModules = () => JSON.parse(readFileSync(new URL('../modules.json', import.meta.url), 'utf8'));
@@ -99,7 +99,7 @@ export function switchOff(dataDir, module) {
 // The pages that link scripts only while their module is on, which is off in the seed; phase A meets their versions with switchedOnPages.
 // entry: links them only when anything is agreed with a client too (#461).
 const SWITCHED_ON = [{ module: 'orders', path: '/Orders' }, { module: 'services', path: '/Services' }, { module: 'services', path: '/Clients', entry: true },
-    { module: 'software', path: '/Software' }];
+    { module: 'software', path: '/Software' }, { module: 'scan-views', path: '/Terminal' }];
 
 // putEntry(dataDir): something agreed with the client of the seed, and a function that takes it away again, id counter included.
 function putEntry(dataDir) {

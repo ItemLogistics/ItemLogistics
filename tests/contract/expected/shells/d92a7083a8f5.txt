@@ -1,0 +1,1714 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
+<title>
+"{{title}}"
+</title>
+<script src="/js/theme.js?v=<v>">
+</script>
+<script src="/i18n/de.js?v=<v>">
+</script>
+<script src="/js/i18n.js?v=<v>">
+</script>
+<link href="/favicon.svg?v=<v>" rel="icon" type="image/svg+xml">
+<link href="/favicon.ico?v=<v>" rel="alternate icon">
+<link crossorigin="use-credentials" href="/manifest.webmanifest" rel="manifest">
+<meta content="#0f5561" name="theme-color">
+<meta content="yes" name="mobile-web-app-capable">
+<meta content="yes" name="apple-mobile-web-app-capable">
+<meta content="default" name="apple-mobile-web-app-status-bar-style">
+<meta content="ItemLogistics" name="apple-mobile-web-app-title">
+<link href="/img/apple-touch-icon.png?v=<v>" rel="apple-touch-icon">
+<link href="/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+<link href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet">
+<link as="font" crossorigin="" href="/fonts/Inter-latin.woff2" rel="preload" type="font/woff2">
+<link href="/css/site.css?v=<v>" rel="stylesheet">
+<link href="/css/accents.css?v=<v>" rel="stylesheet">
+<link href="/css/frame.css?v=<v>" rel="stylesheet">
+<link href="/css/parts.css?v=<v>" rel="stylesheet">
+<link href="/css/print.css?v=<v>" rel="stylesheet">
+<link href="/css/windows.css?v=<v>" rel="stylesheet">
+<link href="/css/ui.css?v=<v>" rel="stylesheet">
+<link href="/css/desk.css?v=<v>" rel="stylesheet">
+<link href="/css/item.css?v=<v>" rel="stylesheet">
+<link href="/css/phone.css?v=<v>" rel="stylesheet">
+</head>
+<body>
+<div id="app-wrapper">
+<a class="skip-link no-print" href="#main">
+"Zum Inhalt"
+</a>
+<header id="topnav">
+<div class="desk-lead">
+<a class="topnav-brand" href="/">
+<svg aria-hidden="true" class="brand-mark" focusable="false" height="42" viewbox="4 4 56 56" width="42">
+<path d="M4 36H60V44H56V60H8V44H4ZM24 48V52H40V48Z" fill="var(--brand-crate, #0f5561)" fill-rule="evenodd">
+<path d="M12 32V4H16L24 12H40L48 4H52V32ZM20 20V24H24V20ZM40 20V24H44V20Z" fill="var(--brand-cat, #a8763e)" fill-rule="evenodd">
+</svg>
+<span>
+"ItemLogistics"
+</span>
+</a>
+<div class="desk-field" role="search">
+<i aria-hidden="true" class="bi bi-upc-scan">
+</i>
+<input aria-autocomplete="list" aria-controls="desk-list" aria-expanded="false" aria-label="Suchen oder scannen" autocapitalize="off" autocomplete="off" enterkeyhint="search" id="desk-q" placeholder="Suchen oder scannen" role="combobox" spellcheck="false" type="search">
+<span class="visually-hidden" id="desk-said" role="status">
+</span>
+<div hidden="" id="desk-hits">
+<ul aria-label="Treffer" id="desk-list" role="listbox">
+</ul>
+<div id="desk-note">
+</div>
+</div>
+<button class="desk-btn" onclick="quickScan()" title="Kamera öffnen" type="button">
+<i class="bi bi-camera">
+</i>
+<span>
+"Kamera öffnen"
+</span>
+</button>
+<button class="desk-btn desk-several" onclick="scanSeveralNow()" title="Mehrere scannen" type="button">
+<i class="bi bi-list-check">
+</i>
+<span>
+"Mehrere scannen"
+</span>
+</button>
+</div>
+<div class="desk-tools">
+<a class="topnav-btn" href="/UserGuide" title="Handbuch">
+<i class="bi bi-book">
+</i>
+</a>
+<a class="topnav-btn" href="/Terminal" title="Terminal (Ausleihe per Touch)">
+<i class="bi bi-tablet-landscape">
+</i>
+</a>
+<div class="dropdown">
+<button aria-expanded="false" class="topnav-btn dropdown-toggle" data-bs-toggle="dropdown" title="Benutzermenü" type="button">
+<i class="bi bi-person-circle">
+</i>
+</button>
+<ul class="dropdown-menu dropdown-menu-end" id="user-menu">
+<li>
+<span class="dropdown-header">
+"{{user-menu}}"
+</span>
+</li>
+<li>
+<hr class="dropdown-divider">
+</li>
+<li>
+<a class="dropdown-item" href="/Account">
+<i class="bi bi-person me-2">
+</i>
+"Mein Konto"
+</a>
+</li>
+<li>
+<button class="dropdown-item" id="theme-toggle" onclick="toggleTheme()" type="button">
+<i class="bi bi-moon me-2" id="theme-icon">
+</i>
+"Hell/Dunkel umschalten"
+</button>
+</li>
+<li hidden="" id="install-app-entry">
+<button class="dropdown-item" onclick="installApp()" type="button">
+<i class="bi bi-phone me-2">
+</i>
+"Als App installieren"
+</button>
+</li>
+<li>
+<a class="dropdown-item" href="/language/en?returnUrl={{return}}" hreflang="en" lang="en">
+<i class="bi bi-translate me-2">
+</i>
+"English"
+</a>
+</li>
+<li>
+<form action="/Auth/Logout" class="d-inline w-100" method="post">
+<button class="dropdown-item w-100 text-start" type="submit">
+<i class="bi bi-box-arrow-left me-2">
+</i>
+"Abmelden"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<nav aria-label="Menü" id="topnav-links">
+<a class="topnav-link" href="/">
+<i class="bi bi-speedometer2">
+</i>
+"Übersicht"
+</a>
+<a class="topnav-link" href="/Inventory">
+<i class="bi bi-boxes">
+</i>
+"Inventar"
+</a>
+<a class="topnav-link" href="/Clients">
+<i class="bi bi-people">
+</i>
+"Kunden"
+</a>
+<a class="topnav-link" href="/Reports">
+<i class="bi bi-bar-chart">
+</i>
+"Berichte"
+</a>
+<a class="topnav-link" href="/Settings">
+<i class="bi bi-sliders">
+</i>
+"Einstellungen"
+</a>
+</nav>
+<div data-keep="<acct>" id="desk-for">
+</div>
+</header>
+<div id="content-wrapper">
+<main class="flex-grow-1 p-3 p-md-4" id="main" tabindex="-1">
+{{body}}
+</main>
+<footer class="py-2 px-4 text-muted small border-top">
+"© <year> LevelXStudios"
+</footer>
+</div>
+<nav aria-label="Menü" id="phone-bar">
+<a class="phone-bar-item" href="/">
+<i class="bi bi-speedometer2">
+</i>
+"Übersicht"
+</a>
+<a class="phone-bar-item" href="/Inventory">
+<i class="bi bi-boxes">
+</i>
+"Inventar"
+</a>
+<button class="phone-bar-item phone-bar-scan" onclick="quickScan()" type="button">
+<i class="bi bi-upc-scan">
+</i>
+"Scannen"
+</button>
+<a class="phone-bar-item" href="/Clients">
+<i class="bi bi-people">
+</i>
+"Kunden"
+</a>
+<button class="phone-bar-item" data-bs-target="#menuModal" data-bs-toggle="modal" type="button">
+<i class="bi bi-list">
+</i>
+"Menü"
+</button>
+</nav>
+</div>
+<div class="position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index:1200">
+</div>
+<script id="app-config" type="application/json">
+"{\"tz\":\"Europe/Berlin\",\"canManage\":true,\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"orders\":false,\"services\":false,\"software\":false,\"numbers\":true,\"asset-number\":false,\"maintenance\":false,\"machines\":true,\"scan-views\":false,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true,\"audit\":true},\"currency\":\"$\"}"
+</script>
+<script src="/lib/bootstrap/js/bootstrap.bundle.min.js">
+</script>
+<script src="/js/app-config.js?v=<v>">
+</script>
+<script src="/js/site.js?v=<v>">
+</script>
+<script data-sw="/sw.js?v=<v>" src="/js/pwa.js?v=<v>">
+</script>
+<input id="af-token" type="hidden" value="<af>">
+<div aria-hidden="true" aria-labelledby="menu-title" class="modal fade" id="menuModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title" id="menu-title">
+"Menü"
+</h5>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<a class="menu-item" href="/Reports">
+<i class="bi bi-bar-chart">
+</i>
+"Berichte"
+</a>
+<a class="menu-item" href="/Settings">
+<i class="bi bi-sliders">
+</i>
+"Einstellungen"
+</a>
+<a class="menu-item" href="/Terminal">
+<i class="bi bi-tablet-landscape">
+</i>
+"Terminal"
+</a>
+<a class="menu-item" href="/UserGuide">
+<i class="bi bi-book">
+</i>
+"Handbuch"
+</a>
+<div id="menu-account">
+</div>
+</div>
+<footer class="modal-footer">
+"© <year> LevelXStudios"
+</footer>
+</div>
+</div>
+</div>
+<script src="/js/phone-bar.js?v=<v>">
+</script>
+<div aria-hidden="true" aria-labelledby="install-app-title" class="modal fade" id="installAppModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title" id="install-app-title">
+<i class="bi bi-phone me-2">
+</i>
+"Als App installieren"
+</h5>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<p>
+"ItemLogistics öffnet sich dann wie eine App, mit eigenem Symbol und ohne Adressleiste."
+</p>
+<div data-install="prompt" hidden="">
+<button class="btn btn-primary" id="install-app-now" type="button">
+<i class="bi bi-download me-1">
+</i>
+"Installieren"
+</button>
+</div>
+<div data-install="ios" hidden="">
+<ol class="install-steps">
+<li>
+<span aria-hidden="true" class="install-step-icon">
+<i class="bi bi-box-arrow-up">
+</i>
+</span>
+<span>
+"In Safari auf"
+<strong>
+"Teilen"
+</strong>
+"tippen. Auf neueren iPhones steht es im Menü"
+<strong>
+"⋯"
+</strong>
+"."
+</span>
+</li>
+<li>
+<span aria-hidden="true" class="install-step-icon">
+<i class="bi bi-plus-square">
+</i>
+</span>
+<span>
+<strong>
+"Zum Home-Bildschirm"
+</strong>
+"wählen, dann"
+<strong>
+"Hinzufügen"
+</strong>
+"."
+</span>
+</li>
+</ol>
+</div>
+<div data-install="http" hidden="">
+<div class="alert alert-warning mb-0">
+"Smartphones und Tablets installieren die App nur von einer sicheren Adresse, die mit https:// beginnt. Diese hier beginnt mit http://."
+<a class="alert-link" href="/UserGuide#phone-app">
+"So wird es eingerichtet"
+</a>
+</div>
+</div>
+<div data-install="other" hidden="">
+<p class="mb-0">
+"Im Menü des Browsers"
+<strong>
+"App installieren"
+</strong>
+"oder"
+<strong>
+"Zum Startbildschirm hinzufügen"
+</strong>
+"wählen."
+</p>
+</div>
+<div class="install-code" hidden="" id="install-app-code">
+<hr>
+<p class="small text-muted mb-2">
+"Für ein Smartphone oder Tablet: diesen Code mit dessen Kamera scannen und die App dort installieren."
+</p>
+<canvas aria-label="QR-Code dieser Adresse" height="180" id="install-app-qr" role="img" width="180">
+</canvas>
+<div class="small text-muted text-break mt-1" id="install-app-address">
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="modal-item-name" class="modal fade il-item" data-can-book="1" data-can-write="1" id="itemDetailModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="il-item-back">
+<button class="btn il-btn il-btn-quiet" data-bs-dismiss="modal" type="button">
+<i class="bi bi-chevron-left">
+</i>
+"Zurück"
+</button>
+</div>
+<div class="modal-header il-item-head">
+<button aria-label="Produktdetails" class="il-item-pic d-none" id="modal-image-col" onclick="showMetadataInfo()" type="button">
+<img alt="" id="modal-item-image" src="">
+</button>
+<h2 id="modal-item-name">
+"Wird geladen…"
+</h2>
+<div class="il-item-btns">
+<a class="btn il-btn d-none" href="#" id="btn-switch-edit">
+<i class="bi bi-pencil">
+</i>
+<span>
+"Bearbeiten"
+</span>
+</a>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="il-item-line d-none" id="modal-info-col">
+<span class="il-st d-none" id="modal-stock-badge">
+</span>
+<span id="modal-type-badge">
+</span>
+<span id="item-line">
+</span>
+<button class="btn btn-link p-0 d-none" id="item-product" onclick="showMetadataInfo()" type="button">
+"Produktdetails"
+</button>
+</div>
+</div>
+<div class="modal-body" id="modal-view-body">
+<div class="alert d-none" id="modal-alert" role="alert">
+</div>
+<div class="il-note d-none" id="item-typed" role="alert">
+<i aria-hidden="true" class="bi bi-pencil-square">
+</i>
+<div>
+"Die Eingaben zu diesem Artikel sind noch nicht gebucht."
+<div class="d-flex flex-wrap gap-2 mt-2">
+<button class="btn il-btn" id="item-keep" type="button">
+"Weiter bearbeiten"
+</button>
+<button class="btn il-btn il-btn-quiet" id="item-discard" type="button">
+"Verwerfen"
+</button>
+</div>
+</div>
+</div>
+<div id="modal-loading">
+<div class="skeleton-block mb-3" style="height:18px">
+</div>
+<div class="skeleton-block mb-4" style="height:52px">
+</div>
+<div class="skeleton-block mb-2" style="height:14px;width:55%">
+</div>
+<div class="skeleton-block mb-4" style="height:14px;width:38%">
+</div>
+<div class="skeleton-block" style="height:56px">
+</div>
+</div>
+<div class="d-none" id="modal-content">
+<div class="il-note d-none" id="modal-warning-banner">
+<i class="bi bi-exclamation-triangle-fill il-st-warn">
+</i>
+<div>
+<strong>
+"Achtung:"
+</strong>
+<span id="modal-warning-text">
+</span>
+</div>
+</div>
+<div class="il-note d-none" id="modal-hazard-banner">
+</div>
+<div class="il-note d-none" id="modal-maintenance-banner">
+<i class="bi bi-tools">
+</i>
+<div id="modal-maintenance-text">
+</div>
+</div>
+<div class="il-note d-none" id="modal-expiry-banner">
+</div>
+<div id="modal-level">
+</div>
+<dl class="il-figs" id="modal-stats">
+<div id="stat-qty-col">
+<dt id="modal-stat-qty-label">
+"Auf Lager"
+</dt>
+<dd>
+<span id="modal-stat-qty">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-available-col">
+<dt id="modal-stat-available-label">
+"Verfügbar"
+</dt>
+<dd>
+<i class="il-sw il-level-on">
+</i>
+<span id="modal-stat-available">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-out-col">
+<dt id="modal-stat-out-label">
+"Ausgeliehen"
+</dt>
+<dd>
+<i class="il-sw il-level-out">
+</i>
+<span id="modal-stat-out">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-check-col">
+<dt id="modal-stat-check-label">
+"In Prüfung"
+</dt>
+<dd>
+<i class="il-sw il-level-check">
+</i>
+<span id="modal-stat-check">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-inst-col">
+<dt id="modal-stat-inst-label">
+"Eingebaut"
+</dt>
+<dd>
+<i class="il-sw il-level-inst">
+</i>
+<span id="modal-stat-inst">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-maint-col">
+<dt id="modal-stat-maint-label">
+"In Wartung"
+</dt>
+<dd>
+<i class="il-sw il-level-maint">
+</i>
+<span id="modal-stat-maint">
+"-"
+</span>
+</dd>
+</div>
+<div class="d-none" id="stat-lost-col">
+<dt id="modal-stat-lost-label">
+"Verloren"
+</dt>
+<dd>
+<i class="il-sw il-level-lost">
+</i>
+<span id="modal-stat-lost">
+"-"
+</span>
+</dd>
+</div>
+<div id="stat-min-col">
+<dt id="modal-stat-min-label">
+"Min. Menge"
+</dt>
+<dd>
+<i class="il-sw il-level-min">
+</i>
+<span id="modal-stat-min">
+"-"
+</span>
+</dd>
+</div>
+</dl>
+<ul class="nav nav-tabs il-tabs" role="tablist">
+<li class="nav-item" role="presentation">
+<button class="nav-link active" data-bs-target="#view-pane-general" data-bs-toggle="tab" id="view-tab-general-btn" role="tab" type="button">
+"Allgemein"
+</button>
+</li>
+<li class="nav-item" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-details" data-bs-toggle="tab" id="view-tab-details-btn" role="tab" type="button">
+"Details"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-safety" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-safety" data-bs-toggle="tab" id="view-tab-safety-btn" role="tab" type="button">
+"Sicherheit"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-cost" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-cost" data-bs-toggle="tab" id="view-tab-cost-btn" role="tab" type="button">
+"Kosten"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-maintenance" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-maintenance" data-bs-toggle="tab" id="view-tab-maintenance-btn" role="tab" type="button">
+"Wartung"
+</button>
+</li>
+<li class="nav-item d-none" id="view-tab-jobs" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-jobs" data-bs-toggle="tab" id="view-tab-jobs-btn" role="tab" type="button">
+"Aufträge"
+</button>
+</li>
+<li class="nav-item" role="presentation">
+<button class="nav-link" data-bs-target="#view-pane-audit" data-bs-toggle="tab" id="view-tab-audit-btn" role="tab" type="button">
+"Verlauf"
+</button>
+</li>
+</ul>
+<div class="tab-content">
+<div class="tab-pane fade show active" id="view-pane-general" role="tabpanel">
+<div class="il-work d-none" id="actions-reusable">
+<section class="il-work-do">
+<h3>
+"Ausleihen"
+</h3>
+<p class="il-note d-none" id="co-none">
+<i class="bi bi-info-circle">
+</i>
+"Nicht auf Lager – derzeit kann nichts ausgeliehen werden."
+</p>
+<form autocomplete="off" class="il-book" id="co-form" novalidate="">
+<div class="il-f il-full">
+<label for="co-by">
+"Kunde"
+</label>
+<div class="position-relative">
+<input autocomplete="off" class="form-control" id="co-by" placeholder="Nach Name suchen…" type="text">
+<input id="co-client-id" type="hidden">
+<div class="client-list d-none" id="co-client-dd">
+</div>
+</div>
+<div class="il-err d-none" id="co-client-err" role="alert">
+"Einen Namen eingeben."
+</div>
+</div>
+<div class="il-f">
+<label for="co-qty">
+"Menge"
+</label>
+<div class="il-step">
+<button aria-hidden="true" data-step="-1" tabindex="-1" type="button">
+<i class="bi bi-dash-lg">
+</i>
+</button>
+<input id="co-qty" inputmode="numeric" min="1" type="number" value="1">
+<button aria-hidden="true" data-step="1" tabindex="-1" type="button">
+<i class="bi bi-plus-lg">
+</i>
+</button>
+</div>
+</div>
+<div class="il-f">
+<label for="co-job">
+"Auftragsnummer"
+</label>
+<input autocomplete="off" class="form-control" id="co-job" maxlength="50" placeholder="Optional" type="text">
+</div>
+<div class="il-f il-full">
+<label for="co-notes">
+"Notizen"
+</label>
+<input class="form-control" id="co-notes" placeholder="Optional" type="text">
+</div>
+<button class="btn il-btn il-btn-go il-full" type="submit">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Ausleihen"
+</button>
+</form>
+</section>
+<section class="il-work-out">
+<h3>
+"Aktive Ausleihen"
+</h3>
+<div id="active-checkouts-list">
+</div>
+<div class="d-none" id="lost-checkouts-section">
+<h3 class="il-st-bad">
+<i class="bi bi-x-circle me-2">
+</i>
+"Verlorene Artikel"
+</h3>
+<div id="lost-checkouts-list">
+</div>
+</div>
+<div class="d-none" id="serials-section">
+</div>
+</section>
+</div>
+<div class="il-work d-none" id="actions-consumable">
+<section class="il-work-do">
+<h3>
+"Bestand anpassen"
+</h3>
+<div class="mb-3" id="adjust-for">
+</div>
+<form autocomplete="off" class="il-book" id="adjust-form" novalidate="">
+<div class="il-f">
+<label for="adjust-qty">
+"Menge"
+</label>
+<div class="il-step">
+<button aria-hidden="true" data-step="-1" tabindex="-1" type="button">
+<i class="bi bi-dash-lg">
+</i>
+</button>
+<input id="adjust-qty" inputmode="numeric" min="1" type="number" value="1">
+<button aria-hidden="true" data-step="1" tabindex="-1" type="button">
+<i class="bi bi-plus-lg">
+</i>
+</button>
+</div>
+</div>
+<div class="il-f">
+<label for="adjust-job">
+"Auftragsnummer"
+</label>
+<input autocomplete="off" class="form-control" id="adjust-job" maxlength="50" placeholder="Optional" type="text">
+</div>
+<div class="il-f il-full">
+<label for="adjust-notes">
+"Notizen"
+</label>
+<input class="form-control" id="adjust-notes" placeholder="Optional" type="text">
+</div>
+<button class="btn il-btn il-btn-go" type="submit">
+<i class="bi bi-dash-lg">
+</i>
+"Verbrauchen"
+</button>
+<button class="btn il-btn" onclick="handleRestock()" type="button">
+<i class="bi bi-plus-lg">
+</i>
+"Auffüllen"
+</button>
+</form>
+</section>
+</div>
+<div class="il-work d-none" data-can-book="1" data-can-write="1" id="actions-kit">
+</div>
+</div>
+<div class="tab-pane fade" id="view-pane-jobs" role="tabpanel">
+<input aria-label="Auftragsverlauf filtern" class="form-control mb-2" id="jobs-filter" oninput="renderJobHistory()" placeholder="Nach Auftragsnummer oder Name filtern" type="search">
+<div class="d-flex flex-wrap gap-1 mb-2" id="jobs-summary">
+</div>
+<div class="table-responsive" id="jobs-list">
+</div>
+</div>
+<div class="tab-pane fade" id="view-pane-details" role="tabpanel">
+<dl class="il-kv">
+<dt>
+"SKU"
+</dt>
+<dd id="modal-detail-sku">
+"-"
+</dd>
+<dt>
+"Lagerort"
+</dt>
+<dd id="modal-detail-location">
+"-"
+</dd>
+<dt class="d-none" id="lbl-category">
+"Kategorie"
+</dt>
+<dd class="d-none" id="modal-detail-category">
+</dd>
+<dt class="d-none" id="lbl-expiry">
+"Ablaufdatum"
+</dt>
+<dd class="d-none" id="modal-detail-expiry">
+</dd>
+</dl>
+<dl class="il-kv d-none" id="modal-tags-block">
+<dt>
+"Schlagwörter"
+</dt>
+<dd class="d-flex flex-wrap gap-1" id="modal-detail-tags">
+</dd>
+</dl>
+<dl class="il-kv d-none" id="modal-desc-block">
+<dt>
+"Beschreibung"
+</dt>
+<dd id="modal-detail-desc">
+</dd>
+</dl>
+</div>
+<div class="tab-pane fade" id="view-pane-safety" role="tabpanel">
+<div class="d-none" id="modal-sds-block">
+<div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+<span class="badge d-none" id="modal-sds-signal">
+</span>
+<span class="d-flex align-items-center gap-1" id="modal-sds-pictograms">
+</span>
+</div>
+<button class="btn il-btn" onclick="viewSds()" type="button">
+<i class="bi bi-eyedropper">
+</i>
+"SDS anzeigen"
+</button>
+</div>
+</div>
+<div class="tab-pane fade" id="view-pane-cost" role="tabpanel">
+<div class="d-none" id="modal-cost-block">
+<dl class="il-kv">
+<dt>
+"Stückpreis"
+</dt>
+<dd id="modal-cost-unit">
+"-"
+</dd>
+<dt>
+"Wert"
+</dt>
+<dd id="modal-cost-line">
+"-"
+</dd>
+</dl>
+</div>
+</div>
+<div class="tab-pane fade" data-can-write="1" id="view-pane-maintenance" role="tabpanel">
+<dl class="il-kv mb-3">
+<dt>
+"Letzte Wartung"
+</dt>
+<dd id="modal-maint-last">
+"-"
+</dd>
+<dt>
+"Nächste Wartung"
+</dt>
+<dd id="modal-maint-next">
+"-"
+</dd>
+</dl>
+<div id="modal-maintenance-actions">
+</div>
+</div>
+<div class="tab-pane fade" id="view-pane-audit" role="tabpanel">
+<div id="audit-list">
+</div>
+<div class="d-flex flex-wrap gap-2 mt-2">
+<button class="btn il-btn d-none" id="audit-show-more" onclick="showMoreAudit()" type="button">
+"Mehr anzeigen"
+</button>
+<a class="btn il-btn" href="/Reports?tab=audit" id="audit-report">
+<i aria-hidden="true" class="bi bi-shield-check">
+</i>
+"Im Bericht anzeigen"
+</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script src="/js/tag-input.js?v=<v>">
+</script>
+<script src="/js/own-number.js?v=<v>">
+</script>
+<script src="/js/client-pick.js?v=<v>">
+</script>
+<script src="/js/kept-client.js?v=<v>">
+</script>
+<script src="/js/item-level.js?v=<v>">
+</script>
+<script src="/js/check-in-undo.js?v=<v>">
+</script>
+<script src="/js/inventory-book.js?v=<v>">
+</script>
+<script src="/js/inventory-edit.js?v=<v>">
+</script>
+<script src="/js/inventory-detail.js?v=<v>">
+</script>
+<script src="/js/item-panel.js?v=<v>">
+</script>
+<script src="/js/item-kits.js?v=<v>">
+</script>
+<script src="/js/item-sds.js?v=<v>">
+</script>
+<script src="/js/item-cost.js?v=<v>">
+</script>
+<script src="/js/item-jobs.js?v=<v>">
+</script>
+<script src="/js/item-audit.js?v=<v>">
+</script>
+<script src="/js/item-units.js?v=<v>">
+</script>
+<div aria-labelledby="edit-title" class="modal fade il-win il-win-full" id="editItemModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="edit-title">
+"Artikel bearbeiten"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="edit-alert" role="alert">
+</div>
+<div class="text-center py-4" id="edit-loading">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div class="d-none" id="edit-form">
+<div id="edit-type-display">
+</div>
+<ul class="nav nav-tabs il-tabs" role="tablist">
+<li class="nav-item" role="presentation">
+<button class="nav-link active" data-bs-target="#edit-pane-general" data-bs-toggle="tab" id="edit-tab-general-btn" role="tab" type="button">
+"Allgemein"
+</button>
+</li>
+<li class="nav-item" role="presentation">
+<button class="nav-link" data-bs-target="#edit-pane-details" data-bs-toggle="tab" id="edit-tab-details-btn" role="tab" type="button">
+"Details"
+</button>
+</li>
+<li class="nav-item d-none" id="edit-tab-safety" role="presentation">
+<button class="nav-link" data-bs-target="#edit-pane-safety" data-bs-toggle="tab" id="edit-tab-safety-btn" role="tab" type="button">
+"Sicherheit"
+</button>
+</li>
+<li class="nav-item d-none" id="edit-tab-cost" role="presentation">
+<button class="nav-link" data-bs-target="#edit-pane-cost" data-bs-toggle="tab" id="edit-tab-cost-btn" role="tab" type="button">
+"Kosten"
+</button>
+</li>
+<li class="nav-item d-none" id="edit-tab-maintenance" role="presentation">
+<button class="nav-link" data-bs-target="#edit-pane-maintenance" data-bs-toggle="tab" id="edit-tab-maintenance-btn" role="tab" type="button">
+"Wartung"
+</button>
+</li>
+</ul>
+<div class="tab-content">
+<div class="tab-pane fade show active" id="edit-pane-general" role="tabpanel">
+<div class="il-form il-fields">
+<div class="il-f il-full">
+<label for="edit-name">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control" id="edit-name" type="text">
+</div>
+<div class="il-f il-half" id="edit-quantity-col">
+<label for="edit-quantity" id="edit-quantity-label">
+"Gesamtmenge"
+</label>
+<input class="form-control" id="edit-quantity" min="0" type="number">
+<div class="form-text d-none" id="edit-quantity-help">
+</div>
+</div>
+<div class="il-f il-half">
+<label for="edit-min-quantity">
+"Mindestmenge"
+<span class="text-muted">
+"(Bestandswarnung)"
+</span>
+</label>
+<input class="form-control" id="edit-min-quantity" min="0" type="number">
+</div>
+<div class="il-f il-full d-none" id="edit-units-block">
+<label for="edit-serial">
+"Seriennummern"
+</label>
+<div class="il-join">
+<input aria-describedby="edit-serial-help" autocapitalize="off" autocomplete="off" class="form-control" enterkeyhint="done" id="edit-serial" spellcheck="false" type="text">
+<button class="btn il-btn" id="edit-serial-add" type="button">
+"Hinzufügen"
+</button>
+</div>
+<div class="form-text" id="edit-serial-help">
+"Nummer scannen oder eintippen und Enter drücken. Sie wird sofort gespeichert."
+</div>
+<div id="edit-serial-ask" role="alert">
+</div>
+<div id="edit-serial-refused" role="log">
+</div>
+<div id="edit-serials">
+</div>
+</div>
+<div class="il-f">
+<label for="edit-location">
+"Lagerort"
+<span class="text-danger d-none" id="edit-location-star">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="edit-location" list="edit-location-list" type="text">
+<datalist id="edit-location-list">
+</datalist>
+<div class="form-check mt-1" id="edit-location-required-wrap">
+<input class="form-check-input" id="edit-location-required" onchange="updateLocationRequired('edit')" type="checkbox">
+<label class="form-check-label" for="edit-location-required">
+"Lagerort erforderlich"
+</label>
+</div>
+</div>
+<div class="il-f">
+<label for="edit-category">
+"Kategorie"
+</label>
+<div class="il-join">
+<select class="form-select" id="edit-category" onchange="updateLocationRequired('edit')">
+</select>
+<button aria-label="Neue Kategorie anlegen" class="btn il-btn il-btn-sq" id="edit-new-cat-btn" title="Neue Kategorie anlegen" type="button">
+<i class="bi bi-plus-lg">
+</i>
+</button>
+</div>
+</div>
+<div class="il-box il-full d-none" id="edit-new-cat-form">
+<div class="il-f">
+<label for="edit-new-cat-name">
+"Name der Kategorie"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="edit-new-cat-name" type="text">
+</div>
+<div class="il-f">
+<span class="il-label">
+"Farbe"
+<span class="text-muted">
+"(optional)"
+</span>
+</span>
+<input id="edit-new-cat-color" type="hidden" value="">
+<div class="d-flex flex-wrap gap-1" id="edit-new-cat-swatches">
+</div>
+</div>
+<div class="d-flex gap-2">
+<button class="btn il-btn" id="edit-new-cat-save" type="button">
+"Anlegen"
+</button>
+<button class="btn il-btn il-btn-quiet" id="edit-new-cat-cancel" type="button">
+"Abbrechen"
+</button>
+</div>
+<div class="il-err d-none" id="edit-new-cat-error" role="alert">
+</div>
+</div>
+<div class="il-f il-full d-none" id="edit-kit-block">
+<div class="form-check form-switch mb-2">
+<input class="form-check-input" id="edit-kit-allow-partial" type="checkbox">
+<label class="form-check-label" for="edit-kit-allow-partial">
+"Ausleihen und Verbrauchen auch erlauben, wenn im Kit Artikel fehlen"
+</label>
+</div>
+<div class="form-text mb-2">
+"Wenn ausgeschaltet, muss das Kit zum Ausleihen oder Verbrauchen vollständig sein (jeder Artikel auf Lager)."
+</div>
+<label for="edit-kit-search">
+"Kit-Artikel"
+</label>
+<div class="position-relative mb-2">
+<input autocomplete="off" class="form-control" id="edit-kit-search" oninput="onKitSearchInput()" placeholder="Artikel zum Hinzufügen suchen…" type="text">
+<div class="d-none position-absolute w-100 border rounded bg-body shadow-sm" id="edit-kit-dd" style="top:100%;z-index:1060;max-height:200px;overflow-y:auto;font-size:.875rem">
+</div>
+</div>
+<div class="small" id="edit-kit-members">
+</div>
+</div>
+</div>
+</div>
+<div class="tab-pane fade" id="edit-pane-details" role="tabpanel">
+<div class="il-form il-fields">
+<div class="il-f">
+<label for="edit-sku">
+"SKU / Barcode"
+</label>
+<div class="il-join">
+<input class="form-control" id="edit-sku" type="text">
+<button aria-label="Produkt per Barcode nachschlagen" class="btn il-btn il-btn-sq" onclick="openUpcLookup('edit-sku','edit-name',null,null,'edit-match-badge','edit-metadata-id')" title="Produkt per Barcode nachschlagen" type="button">
+<i class="bi bi-search">
+</i>
+</button>
+</div>
+<div class="mt-2 d-none" id="edit-own-number">
+</div>
+<input id="edit-metadata-id" type="hidden" value="">
+<span class="il-st il-st-ok mt-2 d-none" id="edit-match-badge">
+<i class="bi bi-check-lg">
+</i>
+"Produkt zugeordnet"
+</span>
+</div>
+<div class="il-f" id="edit-expiry-col">
+<label for="edit-expiry">
+"Ablaufdatum"
+<span class="text-muted">
+"(optional)"
+</span>
+</label>
+<input class="form-control" id="edit-expiry" type="date">
+</div>
+<div class="il-f il-full">
+<span class="il-label">
+"Schlagwörter"
+<span class="text-muted">
+"(tippen zum Suchen, Enter zum Hinzufügen)"
+</span>
+</span>
+<div id="edit-tags">
+</div>
+</div>
+<div class="il-f il-full">
+<label for="edit-scan-warning">
+"Scan-Hinweis"
+</label>
+<input class="form-control" id="edit-scan-warning" placeholder="z. B. Schutzbrille tragen, zerbrechlich" type="text">
+</div>
+<div class="il-f il-full">
+<label for="edit-description">
+"Beschreibung"
+</label>
+<textarea class="form-control" id="edit-description" rows="3">
+</textarea>
+</div>
+</div>
+</div>
+<div class="tab-pane fade" id="edit-pane-safety" role="tabpanel">
+<div class="il-form il-fields">
+<div class="il-f il-full">
+<label for="edit-sds-name">
+"Name der Chemikalie"
+<span class="text-muted">
+"(für die SDS-Suche)"
+</span>
+</label>
+<div class="il-join il-join-wrap">
+<input class="form-control" id="edit-sds-name" placeholder="z. B. Acetone" type="text">
+<button class="btn il-btn" id="edit-sds-lookup-btn" onclick="lookupSds()" title="Sicherheitsdaten bei PubChem nachschlagen" type="button">
+<i class="bi bi-eyedropper">
+</i>
+"SDS nachschlagen"
+</button>
+</div>
+<div class="form-text">
+"Sucht bei PubChem nach GHS-Gefahrendaten und hängt sie an diesen Artikel an."
+</div>
+</div>
+<div class="il-f il-full">
+<div class="small mb-2" id="edit-sds-status">
+</div>
+<div id="edit-sds-result">
+</div>
+</div>
+</div>
+</div>
+<div class="tab-pane fade" id="edit-pane-cost" role="tabpanel">
+<div class="il-form il-fields">
+<div class="il-f">
+<label for="edit-cost-unit">
+"Stückpreis"
+</label>
+<div class="input-group">
+<input autocomplete="off" class="form-control" id="edit-cost-unit" inputmode="decimal" type="text">
+<span class="input-group-text" id="edit-cost-currency">
+"$"
+</span>
+</div>
+</div>
+<div class="il-f">
+<label for="edit-cost-purchase">
+"Kaufdatum"
+<span class="text-muted">
+"(optional)"
+</span>
+</label>
+<input class="form-control" id="edit-cost-purchase" type="date">
+</div>
+<div class="il-f">
+<label for="edit-cost-life">
+"Nutzungsdauer"
+<span class="text-muted">
+"(Monate, Mehrweg)"
+</span>
+</label>
+<input class="form-control" id="edit-cost-life" min="0" step="1" type="number">
+</div>
+<div class="il-f il-full">
+<button class="btn il-btn" id="edit-cost-save-btn" onclick="saveCost()" type="button">
+<i class="bi bi-cash-coin">
+</i>
+"Kosten speichern"
+</button>
+<span class="small ms-2" id="edit-cost-status">
+</span>
+</div>
+</div>
+</div>
+<div class="tab-pane fade" id="edit-pane-maintenance" role="tabpanel">
+<div class="il-form il-fields">
+<div class="il-f">
+<label for="edit-maint-last">
+"Letzte Wartung"
+<span class="text-muted">
+"(optional)"
+</span>
+</label>
+<input class="form-control" id="edit-maint-last" oninput="updateEditMaintNext()" type="date">
+</div>
+<div class="il-f">
+<label for="edit-maint-interval">
+"Wartung alle"
+</label>
+<div class="input-group">
+<input class="form-control" id="edit-maint-interval" min="0" oninput="updateEditMaintNext()" placeholder="0" step="1" type="number">
+<select class="form-select" id="edit-maint-unit" onchange="updateEditMaintNext()" style="max-width:120px">
+<option value="0">
+"Tage"
+</option>
+<option selected="" value="1">
+"Monate"
+</option>
+<option value="2">
+"Jahre"
+</option>
+</select>
+</div>
+<div class="form-text">
+"0 bedeutet: keine regelmäßige Wartung."
+</div>
+</div>
+<div class="il-f il-full">
+<label for="edit-maint-notes">
+"Wartungsnotizen"
+<span class="text-muted">
+"(optional)"
+</span>
+</label>
+<textarea class="form-control" id="edit-maint-notes" rows="2">
+</textarea>
+</div>
+<div class="il-f il-full">
+<div class="text-muted small mb-2" id="edit-maint-next">
+</div>
+<button class="btn il-btn" id="edit-maint-save-btn" onclick="saveMaintenance()" type="button">
+<i class="bi bi-tools">
+</i>
+"Wartungsplan speichern"
+</button>
+<span class="small ms-2" id="edit-maint-status">
+</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" id="edit-save-btn" onclick="saveEditItem()" type="button">
+"Speichern"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="upc-lookup-title" class="modal fade il-win" id="upcLookupModal" style="z-index: 1070" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="upc-lookup-title">
+"Produktsuche"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="text-center py-4 d-none" id="upc-lookup-spinner">
+<div class="spinner-border text-primary" role="status">
+</div>
+<div class="mt-2 text-muted small">
+"Produktdatenbanken werden durchsucht…"
+</div>
+</div>
+<div class="text-center py-4 text-muted d-none" id="upc-lookup-empty">
+<i class="bi bi-search fs-2 opacity-25 d-block mb-2">
+</i>
+"Keine Produkte zu diesem Barcode gefunden."
+</div>
+<div id="upc-lookup-results">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="sds-info-title" class="modal fade il-win" id="sdsInfoModal" style="z-index: 1070" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="sds-info-title">
+"Sicherheitsdatenblatt"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body" id="sds-info-body">
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Schließen"
+</button>
+</div>
+</div>
+</div>
+</div>
+<script src="/js/upc-lookup.js?v=<v>">
+</script>
+<div aria-labelledby="scanner-title" class="modal fade il-win il-win-full il-scan" data-bs-backdrop="static" id="scannerModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="scanner-title">
+"Artikel scannen"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" onclick="closeModal()" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="mb-2" id="scan-for">
+</div>
+<div class="mb-3">
+<div aria-label="Suche" class="btn-group w-100 mb-2" role="group">
+<input checked="" class="btn-check" id="modal-search-sku" name="modal-search-type" type="radio" value="sku">
+<label class="btn il-btn" for="modal-search-sku">
+<i class="bi bi-upc">
+</i>
+"SKU / Barcode"
+</label>
+<input class="btn-check" id="modal-search-name" name="modal-search-type" type="radio" value="name">
+<label class="btn il-btn" for="modal-search-name">
+<i class="bi bi-fonts">
+</i>
+"Name"
+</label>
+</div>
+<div class="il-join">
+<input aria-label="Eingeben oder scannen…" autocomplete="off" class="form-control" id="modal-manual-sku" placeholder="Eingeben oder scannen…" type="text">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" onclick="doManualSearch()" type="button">
+<i class="bi bi-search">
+</i>
+</button>
+</div>
+<button aria-pressed="false" class="btn il-btn w-100 mt-2" id="scan-list-btn" onclick="toggleScanList()" type="button">
+<i class="bi bi-list-check">
+</i>
+<span id="scan-list-text">
+"Mehrere scannen"
+</span>
+</button>
+</div>
+<div class="text-center text-muted py-2 mb-2" id="scanner-idle">
+<span id="scanner-idle-label">
+"Zum Scannen die Kamera starten"
+</span>
+<div class="mt-2">
+<button class="btn il-btn il-btn-go" id="scanBtn" type="button">
+<i class="bi bi-camera">
+</i>
+"Kamera starten"
+</button>
+</div>
+</div>
+<div class="d-none mb-2" id="scanner-active">
+<div class="scanner-viewport" id="scanner-viewport">
+<video autoplay="" id="scanner-video" muted="" playsinline="">
+</video>
+</div>
+<div class="d-flex justify-content-between align-items-center gap-2 mt-2">
+<span class="text-muted small" id="scanner-hint">
+"Kamera auf den Barcode richten"
+</span>
+<button class="btn il-btn il-btn-risk" id="scanStopBtn" type="button">
+<i class="bi bi-stop-circle">
+</i>
+"Stoppen"
+</button>
+</div>
+</div>
+<div class="d-none text-center py-3" id="scanner-processing">
+<div class="spinner-border spinner-border-sm text-primary me-2">
+</div>
+<span class="text-muted">
+"Barcode wird gelesen…"
+</span>
+</div>
+<div class="d-none" id="scanner-error">
+<p class="il-err mb-2" id="scanner-error-msg" role="alert">
+</p>
+</div>
+<input accept="image/*" capture="environment" class="d-none" id="capture-input" type="file">
+<div class="d-none alert py-2 px-3 mb-2" id="scanner-action-alert" role="alert">
+</div>
+<div class="d-none" id="scanner-result">
+<div class="il-scan-head">
+<button aria-label="Produktdetails" class="il-item-pic d-none" id="item-image-container" onclick="showMetadataInfo()" type="button">
+<img alt="" id="item-image" src="">
+</button>
+<div class="flex-grow-1 text-break">
+<h3 id="item-name">
+</h3>
+<div class="text-muted" id="item-meta">
+</div>
+<span class="il-st d-none" id="item-stock-badge">
+</span>
+</div>
+<a aria-label="Bearbeiten" class="btn il-btn il-btn-sq" href="#" id="item-edit-link" title="Bearbeiten">
+<i class="bi bi-pencil">
+</i>
+</a>
+</div>
+<div aria-label="Sicherheit" class="il-note d-none" id="scan-sds-section" role="group">
+<span class="d-flex align-items-center gap-1" id="scan-sds-pictograms">
+</span>
+<span class="badge d-none" id="scan-sds-signal">
+</span>
+</div>
+<div class="il-note d-none" id="scan-warning">
+<i class="bi bi-exclamation-triangle-fill il-st-warn">
+</i>
+<span id="scan-warning-text">
+</span>
+</div>
+<div class="il-note d-none" id="scan-maintenance-warning">
+<i class="bi bi-tools">
+</i>
+<span id="scan-maintenance-text">
+</span>
+</div>
+<dl class="il-figs" id="item-stats">
+</dl>
+<div class="d-none" id="reusable-actions">
+<div class="il-book">
+<div class="il-f il-full" id="checkout-client">
+<label for="checkout-client-input">
+"Kunde"
+</label>
+<div class="position-relative">
+<input autocomplete="off" class="form-control" id="checkout-client-input" placeholder="Nach Name suchen…" type="text">
+<input id="checkout-client-id" type="hidden">
+<div class="client-list d-none" id="checkout-client-dd">
+</div>
+</div>
+<div class="il-err d-none" id="checkout-client-err" role="alert">
+"Einen Namen eingeben."
+</div>
+</div>
+<div class="il-f">
+<label for="action-qty">
+"Menge"
+</label>
+<input class="form-control" id="action-qty" min="1" type="number" value="1">
+</div>
+<div class="il-f">
+<label for="action-job">
+"Auftragsnummer"
+</label>
+<input autocomplete="off" class="form-control" id="action-job" maxlength="50" placeholder="Optional" type="text">
+</div>
+<div class="il-f il-full">
+<label for="action-notes">
+"Notizen"
+</label>
+<input class="form-control" id="action-notes" placeholder="Optional" type="text">
+</div>
+<button class="btn il-btn il-btn-go il-full" id="btn-checkout" onclick="doCheckout()" type="button">
+<i class="bi bi-box-arrow-up-right">
+</i>
+<span class="text-break" id="checkout-text">
+"Ausleihen"
+</span>
+</button>
+</div>
+<div class="mt-4 d-none" id="active-checkouts">
+<h4>
+"Aktive Ausleihen"
+</h4>
+<div id="checkout-list">
+</div>
+</div>
+</div>
+<div class="d-none" id="consumable-actions">
+<div class="il-book">
+<div class="il-f">
+<label for="consume-qty">
+"Menge"
+</label>
+<input class="form-control" id="consume-qty" min="1" type="number" value="1">
+</div>
+<div class="il-f">
+<label for="consume-job">
+"Auftragsnummer"
+</label>
+<input autocomplete="off" class="form-control" id="consume-job" maxlength="50" placeholder="Optional" type="text">
+</div>
+<div class="il-f il-full">
+<label for="consume-notes">
+"Notizen"
+</label>
+<input class="form-control" id="consume-notes" placeholder="Optional" type="text">
+</div>
+<button class="btn il-btn il-btn-go" id="btn-consume" onclick="doConsume()" type="button">
+<i class="bi bi-dash-lg">
+</i>
+"Verbrauchen"
+</button>
+<button class="btn il-btn" id="btn-restock" onclick="doRestock()" type="button">
+<i class="bi bi-plus-lg">
+</i>
+"Auffüllen"
+</button>
+</div>
+</div>
+<div class="d-none" id="scan-location">
+</div>
+<div class="d-none" id="search-results-picker">
+<h4>
+"Mehrere Artikel gefunden – einen auswählen:"
+</h4>
+<div class="il-picks" id="search-results-list">
+</div>
+<button class="btn il-btn w-100 mt-2 d-none" id="picker-add-item" onclick="showQuickAddForm()" type="button">
+<i class="bi bi-plus-lg">
+</i>
+"Stattdessen neuen Artikel hinzufügen"
+</button>
+</div>
+<div class="d-none text-center py-2" id="not-found">
+<p class="text-muted mb-2">
+"Kein Artikel gefunden."
+</p>
+<button class="btn il-btn" onclick="showQuickAddForm()" type="button">
+<i class="bi bi-plus-lg">
+</i>
+"Artikel hinzufügen"
+</button>
+</div>
+<div id="scanner-lookup-matched" style="display:none">
+</div>
+<input id="scanner-lookup-name" type="hidden">
+<input id="scanner-lookup-source" type="hidden">
+<div class="d-none" id="quick-add-form">
+<h4>
+"Neuer Artikel"
+</h4>
+<div class="il-book">
+<div class="il-f il-full">
+<label for="qa-name">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="qa-name" type="text">
+<div class="il-err d-none" id="qa-name-error" role="alert">
+"Ein Name ist erforderlich."
+</div>
+</div>
+<div class="il-f il-full">
+<label for="qa-sku">
+"SKU / Barcode"
+</label>
+<div class="il-join">
+<input autocomplete="off" class="form-control" id="qa-sku" placeholder="Optional" type="text">
+<button aria-label="Barcode nachschlagen" class="btn il-btn il-btn-sq" onclick="lookupQaBarcode()" title="Barcode nachschlagen" type="button">
+<i class="bi bi-search">
+</i>
+</button>
+</div>
+</div>
+<input id="qa-metadata-source" type="hidden">
+<input id="qa-metadata-matched" type="hidden">
+<input id="qa-metadata-id" type="hidden">
+<div class="il-f">
+<label for="qa-type">
+"Artikelart"
+</label>
+<select class="form-select" id="qa-type">
+<option value="1">
+"Mehrweg"
+</option>
+<option value="0">
+"Verbrauch"
+</option>
+</select>
+</div>
+<div class="il-f">
+<label for="qa-qty">
+"Menge"
+</label>
+<input class="form-control" id="qa-qty" min="1" type="number" value="1">
+</div>
+<div class="il-f il-full">
+<label for="qa-location">
+"Lagerort"
+</label>
+<input autocomplete="off" class="form-control" id="qa-location" placeholder="Optional" type="text">
+</div>
+<button class="btn il-btn il-btn-go il-full" id="btn-quick-add" onclick="doQuickAdd()" type="button">
+<i class="bi bi-plus-lg">
+</i>
+"Hinzufügen und weiter"
+</button>
+</div>
+</div>
+<button class="btn il-btn il-btn-quiet mt-3 w-100" onclick="resetScanner()" type="button">
+<i class="bi bi-arrow-left">
+</i>
+"Weiteren Artikel scannen"
+</button>
+</div>
+<div class="d-none" id="scan-list">
+<div data-account="<acct>" data-keep="<acct>" data-name="{{user-name}}" id="scan-list-box">
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="metadata-info-title" class="modal fade il-win" id="metadataInfoModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="metadata-info-title">
+"Produktdetails"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="il-pic">
+<i class="bi bi-image" id="metadata-info-placeholder">
+</i>
+<img alt="Produktbild" hidden="" id="metadata-info-image">
+</div>
+<dl class="il-kv">
+<dt>
+"Marke"
+</dt>
+<dd id="metadata-info-brand">
+</dd>
+<dt>
+"Kategorie"
+</dt>
+<dd id="metadata-info-category">
+</dd>
+<dt>
+"Beschreibung"
+</dt>
+<dd id="metadata-info-description">
+</dd>
+</dl>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Schließen"
+</button>
+</div>
+</div>
+</div>
+</div>
+<script src="/js/barcode-scanner.js?v=<v>">
+</script>
+<script src="/js/location-card.js?v=<v>">
+</script>
+<script src="/js/parts-card.js?v=<v>">
+</script>
+<script src="/js/box-card.js?v=<v>">
+</script>
+<script src="/js/unit-card.js?v=<v>">
+</script>
+<script src="/js/write-off.js?v=<v>">
+</script>
+<script src="/js/scan-pieces.js?v=<v>">
+</script>
+<script src="/js/scan-machines.js?v=<v>">
+</script>
+<script src="/js/scan-list-core.js?v=<v>">
+</script>
+<script src="/js/scan-sending.js?v=<v>">
+</script>
+<script src="/js/scan-list.js?v=<v>">
+</script>
+<script src="/js/scan-keys.js?v=<v>">
+</script>
+<script src="/js/scan-feedback.js?v=<v>">
+</script>
+<script src="/js/scan-messages.js?v=<v>">
+</script>
+<script src="/js/scan-camera.js?v=<v>">
+</script>
+<script src="/js/scan-several.js?v=<v>">
+</script>
+<script src="/js/install.js?v=<v>">
+</script>
+<script src="/js/machine-form.js?v=<v>">
+</script>
+<script src="/js/search-text.js?v=<v>">
+</script>
+<script src="/js/desk-field.js?v=<v>">
+</script>
+<script src="/js/desk-scan.js?v=<v>">
+</script>
+<script src="/js/desk-keys.js?v=<v>">
+</script>
+<script src="/js/scanner-item.js?v=<v>">
+</script>
+<script src="/js/scanner-book.js?v=<v>">
+</script>
+<script src="/js/scanner-add.js?v=<v>">
+</script>
+<script src="/js/scanner.js?v=<v>">
+</script>
+{{scripts}}
+</body>
+</html>

@@ -123,7 +123,7 @@ test('the button turns the page dark and light, keeps the choice and shows what 
 test('the camera button opens the scan window, or the overview with it', () => {
     const asked = [], here = site([], { openScannerModal: (...all) => asked.push(all), location: { href: '/Inventory', pathname: '/Inventory' } });
     here.quickScan();
-    assert.deepEqual([asked, here.location.href], [[[null]], '/Inventory']);
+    assert.deepEqual([JSON.parse(JSON.stringify(asked)), here.location.href], [[[null, { views: 'tap' }]], '/Inventory']);
     const without = site([], { location: { href: '/Inventory', pathname: '/Inventory' } });
     without.quickScan();
     assert.equal(without.location.href, '/?scan=1');

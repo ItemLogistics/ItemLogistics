@@ -1,0 +1,18 @@
+{
+  "Back to {0}": "Zurück zu „{0}“",
+  "Check out to {0} instead": "Stattdessen an {0} ausleihen",
+  "Not in the list": "Nicht in der Liste",
+  "Open {0}": "{0} öffnen",
+  "Other view": "Andere Ansicht",
+  "Scan Views": "Scan-Ansichten",
+  "Separate views for scanning, each for one task, such as checking out.": "Eigene Ansichten beim Scannen, jede für eine Aufgabe, zum Beispiel das Ausleihen.",
+  "This is a client's machine.": "Dies ist ein Kundengerät.",
+  "This location is not used in this view.": "Dieser Lagerort wird in dieser Ansicht nicht verwendet.",
+  "What is next?": "Was steht an?",
+  "{0} are for {1}. What about {2}?": "{0} sind für {1}. Wie geht es mit {2} weiter?",
+  "{0} is for {1}. What about {2}?": "{0} ist für {1}. Wie geht es mit {2} weiter?",
+  "{0} scan is not in the list.": "{0} Scan ist nicht in der Liste.",
+  "{0} scanned item is not booked yet. Book it or empty the list first.": "{0} gescannter Artikel ist noch nicht gebucht. Diesen zuerst buchen oder die Liste leeren.",
+  "{0} scanned items are not booked yet. Book them or empty the list first.": "{0} gescannte Artikel sind noch nicht gebucht. Diese zuerst buchen oder die Liste leeren.",
+  "{0} scans are not in the list.": "{0} Scans sind nicht in der Liste."
+}

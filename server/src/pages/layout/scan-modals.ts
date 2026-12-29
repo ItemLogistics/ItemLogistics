@@ -9,6 +9,7 @@ import { leave, popup, popupBody, popupFoot } from '../window.ts';
 import { scanKeepKey, type FrameFlags } from './flags.ts';
 import { hazardSigns, signalWord } from './item-parts.ts';
 import { serviceField } from './service-field.ts';
+import { cardBack, scanViewPicker } from '../../modules/scan-views/view.ts';
 
 type T = PageContext['texts']['t'];
 
@@ -196,10 +197,10 @@ const several = ({ account, name }: { readonly account: string; readonly name: s
 export function scanModals(ctx: PageContext, { canWrite, canBookList, jobsOn, lookupOn }: FrameFlags): Html {
     const { t } = ctx.texts;
     return html`${popup({ id: 'scannerModal', name: 'scanner-title', look: 'il-win il-win-full il-scan', stands: 'scrollable', more: { 'data-bs-backdrop': 'static' } }, html`${scanHead(t)}${popupBody(html`
-                    ${slot('scan-for', 'mb-2')}
+                    ${canBookList ? scanViewPicker(ctx) : ''}${slot('scan-for', 'mb-2')}
                     ${search(t, canBookList)}
                     ${camera(t)}
-                    ${slot('scanner-action-alert', 'd-none alert py-2 px-3 mb-2', { role: 'alert' })}
+                    ${slot('scanner-action-alert', 'd-none alert py-2 px-3 mb-2', { role: 'alert' })}${canBookList ? cardBack(ctx, 'btn il-btn w-100 mb-3') : ''}
                     <div class="d-none" id="scanner-result">
                         ${card(t, canWrite)}
                         ${bookings(ctx, jobsOn, canWrite)}

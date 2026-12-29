@@ -44,6 +44,7 @@ const LIST = [
     { key: 'terminal', sections: [
         { id: 'terminal', icon: 'bi-tablet-landscape' },
         { id: 'scan-several', icon: 'bi-ui-checks' },
+        { id: 'scan-tasks', icon: 'bi-grid', modules: ['scan-views'] },
     ] },
     { key: 'items', sections: [
         { id: 'item-types', icon: 'bi-boxes', parts: ['changing-type'] },
