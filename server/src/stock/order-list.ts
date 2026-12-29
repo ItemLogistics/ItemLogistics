@@ -57,10 +57,11 @@ const endedPieces = (db: Db, orders: string): Row[] => [
         INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "c"."InventoryItemId" WHERE "c"."OrderId" IN ${idsIn()} GROUP BY "c"."OrderId" -- any order`, orders),
 ];
 
-/** The orders that wait, the earliest day first, so that the overdue ones lead; or the last ones that ended, the newest first. */
-export function orderRows(db: Db, ended: boolean, today: string): OrderRow[] {
-    const orders = ended ? all(db, `SELECT ${COLUMNS} FROM ${FROM} WHERE "o"."EndedAt" IS NOT NULL ORDER BY "o"."EndedAt" DESC, "o"."Id" DESC LIMIT ?`, int(MOST_ENDED))
-        : all(db, `SELECT ${COLUMNS} FROM ${FROM} WHERE "o"."EndedAt" IS NULL ORDER BY "o"."ReviewOn", "o"."Id"`);
+/** The orders that wait, the earliest day first, so that the overdue ones lead; or the last ones that ended, the newest first. client: only those of this one. */
+export function orderRows(db: Db, ended: boolean, today: string, client: number | null = null): OrderRow[] {
+    const whose = client === null ? '' : ' AND "o"."ClientId" = ?', id = client === null ? [] : [int(client)];
+    const orders = ended ? all(db, `SELECT ${COLUMNS} FROM ${FROM} WHERE "o"."EndedAt" IS NOT NULL${whose} ORDER BY "o"."EndedAt" DESC, "o"."Id" DESC LIMIT ?`, ...id, int(MOST_ENDED))
+        : all(db, `SELECT ${COLUMNS} FROM ${FROM} WHERE "o"."EndedAt" IS NULL${whose} ORDER BY "o"."ReviewOn", "o"."Id"`, ...id);
     if (orders.length === 0) return [];
     const pieces = new Map<number, number>();
     for (const r of ended ? endedPieces(db, JSON.stringify(orders.map((o) => Number(o['Id'])))) : waitingPieces(db)) {

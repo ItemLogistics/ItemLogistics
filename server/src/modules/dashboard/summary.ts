@@ -4,6 +4,7 @@
 //   to do        what is overdue, in check, expired or about to be, due for maintenance (stock/due.ts) and low (stock/items.ts). What
 //                is in check is never overdue, and an item that is out for maintenance already is not due. A piece in check at the
 //                standard location of its condition (#455) is where it belongs: it is only counted (settled)
+//                And the prepared orders (#454) whose day has come, the earliest first (stock/order-list.ts)
 //   beside it    the other open checkouts, the lost ones and the newest 10 rows of the log (activity/log.ts)
 // What is installed is in none of the lists, only a lost part, with the machine it was in.
 // Checkouts come with the oldest first, lost ones with the newest first (by their return time, else their checkout time), what
@@ -20,6 +21,7 @@ import { holderInEnglish, inCheckByItem, MARK_COLUMNS, markJoin, orderIn, type H
 import { flag, intOrNull, linkOf, textOrNull, type MachineRef } from '../../stock/dto.ts';
 import { expiryDue, isOverdueAfter, kitsOut, maintenanceDue, type DatedItem } from '../../stock/due.ts';
 import { asideByItem } from '../../stock/order-lines.ts';
+import { orderRows, type OrderRow } from '../../stock/order-list.ts';
 import { idsIn } from '../../stock/in-list.ts';
 import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
 import { installedByItem, machinesLater } from '../../stock/machines.ts';
@@ -105,6 +107,8 @@ export interface DashboardSummary {
     readonly inCheckCount: number;
     /** The pieces installed in machines, which are in neither of the two */
     readonly installedCount: number;
+    /** What is set aside in all prepared orders, consumables too */
+    readonly setAsideCount: number;
     readonly overdue: Some<OutRow>;
     readonly inCheck: Some<InCheckRow>;
     /** The pieces left out there, as they are in check at the standard location of their condition */
@@ -112,6 +116,8 @@ export interface DashboardSummary {
     readonly expiring: Some<DueRow>;
     readonly maintenance: Some<DueRow>;
     readonly lowStock: Some<LowStockRow>;
+    /** The prepared orders that wait although their day has come */
+    readonly orders: Some<OrderRow>;
     readonly otherOut: Some<OutRow>;
     readonly lost: Some<LostRow>;
     /** How many items the inventory list shows as available, as checked out and as lost (modules/inventory/data.ts) */
@@ -260,7 +266,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
         const low = stock.filter((item) => isLowStock(item, available.of(item))).sort(byNameThenId);
         const expiring = expiryDue(db, day), due = maintenance ? maintenanceDue(db, day).filter((i) => !i.away) : [];
         const sku = skus(db, [low, expiring, due].flatMap((list) => list.slice(0, LIMIT).map((i) => i.id)));
-        const aside = asideByItem(db);
+        const aside = asideByItem(db), orders = orderRows(db, false, day);
         const dated = (i: DatedItem): DueRow => ({
             itemId: i.id, ...about(i.id), sku: sku.get(i.id) ?? null, quantity: (items.get(i.id)?.quantity ?? 0) + (aside.consumables.get(i.id) ?? 0), date: i.date, isPast: i.date < day,
         });
@@ -273,6 +279,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             checkedOutCount: sumOf(active.map(({ r }) => r.quantity)),
             inCheckCount: sumOf(held.map(({ r }) => r.quantity)),
             installedCount: sumOf(installed.map(({ r }) => r.quantity)),
+            setAsideCount: sumOf(orders.map((o) => o.pieces)),
             overdue: some(out.filter((r) => isOverdueAfter(r.daysOut))),
             inCheck: some(inCheck),
             settledCount: sumOf(settled.map(({ r }) => r.quantity)),
@@ -282,6 +289,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
                 itemId: item.id, itemName: item.name, itemLocation: item.location, sku: sku.get(item.id) ?? null, available: available.of(item),
                 minimum: item.minimum, isConsumable: item.type === CONSUMABLE,
             }))),
+            orders: some(orders.filter((o) => o.isOverdue)),
             otherOut: some(out.filter((r) => !isOverdueAfter(r.daysOut))),
             lost: some(lostRecords.map((r) => ({
                 ...about(r.itemId, r.shelf), itemId: items.has(r.itemId) ? r.itemId : null,

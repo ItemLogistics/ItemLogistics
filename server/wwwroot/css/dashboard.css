@@ -27,7 +27,7 @@
 .il-beside:empty { display: none; }
 .il-over ul { margin: 0; padding: 0; list-style: none; }
 .il-over :is(.il-grp, .il-bar) h2 { font-size: 17px; }
-.il-over :is(.il-grp, .il-bar) a { font-size: 14px; font-weight: 550; }
+.il-over :is(.il-grp, .il-bar) a { font-size: 14px; font-weight: 550; white-space: nowrap; }
 .il-cnt { font: 700 14px/1.2 var(--il-font-head); color: var(--il-mute); }
 .il-all { display: flex; gap: 16px; margin-left: auto; }
 .il-bar > a:last-child, .il-grp > a:last-child { margin-left: auto; }
@@ -37,22 +37,27 @@
 .il-info { color: var(--il-info); }
 #todo .il-ok { color: var(--il-ok); }
 
-/* A row: the name is a button over all of it, below the other buttons */
+/* A row: the name is a button, or a link to another page, over all of it, below the other buttons */
 .il-todo { padding: 4px 0 8px; }
+/* Which kind of it is shown (#454) */
+.il-todo .il-chips { margin: 0; padding: 14px 20px 4px; }
 .il-todo .il-none { padding: 24px 20px; font-size: 15px; }
 .il-todo .il-none .bi { font-size: 21px; line-height: 1; color: var(--il-ok); }
 .il-much { padding: 6px 8px 6px 12px; line-height: 1.15; }
 .il-much .il-num { display: block; font-size: 21px; }
 .il-much.il-date .il-num { font-size: 16px; }
+/* "Wiedervorlage" is wider than the column; all rows get the wider one, so that the names stay below each other */
+.il-todo:has(.il-long) .il-job { grid-template-columns: 112px minmax(0, 1fr) auto; }
 .il-much small { display: block; font-size: 13px; color: var(--il-mute); }
 .il-much .bi { font-size: 21px; }
 .il-open { display: block; min-width: 0; padding: 8px 0; border: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .il-open b { display: block; font-weight: 650; }
 .il-open small { display: block; font-size: 13.5px; line-height: 1.4; color: var(--il-mute); }
 .il-open small i { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-button.il-open::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
-button.il-open:focus-visible { outline: none; }
-button.il-open:focus-visible::after { outline: 3px solid var(--il-ring); outline-offset: -3px; }
+a.il-open { text-decoration: none; }
+:is(button, a).il-open::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+:is(button, a).il-open:focus-visible { outline: none; }
+:is(button, a).il-open:focus-visible::after { outline: 3px solid var(--il-ring); outline-offset: -3px; }
 :is(.il-job, .il-line) :is(.il-act, .btn, .il-remark, .il-wrong) { position: relative; z-index: 1; }
 .il-act { display: flex; gap: 4px; padding-left: 12px; }
 .il-act .il-btn-quiet { --bs-btn-padding-x: 10px; }
@@ -91,8 +96,10 @@ button.il-open:focus-visible::after { outline: 3px solid var(--il-ring); outline
 }
 @media (max-width: 599.98px) {
     .il-job { grid-template-columns: 86px minmax(0, 1fr); margin: 0 4px; padding-right: 8px; }
+    .il-todo:has(.il-long) .il-job { grid-template-columns: 112px minmax(0, 1fr); }
     .il-act { grid-column: 2; padding: 0 0 8px; }
     .il-grp { padding-inline: 16px; }
+    .il-todo .il-chips { padding-inline: 16px; }
     .il-much:not(.il-date) .il-num { font-size: 19px; }
     .il-act [data-note] { margin-left: -10px; }
     .il-log li { grid-template-columns: minmax(0, 1fr); gap: 0; }

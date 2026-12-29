@@ -152,6 +152,7 @@
   {
     "module": "jobs",
     "node": [
+      "modules/dashboard/view/todo.ts",
       "modules/orders/view.ts",
       "modules/orders/view/window.ts",
       "modules/reports/routes.ts",
@@ -181,6 +182,7 @@
   {
     "module": "orders",
     "node": [
+      "modules/dashboard/view/chips.ts",
       "modules/orders/view.ts",
       "pages/context.ts",
       "routes/table.ts"
@@ -255,6 +257,7 @@
     "module": "maintenance",
     "node": [
       "modules/dashboard/routes.ts",
+      "modules/dashboard/view/chips.ts",
       "modules/inventory/data.ts",
       "modules/reports/tabs.ts",
       "modules/settings/nav.ts",

@@ -14,16 +14,18 @@ ${g.part(null, 'Heute zu tun')}
 <p>Jede Zeile ist eine Aufgabe, die dringendste zuerst. Eine Gruppe ohne Zeilen erscheint nicht.</p>
 ${g.table(['Gruppe', 'Was sie zeigt', 'Was zu tun ist'], [
     [g.w('Overdue'), 'Was seit mehr als 7 Tagen ausgeliehen ist, mit dem Namen der Person', html`${g.w('Check In')} bucht die Rückgabe sofort. ${g.w('Notes')} fügt vorher eine Notiz hinzu. Bei einem Kit auf ${g.w('Open kit')} klicken`],
+    [g.w('Overdue prepared orders'), html`${g.see('prepared-orders')}, deren Tag der Wiedervorlage gekommen ist`, html`${g.w('Open prepared order')} öffnet sie zum Übergeben, zum Stornieren oder für einen späteren Tag`],
     [g.w('In check'), html`Stücke an ${g.see('check-places', 'einem Prüfplatz')}, ohne die, die wegen ${g.see('conditions', 'ihres Zustands')} dort hingehören`, g.w('OK, back to stock')],
     [g.w('Expired or expiring soon'), 'Verbrauchsartikel auf Lager, die abgelaufen sind oder in den nächsten 30 Tagen ablaufen', 'Zuerst verbrauchen oder aus dem Regal nehmen'],
     [g.w('Maintenance due'), 'Artikel, deren Wartung überfällig oder in den nächsten 14 Tagen fällig ist', html`${g.w('Send Out')} öffnet die Wartung des Artikels (Administratoren und Manager)`],
     [g.w('Low Stock'), 'Artikel, deren Mindestmenge erreicht oder unterschritten ist', html`${g.w('Refill')} öffnet einen Verbrauchsartikel zum Auffüllen (Administratoren und Manager)`],
 ])}
-<p>Ein Klick auf den Namen öffnet den Artikel. Nach einer Rückgabe bleibt die Zeile stehen und zeigt ${g.w('Undo')}. Eine Rückgabe lässt sich 10 Minuten lang rückgängig machen.</p>
-<p>Eine Gruppe zeigt höchstens 100 Zeilen. Der Link darunter öffnet die vollständige Liste im Inventar.</p>
+<p>Ein Klick auf den Namen öffnet den Artikel oder die Bereitstellung. Nach einer Rückgabe bleibt die Zeile stehen und zeigt ${g.w('Undo')}. Eine Rückgabe lässt sich 10 Minuten lang rückgängig machen.</p>
+<p>Eine Gruppe zeigt höchstens 100 Zeilen. Der Link darunter öffnet die vollständige Liste.</p>
+<p>Ist das Modul für ${g.see('prepared-orders')} eingeschaltet oder eine Bereitstellung überfällig, stehen Schaltflächen über der Liste. ${g.w('Maintenance')}, ${g.w('Checkout time overdue')} und ${g.w('Overdue prepared orders')} zeigen nur diese Gruppe, ${g.w('All')} zeigt wieder alles. Die Gruppe ${g.w('Overdue')} heißt dann ebenfalls ${g.w('Checkout time overdue')}. Der Rest der Seite zählt immer alles.</p>
 
 ${g.part(null, 'Die vier Zahlen')}
-<p>Oben stehen alle Artikel, alle Stücke, die knappen Artikel und die ausgeliehenen Stücke. ${g.w('Total Quantity')} zählt auch die Stücke mit, die gerade ausgeliehen sind. ${g.w('Low Stock')} und ${g.w('Checked Out')} öffnen die Liste dieser Artikel.</p>
+<p>Oben stehen alle Artikel, alle Stücke, die knappen Artikel und die ausgeliehenen Stücke. ${g.w('Total Quantity')} zählt auch die Stücke mit, die gerade ausgeliehen sind. ${g.w('Low Stock')} und ${g.w('Checked Out')} öffnen die Liste dieser Artikel. Kleine Zeilen unter ${g.w('Checked Out')} zählen, was weder verfügbar noch ausgeliehen ist: ${g.w('In check')}, ${g.w('Set aside: {0}', '…')} für ${g.see('prepared-orders')} und eingebaute Stücke.</p>
 
 ${g.part(null, 'Neben der Liste')}
 ${g.table(['Liste', 'Was sie zeigt'], [

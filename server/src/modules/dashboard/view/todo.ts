@@ -1,24 +1,28 @@
 // The list of the overview, "To do today" (#199): a group for what is overdue, in check, expired or about to be, due for
-// maintenance and low, each only while it has rows. A row is a number or a date, the item, which opens over this page, and
+// maintenance and low, and for the prepared orders whose day has come (#454), each only while it has rows. A row is a number or a date, the item, which opens over this page, and
 // what there is to do with it, for the roles that may. dashboard-todo.js books the returns and the releases (data-book: the
 // record), opens an item at the right place (data-refill, data-service) and moves between the rows with the arrows.
 import type { PageContext } from '../../../pages/context.ts';
 import { dayMonth, shortDate } from '../../../pages/dates.ts';
 import { html, join, num, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
+import type { OrderRow } from '../../../stock/order-list.ts';
 import type { DashboardSummary, DueRow, InCheckRow, LowStockRow, OutRow, Some } from '../summary.ts';
+import { chips, shownOf, type Kind } from './chips.ts';
 import { holder, line, more, namedPiece, notes, opener, pieceAttr, pieces, reports, serialPart } from './parts.ts';
 
 type Texts = PageContext['texts'];
 type Tone = 'bad' | 'warn' | 'info';
 
 interface Group<T> {
-    /** The state of the inventory list that shows all of them */
-    readonly state: 'late' | 'check' | 'exp' | 'maint' | 'low';
+    /** The state of the inventory list that shows all of them; orders: their page does */
+    readonly state: 'late' | 'check' | 'exp' | 'maint' | 'low' | 'orders';
     readonly title: string;
     readonly icon: Html;
     readonly tone: Tone;
     readonly list: Some<T>;
+    /** The chip that shows only this group */
+    readonly kind?: Kind;
     /** The query of a report about it */
     readonly report?: string;
     /** A line below the rows, which is there without any row too */
@@ -26,8 +30,8 @@ interface Group<T> {
     readonly row: (row: T) => Html;
 }
 
-/** What stands at the left of a row, with its word below: a number, the days since then (another number tomorrow) or a date. */
-const much = (tone: Tone, big: string, small: string, kind: '' | ' il-when' | ' il-when il-date' = ''): Html =>
+/** What stands at the left of a row, with its word below: a number, the days since then (another number tomorrow) or a date. -long: the word needs more room. */
+const much = (tone: Tone, big: string, small: string, kind: '' | ' il-when' | ' il-when il-date' | ' il-when il-date il-long' = ''): Html =>
     html`<div class="il-much${kind}"><b class="il-num il-${tone}">${big}</b><small>${small}</small></div>`;
 
 /** "12" and "days", from the one text there is for both. */
@@ -83,7 +87,18 @@ function lowRow(ctx: PageContext, canWrite: boolean, r: LowStockRow): Html {
         canWrite && r.isConsumable ? html`<button type="button" class="btn il-btn" data-refill="${r.itemId}" aria-label="${t('Refill')}: ${r.itemName}">${t('Refill')}</button>` : '');
 }
 
-function group<T>(ctx: PageContext, g: Group<T>): Html | string {
+/** A prepared order whose day has come (#454). Its page has the window that hands it over or cancels it. */
+function orderRow(ctx: PageContext, today: string, r: OrderRow): Html {
+    const { texts } = ctx, { t, tn } = texts, isToday = r.reviewOn === today;
+    const below = line(t('Prepared order {0}', r.id), tn(r.pieces, '{0} piece', '{0} pieces'), ctx.place(r.location), r.jobNumber === null || ctx.modules['jobs'] !== true ? null : t('Job {0}', r.jobNumber));
+    return row(much(isToday ? 'warn' : 'bad', date(texts, r.reviewOn, today), isToday ? t('Review today') : t('Overdue'), isToday ? ' il-when il-date il-long' : ' il-when il-date'),
+        html`<a class="il-open" href="/Orders?open=${r.id}"><b>${r.forName}</b><small>${below}</small></a>`,
+        html`<a class="btn il-btn" href="/Orders?open=${r.id}" aria-label="${t('Open prepared order')}: ${r.forName}">${t('Open prepared order')}</a>`);
+}
+
+/** shown: null or all, or the one kind there is to see. */
+function group<T>(ctx: PageContext, shown: Kind | null, g: Group<T>): Html | string {
+    if (shown !== null && shown !== 'all' && shown !== g.kind) return '';
     const { t } = ctx.texts, { list, foot = '' } = g;
     if (list.count === 0) return foot;
     return html`
@@ -98,26 +113,32 @@ const settled = (ctx: PageContext, count: number): Html | string => (count === 0
         <p class="il-rest text-muted" data-settled>${ctx.texts.tn(count, '{0} piece is in check at the standard location of its condition.', '{0} pieces are in check at the standard location of their condition.')}${
         reports(ctx) ? html` <a href="/Reports?tab=pieces&amp;condition=any">${ctx.texts.t('View report')}</a>` : ''}</p>`);
 
-export function todo(ctx: PageContext, s: DashboardSummary, today: string): Html {
+export function todo(ctx: PageContext, s: DashboardSummary, today: string, wanted?: string): Html {
     const { texts } = ctx, { t } = texts, { canWrite, canBookList: canBook } = frameFlags(ctx);
+    const shown = shownOf(ctx, s, wanted);
     const groups = [
-        group(ctx, { state: 'late', title: t('Overdue'), icon: html`<i class="bi bi-clock-history" aria-hidden="true"></i>`, tone: 'bad', list: s.overdue,
+        group(ctx, shown, { state: 'late', kind: 'checkouts', title: shown === null ? t('Overdue') : t('Checkout time overdue'), icon: html`<i class="bi bi-clock-history" aria-hidden="true"></i>`, tone: 'bad', list: s.overdue,
             report: 'checkout&overdue=true', row: (r) => overdueRow(ctx, canBook, r) }),
-        group(ctx, { state: 'check', title: t('In check'), icon: html`<i class="bi bi-clipboard-check" aria-hidden="true"></i>`, tone: 'info', list: s.inCheck,
+        group(ctx, shown, { state: 'orders', kind: 'orders', title: t('Overdue prepared orders'), icon: html`<i class="bi bi-bag-check" aria-hidden="true"></i>`,
+            tone: (s.orders.rows[0]?.reviewOn ?? today) < today ? 'bad' : 'warn', list: s.orders, row: (r) => orderRow(ctx, today, r) }),
+        group(ctx, shown, { state: 'check', title: t('In check'), icon: html`<i class="bi bi-clipboard-check" aria-hidden="true"></i>`, tone: 'info', list: s.inCheck,
             row: (r) => inCheckRow(ctx, canBook, r), foot: settled(ctx, s.settledCount) }),
-        group(ctx, { state: 'exp', title: t('Expired or expiring soon'), icon: html`<i class="bi bi-calendar-x" aria-hidden="true"></i>`, tone: s.expiring.rows[0]?.isPast ? 'bad' : 'warn',
+        group(ctx, shown, { state: 'exp', title: t('Expired or expiring soon'), icon: html`<i class="bi bi-calendar-x" aria-hidden="true"></i>`, tone: s.expiring.rows[0]?.isPast ? 'bad' : 'warn',
             list: s.expiring, row: (r) => expiringRow(ctx, today, r) }),
-        group(ctx, { state: 'maint', title: t('Maintenance due'), icon: html`<i class="bi bi-tools" aria-hidden="true"></i>`, tone: s.maintenance.rows[0]?.isPast ? 'bad' : 'warn',
+        group(ctx, shown, { state: 'maint', kind: 'maintenance', title: t('Maintenance due'), icon: html`<i class="bi bi-tools" aria-hidden="true"></i>`, tone: s.maintenance.rows[0]?.isPast ? 'bad' : 'warn',
             list: s.maintenance, row: (r) => maintenanceRow(ctx, canWrite, today, r) }),
-        group(ctx, { state: 'low', title: t('Low Stock'), icon: html`<i class="bi bi-exclamation-triangle" aria-hidden="true"></i>`, tone: 'warn', list: s.lowStock,
+        group(ctx, shown, { state: 'low', title: t('Low Stock'), icon: html`<i class="bi bi-exclamation-triangle" aria-hidden="true"></i>`, tone: 'warn', list: s.lowStock,
             report: 'stock', row: (r) => lowRow(ctx, canWrite, r) }),
     ].filter((g) => g !== '');
-    const isIdle = [s.overdue, s.inCheck, s.expiring, s.maintenance, s.lowStock].every((list) => list.count === 0);
+    const isIdle = [s.overdue, s.orders, s.inCheck, s.expiring, s.maintenance, s.lowStock].every((list) => list.count === 0);
+    const nothing = shown === null || shown === 'all' ? (isIdle ? html`
+        <p class="il-none"><i class="bi bi-check-circle" aria-hidden="true"></i>${t('Nothing to do today.')}</p>` : '')
+        : groups.length === 0 ? html`
+        <p class="il-none">${t('Nothing matches the filter.')} <a href="/">${t('All')}</a></p>` : '';
     return html`
 <section class="il-sheet il-todo" id="todo" aria-label="${t('To do today')}">
     <p class="visually-hidden" id="todo-said" role="status"></p>
-    <div id="todo-list">${isIdle ? html`
-        <p class="il-none"><i class="bi bi-check-circle" aria-hidden="true"></i>${t('Nothing to do today.')}</p>` : ''}${join(groups as Html[])}
+    <div id="todo-list">${shown === null ? '' : chips(ctx, shown)}${nothing}${join(groups as Html[])}
     </div>
 </section>`;
 }

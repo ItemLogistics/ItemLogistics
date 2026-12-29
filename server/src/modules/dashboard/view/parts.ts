@@ -40,5 +40,8 @@ export const holder = ({ t }: Texts, row: { readonly checkedOutBy: string; reado
     t('With {0}', row.clientName === null || row.clientName === row.checkedOutBy ? row.checkedOutBy : `${row.checkedOutBy}, ${row.clientName}`);
 
 /** The last line of a list that shows only its first rows: how many more there are, as a link to all of them. */
-export const more = ({ t }: Texts, list: { readonly count: number; readonly rows: readonly unknown[] }, state: string): Html | string =>
-    (list.count > list.rows.length ? html`<p class="il-rest"><a href="/Inventory?state=${state}">${t('... and {0} more', list.count - list.rows.length)}</a></p>` : '');
+export const more = ({ t }: Texts, list: { readonly count: number; readonly rows: readonly unknown[] }, state: string): Html | string => {
+    if (list.count <= list.rows.length) return '';
+    const rest = t('... and {0} more', list.count - list.rows.length);
+    return state === 'orders' ? html`<p class="il-rest"><a href="/Orders">${rest}</a></p>` : html`<p class="il-rest"><a href="/Inventory?state=${state}">${rest}</a></p>`;
+};

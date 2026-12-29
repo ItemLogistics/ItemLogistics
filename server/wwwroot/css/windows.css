@@ -11,7 +11,12 @@
 .il-cl-win .modal-title, .il-cl-win dd, .il-cl-question { overflow-wrap: anywhere; }
 .il-cl-win dl { align-items: baseline; }
 .il-cl-win dd:last-child { white-space: pre-line; }
-#client-history, #client-machines { margin-top: 20px; }
+#client-history, #client-machines, #client-orders { margin-top: 20px; }
+#client-orders .il-ord-row { padding: 8px 0; }
+#client-orders .il-ord-row + .il-ord-row { border-top: 1px solid var(--il-line); }
+#client-orders .il-ord-row > span:first-child { flex-basis: 260px; }
+#client-orders a { font-weight: 600; }
+#client-orders small { display: block; }
 #client-machines > h4 { margin: 18px 0 0; font-size: 16px; }
 .il-cl-machine { padding: 10px 0; }
 .il-cl-machine + .il-cl-machine { border-top: 1px solid var(--il-line); }
@@ -24,7 +29,7 @@
 .il-cl-states { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 #client-history .table { margin: 0; font-size: 14px; }
 @media (max-width: 899.98px), (pointer: coarse) {
-    .il-cl-win dd a, .il-cl-machine-head .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+    .il-cl-win dd a, #client-orders a, .il-cl-machine-head .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* The list: a table on paper and for screen readers. On a screen each row is an .il-line; from 1200px it also has the address

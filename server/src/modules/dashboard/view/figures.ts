@@ -19,7 +19,7 @@ export function figures({ lang, t }: PageContext['texts'], s: DashboardSummary, 
         <div><b class="il-num">${s.totalItems}</b><span>${t('Items')}</span></div>
         <div><b class="il-num">${s.totalQuantity}</b><span>${t('Total Quantity')}</span></div>
         <a href="/Inventory?state=low"><b class="il-num">${s.lowStock.count}</b><span>${t('Low Stock')}</span></a>
-        <a href="/Inventory?state=out"><b class="il-num">${s.checkedOutCount}</b><span>${t('Checked Out')}</span>${s.inCheckCount === 0 ? '' : html`<small>${t('In check: {0}', s.inCheckCount)}</small>`}${s.installedCount === 0 ? '' : html`<small>${t('Installed: {0}', s.installedCount)}</small>`}</a>
+        <a href="/Inventory?state=out"><b class="il-num">${s.checkedOutCount}</b><span>${t('Checked Out')}</span>${s.inCheckCount === 0 ? '' : html`<small>${t('In check: {0}', s.inCheckCount)}</small>`}${s.setAsideCount === 0 ? '' : html`<small>${t('Set aside: {0}', s.setAsideCount)}</small>`}${s.installedCount === 0 ? '' : html`<small>${t('Installed: {0}', s.installedCount)}</small>`}</a>
     </div>
 </div>`;
 }

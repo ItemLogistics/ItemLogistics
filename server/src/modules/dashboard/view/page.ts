@@ -12,10 +12,10 @@ import { figures } from './figures.ts';
 import { activity, noItems, side } from './side.ts';
 import { todo } from './todo.ts';
 
-/** today: yyyy-MM-dd in the site's zone */
-export const dashboardBody = (ctx: PageContext, s: DashboardSummary, today: string): Html => html`${figures(ctx.texts, s, today)}
+/** today: yyyy-MM-dd in the site's zone. wanted: which kind of what there is to do (chips.ts) */
+export const dashboardBody = (ctx: PageContext, s: DashboardSummary, today: string, wanted?: string): Html => html`${figures(ctx.texts, s, today)}
 ${s.totalItems === 0 ? html`<div class="il-over">${noItems(ctx, mark(84))}${s.activity.length === 0 ? '' : activity(ctx, s)}
-</div>` : html`<div class="il-cols il-over">${todo(ctx, s, today)}${side(ctx, s)}${activity(ctx, s)}
+</div>` : html`<div class="il-cols il-over">${todo(ctx, s, today, wanted)}${side(ctx, s)}${activity(ctx, s)}
 </div>`}
 `;
 
@@ -35,11 +35,11 @@ const certificateLine = ({ texts: { t } }: PageContext, warnings: readonly strin
     <a href="/Settings?tab=certificates">${t('Certificates')}</a>
 </div>`;
 
-export function dashboardPage(ctx: PageContext, s: DashboardSummary, today: string, notice: UpdateNotice | null = null, warnings: readonly string[] = []): Html {
+export function dashboardPage(ctx: PageContext, s: DashboardSummary, today: string, notice: UpdateNotice | null = null, warnings: readonly string[] = [], wanted?: string): Html {
     const a = ctx.assets;
     return layout(ctx, {
         title: ctx.texts.t('Dashboard'), active: 'Dashboard',
-        body: html`<link rel="stylesheet" href="${a.asset('/css/dashboard.css')}" />${warnings.length === 0 ? '' : certificateLine(ctx, warnings)}${notice === null ? '' : updateLine(ctx, notice)}${dashboardBody(ctx, s, today)}`,
+        body: html`<link rel="stylesheet" href="${a.asset('/css/dashboard.css')}" />${warnings.length === 0 ? '' : certificateLine(ctx, warnings)}${notice === null ? '' : updateLine(ctx, notice)}${dashboardBody(ctx, s, today, wanted)}`,
         scripts: html`
 <script src="${a.asset('/js/dashboard.js')}"></script>
 <script src="${a.asset('/js/dashboard-todo.js')}"></script>${notice === null ? '' : html`

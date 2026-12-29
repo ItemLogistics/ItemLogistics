@@ -126,13 +126,13 @@
     }
 
     // ── The page read again ──────────────────────────────────────────────
-    // Only the last answer counts; whoever needed the whole list gets it with that one
+    // Only the last answer counts; whoever needed the whole list gets it with that one. The address says which chip is chosen (?todo=, #454)
     async function readAgain(all: boolean) {
         const mine = ++reads;
         whole ||= all;
         let page: Document | null = null;
         try {
-            const answer = await apiFetch('/', { cache: 'no-store' });
+            const answer = await apiFetch('/' + location.search, { cache: 'no-store' });
             if (answer.ok) page = new DOMParser().parseFromString(await answer.text(), 'text/html');
         } catch { /* what is shown stays */ }
         if (mine !== reads) return;
@@ -155,9 +155,11 @@
         const typed = [...todo!.querySelectorAll<HTMLInputElement>('.il-remark:not([hidden])')].map((field): [string, string] => [field.id, field.value]);
         const on = document.activeElement, was = todo!.contains(on) ? on as HTMLInputElement : null, at = was && rowOf(was) ? names().indexOf(rowOf(was).querySelector<HTMLElement>('.il-open')!) : -1;
         const record = was && rowOf(was)?.querySelector<HTMLElement>('[data-book]')?.dataset.book, marks = was?.matches('.il-remark') ? [was.selectionStart, was.selectionEnd] as const : null;
+        const chip = was?.matches('.il-chip') ? was.getAttribute('href') : null;
         const which = was && ['.il-remark', '[data-note]', '[data-book]', '.il-open'].find(kind => was.matches(kind));
         document.getElementById('todo-list')!.replaceWith(now);
         pressed = { row: null, at: performance.now() };
+        chosenInSight();
         for (const [id, value] of typed) {
             const field = document.getElementById(id) as HTMLInputElement | null;
             if (field) { showNote(field, true); field.value = value; }
@@ -165,10 +167,17 @@
         for (const id of booking) if (buttonOf(id)) buttonOf(id)!.disabled = true;
         if (!was) return;
         const row = record && buttonOf(record) ? rowOf(buttonOf(record)!) : null;
-        const place = row ? row.querySelector<HTMLInputElement>(which ?? '.il-open') : names()[Math.min(Math.max(at, 0), names().length - 1)];
+        const place = chip ? todo!.querySelector<HTMLElement>(`.il-chip[href="${chip}"]`) : row ? row.querySelector<HTMLInputElement>(which ?? '.il-open') : names()[Math.min(Math.max(at, 0), names().length - 1)];
         place?.focus();
         if (row && marks) (place as HTMLInputElement).setSelectionRange(...marks);
     }
+
+    // On a phone the chips are one line that scrolls: the chosen one is in sight
+    function chosenInSight() {
+        const chips = todo!.querySelector<HTMLElement>('.il-chips'), chosen = chips?.querySelector<HTMLElement>('[aria-current]');
+        if (chips && chosen) chips.scrollLeft = chosen.offsetLeft - chips.offsetLeft - (chips.clientWidth - chosen.offsetWidth) / 2;
+    }
+    chosenInSight();
 
     // ── The note, and the ways into the item window ──────────────────────
     function showNote(field: HTMLInputElement, on: boolean) {

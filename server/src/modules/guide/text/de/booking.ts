@@ -77,6 +77,7 @@ ${g.part(null, 'Was ein Kunde hatte')}
     <li>${g.w('Used')}: Verbrauchsartikel, die für den Kunden gebucht wurden</li>
 </ul>
 <p>${g.w('Export CSV')} speichert, was die Liste zeigt.</p>
+<p>Was für den Kunden bereitgelegt und noch nicht übergeben ist, steht darüber unter ${g.w('Prepared Orders')}. Ein Klick darauf öffnet es, siehe ${g.see('prepared-orders')}.</p>
 ${g.picture('client', 'Das Fenster eines Kunden mit ausgeliehenen und zurückgegebenen Artikeln')}
 
 ${g.part('pick-client', 'Den Kunden zuerst wählen')}
@@ -149,7 +150,7 @@ ${g.steps([
 <p>Mehrwegartikel sind jetzt normale Ausleihen des Kunden, siehe ${g.see('checkout')}. Verbrauchsartikel zählen ab jetzt als verbraucht. Ist nichts mehr in der Bereitstellung, ist sie beendet. ${g.w('Ended')} über der Liste zeigt die letzten 100 davon, mit ihrem Inhalt.</p>
 
 ${g.part(null, 'Wenn niemand kommt')}
-<p>Ab dem Tag der Wiedervorlage steht die Bereitstellung oben in der Liste, mit ${g.w('Review today')} und später ${g.w('Overdue')}. Dann einen späteren Tag wählen oder sie beenden: ${g.w('Cancel prepared order')} bringt alles an seinen festen Platz zurück. Für das, was zurückkommt, lässt sich auch ein anderer Lagerort wählen. Nur Stücke mit Seriennummer bekommen ihn, und an einem Prüfplatz kommen alle Mehrwegartikel in Prüfung. Teile, die in einem Gerät eingebaut sind, bleiben eingebaut.</p>
+<p>Ab dem Tag der Wiedervorlage steht die Bereitstellung oben in der Liste, mit ${g.w('Review today')} und später ${g.w('Overdue')}. Die ${g.see('dashboard', g.w('Dashboard'))} zeigt sie unter ${g.w('Overdue prepared orders')}. Dann einen späteren Tag wählen oder sie beenden: ${g.w('Cancel prepared order')} bringt alles an seinen festen Platz zurück. Für das, was zurückkommt, lässt sich auch ein anderer Lagerort wählen. Nur Stücke mit Seriennummer bekommen ihn, und an einem Prüfplatz kommen alle Mehrwegartikel in Prüfung. Teile, die in einem Gerät eingebaut sind, bleiben eingebaut.</p>
 <p>Wurde schon ein Teil übergeben, heißt die Schaltfläche ${g.w('Finish prepared order')}. Was übergeben wurde, bleibt beim Kunden.</p>
 
 ${g.part(null, 'Das Modul ausschalten')}
