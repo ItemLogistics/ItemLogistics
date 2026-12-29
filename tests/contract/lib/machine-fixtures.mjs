@@ -6,7 +6,7 @@ import { dbFile, inWrite } from './app-db.mjs';
 import { adder } from './item-write-fixtures.mjs';
 
 const CONSUMABLE = 0, REUSABLE = 1, KIT = 2, FIRST = 70001;
-const counter = names => Object.fromEntries(names.map((name, i) => [name, FIRST + i]));
+const counter = (names, first = FIRST) => Object.fromEntries(names.map((name, i) => [name, first + i]));
 
 export const M = {
     item: counter(['laptop', 'tower', 'adapter', 'lost', 'ram', 'disk', 'lent', 'moved', 'several', 'paste', 'kit',
@@ -15,10 +15,14 @@ export const M = {
         // Machines without a number: on the shelf, lent, one of each, and none left
         'shelved', 'given', 'where', 'numbered',
         // A machine that is lent to the client, and its parts, one of them lost
-        'loaned', 'inLoaned']),
+        'loaned', 'inLoaned',
+        // Lists that name their view (#462): on loan and on the shelf, a piece on loan, and all of it in check
+        'viewLoan', 'viewPiece', 'viewCheck']),
     // The pieces of the items of these names; laptop, tower, adapter and lost are the machines
-    unit: counter(['laptop', 'tower', 'adapter', 'lost', 'disk', 'lent', 'moved', 'check', 'person', 'numbered', 'loaned']),
-    record: counter(['adapter', 'lost', 'lent', 'moved', 'severalAda', 'severalTower', 'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll', 'undo', 'given', 'where', 'old', 'loaned', 'inLoaned', 'lostInLoaned']),
+    unit: counter(['laptop', 'tower', 'adapter', 'lost', 'disk', 'lent', 'moved', 'check', 'person', 'numbered', 'loaned', 'viewPiece']),
+    record: { ...counter(['adapter', 'lost', 'lent', 'moved', 'severalAda', 'severalTower', 'button', 'part', 'out', 'shelf', 'check', 'person', 'stays', 'staysAll', 'undo', 'given', 'where', 'old', 'loaned', 'inLoaned', 'lostInLoaned']),
+        // Below the others, as those a case adds are numbered after the last of them
+        ...counter(['viewLoan', 'viewPiece', 'viewCheck'], FIRST - 100) },
     // A check place of its own
     place: FIRST,
     client: FIRST,
@@ -40,7 +44,8 @@ export function setUpMachines({ dataDir }) {
             ['lent', 1, out], ['moved', 1, out], ['several', 2, { CheckedOutCount: 2 }], ['button', 2, out], ['part', 8, { CheckedOutCount: 4 }], ['out', 3, out],
             ['shelf', 3, out], ['check', 2, out], ['person', 1, out], ['stays', 8, out], ['staysAll', 1, out],
             ['shelved', 2], ['given', 1, out], ['where', 3, { CheckedOutCount: 2 }], ['numbered', 1],
-            ['loaned', 1, out], ['inLoaned', 4, { CheckedOutCount: 2, LostCount: 1 }]]) item(M.item[name], `M ${name}`, REUSABLE, Quantity, counts);
+            ['loaned', 1, out], ['inLoaned', 4, { CheckedOutCount: 2, LostCount: 1 }],
+            ['viewLoan', 5, { CheckedOutCount: 3 }], ['viewPiece', 1, out], ['viewCheck', 2, { CheckedOutCount: 2 }]]) item(M.item[name], `M ${name}`, REUSABLE, Quantity, counts);
         item(M.item.paste, 'M paste', CONSUMABLE, 5);
         item(M.item.kit, 'M kit', KIT, 1);
         for (const name of Object.keys(M.unit))
@@ -68,6 +73,10 @@ export function setUpMachines({ dataDir }) {
         record('old', { InventoryItemId: M.item.ram, CheckedOutBy: 'Old PC (S/N M-old)', CheckedInAt: T2, InstalledInClientMachineId: M.oldMachine });
         record('loaned', { CheckedOutBy: 'Mia Machine', ClientId: M.client });
         record('inLoaned', { ...inside('loaned'), Quantity: 2 });
+        record('viewLoan', { Quantity: 3 });
+        record('viewPiece');
+        record('viewCheck', { Quantity: 2, CheckedOutBy: 'In check: M check' });
+        add('CheckRecords', { CheckoutRecordId: M.record.viewCheck, LocationId: M.place });
         record('lostInLoaned', { InventoryItemId: M.item.inLoaned, ...inside('loaned'), IsLost: 1, CheckedInAt: T2 });
     });
 }

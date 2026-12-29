@@ -103,7 +103,7 @@ test('a body over 64 KB is refused before it is parsed; the longest list of the 
     assert.deepEqual(await f.post(padded(MAX_BYTES + 1)), tooLarge);
     assert.equal((await f.post(padded(MAX_BYTES)))[2], '{"row":null,"error":"The request has no valid id."}');
     // Above the page's limit, but small: the text with the number
-    const longest = { itemId: 2_147_483_647, quantity: 1, recordId: 2_147_483_647, moveAll: false, unitId: 2_147_483_647 };
+    const longest = { itemId: 2_147_483_647, quantity: 1, recordId: 2_147_483_647, moveAll: false, unitId: 2_147_483_647, toStock: false };
     const send = (n: number) => f.post({ requestId: 'x'.repeat(100), rows: Array.from({ length: n }, () => longest), to: 'ä'.repeat(200) });
     assert.equal((await send(201))[2], '{"row":null,"error":"At most 200 items can be booked at once."}');
     assert.equal((await send(200))[2], '{"row":0,"error":"Item not found."}');
@@ -208,6 +208,21 @@ test('a list into a machine with a client: without the answer it is a question, 
     // The same request with the answer: nothing was saved under it
     assert.deepEqual(await f.post({ ...body, comesBack: true }), [200, JSON_TYPE, '{"rows":1,"kitsBack":[]}']);
     assert.deepEqual(f.recordsOf(ram).map((r) => [r['Quantity'], r['ComesBack']]), [[2, 1]]);
+});
+
+test('a list that names its view (#462): what fits is booked for Staff, anything else refused in the language of the page', async (t) => {
+    const f = fixture(t), returns = f.shelf('Returns');
+    sql(f.file, 'INSERT INTO CheckPlaces (LocationId) VALUES (?)', returns);
+    assert.equal((await f.post({ requestId: 'v-1', rows: [{ itemId: f.drill, quantity: 3 }], to: 'Anna', view: 'out' }, { roles: 'Staff' }))[0], 200);
+    const recordId = Number(f.recordsOf(f.drill)[0]!['Id']), old = 'Diese Seite ist nicht mehr aktuell. Neu laden und noch einmal versuchen.';
+    // An empty "Where to" is no return, and a return needs to say whose it is
+    assert.deepEqual(await f.post({ requestId: 'v-2', rows: [{ itemId: f.drill, recordId }], view: 'out' }, { culture: 'de' }), [400, JSON_TYPE, `{"row":null,"error":"${old}"}`]);
+    assert.deepEqual(await f.post({ requestId: 'v-2', rows: [{ itemId: f.drill, recordId }, { itemId: f.drill }], view: 'in' }, { culture: 'de' }), [400, JSON_TYPE, `{"row":1,"error":"${old}"}`]);
+    const into = { locationId: returns, check: true, view: 'in' };
+    assert.deepEqual(await f.post({ requestId: 'v-2', rows: [{ itemId: f.drill, recordId, toStock: true }, { itemId: f.drill, recordId, quantity: 2 }], ...into }), [200, JSON_TYPE, '{"rows":2,"kitsBack":[]}']);
+    assert.deepEqual(f.recordsOf(f.drill).filter((r) => r['CheckedInAt'] === null).map((r) => [r['Quantity'], r['CheckedOutBy']]), [[2, 'In check: Returns']]);
+    for (const bad of [{ view: 5 }, { rows: [{ itemId: f.drill, toStock: 'yes' }] }])
+        assert.deepEqual(await f.post({ requestId: 'v-3', rows: [{ itemId: f.drill }], to: 'Anna', ...bad }), [400, JSON_TYPE, '{"error":"The request is not valid."}']);
 });
 
 test('one item is moved to a location: 200 without a body, a refusal as plain text', async (t) => {

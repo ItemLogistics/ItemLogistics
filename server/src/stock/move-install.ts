@@ -19,7 +19,7 @@ import { answersIn, machineOf, needsAnswer, PART_LOG, sameMachine, withClient, t
 import { pieceToInstall, type Before } from './move-unit.ts';
 import { endAnswer, insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut, tellInstalled } from './records.ts';
-import { setAsideIn } from './unit-write.ts';
+import { inCheck, setAsideIn } from './unit-write.ts';
 import { itemText, openRecordOf, pieceCounts } from './units.ts';
 
 /** The machine of a list, the client it is with, and the job its parts are for. */
@@ -131,8 +131,11 @@ function putIn(change: StockChange, itemId: number, quantity: number, unit: Reco
     tellInstalled(change, item, record, machine.text);
 }
 
-/** Installs the pieces of a row; the kit checkout they came back from, if any. */
-export function install(change: StockChange, item: StockItem, row: InstallRow, target: MachineTarget, before: Before | null): number | null {
+/**
+ * Installs the pieces of a row; the kit checkout they came back from, if any. checked: nothing that is in check, whatever the row says of where it
+ * is from (the view Install, scan-view.ts), as the page may not know it: it leaves a piece from the shelf to the server.
+ */
+export function install(change: StockChange, item: StockItem, row: InstallRow, target: MachineTarget, before: Before | null, checked = false): number | null {
     const { db, t } = change, { quantity, unitId } = row, { machine, clientId, job } = target;
     if (item.type === KIT) throw new Refused(t('{0} is a kit. Kits cannot be installed. Scan the single items instead.', item.name));
     if (item.type !== REUSABLE && unitId === null) {
@@ -150,6 +153,8 @@ export function install(change: StockChange, item: StockItem, row: InstallRow, t
         const unit = { id: piece.id, serialNumber: piece.serialNumber };
         source = record === null ? { ...SHELF, unit } : { records: [record], mark: marksOf(db, item.id).get(record.id) ?? null, machine: record.installedIn, unit };
     }
+    // What is set aside in a prepared order says so itself (leave)
+    if (checked && source.mark !== null && source.mark.order === undefined) throw inCheck(change, item, unitId === null ? null : source.unit!.serialNumber);
     const kit = leave(change, item, source);
     putIn(change, item.id, quantity, source.unit, target);
     if (had !== undefined) refuseNoPlace(change, itemText(item, { unit: unitId === null ? null : source.unit }), machine, had);

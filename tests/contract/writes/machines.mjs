@@ -103,4 +103,16 @@ export default [
     { ...get('expected-units', `/api/inventory/units/${item.loaned}`, '/api/inventory/units/{id:int}'), ...asked },
     ...['de', 'en'].map(lang => ({ ...get(`expected-report-${lang}`, '/Reports?tab=checkout&show=ExpectedBack'), lang, fingerprint: { maskTimes: true }, after: 'install-stays-there' })),
     askSwitch('ask-off', {}, { ...asked, lang: 'de', cleanup: true }),
+
+    // Lists that name their view (#462). Back into check, but for the row that needs none
+    install('view-in', [{ itemId: item.viewLoan, quantity: 2, recordId: record.viewLoan, toStock: true }, piece('viewPiece', { recordId: record.viewPiece })], { ...check, view: 'in' }),
+    install('view-out', [{ itemId: item.viewLoan }], { to: 'Ada Example', view: 'out' }),
+    install('view-install', [{ itemId: item.viewLoan }], { ...laptop, view: 'install' }),
+    install('view-takeout', [{ itemId: item.inLoaned, recordId: record.inLoaned }], { ...check, view: 'takeout' }),
+    // Nothing that is in check goes into a machine by it
+    ...both(install('view-install-check', [{ itemId: item.viewCheck }], { ...laptop, view: 'install' })),
+    ...both(install('view-in-check', [{ itemId: item.viewCheck, recordId: record.viewCheck }], { view: 'in' })),
+    ...both(install('view-in-shelf', [{ itemId: item.viewLoan, recordId: record.viewLoan }], { ...shelf, view: 'in' })),
+    ...both(install('view-in-no-check-place', [{ itemId: item.viewLoan, recordId: record.viewLoan }], { ...shelf, check: true, view: 'in' })),
+    ...both(install('view-unknown', [{ itemId: item.viewLoan }], { to: 'Ada Example', view: 'other' })),
 ];
