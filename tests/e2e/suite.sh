@@ -15,7 +15,11 @@ trap '"$H/app.sh" stop "$port" >/dev/null 2>&1' EXIT
 for spec in "$@"; do
   t=${spec%%:*}; arg=; [ "$t" != "$spec" ] && arg=${spec#*:}
   run=(node "$t.mjs"); [ -f "$H/$t.sh" ] && run=(bash "$t.sh")
-  "$H/demo.sh" "$wt" "$port" >/dev/null 2>&1 # starts the app on a fresh database
+  # Starts the app on a fresh database. Without it the test would talk to nobody, or to a stranger
+  if ! out=$("$H/demo.sh" "$wt" "$port" 2>&1); then
+    echo "$out" >"$O/${spec//:/-}.out"; echo "$spec: the app did not start"; echo "$out" | tail -5 | cut -c1-200
+    failed=$((failed + 1)); "$H/app.sh" stop "$port" >/dev/null 2>&1; continue
+  fi
   out=$(cd "$H" && timeout 900 "${run[@]}" "$port" $arg 2>&1); rc=$?; echo "$out" >"$O/${spec//:/-}.out"
   fails=$(echo "$out" | grep -c '^FAIL')
   echo "$spec rc=$rc ok=$(echo "$out" | grep -cE '^ *(ok|PASS)\b') fail=$fails"

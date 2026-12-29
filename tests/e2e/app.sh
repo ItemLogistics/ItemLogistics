@@ -80,6 +80,8 @@ command)
   ITEMLOGISTICS_DATABASE=$address ITEMLOGISTICS_DATA=$data exec "$exe" "$server" "$@" ;;
 start)
   wt=$(cd "$2" && pwd) port=$3; at=${3%%-*} pp=${3%%-*}; [ -n "${NOPROXY:-}" ] && pp= at=5051; stop "$port"
+  # Another program there, such as an app that a run broken off left behind, would answer in place of this one
+  if curl -s -m 3 -o /dev/null "http://127.0.0.1:$at/" || [ $? != 7 ]; then echo "app.sh: port $at is taken by another program" >&2; exit 1; fi
   program
   [ "${4:-}" = fresh ] && rm -rf "$D/$port"
   mkdir -p "$D/$port"
