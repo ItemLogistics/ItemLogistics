@@ -296,7 +296,7 @@ test('the mail and the list have the same items due; only the mail names one tha
     const file = database(t);
     const db = openDb(file, { readOnly: true });
     t.after(() => { db.close(); });
-    const mail = await summaryData(db, TODAY, true);
+    const mail = await summaryData(db, TODAY, true, true);
     assert.deepEqual(expiryDue(db, TODAY).map((i) => i.name), [...mail.expired, ...mail.expiring].map((i) => i.name));
     assert.deepEqual(names((await read(file, '?state=exp&sort=exp')).list), [...mail.expired, ...mail.expiring].map((i) => i.name));
     assert.deepEqual(names((await read(file, '?state=low')).list), mail.low.map((i) => i.name));

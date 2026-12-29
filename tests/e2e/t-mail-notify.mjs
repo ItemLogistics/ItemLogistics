@@ -82,7 +82,13 @@ for (const unsaved of [false, true]) {
 }
 mails.length = 0;
 
-await card(page);
+// What the summary lists: software and licences (#459) only while their module is on
+for (const on of ['true', 'false']) {
+  set('module.software.enabled', on);
+  await card(page);
+  const hint = await page.innerText('#mail-notify-form'), names = hint.includes('Lists low stock, due maintenance, expiring items, and software and licences. Without anything to report no email is sent.');
+  ok(names === (on === 'true') && hint.includes('Lists low stock, due maintenance and expiring items. Without anything to report no email is sent.') === (on === 'false'), `the summary names software and licences while their module is ${on === 'true' ? 'on' : 'off'}: ${on === 'true'}`, hint);
+}
 const roles = await page.locator('#mail-notify fieldset').first().innerText();
 ok(/Manager\s+1 of 1 have an email address/.test(roles) && !roles.includes('@'), 'the roles say how many people have an address, not which', roles);
 ok(await page.isDisabled('#mail-notify-now') === false && !await page.isVisible('#mail-notify-unsaved'), 'nothing unsaved at first');

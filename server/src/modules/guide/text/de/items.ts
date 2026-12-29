@@ -321,10 +321,16 @@ ${g.part(null, 'Nach einem Update')}
 
 ${g.part(null, 'Was abläuft')}
 <p>Die Liste zeigt das früheste Ende zuerst. ${g.w('Expiring soon')} erscheint 30 Tage vor dem Ende. Für jeden Eintrag lässt sich eine andere Zahl von Tagen eingeben. ${g.w('Expired')} oder ${g.w('Everything')} rechts zeigt, was vorbei ist. Suchen lässt sich nach Name oder Version. ${g.w('Not entered')} heißt, dass für eine Software noch niemand das Ende eingetragen hat. ${g.w('Without an end date')} listet die Software auf Geräten auf, bei der das so ist, und ${g.w('On no device')} die Software, die kein Gerät hat.</p>
+<p>${g.w('Due')} zeigt, wo jetzt etwas zu tun ist: bei einem Ende, das nah oder vorbei ist, und bei einer regelmäßigen Kontrolle, deren Tag gekommen ist. Dasselbe steht auf der Seite ${g.see('dashboard', g.w('Dashboard'))} und in der ${g.see('email-notifications', 'Zusammenfassung per E-Mail')}. Software, die kein Gerät hat, fehlt dort. Im Fenster des Eintrags:</p>
+<ul>
+    <li>${g.w('Mark as checked')} hält die regelmäßige Kontrolle als erledigt fest. Die nächste zählt ab heute. Das können alle außer Betrachtern.</li>
+    <li>${g.w('Renew')} gibt dem Eintrag ein späteres Ende. Er bleibt auf seinen Geräten. Bei einer Lizenz lassen sich dabei ein neuer Schlüssel und eine andere Zahl von Plätzen eingeben. Das machen Administratoren und Manager.</li>
+    <li>${g.w('No more reminder')} ist für ein Ende, bei dem nichts zu tun ist, etwa weil die Lizenz nicht mehr gebraucht wird. Es gilt nur für dieses Ende. ${g.w('Remind again')} nimmt es zurück. Das machen Administratoren und Manager.</li>
+</ul>
 
 ${g.part(null, 'Der Lizenzschlüssel')}
 <p>Nur Administratoren und Manager können einen Schlüssel sehen. Dafür im Fenster der Lizenz auf ${g.w('Show key')} klicken, danach auf ${g.w('Copy')} oder ${g.w('Hide key')}. Der ${g.see('audit-history')} hält fest, wer ihn sich hat anzeigen lassen, aber nie den Schlüssel selbst. Beim Ändern einer Lizenz bleibt der Schlüssel erhalten, wenn das Feld leer ist. ${g.w('Remove key')} löscht ihn.</p>
-<p>Beim Hinzufügen und Ändern einer Lizenz lässt sich der Schlüssel auch in sein Feld scannen. Die anderen Felder dort und die Suche dieser Seite übernehmen keinen Scan.</p>
+<p>Beim Hinzufügen, Ändern und Verlängern einer Lizenz lässt sich der Schlüssel auch in sein Feld scannen. Die anderen Felder dort und die Suche dieser Seite übernehmen keinen Scan.</p>
 ${g.note(html`Der Schlüssel steht als lesbarer Text in der Datenbank. Er ist deshalb auch in jeder Sicherung, siehe ${g.see('database')}. In älteren ist er auch noch, nachdem er entfernt wurde, und er zieht mit um, wenn die Daten zu PostgreSQL wechseln. Server und Sicherungen entsprechend sorgfältig behandeln.`)}`,
     },
 };

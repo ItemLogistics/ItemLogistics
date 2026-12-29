@@ -46,7 +46,7 @@ export const ASSETS = [
     '/js/settings-apikeys.js', '/js/settings-audit.js', '/js/settings-catalog.js', '/js/settings-certificates.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
     '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
     '/js/settings-sds.js', '/js/settings-update.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
-    '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/software-devices.js', '/js/software-form.js', '/js/software.js', '/js/tag-input.js',
+    '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/software-devices.js', '/js/software-due.js', '/js/software-form.js', '/js/software.js', '/js/tag-input.js',
     '/js/terminal-book.js', '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/unit-software.js', '/js/upc-lookup.js', '/js/update-notice.js', '/js/update-wait.js', '/js/write-off.js',
 ] as const;
 

@@ -33,6 +33,8 @@ export interface SoftwareEntry {
     readonly hasKey: boolean;
     /** yyyy-MM-dd */
     readonly endsOn: string | null;
+    /** No reminder for this end; another one has its reminder again */
+    readonly isQuiet: boolean;
     /** null: REMIND_DAYS */
     readonly remindDays: number | null;
     /** The repeated check: so many days, months or years (maintenance-due.ts); null: there is none */
@@ -67,14 +69,18 @@ export function softwareState({ endsOn, remindDays }: Pick<SoftwareEntry, 'endsO
 /** The rows "d" that count, each with its piece "u" and the item "i" of that. */
 export const DEVICES = `"DeviceSoftware" AS "d" INNER JOIN "ItemUnits" AS "u" ON "u"."Id" = "d"."UnitId" AND "u"."RetiredAt" IS NULL
     INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "u"."InventoryItemId" AND "i"."ItemType" = ${REUSABLE}`;
-const COLUMNS = `"s"."Id", "s"."Name", "s"."Version", "s"."Seats", "s"."LicenceKey" IS NOT NULL AS "HasKey", "s"."EndsOn", "s"."RemindDays", "s"."CheckEvery", "s"."CheckUnit", "s"."NextCheckOn",
+const COLUMNS = `"s"."Id", "s"."Name", "s"."Version", "s"."Seats", "s"."LicenceKey" IS NOT NULL AS "HasKey", "s"."EndsOn", "s"."EndSeenFor", "s"."RemindDays", "s"."CheckEvery", "s"."CheckUnit", "s"."NextCheckOn",
     "s"."CheckedOn", "s"."CheckedBy", "s"."Notes", "s"."UpdatedAt"`;
 
 /** On how many devices an entry is. */
 export const usedSeats = (db: Db, id: number): number => int32(get(db, `SELECT count(*) AS "Used" FROM ${DEVICES} WHERE "d"."SoftwareId" = ?`, int(id))!['Used'], 'Used');
 
+/** The same for each entry; one on no device is not in it. */
+export const usedByEntry = (db: Db): Map<number, number> =>
+    new Map(all(db, `SELECT "d"."SoftwareId", count(*) AS "Used" FROM ${DEVICES} GROUP BY "d"."SoftwareId" -- any order`).map((r) => [int32(r['SoftwareId'], 'SoftwareId'), int32(r['Used'], 'Used')]));
+
 /** What each entry needs beside its label, over all of them; one that needs nothing is not in it. */
-function apartIn(db: Db): Map<number, Apart> {
+export function apartIn(db: Db): Map<number, Apart> {
     const byLabel = new Map<string, { readonly id: number; readonly isLicence: boolean; readonly endsOn: string | null }[]>(), found = new Map<number, Apart>();
     for (const r of all(db, 'SELECT "Id", "Name", "Version", "Seats", "EndsOn" FROM "SoftwareEntries" ORDER BY "Id"')) {
         const key = folded(labelOf(String(r['Name']), textOrNull(r['Version']))), same = byLabel.get(key);
@@ -91,7 +97,7 @@ function apartIn(db: Db): Map<number, Apart> {
 
 const entryOf = (r: Row, used: number, apart: Apart): SoftwareEntry => ({
     id: int32(r['Id'], 'Id'), name: String(r['Name']), version: textOrNull(r['Version']), seats: intOrNull(r['Seats'], 'Seats'), hasKey: Number(r['HasKey']) !== 0,
-    endsOn: textOrNull(r['EndsOn']), remindDays: intOrNull(r['RemindDays'], 'RemindDays'), checkEvery: intOrNull(r['CheckEvery'], 'CheckEvery'), checkUnit: intOrNull(r['CheckUnit'], 'CheckUnit'),
+    endsOn: textOrNull(r['EndsOn']), isQuiet: r['EndsOn'] !== null && r['EndSeenFor'] === r['EndsOn'], remindDays: intOrNull(r['RemindDays'], 'RemindDays'), checkEvery: intOrNull(r['CheckEvery'], 'CheckEvery'), checkUnit: intOrNull(r['CheckUnit'], 'CheckUnit'),
     nextCheckOn: textOrNull(r['NextCheckOn']), checkedOn: textOrNull(r['CheckedOn']), checkedBy: textOrNull(r['CheckedBy']), notes: textOrNull(r['Notes']), updatedAt: String(r['UpdatedAt']),
     used, apart,
 });
@@ -104,8 +110,7 @@ export function softwareById(db: Db, id: number): SoftwareEntry | null {
 
 /** Every entry, the earliest end first and none last. */
 export function listSoftware(db: Db): SoftwareEntry[] {
-    const used = new Map(all(db, `SELECT "d"."SoftwareId", count(*) AS "Used" FROM ${DEVICES} GROUP BY "d"."SoftwareId" -- any order`).map((r) => [int32(r['SoftwareId'], 'SoftwareId'), int32(r['Used'], 'Used')]));
-    const apart = apartIn(db);
+    const used = usedByEntry(db), apart = apartIn(db);
     return all(db, `SELECT ${COLUMNS} FROM "SoftwareEntries" AS "s" ORDER BY "s"."EndsOn" NULLS LAST, "s"."Name", "s"."Id"`)
         .map((r) => { const id = int32(r['Id'], 'Id'); return entryOf(r, used.get(id) ?? 0, apart.get(id) ?? null); });
 }

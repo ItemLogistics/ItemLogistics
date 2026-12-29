@@ -146,7 +146,7 @@
     function enter() {
         const at = cursor(), isHere = isShown() && itemView.inPanel;
         if (at?.closest?.('form.il-book')) return refills ? t('Refill') : _currentItemData?.itemType === 'Consumable' ? t('Use up') : t('Check Out');
-        if (at?.matches?.(RETURNS + ', [data-book]')) return word(at);
+        if (at?.matches?.(RETURNS + ', [data-book], [data-checked]')) return word(at);
         return isHere ? t('Show wide') : t('Open');
     }
     function draw() {

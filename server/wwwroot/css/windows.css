@@ -159,7 +159,8 @@ h3 + .il-ord-item { border-top: 0; }
     .il-soft tbody tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 4px 8px 10px; }
     .il-soft td:first-child { flex: 1 0 100%; }
     .il-soft td.il-soft-end { order: 1; }
-    .il-soft td:is(:empty, .il-soft-check) { display: none; }
+    .il-soft td:is(:empty, .il-soft-check:not(:has(.il-st))) { display: none; }
+    .il-soft td.il-soft-check { order: 2; }
     .il-soft-word { display: inline; }
 }
 .il-soft-win :is(.modal-title, dd, p) { overflow-wrap: anywhere; }

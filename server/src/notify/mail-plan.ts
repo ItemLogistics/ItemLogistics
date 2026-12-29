@@ -179,7 +179,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
         const now = ctx.now();
         const data = await look(async (db) => {
             const s = summaryNow(db, now);
-            return s.step === 'due' && s.people().length > 0 ? summaryData(db, s.today, isOn(db, 'maintenance')) : null;
+            return s.step === 'due' && s.people().length > 0 ? summaryData(db, s.today, isOn(db, 'maintenance'), isOn(db, 'software')) : null;
         });
         await write((db) => {
             const s = summaryNow(db, now);

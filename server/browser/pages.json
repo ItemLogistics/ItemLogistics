@@ -30,7 +30,7 @@
     "orders-viewer": { "with": "viewer", "add": ["order-view", "orders"] },
     "services": { "with": "frame", "add": ["service-words", "service-out", "services"] },
     "services-viewer": { "with": "viewer", "add": ["service-words", "service-out", "services"] },
-    "software": { "with": "frame", "add": ["software", "software-devices", "software-form"] },
+    "software": { "with": "frame", "add": ["software", "software-devices", "software-due", "software-form"] },
     "software-viewer": { "with": "viewer", "add": ["software", "software-devices"] },
     "dashboard": { "with": "frame", "add": ["dashboard", "dashboard-todo"] },
     "dashboard-notice": { "with": "dashboard", "add": ["update-notice"] },

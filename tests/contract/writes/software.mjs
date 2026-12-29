@@ -1,7 +1,7 @@
 // Phase B, the software and the licences (#459). The module is off in the seed, as in a new installation, and the seed has none, so every other record of the
 // contract test shows the app without them; the rows of lib/software-fixtures.mjs are there for this area only, and the module is on for each request
-// (`setting`), but for those that say so. First what is read, then the key, which one route alone gives out, then each change and what it refuses, and last what is
-// put on a device, moved to another version and taken off. A refusal writes nothing, so it is sent in both languages.
+// (`setting`), but for those that say so. First what is read, then the key, which one route alone gives out, then each change and what it refuses, what is
+// put on a device, moved to another version and taken off, and last what is done about an end or a check. A refusal writes nothing, so it is sent in both languages.
 import { FIXTURES as F, SEED_TIME } from '../lib/fixtures.mjs';
 import { S, setUpSoftware } from '../lib/software-fixtures.mjs';
 
@@ -30,6 +30,10 @@ const device = (name, action, json, more) => post(name, action, json, { identity
 const put = (name, unit, what, more) => device(name, 'put', { requestId: name, unitId: S.unit[unit] ?? unit, ...what }, more);
 const move = (name, id, json, more) => device(name, 'version', { requestId: name, softwareId: id, from: 'S system 13', version: '14', units: [{ unitId: S.unit.one }], ...json }, more);
 const take = (name, unit, id, more) => device(name, 'take', { unitId: S.unit[unit], softwareId: id }, more);
+/** A later end, whose requestId is the name of its case, and no more reminder of this one. */
+const RENEWED = { endsOnBefore: '2099-12-31', endsOn: '2100-12-31' };
+const renew = (name, id, json, more) => post(name, 'renew', { requestId: name, id, ...json }, more);
+const quiet = (name, id, endsOn, more) => post(name, 'quiet', { id, endsOn }, more);
 const find = (name, softwareId, text, isTyped = false) => device(name, 'find', { softwareId, text, isTyped });
 
 export const setUp = setUpSoftware;
@@ -48,7 +52,7 @@ export default [
     ...reads.map(off),
     ...page('software-page', '/Software'), ...page('software-page-manager', `/Software?open=${S.licence}&add=licence`, { identity: 'manager' }), ...page('software-page-expired', '/Software?show=expired'),
     ...page('software-page-licences', '/Software?show=all&kind=licence&q=s', { identity: 'admin' }), ...page('software-page-none', '/Software?q=nothing', { identity: 'staff' }),
-    ...page('software-page-free', '/Software?show=free'), ...page('software-page-noend', '/Software?show=noend'), ...page('software-page-unused', '/Software?show=unused'),
+    ...page('software-page-free', '/Software?show=free'), ...page('software-page-noend', '/Software?show=noend'), ...page('software-page-unused', '/Software?show=unused'), ...page('software-page-due', '/Software?show=due'),
     off(get('software-page', '/Software')),
     // The tick at a category
     ...page('software-categories', '/Settings?tab=categories', { identity: 'manager' }),
@@ -107,4 +111,25 @@ export default [
     move('software-version-viewer', S.late, { from: 'S late 9', units: [{ unitId: S.unit.three }] }, { identity: 'viewer' }), off(move('software-version', S.late, { from: 'S late 9', units: [{ unitId: S.unit.three }] })),
 
     take('software-take', 'one', S.licence), take('software-take-again', 'one', S.licence, { after: 'software-take' }), take('software-take-viewer', 'one', S.full, { identity: 'viewer' }), off(take('software-take', 'one', S.full)),
+
+    // What has expired and is still on a device, on the overview
+    ...page('software-overview', '/'), ...page('software-overview-chip', '/?todo=software', { identity: 'staff', setting: { ...ON, 'module.orders.enabled': 'true' } }), off(get('software-overview', '/', { fingerprint: true })),
+
+    // Once for the day the page showed: with another one it is a success that writes nothing
+    device('software-checked', 'checked', { id: S.licence, dueOn: '2099-01-31' }), device('software-checked-again', 'checked', { id: S.licence, dueOn: '2099-01-31' }, { after: 'software-checked' }),
+    device('software-checked-old', 'checked', { id: S.licence, dueOn: '2098-12-31' }), device('software-checked-none', 'checked', { id: S.plain, dueOn: null }),
+    ...refused('software-checked-missing', 'checked', { id: F.missing, dueOn: '2099-01-31' }), ...refused('software-checked-no-id', 'checked', { dueOn: '2099-01-31' }),
+    device('software-checked-viewer', 'checked', { id: S.licence, dueOn: '2099-01-31' }, { identity: 'viewer' }), off(device('software-checked', 'checked', { id: S.licence, dueOn: '2099-01-31' })),
+
+    renew('software-renew', S.licence, RENEWED), renew('software-renew-key', S.licence, { endsOnBefore: '2100-12-31', endsOn: '2101-12-31', key: ' S-KEY-7 ', seats: 12 }, { after: 'software-renew' }), renew('software-renew-software', S.late, { endsOnBefore: '2025-12-31', endsOn: '2100-12-31' }, { identity: 'admin' }),
+    post('software-renew-again', 'renew', { requestId: 'software-renew', id: S.licence, ...RENEWED }, { after: 'software-renew-key' }),
+    ...both(renew('software-renew-old', S.licence, RENEWED, { after: 'software-renew-key' })), ...both(renew('software-renew-same', S.licence, { endsOnBefore: '2101-12-31', endsOn: '2101-12-31' }, { after: 'software-renew-key' })), ...both(renew('software-renew-earlier', S.licence, { endsOnBefore: '2101-12-31', endsOn: '2099-01-01' }, { after: 'software-renew-key' })),
+    ...both(renew('software-renew-no-day', S.licence, { ...RENEWED, endsOn: '2100-02-29' })), ...both(renew('software-renew-no-end', S.plain, RENEWED)), ...both(renew('software-renew-missing', F.missing, RENEWED)),
+    ...both(renew('software-renew-many-seats', S.licence, { ...RENEWED, seats: 100_001 })), ...both(renew('software-renew-software-key', S.late, { endsOnBefore: '2025-12-31', endsOn: '2100-12-31', key: 'S-KEY-7' })), ...refused('software-renew-no-request', 'renew', { id: S.licence, ...RENEWED }),
+    renew('software-renew-staff', S.licence, RENEWED, { identity: 'staff' }), off(renew('software-renew', S.licence, RENEWED)),
+
+    // For this end only: none for another one, and none after a renewal
+    quiet('software-quiet', S.licence, '2101-12-31', { after: 'software-renew-key' }), quiet('software-quiet-old', S.licence, '2099-12-31', { after: 'software-quiet' }), quiet('software-quiet-back', S.licence, null, { after: 'software-quiet-old' }),
+    quiet('software-quiet-twice', S.twice, '2099-06-30'), renew('software-quiet-renew', S.twice, { endsOnBefore: '2099-06-30', endsOn: '2100-06-30' }, { after: 'software-quiet-twice' }),
+    ...both(quiet('software-quiet-missing', F.missing, '2099-12-31')), quiet('software-quiet-staff', S.licence, '2101-12-31', { identity: 'staff' }), off(quiet('software-quiet', S.licence, '2101-12-31')),
 ];

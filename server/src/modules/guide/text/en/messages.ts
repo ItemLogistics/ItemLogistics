@@ -57,7 +57,7 @@ ${g.table(['Field', 'Notes'], [
     [g.w('Send to'), html`Beside each role stands how many of its people have an email address. The address is entered under ${g.path('Settings', 'Users')}. Suspended users get no emails.`],
     [g.w('More addresses'), 'Up to 20 addresses, separated by commas, for example a shared mailbox. They get every event that is switched on, and the summary.'],
     [g.w('Events'), html`The five events of the table above, with switches of their own. ${g.w('Item marked lost')} and ${g.w('Low stock alert (after consume)')} are on at first.`],
-    [g.w('Summary'), html`${g.w('Daily at 07:00')} or ${g.w('Mondays at 07:00')}, in the time zone of ${g.path('Settings', 'General')}. It lists low stock, maintenance that is overdue or due within 14 days, and items that have expired or expire within 30 days. With nothing to report, no email is sent. ${g.w('Send summary now')} sends it at once, with the saved settings.`],
+    [g.w('Summary'), html`${g.w('Daily at 07:00')} or ${g.w('Mondays at 07:00')}, in the time zone of ${g.path('Settings', 'General')}. It lists low stock, maintenance that is overdue or due within 14 days, and items that have expired or expire within 30 days. While the module for ${g.see('software')} is on, it also lists those with an end that is near or past, or a check whose day has come. With nothing to report, no email is sent. ${g.w('Send summary now')} sends it at once, with the saved settings.`],
 ])}
 <ul>
     <li>What happens within about a minute comes in one email.</li>

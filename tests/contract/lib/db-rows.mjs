@@ -125,16 +125,18 @@ const KEPT_TIMES = new Set([SEED_TIME, SEED_TIME_LATER]);
 
 // Columns whose value is new on every run and is not caught by the rules for text: the password hash (base64 with a
 // random salt) and the visible prefix of a generated API key ("inv_" and four random characters); also the time of the
-// last sign-in, which is always the server's, even where it looks like a fixed time of the seed (null stays). The
+// last sign-in, which is always the server's, even where it looks like a fixed time of the seed (null stays), and the next
+// check of software and licences, which is counted from today once one is marked as done; the days the cases send stay. The
 // prefixes and the hashes of the seeded keys are fixed, so they stay (the hash as the app stores it: SHA-256 of the
 // key, lower-case hex). Whether a new key and its stored hash belong together is checked before masking (checks in
 // lib/writes.mjs).
-const MASKED_COLUMNS = { Users: { PasswordHash: '<hash>', LastLoginAt: '<ts>' }, ApiKeys: { Prefix: '<prefix>' } };
+const MASKED_COLUMNS = { Users: { PasswordHash: '<hash>', LastLoginAt: '<ts>' }, ApiKeys: { Prefix: '<prefix>' }, SoftwareEntries: { NextCheckOn: '<next check>' } };
 const SEEDED_KEYS = [API_KEY, ...Object.keys(W.apiKey).map(W.apiKeyOf)];
 export const keyHash = key => createHash('sha256').update(key, 'utf8').digest('hex');
 const SEEDED_HASHES = new Set(SEEDED_KEYS.map(keyHash));
 const KEPT = {
     ApiKeys: { Prefix: new Set(SEEDED_KEYS.map(k => k.slice(0, 8))), KeyHash: SEEDED_HASHES, PreviousKeyHash: SEEDED_HASHES },
+    SoftwareEntries: { NextCheckOn: new Set(['2099-01-01', '2099-01-31']) },
 };
 
 // maskDbValue(table, column, value, { today, dataDir }): a value of a row as it is recorded. Timestamps the server

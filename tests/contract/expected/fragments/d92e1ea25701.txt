@@ -45,6 +45,9 @@
 <option selected="selected" value="current">
 "Nicht abgelaufen oder noch auf einem Gerät"
 </option>
+<option value="due">
+"Fällig"
+</option>
 <option value="free">
 "Mit freien Plätzen"
 </option>
@@ -396,6 +399,17 @@
 </div>
 <div id="software-facts">
 </div>
+<div class="il-soft-do d-none" id="software-do">
+<button class="btn il-btn d-none" id="software-checked" type="button">
+"Als kontrolliert melden"
+</button>
+<button class="btn il-btn d-none" id="software-renew" type="button">
+"Verlängern"
+</button>
+<button class="btn il-btn d-none" id="software-quiet" type="button">
+"Nicht mehr erinnern"
+</button>
+</div>
 <div class="d-none d-print-none" id="software-key-part">
 <button class="btn il-btn" id="software-key-show" type="button">
 <i aria-hidden="true" class="bi bi-eye">
@@ -507,6 +521,65 @@
 "Abbrechen"
 </button>
 <button class="btn il-btn il-btn-go" id="software-version-go" type="button">
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="software-renew-title" class="modal fade il-win il-soft-win" id="softwareRenewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="software-renew-title">
+"Verlängern"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="software-renew-alert" role="alert">
+</div>
+<p id="software-renew-now">
+</p>
+<div class="il-form il-fields">
+<div class="il-f il-half">
+<label for="software-renew-end">
+"Neues Ende"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control" id="software-renew-end" type="date">
+</div>
+<div class="il-f il-half" data-only="licence">
+<label for="software-renew-seats">
+"Plätze"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="software-renew-seats" inputmode="numeric" max="100000" min="1" step="1" type="number">
+</div>
+<div class="il-f il-full" data-only="licence">
+<label for="software-renew-key">
+"Lizenzschlüssel"
+</label>
+<textarea aria-describedby="software-renew-hint" autocapitalize="off" autocomplete="off" class="form-control il-soft-key d-print-none" id="software-renew-key" rows="3" spellcheck="false">
+</textarea>
+<div class="il-soft-hint" id="software-renew-hint">
+"Nur Administratoren und Manager können ihn sehen. Er ist in jeder Sicherung enthalten."
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn il-btn il-btn-go" id="software-renew-go" type="button">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Speichern"
 </button>
 </div>
 </div>

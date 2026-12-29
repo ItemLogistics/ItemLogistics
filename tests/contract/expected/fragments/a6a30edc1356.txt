@@ -14,8 +14,11 @@
 </div>
 <span class="il-inv-count">
 <span>
-"11 entries"
+"7 entries"
 </span>
+<a href="/Software">
+"Clear filters"
+</a>
 </span>
 <div class="il-inv-sort">
 <select aria-label="Kind" autocomplete="off" class="form-select" name="kind" onchange="this.form.submit()">
@@ -30,10 +33,13 @@
 </option>
 </select>
 <select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
-<option selected="selected" value="current">
+<option value="current">
 "Not expired or still on a device"
 </option>
-<option value="free">
+<option value="due">
+"Due"
+</option>
+<option selected="selected" value="free">
 "With free seats"
 </option>
 <option value="noend">
@@ -72,36 +78,6 @@
 </tr>
 </thead>
 <tbody>
-<tr class="il-line" data-software="66005">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S late 9"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"on 1 device"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"End"
-</span>
-"<date>"
-<span class="il-st il-st-bad">
-<i aria-hidden="true" class="bi bi-x-circle">
-</i>
-"Expired"
-</span>
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
 <tr class="il-line" data-software="66006">
 <td>
 <button class="il-cl-name" type="button">
@@ -212,31 +188,6 @@
 <td class="il-soft-check">
 </td>
 </tr>
-<tr class="il-line" data-software="66012">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S full"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Licence"
-</td>
-<td>
-<span class="il-soft-word">
-"Seats:"
-</span>
-"0 of 2 free"
-</td>
-<td class="il-soft-end">
-"No end"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
 <tr class="il-line" data-software="66011">
 <td>
 <button class="il-cl-name" type="button">
@@ -258,56 +209,6 @@
 </td>
 <td class="il-soft-end">
 "No end"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66010">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S rename 1"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"On no device"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"End:"
-</span>
-"Not entered"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66003">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S system 13"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"on 2 devices"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"End:"
-</span>
-"Not entered"
 </td>
 <td class="il-soft-check">
 </td>

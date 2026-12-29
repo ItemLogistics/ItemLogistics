@@ -18,7 +18,7 @@
 <section aria-label="Software and licences" class="il-sheet il-inv" id="software-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search" value="s">
 <button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
@@ -26,15 +26,18 @@
 </div>
 <span class="il-inv-count">
 <span>
-"11 entries"
+"8 entries"
 </span>
+<a href="/Software">
+"Clear filters"
+</a>
 </span>
 <div class="il-inv-sort">
 <select aria-label="Kind" autocomplete="off" class="form-select" name="kind" onchange="this.form.submit()">
-<option selected="selected" value="all">
+<option value="all">
 "Software and licences"
 </option>
-<option value="licence">
+<option selected="selected" value="licence">
 "Licences"
 </option>
 <option value="software">
@@ -42,8 +45,11 @@
 </option>
 </select>
 <select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
-<option selected="selected" value="current">
+<option value="current">
 "Not expired or still on a device"
+</option>
+<option value="due">
+"Due"
 </option>
 <option value="free">
 "With free seats"
@@ -57,7 +63,7 @@
 <option value="expired">
 "Expired"
 </option>
-<option value="all">
+<option selected="selected" value="all">
 "Everything"
 </option>
 </select>
@@ -84,36 +90,6 @@
 </tr>
 </thead>
 <tbody>
-<tr class="il-line" data-software="66005">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S late 9"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"on 1 device"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"End"
-</span>
-"<date>"
-<span class="il-st il-st-bad">
-<i aria-hidden="true" class="bi bi-x-circle">
-</i>
-"Expired"
-</span>
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
 <tr class="il-line" data-software="66006">
 <td>
 <button class="il-cl-name" type="button">
@@ -274,56 +250,6 @@
 <td class="il-soft-check">
 </td>
 </tr>
-<tr class="il-line" data-software="66010">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S rename 1"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"On no device"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"End:"
-</span>
-"Not entered"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66003">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S system 13"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"on 2 devices"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"End:"
-</span>
-"Not entered"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
 <tr class="il-line" data-software="66007">
 <td>
 <button class="il-cl-name" type="button">
@@ -395,6 +321,17 @@
 </div>
 </div>
 <div id="software-facts">
+</div>
+<div class="il-soft-do d-none" id="software-do">
+<button class="btn il-btn d-none" id="software-checked" type="button">
+"Mark as checked"
+</button>
+<button class="btn il-btn d-none" id="software-renew" type="button">
+"Renew"
+</button>
+<button class="btn il-btn d-none" id="software-quiet" type="button">
+"No more reminder"
+</button>
 </div>
 <div class="d-none d-print-none" id="software-key-part">
 <button class="btn il-btn" id="software-key-show" type="button">
@@ -507,6 +444,65 @@
 "Cancel"
 </button>
 <button class="btn il-btn il-btn-go" id="software-version-go" type="button">
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="software-renew-title" class="modal fade il-win il-soft-win" id="softwareRenewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="software-renew-title">
+"Renew"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="software-renew-alert" role="alert">
+</div>
+<p id="software-renew-now">
+</p>
+<div class="il-form il-fields">
+<div class="il-f il-half">
+<label for="software-renew-end">
+"New end"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input class="form-control" id="software-renew-end" type="date">
+</div>
+<div class="il-f il-half" data-only="licence">
+<label for="software-renew-seats">
+"Seats"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="software-renew-seats" inputmode="numeric" max="100000" min="1" step="1" type="number">
+</div>
+<div class="il-f il-full" data-only="licence">
+<label for="software-renew-key">
+"Licence key"
+</label>
+<textarea aria-describedby="software-renew-hint" autocapitalize="off" autocomplete="off" class="form-control il-soft-key d-print-none" id="software-renew-key" rows="3" spellcheck="false">
+</textarea>
+<div class="il-soft-hint" id="software-renew-hint">
+"Only Admin and Manager can see it. It is part of every backup."
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" id="software-renew-go" type="button">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Save"
 </button>
 </div>
 </div>

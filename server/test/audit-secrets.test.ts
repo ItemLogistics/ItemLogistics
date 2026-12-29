@@ -121,8 +121,9 @@ const service = (name: string, field: string): { write(app: App, marker: string)
 
 const software = (name: string, field: string): { write(app: App, marker: string): Promise<unknown>; stored(app: App): string[]; remove(app: App): Promise<unknown> } => ({
     write: async ({ json }, marker) => {
-        const input = (at: string) => ({ name: 'Adobe CC', seats: 5, [field]: `${marker}${at}\r\nx` }), added = await json('/api/software/add', { requestId: `${marker}${name}add`, kind: 'licence', ...input('new') });
+        const input = (at: string) => ({ name: 'Adobe CC', seats: 5, endsOn: '2099-01-31', [field]: `${marker}${at}\r\nx` }), added = await json('/api/software/add', { requestId: `${marker}${name}add`, kind: 'licence', ...input('new') });
         await json('/api/software/change', { requestId: `${marker}${name}change`, id: added['id'], updatedAt: added['updatedAt'], removeKey: false, ...input('edit') });
+        if (field === 'key') await json('/api/software/renew', { requestId: `${marker}${name}renew`, id: added['id'], endsOnBefore: '2099-01-31', endsOn: '2100-01-31', key: `${marker}renew\r\nx`, seats: null });
     },
     stored: (app) => column(app, `SoftwareEntries.${name}`).filter((value) => value.startsWith('mArK3r')),
     // Only what is secret, then the whole entry

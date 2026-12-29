@@ -82,6 +82,11 @@ test('maskDbValue: password hashes and sign-in times always, API key prefixes un
     assert.equal(maskDbValue('Other', 'Prefix', 'inv_Xy9_'), 'inv_Xy9_');
 });
 
+test('maskDbValue: the next check that is counted from today, not the days the cases send', () => {
+    const m = v => maskDbValue('SoftwareEntries', 'NextCheckOn', v);
+    assert.deepEqual([m('2027-01-29'), m('2099-01-01'), m('2099-01-31'), m(null)], ['<next check>', '2099-01-01', '2099-01-31', null]);
+});
+
 test('maskDbValue: the hashes of the seeded API keys stay, other hashes are masked', () => {
     const seeded = keyHash(API_KEY);
     assert.match(seeded, /^[0-9a-f]{64}$/);

@@ -1,6 +1,6 @@
 // The page of the software and the licences that can be on devices (#459, model: modules/services/view.ts): the entries, the earliest end first, narrowed
-// down by a form that works by the address, and the windows js/software.js and js/software-devices.js fill, for Admin and Manager with the form of
-// js/software-form.js. The rows are given on their own (rowsOfSoftware). Whether there is a key, and the notes, are not on the page: the window asks for them.
+// down by a form that works by the address, and the windows js/software.js, js/software-devices.js and js/software-due.js fill, for Admin and Manager with
+// the form of js/software-form.js. The rows are given on their own (rowsOfSoftware). Whether there is a key, and the notes, are not on the page: the window asks for them.
 import { upperOrdinal, trimNet } from '../../lib/dotnet-case.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { shortDate } from '../../pages/dates.ts';
@@ -16,10 +16,10 @@ import { EVERY_MAX, NAME_MAX, REMIND_MAX, SEATS_MAX, VERSION_MAX, type SoftwareK
 
 export type Kinds = 'all' | SoftwareKind;
 /**
- * current: what has not expired, or is on a device all the same. free: licences that have not expired and have a free seat. noend: software on a device
+ * current: what has not expired, or is on a device all the same. due: what ends or needs a check (stock/software-due.ts). free: licences that have not expired and have a free seat. noend: software on a device
  * whose end nobody entered. unused: software on no device
  */
-export const SHOWN = ['current', 'free', 'noend', 'unused', 'expired', 'all'] as const;
+export const SHOWN = ['current', 'due', 'free', 'noend', 'unused', 'expired', 'all'] as const;
 export type Shown = (typeof SHOWN)[number];
 
 interface Asked {
@@ -46,13 +46,14 @@ export interface SoftwareView extends Asked {
 /** It has expired, and a device has it. */
 const isLate = (entry: SoftwareEntry, today: string): boolean => entry.used > 0 && softwareState(entry, today) === 'expired';
 
-/** The entries the page shows; what has expired and is still on a device comes first. */
-export function chosen(entries: readonly SoftwareEntry[], today: string, { query, kind, show }: Asked): SoftwareEntry[] {
+/** The entries the page shows; what has expired and is still on a device comes first. due: the Ids of those there is something to do about */
+export function chosen(entries: readonly SoftwareEntry[], today: string, { query, kind, show }: Asked, due: ReadonlySet<number>): SoftwareEntry[] {
     const text = query === null ? '' : upperOrdinal(trimNet(query));
     const isIn = (entry: SoftwareEntry): boolean => {
         const isExpired = softwareState(entry, today) === 'expired', { seats, used, endsOn } = entry;
         switch (show) {
             case 'current': return !isExpired || used > 0;
+            case 'due': return due.has(entry.id);
             case 'free': return seats !== null && !isExpired && used < seats;
             case 'noend': return seats === null && used > 0 && endsOn === null;
             case 'unused': return seats === null && used === 0;
@@ -82,16 +83,24 @@ function use({ texts: { t, tn } }: PageContext, { seats, used }: SoftwareEntry):
                     ${state('warn', 'bi-exclamation-triangle', t('{0} of {1} seats used', used, seats))}`}`;
 }
 
+/** The next check of an entry, with a word once its day has come and there is something to check. */
+function check({ texts }: PageContext, today: string, { nextCheckOn, seats, used }: SoftwareEntry): Html | '' {
+    if (nextCheckOn === null) return '';
+    const isDue = nextCheckOn <= today && (seats !== null || used > 0), { t } = texts;
+    const word = nextCheckOn < today ? state('bad', 'bi-clipboard-check', t('Overdue')) : state('warn', 'bi-clipboard-check', t('Check due'));
+    return html`<span class="il-soft-word">${t('Next check')} </span>${shortDate(texts, nextCheckOn)}${isDue ? html` ${word}` : ''}`;
+}
+
 /** The whole row opens the entry with the mouse; its name is a button, for the keyboard. */
 function row(ctx: PageContext, today: string, entry: SoftwareEntry, name: string): Html {
-    const { texts } = ctx, { t } = texts, { id, nextCheckOn } = entry;
+    const { t } = ctx.texts, { id } = entry;
     return html`
             <tr class="il-line" data-software="${id}">
                 <td><button type="button" class="il-cl-name"><span><b>${name}</b></span></button></td>
                 <td>${isLicence(entry) ? t('Licence') : t('Software')}</td>
                 <td>${use(ctx, entry)}</td>
                 <td class="il-soft-end">${end(ctx, today, entry)}</td>
-                <td class="il-soft-check">${nextCheckOn === null ? '' : html`<span class="il-soft-word">${t('Next check')} </span>${shortDate(texts, nextCheckOn)}`}</td>
+                <td class="il-soft-check">${check(ctx, today, entry)}</td>
             </tr>`;
 }
 
@@ -137,7 +146,7 @@ function list(ctx: PageContext, { query, kind, show, count }: SoftwareView, rows
             <a href="/Software">${t('Clear filters')}</a>`}
         </span>
         <div class="il-inv-sort">${choice('kind', t('Kind'), kind, [['all', t('Software and licences')], ['licence', t('Licences')], ['software', t('Software')]])}${choice('show', t('Show'), show, [
-            ['current', t('Not expired or still on a device')], ['free', t('With free seats')], ['noend', t('Without an end date')], ['unused', t('On no device')],
+            ['current', t('Not expired or still on a device')], ['due', t('Due')], ['free', t('With free seats')], ['noend', t('Without an end date')], ['unused', t('On no device')],
             ['expired', t('Expired')], ['all', t('Everything')]])}
         </div>
     </form>${count === 0 ? html`
@@ -219,13 +228,37 @@ const versionWindow = ({ texts }: PageContext): Html => popup({ id: 'softwareVer
         ${slot('software-version-done', 'il-soft-hint', { role: 'status' })}`)}${popupFoot(html`${leave(texts.t('Cancel'))}
             <button type="button" class="btn il-btn il-btn-go" id="software-version-go"></button>`)}`);
 
+/** What can be done about the end and the check of an entry; js/software-due.js shows what fits it. */
+const doing = ({ texts: { t } }: PageContext, canManage: boolean): Html => html`
+        <div id="software-do" class="il-soft-do d-none">
+            <button type="button" class="btn il-btn d-none" id="software-checked">${t('Mark as checked')}</button>${canManage ? html`
+            <button type="button" class="btn il-btn d-none" id="software-renew">${t('Renew')}</button>
+            <button type="button" class="btn il-btn d-none" id="software-quiet">${t('No more reminder')}</button>` : ''}
+        </div>`;
+
+/** A new end for an entry, which stays on its devices; of a licence also its seats and a new key. js/software-due.js sends it. */
+function renewWindow({ texts }: PageContext): Html {
+    const { t } = texts, forLicence = { more: { 'data-only': 'licence' } } as const;
+    return popup({ id: 'softwareRenewModal', name: 'software-renew-title', look: 'il-win il-soft-win', stands: 'scrollable' }, html`
+        ${windowHead(texts, 'software-renew-title', t('Renew'))}${popupBody(html`
+        ${message('software-renew-alert')}
+        <p id="software-renew-now"></p>
+        <div class="il-form il-fields">
+            ${field('software-renew-end', needed(t('New end')), input('software-renew-end', 'date'), { width: 'half' })}
+            ${field('software-renew-seats', needed(t('Seats')), input('software-renew-seats', 'number', { min: 1, max: SEATS_MAX, step: 1, inputmode: 'numeric', autocomplete: 'off' }), { width: 'half', ...forLicence })}
+            ${field('software-renew-key', t('Licence key'), html`${textarea('software-renew-key', 3, { 'aria-describedby': 'software-renew-hint', class: 'form-control il-soft-key d-print-none', ...AS_TYPED })}
+                <div class="il-soft-hint" id="software-renew-hint">${t('Only Admin and Manager can see it. It is part of every backup.')}</div>`, { width: 'full', ...forLicence })}
+        </div>`)}${popupFoot(html`${leave(t('Cancel'))}
+            <button type="button" class="btn il-btn il-btn-go" id="software-renew-go"><i class="bi bi-floppy" aria-hidden="true"></i>${t('Save')}</button>`)}`);
+}
+
 /** The windows js/software.js fills: an entry with its devices, and for Admin and Manager its fields and the question before it is deleted. */
 function windows(ctx: PageContext, { canManage, canPut }: SoftwareView): Html {
     const { texts } = ctx, { t, THtml } = texts;
     return html`${popup({ id: 'softwareViewModal', name: 'software-title', look: 'il-win il-soft-win', stands: 'scrollable' }, html`${windowHead(texts, 'software-title', t('Software'))}${popupBody(html`
         ${message('software-alert')}
         ${waiting('software-wait', { later: true })}
-        ${slot('software-facts')}${canManage ? html`
+        ${slot('software-facts')}${canPut ? doing(ctx, canManage) : ''}${canManage ? html`
         <div id="software-key-part" class="d-none d-print-none">
             <button type="button" class="btn il-btn" id="software-key-show"><i class="bi bi-eye" aria-hidden="true"></i>${t('Show key')}</button>
             <div id="software-key-box" class="d-none">
@@ -239,7 +272,7 @@ function windows(ctx: PageContext, { canManage, canPut }: SoftwareView): Html {
         </div>` : ''}${devices(ctx, canPut)}`)}${popupFoot(html`${canManage ? html`
             <button type="button" class="btn il-btn il-btn-risk" id="software-delete"><i class="bi bi-trash" aria-hidden="true"></i>${t('Delete')}</button>
             <button type="button" class="btn il-btn" id="software-edit"><i class="bi bi-pencil" aria-hidden="true"></i>${t('Edit')}</button>` : ''}
-            ${leave(t('Close'))}`)}`)}${canPut ? versionWindow(ctx) : ''}${canManage ? html`
+            ${leave(t('Close'))}`)}`)}${canPut ? versionWindow(ctx) : ''}${canManage ? html`${renewWindow(ctx)}
 ${popup({ id: 'softwareEditModal', name: 'software-edit-title', look: 'il-win il-soft-win', stands: 'scrollable' }, html`${windowHead(texts, 'software-edit-title', t('Add software'))}${popupBody(html`
         ${message('software-edit-alert')}
         ${form(ctx)}`)}${popupFoot(html`${leave(t('Cancel'))}
@@ -252,7 +285,7 @@ ${popup({ id: 'softwareDeleteModal', name: 'software-delete-title', look: 'il-wi
 
 /** The page around its rows (rowsOfSoftware). */
 export function softwarePage(ctx: PageContext, view: SoftwareView, rows: Html): Html {
-    const { t } = ctx.texts, { canManage, open, add, isEmpty, isAnywhere } = view;
+    const { t } = ctx.texts, { canManage, canPut, open, add, isEmpty, isAnywhere } = view;
     const body = html`
 <div class="il-inv-head">
     <h1 class="mb-0">${t('Software')}</h1>${canManage && !isEmpty ? html`
@@ -264,7 +297,8 @@ ${windows(ctx, view)}`;
     const scripts = html`
 ${jsonData('software-page', { open, ...(add === null ? {} : { add }) })}
 <script src="${ctx.assets.asset('/js/software.js')}"></script>
-<script src="${ctx.assets.asset('/js/software-devices.js')}"></script>${canManage ? html`
+<script src="${ctx.assets.asset('/js/software-devices.js')}"></script>${canPut ? html`
+<script src="${ctx.assets.asset('/js/software-due.js')}"></script>` : ''}${canManage ? html`
 <script src="${ctx.assets.asset('/js/software-form.js')}"></script>` : ''}
 `;
     return layout(ctx, { title: t('Software'), active: 'Software', body, scripts });

@@ -321,10 +321,16 @@ ${g.part(null, 'After an update')}
 
 ${g.part(null, 'What runs out')}
 <p>The list shows the earliest end first. ${g.w('Expiring soon')} appears 30 days before the end. Another number of days can be entered for each entry. ${g.w('Expired')} or ${g.w('Everything')} at the right shows what is over. Search by name or version. ${g.w('Not entered')} means that nobody has entered the end of a software yet. ${g.w('Without an end date')} lists the software on devices for which that is so, and ${g.w('On no device')} the software that no device has.</p>
+<p>${g.w('Due')} lists what needs something done now: an end that is near or past, and a regular check whose day has come. The same is on the page ${g.see('dashboard', g.w('Dashboard'))} and in the ${g.see('email-notifications', 'summary by email')}. Software that no device has is left out. In the window of the entry:</p>
+<ul>
+    <li>${g.w('Mark as checked')} reports the regular check as done. The next one is counted from today. Everybody except Viewers can do that.</li>
+    <li>${g.w('Renew')} gives the entry a later end. It stays on its devices. For a licence, a new key and another number of seats can be entered at the same time. Admins and Managers do that.</li>
+    <li>${g.w('No more reminder')} is for an end that needs nothing done, for example because the licence is no longer needed. It holds for this end only. ${g.w('Remind again')} takes it back. Admins and Managers do that.</li>
+</ul>
 
 ${g.part(null, 'The licence key')}
 <p>Only Admins and Managers can see a key. Click ${g.w('Show key')} in the window of the licence, then ${g.w('Copy')} or ${g.w('Hide key')}. ${g.see('audit-history')} records who had it shown, but never the key itself. When a licence is changed, an empty field keeps the key. ${g.w('Remove key')} deletes it.</p>
-<p>When a licence is added or changed, the key can also be scanned into its field. The other fields there and the search of this page take no scan.</p>
+<p>When a licence is added, changed or renewed, the key can also be scanned into its field. The other fields there and the search of this page take no scan.</p>
 ${g.note(html`The key is stored as plain text in the database. So it is in every backup too, see ${g.see('database')}. Older ones still have it after it was removed, and it moves along when the data goes to PostgreSQL. Look after the server and its backups accordingly.`)}`,
     },
 };

@@ -1,5 +1,6 @@
 // The page of the software and the licences that can be on devices (#459): its list, the window of an entry with the key of a licence for Admin and
-// Manager, and the question before an entry is deleted. The form is software-form.js, the devices of an entry are in software-devices.js. Where an entry stands says the server, as a page can stay open over
+// Manager, and the question before an entry is deleted. The form is software-form.js, the devices of an entry are in software-devices.js, and what is done about its end and
+// its check is in software-due.js. Where an entry stands says the server, as a page can stay open over
 // midnight. The page writes before the script <script type="application/json" id="software-page">:
 //   open     the Id of the entry whose window opens with the page (?open=), or null
 //   add      software or licence: the form for a new one opens with the page (?add=)
@@ -8,7 +9,7 @@
     const part = (id: string) => document.getElementById(id)!;
     const button = (id: string) => document.getElementById(id) as HTMLButtonElement | null;
     const frame = (what: 'View' | 'Delete') => bootstrap.Modal.getOrCreateInstance(part(`software${what}Modal`));
-    const isShown = (what: 'View' | 'Edit' | 'Delete' | 'Version') => !!document.getElementById(`software${what}Modal`)?.classList.contains('show');
+    const isShown = (what: 'View' | 'Edit' | 'Delete' | 'Version' | 'Renew') => !!document.getElementById(`software${what}Modal`)?.classList.contains('show');
     const mayChange = !!document.getElementById('softwareEditModal');
 
     function dropFromAddress(...names: string[]) {
@@ -63,6 +64,7 @@
     let told: string[] = [];
     async function closed() {
         await softwareDevices.settled();
+        await window.softwareDue?.settled();
         const isLeaving = isOld && !windows, text = [...new Set(told)].join(' ');
         told = [];
         if (text) (isLeaving ? showFlashToast : showToast)(text, 'warning');
@@ -90,12 +92,12 @@
         return used <= seats ? text : `<span class="il-st il-st-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>${text}</span>`;
     }
     function factsHtml(entry: SoftwareFull) {
-        const { kind, endsOn, remindDays, checkEvery, checkUnit, nextCheckOn, checkedOn, checkedBy, notes } = entry, days = remindDays ?? 30;
+        const { kind, endsOn, isQuiet, remindDays, checkEvery, checkUnit, nextCheckOn, checkedOn, checkedBy, notes } = entry, days = remindDays ?? 30;
         const fact = (name: string, value: string, look = '') => (value ? `<dt>${escHtml(name)}</dt><dd${look && ` class="${look}"`}>${value}</dd>` : '');
         const checks = [checkEvery === null ? '' : every(checkEvery, checkUnit!), checkedOn === null ? '' : t('Last check on {0} by {1}', day(checkedOn), checkedBy ?? '-')].filter(Boolean);
         return `<dl class="il-kv">${fact(t('Kind'), escHtml(kind === 'licence' ? t('Licence') : t('Software')))}${fact(t('Seats'), seatsHtml(entry))}` +
             `${fact(kind === 'licence' ? t('End') : t('End of life'), endHtml(entry))}` +
-            `${fact(t('Reminder'), endsOn === null ? '' : escHtml(days === 0 ? t('on the last day') : tn(days, '{0} day before', '{0} days before')))}` +
+            `${fact(t('Reminder'), endsOn === null ? '' : escHtml(isQuiet ? t('No reminder for this end') : days === 0 ? t('on the last day') : tn(days, '{0} day before', '{0} days before')))}` +
             `${fact(t('Repeated check'), checks.map(escHtml).join('<br>'))}${fact(t('Next check'), nextCheckOn === null ? '' : escHtml(day(nextCheckOn)))}${fact(t('Notes'), escHtml(notes), 'il-soft-notes')}</dl>`;
     }
     let shown: SoftwareFull | null = null;    // as it was read last
@@ -105,6 +107,7 @@
         part('software-facts').innerHTML = factsHtml(entry);
         if (mayChange) part('software-key-part').classList.toggle('d-none', !entry.hasKey);
         softwareDevices.show(entry);
+        window.softwareDue?.show(entry);
     }
     async function changed(id: number) {
         const mine = turn;
@@ -121,6 +124,7 @@
             // Taken off the last device, and nobody had entered more of it than its name and version
             part('software-facts').textContent = '';
             softwareDevices.show(null);
+            window.softwareDue?.show(null);
             for (const name of ['software-edit', 'software-delete', 'software-key-show']) { const way = button(name); if (way) way.disabled = true; }
         }
     }
@@ -129,6 +133,7 @@
         title.textContent = t('Software');
         part('software-facts').textContent = '';
         softwareDevices.show(null);
+        window.softwareDue?.show(null);
         clearKey();
         if (mayChange) part('software-key-part').classList.add('d-none');
         hush('software-alert');
@@ -149,7 +154,7 @@
         } catch (message) { if (mine === turn) say('software-alert', typeof message === 'string' ? message : noServer()); }
         if (mine === turn) wait.classList.add('d-none');
     }
-    part('softwareViewModal').addEventListener('hide.bs.modal', () => { turn++; shown = null; softwareDevices.show(null); clearKey(); });
+    part('softwareViewModal').addEventListener('hide.bs.modal', () => { turn++; shown = null; softwareDevices.show(null); window.softwareDue?.show(null); clearKey(); });
 
     // ── The key of a licence ─────────────────────────────────────────────
     // It is asked for when somebody wants to see it, and only the value of its field ever has it. It goes with the window.
@@ -187,13 +192,13 @@
     }
 
     // A scanner types into whatever has the cursor and ends with Enter. In the window of an entry it is meant for a device, wherever the cursor is; else
-    // only the key in the form takes one. Any other field gets back what it had, also the search of the page, which would write the code into the address. The Enter presses no button. A scan as in scan-keys.js:
+    // only the key in the form and in the window for a new end takes one. Any other field gets back what it had, also the search of the page, which would write the code into the address. The Enter presses no button. A scan as in scan-keys.js:
     // at least three keys less than 50 ms apart, then Enter; some scanners send that twice. A key can have several lines, so its field gets every Enter.
     const GAP = 50, LEAST = 3, AGAIN = 300, search = part('software-list').querySelector('input[type=search]');
     let keys: SoftwareKeys | null = null, endedAt = -Infinity;
     window.addEventListener('keydown', (e) => {
-        const place = e.target as HTMLInputElement, at = e.timeStamp, inWindow = isShown('View') || isShown('Edit') || isShown('Delete') || isShown('Version');
-        if (!inWindow && place !== search || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || window.softwareForm?.takes(place)) { keys = null; return; }
+        const place = e.target as HTMLInputElement, at = e.timeStamp, inWindow = isShown('View') || isShown('Edit') || isShown('Delete') || isShown('Version') || isShown('Renew');
+        if (!inWindow && place !== search || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || window.softwareForm?.takes(place) || window.softwareDue?.takes(place)) { keys = null; return; }
         if (e.key === 'Enter') {
             const scan = keys && at - keys.at < GAP && keys.code.trim().length >= LEAST ? keys : null, again = at - endedAt < AGAIN;
             keys = null;
@@ -203,7 +208,7 @@
             if (!scan) return;
             endedAt = at;
             if (scan.before !== null) scan.place.value = scan.before;
-            if (isShown('Edit')) softwareForm!.refuse(); else if (!isShown('View') || !softwareDevices.scan(scan.code.trim())) showToast(t('Not taken. Scan it again.'), 'warning');
+            if (isShown('Edit')) softwareForm!.refuse(); else if (isShown('Renew')) softwareDue!.refuse(); else if (!isShown('View') || !softwareDevices.scan(scan.code.trim())) showToast(t('Not taken. Scan it again.'), 'warning');
             return;
         }
         if (e.key.length !== 1) return;

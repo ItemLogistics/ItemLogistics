@@ -59,7 +59,7 @@ test('a name of more than 200 characters is cut, in the lines and in the summary
     assert.deepEqual(said(row('login', { user: fits })), [`login: ${fits} signed in`]);
     assert.deepEqual(said(row('batch', { pushes: [{ out: true, item: long, who: long }] })), [`checkout: ${'x'.repeat(198)}… checked out 1x ${'x'.repeat(198)}…`], 'never half a character');
     const item = { id: 1, name: 'z'.repeat(5_000), date: '2026-12-24' };
-    const m = summaryMail(EN, { low: [{ name: item.name, available: 1, minimum: 5 }], maintenance: [item], expired: [], expiring: [] }, null)!;
+    const m = summaryMail(EN, { low: [{ name: item.name, available: 1, minimum: 5 }], maintenance: [item], expired: [], expiring: [], software: [] }, null)!;
     const cut = `${'z'.repeat(199)}…`;
     assert.equal(m.text, `Low stock\n${cut} (1 left, minimum 5)\n\nMaintenance due\n${cut}: Dec 24, 2026`);
 });
@@ -152,14 +152,14 @@ test('the footer: for users only, with a link only when there is a public addres
 });
 
 test('the summary: only the parts with rows, 100 rows each, dates in the language; nothing to report is no mail', () => {
-    const none = { low: [], maintenance: [], expired: [], expiring: [] };
+    const none = { low: [], maintenance: [], expired: [], expiring: [], software: [] };
     assert.equal(summaryMail(EN, none, null), null);
     const item = { id: 1, name: 'Glue <1>', date: '2026-12-24' };
     const m = summaryMail(DE, { ...none, low: [{ name: 'Tape', available: 1, minimum: 5 }], expiring: [item] }, null)!;
     assert.equal(m.subject, 'Zusammenfassung Inventar');
     assert.equal(m.text, 'Knapp\nTape (noch 1, Mindestmenge 5)\n\nLäuft innerhalb von 30 Tagen ab\nGlue <1>: 24. Dez. 2026');
     assert.ok(m.html.includes('Glue &lt;1&gt;: 24. Dez. 2026'));
-    const all = summaryMail(EN, { low: [], maintenance: [item], expired: Array(103).fill(item), expiring: [] }, { link: null })!;
+    const all = summaryMail(EN, { ...none, maintenance: [item], expired: Array(103).fill(item) }, { link: null })!;
     assert.ok(all.text.startsWith('Maintenance due\nGlue <1>: Dec 24, 2026\n\nExpired\n'));
     assert.ok(all.text.includes('\n... and 3 more\n\nMy Account'));
 });

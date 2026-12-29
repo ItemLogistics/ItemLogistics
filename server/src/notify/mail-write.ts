@@ -71,7 +71,7 @@ export async function summaryNow(access: DbAccess, who: Who, texts: Texts, now: 
     const read = await access.readPaged(async (db) => {
         if (summaryPeople(db).length === 0) return null;
         const { date } = localTime(now, zoneOf(db));
-        return { date, data: await summaryData(db, date, isOn(db, 'maintenance')) };
+        return { date, data: await summaryData(db, date, isOn(db, 'maintenance'), isOn(db, 'software')) };
     });
     if (read === null) return null;
     return access.write(who, (db) => {

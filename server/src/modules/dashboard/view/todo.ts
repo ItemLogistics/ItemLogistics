@@ -1,12 +1,14 @@
 // The list of the overview, "To do today" (#199): a group for what is overdue, in check, expired or about to be, due for
-// maintenance and low, and for the prepared orders whose day has come (#454), each only while it has rows. A row is a number or a date, the item, which opens over this page, and
+// maintenance and low, for the prepared orders whose day has come (#454) and for the software and the licences that end or need a check (#459), each only while it has rows. A row is a number or a date, the item, which opens over this page, and
 // what there is to do with it, for the roles that may. dashboard-todo.js books the returns and the releases (data-book: the
-// record), opens an item at the right place (data-refill, data-service) and moves between the rows with the arrows.
+// record) and a check of software that was done (data-checked: the entry, data-due: the day it was due), opens an item at the right place (data-refill, data-service) and moves between the rows with the arrows.
 import type { PageContext } from '../../../pages/context.ts';
 import { dayMonth, shortDate } from '../../../pages/dates.ts';
 import { html, join, num, type Html } from '../../../pages/html.ts';
 import { frameFlags } from '../../../pages/layout/flags.ts';
 import type { OrderRow } from '../../../stock/order-list.ts';
+import type { SoftwareDue } from '../../../stock/software-due.ts';
+import { namesOf } from '../../../stock/software-read.ts';
 import type { DashboardSummary, DueRow, InCheckRow, LowStockRow, OutRow, Some } from '../summary.ts';
 import { chips, shownOf, type Kind } from './chips.ts';
 import { holder, line, more, namedPiece, notes, opener, pieceAttr, pieces, reports, serialPart, servicePart } from './parts.ts';
@@ -15,8 +17,8 @@ type Texts = PageContext['texts'];
 type Tone = 'bad' | 'warn' | 'info';
 
 interface Group<T> {
-    /** The state of the inventory list that shows all of them; orders: their page does */
-    readonly state: 'late' | 'check' | 'exp' | 'maint' | 'low' | 'orders';
+    /** The state of the inventory list that shows all of them; orders and soft: their pages do */
+    readonly state: 'late' | 'check' | 'exp' | 'maint' | 'soft' | 'low' | 'orders';
     readonly title: string;
     readonly icon: Html;
     readonly tone: Tone;
@@ -96,6 +98,16 @@ function orderRow(ctx: PageContext, today: string, r: OrderRow): Html {
         html`<a class="btn il-btn" href="/Orders?open=${r.id}" aria-label="${t('Open prepared order')}: ${r.forName}">${t('Open prepared order')}</a>`);
 }
 
+/** Software or a licence that ends or whose check is due (#459). Its page has the window for everything else that can be done about it. */
+function softwareRow(ctx: PageContext, canCheck: boolean, today: string, name: string, r: SoftwareDue): Html {
+    const { texts } = ctx, { t, tn } = texts, isCheck = r.why === 'check', word = isCheck ? (r.isPast ? t('Overdue') : t('Check due')) : r.isPast ? t('Expired') : t('Expiring soon');
+    const below = r.seats === null ? line(t('Software'), tn(r.devices, 'on {0} device', 'on {0} devices')) : line(t('Licence'), t('{0} of {1} seats free', Math.max(0, r.seats - r.devices), r.seats));
+    return row(much(r.isPast ? 'bad' : 'warn', date(texts, r.date, today), word, isCheck && !r.isPast ? ' il-when il-date il-long' : ' il-when il-date'),
+        html`<a class="il-open" href="/Software?open=${r.id}"><b>${name}</b><small>${below}</small></a>`,
+        isCheck && canCheck ? html`<button type="button" class="btn il-btn" data-checked="${r.id}" data-due="${r.date}" aria-label="${t('Mark as checked')}: ${name}">${t('Mark as checked')}</button>`
+            : html`<a class="btn il-btn" href="/Software?open=${r.id}" aria-label="${t('Open')}: ${name}">${t('Open')}</a>`);
+}
+
 /** shown: null or all, or the one kind there is to see. */
 function group<T>(ctx: PageContext, shown: Kind | null, g: Group<T>): Html | string {
     if (shown !== null && shown !== 'all' && shown !== g.kind) return '';
@@ -115,7 +127,7 @@ const settled = (ctx: PageContext, count: number): Html | string => (count === 0
 
 export function todo(ctx: PageContext, s: DashboardSummary, today: string, wanted?: string): Html {
     const { texts } = ctx, { t } = texts, { canWrite, canBookList: canBook } = frameFlags(ctx);
-    const shown = shownOf(ctx, s, wanted);
+    const shown = shownOf(ctx, s, wanted), names = namesOf(texts, s.software.rows);
     const groups = [
         group(ctx, shown, { state: 'late', kind: 'checkouts', title: shown === null ? t('Overdue') : t('Checkout time overdue'), icon: html`<i class="bi bi-clock-history" aria-hidden="true"></i>`, tone: 'bad', list: s.overdue,
             report: 'checkout&overdue=true', row: (r) => overdueRow(ctx, canBook, r) }),
@@ -127,10 +139,12 @@ export function todo(ctx: PageContext, s: DashboardSummary, today: string, wante
             list: s.expiring, row: (r) => expiringRow(ctx, today, r) }),
         group(ctx, shown, { state: 'maint', kind: 'maintenance', title: t('Maintenance due'), icon: html`<i class="bi bi-tools" aria-hidden="true"></i>`, tone: s.maintenance.rows[0]?.isPast ? 'bad' : 'warn',
             list: s.maintenance, row: (r) => maintenanceRow(ctx, canWrite, today, r) }),
+        group(ctx, shown, { state: 'soft', kind: 'software', title: t('Software and licences'), icon: html`<i class="bi bi-pc-display" aria-hidden="true"></i>`, tone: s.software.rows[0]?.isPast ? 'bad' : 'warn',
+            list: s.software, row: (r) => softwareRow(ctx, canBook, today, names.get(r.id)!, r) }),
         group(ctx, shown, { state: 'low', title: t('Low Stock'), icon: html`<i class="bi bi-exclamation-triangle" aria-hidden="true"></i>`, tone: 'warn', list: s.lowStock,
             report: 'stock', row: (r) => lowRow(ctx, canWrite, r) }),
     ].filter((g) => g !== '');
-    const isIdle = [s.overdue, s.orders, s.inCheck, s.expiring, s.maintenance, s.lowStock].every((list) => list.count === 0);
+    const isIdle = [s.overdue, s.orders, s.inCheck, s.expiring, s.maintenance, s.software, s.lowStock].every((list) => list.count === 0);
     const nothing = shown === null || shown === 'all' ? (isIdle ? html`
         <p class="il-none"><i class="bi bi-check-circle" aria-hidden="true"></i>${t('Nothing to do today.')}</p>` : '')
         : groups.length === 0 ? html`

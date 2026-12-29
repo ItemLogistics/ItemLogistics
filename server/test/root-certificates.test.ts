@@ -150,7 +150,7 @@ test('nothing without HTTPS, behind a proxy or with Let\'s Encrypt', () => {
 
 test('the overview shows the sentences with the way to the tab, and nothing without one', () => {
     const none = { count: 0, rows: [] };
-    const summary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: none, overdue: none, inCheck: none, expiring: none,
+    const summary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: none, software: none, overdue: none, inCheck: none, expiring: none,
         maintenance: none, lowStock: none, otherOut: none, lost: none, items: { free: 0, out: 0, lost: 0 }, activity: [] } as DashboardSummary;
     const page = (warnings: readonly string[]): string => dashboardPage(context({ user: {} }), summary, '2026-12-27', null, warnings).toString();
     const shown = page(['One <b>.', 'Two.']);

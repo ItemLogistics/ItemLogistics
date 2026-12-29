@@ -4,7 +4,8 @@
 //   to do        what is overdue, in check, expired or about to be, due for maintenance (stock/due.ts) and low (stock/items.ts). What
 //                is in check is never overdue, and an item that is out for maintenance already is not due. A piece in check at the
 //                standard location of its condition (#455) is where it belongs: it is only counted (settled)
-//                And the prepared orders (#454) whose day has come, the earliest first (stock/order-list.ts)
+//                And the prepared orders (#454) whose day has come, the earliest first (stock/order-list.ts), and the software and the
+//                licences (#459) that end or need a check (stock/software-due.ts)
 //   beside it    the other open checkouts, the lost ones and the newest 10 rows of the log (activity/log.ts)
 // What is installed is in none of the lists, only a lost part, with the machine it was in.
 // Checkouts come with the oldest first, lost ones with the newest first (by their return time, else their checkout time), what
@@ -26,6 +27,7 @@ import { idsIn } from '../../stock/in-list.ts';
 import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
 import { installedByItem, machinesLater } from '../../stock/machines.ts';
 import { serviceJson } from '../../stock/service-read.ts';
+import { softwareDue, type SoftwareDue } from '../../stock/software-due.ts';
 import type { MachineNames } from '../../stock/where-text.ts';
 
 /** The rows of a list that are shown, and how many there are. */
@@ -121,6 +123,8 @@ export interface DashboardSummary {
     readonly lowStock: Some<LowStockRow>;
     /** The prepared orders that wait although their day has come */
     readonly orders: Some<OrderRow>;
+    /** What software and licences there is something to do about; none while their module is off */
+    readonly software: Some<SoftwareDue>;
     readonly otherOut: Some<OutRow>;
     readonly lost: Some<LostRow>;
     /** How many items the inventory list shows as available, as checked out and as lost (modules/inventory/data.ts) */
@@ -137,6 +141,8 @@ export interface SummaryOptions {
     readonly hosted: boolean;
     /** Whether the maintenance module is on */
     readonly maintenance: boolean;
+    /** Whether the module of the software and the licences is on; left out: it is off */
+    readonly software?: boolean;
     /** The request's text for an item whose row is gone */
     readonly unknown: string;
     /** The request's text for who has pieces in check; without it in English */
@@ -226,7 +232,7 @@ function clientNames(db: Db): Map<number, string> {
 const skus = (db: Db, ids: readonly number[]): Map<number, string> => new Map(all(db, `SELECT "Id", "SKU" FROM "InventoryItems"
     WHERE "SKU" IS NOT NULL AND "Id" IN ${idsIn()} -- any order`, JSON.stringify(ids)).map((r) => [int32(r['Id'], 'Id'), String(r['SKU'])]));
 
-export async function dashboardSummary(access: DbAccess, { now, zone, hosted, maintenance, unknown, holder = holderInEnglish }: SummaryOptions): Promise<DashboardSummary> {
+export async function dashboardSummary(access: DbAccess, { now, zone, hosted, maintenance, software = false, unknown, holder = holderInEnglish }: SummaryOptions): Promise<DashboardSummary> {
     return access.readPaged(async (db) => {
         const activity = await activityLog(db, { range: null, limit: RECENT, hosted });
         const items = await allItems(db);
@@ -296,6 +302,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
                 minimum: item.minimum, isConsumable: item.type === CONSUMABLE,
             }))),
             orders: some(orders.filter((o) => o.isOverdue)),
+            software: some(softwareDue(db, day, software)),
             otherOut: some(out.filter((r) => !isOverdueAfter(r.daysOut))),
             lost: some(lostRecords.map((r) => ({
                 ...about(r.itemId, r.shelf), itemId: items.has(r.itemId) ? r.itemId : null,

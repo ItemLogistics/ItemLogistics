@@ -36,6 +36,9 @@
 <option value="current">
 "Nicht abgelaufen oder noch auf einem Gerät"
 </option>
+<option value="due">
+"Fällig"
+</option>
 <option value="free">
 "Mit freien Plätzen"
 </option>

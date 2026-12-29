@@ -27,7 +27,7 @@ export function registerDashboardPage(app: Hono, deps: PageDeps & { readonly hos
         const ctx = pageContext(c, deps);
         const { t } = ctx.texts, time = now(), zone = zoneOfPage(ctx.shell);
         const summary = await dashboardSummary(deps.db!, {
-            now: time, zone, hosted: isHosted(), maintenance: ctx.modules['maintenance'] === true, unknown: t('Unknown'), holder: holderIn(t),
+            now: time, zone, hosted: isHosted(), maintenance: ctx.modules['maintenance'] === true, software: ctx.modules['software'] === true, unknown: t('Unknown'), holder: holderIn(t),
         });
         const notice = await updateNotice({ host: deps.host, db: deps.db!, roles: ctx.roles, userId: user(c)?.id ?? null, now: time });
         const warnings = ctx.roles.includes('Admin') ? certificateWarnings(ctx.texts, deps.host, time) : [];

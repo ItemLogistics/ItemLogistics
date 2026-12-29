@@ -57,10 +57,10 @@ test('the next maintenance: a shorter month ends at its last day', () => {
     assert.equal(addDays('2026-03-01', -1), '2026-02-28');
 });
 
-async function collect(file: At, today: string, maintenance = true): Promise<SummaryData> {
+async function collect(file: At, today: string, maintenance = true, software = false): Promise<SummaryData> {
     const db = openDb(file, { readOnly: true });
     try {
-        return await summaryData(db, today, maintenance);
+        return await summaryData(db, today, maintenance, software);
     } finally {
         db.close();
     }
@@ -68,7 +68,7 @@ async function collect(file: At, today: string, maintenance = true): Promise<Sum
 
 test('what it reports: low stock by name, maintenance due within 14 days, expiry within 30 days of consumables in stock', async (t) => {
     const file = notifyDb(t);
-    assert.deepEqual(await collect(file, '2026-12-22'), { low: [], maintenance: [], expired: [], expiring: [] });
+    assert.deepEqual(await collect(file, '2026-12-22'), { low: [], maintenance: [], expired: [], expiring: [], software: [] });
     item(file, 1, 'Tape', { quantity: 5, minimum: 5 });
     item(file, 2, 'Bolts', { quantity: 0, minimum: 1 });
     item(file, 3, 'Plenty', { quantity: 6, minimum: 5 });

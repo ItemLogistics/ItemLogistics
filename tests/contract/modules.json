@@ -224,14 +224,19 @@
   {
     "module": "software",
     "node": [
+      "modules/dashboard/routes.ts",
+      "modules/dashboard/view/chips.ts",
       "modules/settings/categories.ts",
       "modules/terminal/view.ts",
+      "notify/mail-plan.ts",
+      "notify/mail-write.ts",
       "pages/layout/nav.ts",
       "pages/layout/tail.ts",
       "routes/table.ts",
       "stock/software-read.ts"
     ],
     "routes": [
+      "GET /",
       "GET /Software",
       "GET /Software/Index",
       "GET /api/software/{id:int}",
@@ -243,9 +248,13 @@
       "POST /api/software/put",
       "POST /api/software/take",
       "POST /api/software/version",
+      "POST /api/software/checked",
+      "POST /api/software/renew",
+      "POST /api/software/quiet",
       "GET /api/software/choices"
     ],
     "pages": [
+      "pages/dashboard",
       "pages/software",
       "fingerprints/software",
       "fingerprints/software-alias",
