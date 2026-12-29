@@ -1,4 +1,5 @@
 # Settings for a server behind nginx, Caddy or another reverse proxy (docs/operation.md, "HTTPS and reverse proxy").
+# Examples for nginx, Apache, Caddy and Traefik: https://github.com/ItemLogistics/ItemLogistics/blob/master/docs/reverse-proxy.md
 # The proxy holds the certificate and speaks HTTPS with the browsers; between it and the app goes plain HTTP. What the
 # app itself has for HTTPS (its own certificate, Let's Encrypt, ports 80 and 443) is off then, whatever is saved in
 # it, and Settings > Network only says that the proxy looks after this.

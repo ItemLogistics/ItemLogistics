@@ -1,0 +1,13 @@
+# ItemLogistics behind Caddy 2 (docs/reverse-proxy.md). Put it into /etc/caddy/Caddyfile in place of what the package
+# has there: a site ":80" in that file would answer http:// itself. Change the name and the two certificate files, which the user
+# caddy must be able to read, then: sudo systemctl reload caddy
+#
+# Caddy sends http:// on to https:// and passes on X-Forwarded-For, -Proto and -Host by itself. It has no limit for the size of a
+# file and none for how long an answer takes.
+
+inventory.example.com {
+	# Without this line Caddy gets a certificate from Let's Encrypt, which needs internet and a public name
+	tls /etc/ssl/itemlogistics/server.crt /etc/ssl/itemlogistics/server.key
+
+	reverse_proxy 127.0.0.1:8080
+}

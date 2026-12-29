@@ -1,0 +1,25 @@
+# ItemLogistics behind Traefik 3 (docs/reverse-proxy.md), first of two files: the ports. Put it at /etc/traefik/traefik.yml and
+# traefik-itemlogistics.yml beside it as /etc/traefik/itemlogistics.yml, then restart Traefik.
+#
+# Traefik passes on X-Forwarded-For, -Proto and -Host by itself and has no limit for the size of a file.
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      # Nothing is served without HTTPS
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":443"
+    transport:
+      respondingTimeouts:
+        # The time for a whole upload. The default of 60 seconds ends an update or a restore on a slow line
+        readTimeout: 4h
+
+providers:
+  file:
+    filename: /etc/traefik/itemlogistics.yml

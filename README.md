@@ -235,6 +235,7 @@ Layout of the repository, build, tests, CI and releases: [docs/development.md](d
 | [database.md](docs/database.md) | SQLite or PostgreSQL: when it pays off, set-up, moving the data, backup |
 | [updating.md](docs/updating.md) | updates in detail: at the server and in the browser, going back, after a power cut |
 | [https-local-ca.md](docs/https-local-ca.md) ([German](docs/https-local-ca.de.md)) | HTTPS without internet, with the server's own certificate authority |
+| [reverse-proxy.md](docs/reverse-proxy.md) | ready examples for nginx, Apache, Caddy and Traefik in front of the app |
 | [api.md](docs/api.md) | the Public API and the health check |
 | [development.md](docs/development.md) | layout, build, tests, CI, releases |
 | [brand.md](docs/brand.md) | logo, name and colours |
