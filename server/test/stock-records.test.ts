@@ -33,7 +33,7 @@ test('checkOut: the record, the counter, the log and the messages', async (t) =>
     assert.deepEqual(s.records(), [{
         Id: record.id, InventoryItemId: drill, CheckedOutBy: 'Sam', Quantity: 2, CheckedOutAt: NOW_TEXT, CheckedInAt: null, IsLost: 0,
         Notes: 'with case', ClientId: null, JobNumber: 'J-7', WrittenOffAt: null, WrittenOffBy: null, KitCheckoutId: null, UnitId: null,
-        InstalledInUnitId: null, InstalledInClientMachineId: null, ComesBack: null, InstalledForClientId: null,
+        InstalledInUnitId: null, InstalledInClientMachineId: null, ComesBack: null, InstalledForClientId: null, ServiceId: null,
     }]);
     assert.deepEqual(s.counters(drill), { quantity: 5, checkedOut: 2, lost: 0 });
     assert.equal(s.item(drill)['UpdatedAt'], NOW_TEXT);

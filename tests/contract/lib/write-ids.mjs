@@ -15,7 +15,7 @@ const POINTS_TO = {
     KitItemId: 'InventoryItems', ComponentItemId: 'InventoryItems', ConsumableItemId: 'InventoryItems',
     SelectedMetadataId: 'ProductMetadata', CreatedByUserId: 'Users',
     CategoryId: 'Categories', UnitId: 'ItemUnits', RecordId: 'CheckoutRecords', ParentId: 'Locations',
-    OrderId: 'PreparedOrders', InstalledInUnitId: 'ItemUnits', InstalledInClientMachineId: 'ClientMachines', InstalledForClientId: 'Clients',
+    OrderId: 'PreparedOrders', ServiceId: 'ClientServices', InstalledInUnitId: 'ItemUnits', InstalledInClientMachineId: 'ClientMachines', InstalledForClientId: 'Clients',
 };
 // Tables that log what a case did: their rows are never the subject of an answer's "id". Notifications holds the
 // messages a change queued (#65 step 6).

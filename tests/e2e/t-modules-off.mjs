@@ -1,7 +1,7 @@
 // t-modules-off.mjs <port>: the scripts of the pages with every module off (#65 step 15a, #49). As admin, on a desktop: the
 // dashboard, the scan window with a known and an unknown code and its form for a new item, the inventory with its add
 // window, the item and the edit window of a consumable, a tool and a kit, the clients with the view, the edit and the add
-// window, the page and the window of the prepared orders, the Terminal with the same three items, every tab of the settings, the account and the public page. No script may
+// window, the page and the window of the prepared orders, those of the contracts, of which the client has one, the Terminal with the same three items, every tab of the settings, the account and the public page. No script may
 // fail, no window may show a message instead of its content (the windows catch their own errors), and none may ask for an
 // address that is not there: a route of a module that is off answers 404. The Reports page is off as well (404).
 // The same tour with every module on comes first and has to meet an address of each of them, so that it is known to reach
@@ -10,7 +10,7 @@
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
 // when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
 // the rest of the kit; both are done at the end.
-// A module missing from the settings is off or on as its default, so all eighteen are written, and put back at the end.
+// A module missing from the settings is off or on as its default, so all nineteen are written, and put back at the end.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
 import { openDb } from './db.mjs';
 
@@ -19,7 +19,7 @@ const db = (sql, ...args) => {
   const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
-const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'numbers', 'asset-number', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit', 'machines'];
+const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'services', 'numbers', 'asset-number', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit', 'machines'];
 const KEYS = [...MODULES.map(m => `module.${m}.enabled`), 'module.kits.reconcile'];
 const before = KEYS.map(k => [k, db('select Value from AppSettings where Key=?', k)[0]]);
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
@@ -36,6 +36,7 @@ const { browser, page } = await open(port, { locale: 'en-US', viewport: { width:
 const itemOf = type => db('select Id id, Name name, SKU sku from InventoryItems where ItemType=? and SKU is not null order by Id limit 1', type)[0];
 const items = [['consumable', itemOf(0)], ['tool', itemOf(1)], ['kit', itemOf(2)]];
 const client = db('select Id id, FirstName first, LastName last from Clients where Id in (select ClientId from CheckoutRecords where JobNumber is not null) order by Id limit 1')[0];
+db("insert into ClientServices (ClientId, Name, CreatedAt, UpdatedAt) values (?, 'Off or on', '2026-01-01 00:00:00', '2026-01-01 00:00:00')", client.id); const entry = db('select max(Id) id from ClientServices')[0].id;
 const TABS = ['account', 'general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'conditions', 'locations',
   'numbers', 'vendors', 'info', ...MODULES.map(m => 'modules&section=' + m)].map(t => '/Settings?tab=' + t);
 
@@ -104,6 +105,7 @@ async function tour(on) {
   await go('/Clients'); at = 'new client'; await page.locator('button[onclick="openClientEdit(null)"]').first().click(); await shown('opens', '#edit-firstname'); await done();
   await loaded('#edit-firstname', '#client-edit-alert');
   await go('/Orders'); if (on) { at = 'new prepared order'; await page.click('button[onclick="openOrder(null)"]'); await shown('opens', '#order-form'); await done(); }
+  if (on) { await go('/Services?open=' + entry); await shown('opens', '#service-facts dl'); await loaded('#service-facts dl', '#service-alert'); await go('/Services?add=1'); await shown('opens', '#service-name'); }
   await go('/Terminal');
   for (const [what, item] of items) {
     at = `Terminal, ${what}`; await page.fill('#term-search-input', item.sku); await page.press('#term-search-input', 'Enter');
@@ -113,7 +115,7 @@ async function tour(on) {
   for (const path of [...TABS, '/Account', '/Public']) await go(path);
 }
 
-const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|orders|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata|search\/(?:items|past))\b/;
+const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|orders|services|clients\/\d+\/services|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata|search\/(?:items|past))\b/;
 const run = async on => {
   for (const m of MODULES) set(`module.${m}.enabled`, String(on));
   asked = []; errors = []; controls = new Map();
@@ -157,7 +159,7 @@ try {
   const own = off.asked.filter(r => OWN.test(r.path)), bad = off.asked.filter(r => r.status >= 400);
   ok(own.length === 0, 'all off: no script asks for an address of a module', list(own).join(' | '));
   ok(bad.length === 0, 'all off: every address asked for is there', list(bad).join(' | '));
-  for (const name of ['install', 'machine-form', 'order-scan']) { const has = run => run.asked.filter(r => r.path.startsWith(`/js/${name}.js`)).length;
+  for (const name of ['install', 'machine-form', 'order-scan', 'services', 'client-services']) { const has = run => run.asked.filter(r => r.path.startsWith(`/js/${name}.js`)).length;
     ok(has(on) > 0 && has(off) === 0, `the script of a module is there with all on, and not with all off: ${name}`, `${has(on)}, ${has(off)}`); }
   if (own.length || bad.length) console.log(list([...own, ...bad]).map(l => '     ' + l).join('\n'));
   const gone = [...on.controls].filter(([name]) => !off.controls.has(name));
@@ -169,7 +171,7 @@ try {
   ok(left.length === 0, 'all off: no control of a module', left.map(([name, at]) => `${at}: ${name}`).join(' | '));
   asked = []; await useKit(items[2][1]);
   const refused = list(asked.filter(r => r.status >= 400)); ok(refused.length === 0, 'all off: none of it is refused', refused.join(' | '));
-  ok((await page.request.get('/Reports')).status() === 404, 'all off: the Reports page is not there');
+  ok((await page.request.get('/Reports')).status() === 404, 'all off: the Reports page is not there'); ok((await page.request.get('/Services')).status() === 404, 'nor is that of the contracts');
   await go('/'); ok(await page.locator('a[href^="/Reports"]').count() === 0, 'all off: no link leads to it');
 
   // Only labels off, then on again; an address of the sheet that was kept opens the first report

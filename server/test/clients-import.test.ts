@@ -2,7 +2,8 @@
 // ClientNumberTests and NumberTemplateTests of the .NET app, on a database file.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { birthDate, clientColumns, clientRecords, importClients, isDay } from '../src/modules/clients/import.ts';
+import { isDay } from '../src/lib/date-input.ts';
+import { birthDate, clientColumns, clientRecords, importClients } from '../src/modules/clients/import.ts';
 import type { StockChange } from '../src/stock/change.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { setting } from './step7-helpers.ts';

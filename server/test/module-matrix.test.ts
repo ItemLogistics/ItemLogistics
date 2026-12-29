@@ -1,4 +1,4 @@
-// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 34
+// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 40
 // states. In each of them every page, every tab of Reports and Settings, every file and every other GET route is asked for, as
 // Admin and Viewer, with all on and all off as all four roles, and the open ones without a sign-in:
 //   - nothing fails (500) and nothing is logged as an error;
@@ -59,6 +59,7 @@ const ASKED: readonly Asked[] = GET.filter((r) => r.pattern !== '/.well-known/ac
         case '/Inventory': return [one(''), one('?open=3'), one('?q=Drill&category=1')];
         case '/Clients': return [one(''), one('?open=1')];
         case '/Orders': return [one(''), one('?open=1'), one('?show=ended')];
+        case '/Services': return [one(''), one('?open=1'), one('?client=1&add=1'), one('?show=all')];
         case '/api/orders': return [one(''), one('?show=ended')];
         case '/api/inventory/form-data': return [one(''), one('?item=1')];
         case '/api/inventory/status': return [one('?sku=TIES')];

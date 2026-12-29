@@ -11,6 +11,7 @@ import type { Context } from 'hono';
 import { accentOf, type Accent } from '../accounts/accent.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { assetNumberName, shownAssetNumberName } from '../modules/asset-number/name.ts';
+import { servicesName, shownServices, type ServiceNames } from '../modules/services/name.ts';
 import { cost } from '../modules/cost/module.ts';
 import { read } from '../modules/manifest.ts';
 import { enabledMap, type ModuleMap } from '../modules/registry.ts';
@@ -141,6 +142,8 @@ export interface PageContext {
     readonly currency: string;
     /** What the additional number of a piece (#457) is called on the page; null while its module is off */
     readonly assetNumber: string | null;
+    /** What the module with what is agreed with the clients (#461) is called on the page; null while it is off */
+    readonly services: ServiceNames | null;
     /** Whether the frame links to the prepared orders (#454): while their module is on, and as long as one is open */
     readonly ordersShown: boolean;
     readonly assets: Assets;
@@ -152,11 +155,11 @@ export const signedIn = (ctx: PageContext): boolean => ctx.shell.user !== null;
 /** ClaimsPrincipal.IsInRole: the role names compared exactly. */
 export const isInRole = (ctx: PageContext, role: string): boolean => ctx.roles.includes(role);
 
-/** The modules, the currency and the name of the additional number (assetNumberName) a signed-in visitor's frame shows, whether it links to the prepared orders, and which location is in which, read on one connection. */
-export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: string; assetNumber: string | null; ordersShown: boolean; above: Above } {
+/** The modules, the currency, the name of the additional number (assetNumberName) and that of the contracts (servicesName) a signed-in visitor's frame shows, whether it links to the prepared orders, and which location is in which, read on one connection. */
+export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: string; assetNumber: string | null; services: string | null; ordersShown: boolean; above: Above } {
     return db.read((d) => {
         const modules = enabledMap(d);
-        return { modules, ordersShown: modules['orders'] === true || anyOpenOrder(d), currency: read(d, cost.form.currency), assetNumber: assetNumberName(d), above: placesAbove(d) };
+        return { modules, ordersShown: modules['orders'] === true || anyOpenOrder(d), currency: read(d, cost.form.currency), assetNumber: assetNumberName(d), services: servicesName(d), above: placesAbove(d) };
     });
 }
 
@@ -179,6 +182,8 @@ export interface ContextValues {
     readonly currency: string;
     /** As assetNumberName has it; left out: the module is off */
     readonly assetNumber?: string | null;
+    /** As servicesName has it; left out: the module is off */
+    readonly services?: string | null;
     /** Left out: no */
     readonly ordersShown?: boolean;
     /** The places each location is in; none when it is left out */
@@ -187,10 +192,10 @@ export interface ContextValues {
 
 /** The context from its values, as buildContext reads them from a request (and the tests give them). */
 export function makeContext(deps: Pick<PageDeps, 'texts' | 'assets'>, values: ContextValues): PageContext {
-    const { above, assetNumber = null, ordersShown = false, ...rest } = values, { lang } = rest, texts = pageTexts(deps.texts, lang);
+    const { above, assetNumber = null, services = null, ordersShown = false, ...rest } = values, { lang } = rest, texts = pageTexts(deps.texts, lang);
     return {
         ...rest, ordersShown, texts, textsVersion: deps.texts.version(lang) ?? '', assets: deps.assets,
-        assetNumber: shownAssetNumberName(texts.t, assetNumber),
+        assetNumber: shownAssetNumberName(texts.t, assetNumber), services: shownServices(texts.t, services),
         place: (name) => (name === null ? '' : placeText(texts.t, name, above?.get(name) ?? [])),
     };
 }

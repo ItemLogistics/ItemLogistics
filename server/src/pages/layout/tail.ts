@@ -28,11 +28,14 @@ ${phoneBar(ctx, active)}
 /** The name of the additional number of a piece (#457) for the scripts, only while its module is on. */
 export const assetNumberValue = ({ assetNumber }: PageContext): { assetNumber?: string } => (assetNumber === null ? {} : { assetNumber });
 
-/** What app-config.js puts on window: the display zone for everybody; signed in also the roles' write right, the modules, the currency and the name of the additional number. */
+/** The same for the contracts of the clients (#461). */
+export const servicesValue = ({ services }: PageContext): { services?: { all: string; one: string } } => (services === null ? {} : { services: { ...services } });
+
+/** What app-config.js puts on window: the display zone for everybody; signed in also the roles' write right, the modules, the currency and the names an admin can choose. */
 function appConfig(ctx: PageContext, flags: FrameFlags): Html {
     return ctx.shell.user === null
         ? jsonData('app-config', { tz: ctx.shell.tz })
-        : jsonData('app-config', { tz: ctx.shell.tz, canManage: flags.canWrite, modules: { ...ctx.modules }, currency: ctx.currency, ...assetNumberValue(ctx) });
+        : jsonData('app-config', { tz: ctx.shell.tz, canManage: flags.canWrite, modules: { ...ctx.modules }, currency: ctx.currency, ...assetNumberValue(ctx), ...servicesValue(ctx) });
 }
 
 /** The windows and scripts of a signed-in visitor's frame, after pwa.js. */

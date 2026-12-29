@@ -24,7 +24,7 @@ export const about = (entityType: string | null, entityId: number | null, action
 export const changed = (entityType: string, id: number, table: string, old: object | undefined, now: object | undefined, more: object = {}, action = 'Updated'): Addition =>
     about(entityType, id, action, { name: 'Drill', rows: [{ table, id, ...(old === undefined ? {} : { old }), ...(now === undefined ? {} : { new: now }), ...more }] });
 
-export function within<T>(seed: Seed, body: (db: Db) => T): T {
+export function within<T>(seed: Pick<Seed, 'file'>, body: (db: Db) => T): T {
     const db = open(seed.file);
     try {
         return body(db);
@@ -35,7 +35,7 @@ export function within<T>(seed: Seed, body: (db: Db) => T): T {
 export const add = (seed: Seed, who: Who, at: number, ...entries: Addition[]): number =>
     within(seed, (db) => withImmediate(db, () => append(db, who, new Date(at), entries)!.id));
 /** An entry as a restore takes one over: it keeps its time, its numbers are those of the other data. */
-export const take = (seed: Seed, at: string, row: { user?: number | null; username?: string | null; action?: string; type?: string | null; id?: number | null; data?: object }): number => within(seed, (db) => {
+export const take = (seed: Pick<Seed, 'file'>, at: string, row: { user?: number | null; username?: string | null; action?: string; type?: string | null; id?: number | null; data?: object }): number => within(seed, (db) => {
     const id = insert(db, `INSERT INTO AuditEntries (Id, At, Batch, UserId, Username, Origin, Action, EntityType, EntityId, ValuesHash, TakenFrom, Hash)
         VALUES ((SELECT coalesce(max(Id), 0) + 1 FROM AuditEntries), ?, 1, ?, ?, 'page', ?, ?, ?, 'x', '4711', 'x')`,
         at, row.user === undefined || row.user === null ? null : BigInt(row.user), row.username ?? null, row.action ?? 'Updated', row.type ?? null, row.id === undefined || row.id === null ? null : BigInt(row.id));

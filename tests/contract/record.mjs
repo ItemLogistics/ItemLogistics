@@ -11,7 +11,7 @@
 // record.
 import { identities } from './lib/identities.mjs';
 import { expand, loadCases, readExpected, runCase, writeExpected } from './lib/cases.mjs';
-import { offPlan, switchOff, switchedOnPage } from './lib/modules.mjs';
+import { offPlan, switchOff, switchedOnPages } from './lib/modules.mjs';
 import { PHASE_L_AREAS, leftAfterRun, loadWrites, newRun, phaseAreas, runWrite, writeKey, writesArea } from './lib/writes.mjs';
 import { phaseUpstream } from './lib/upstream.mjs';
 import { startReceiver } from './lib/receiver.mjs';
@@ -78,7 +78,7 @@ if (phase === 'writes') {
     const headers = {};
     for (const { key, c, identity, lang } of headerRuns()) headers[key] = await headerCase(who, c, identity, lang);
     save('headers', headers);
-    collectAssets(await switchedOnPage(who, dataDir));
+    for (const page of await switchedOnPages(who, dataDir)) collectAssets(page);
     const assets = assetsRecord(addAssets(readExpected('first-run')[FIRST_RUN_ASSETS]));
     writeExpected('assets', assets);
     console.log(`expected/assets.json: ${Object.keys(assets).length} asset paths`);

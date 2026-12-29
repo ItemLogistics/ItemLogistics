@@ -74,6 +74,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         'forecast.windowDays number module.forecast.windowdays 30 1..3650',
         'kits.reconcileEnabled switch module.kits.reconcile false',
         'kits.mode choice module.kits.reconcile.mode "used" used|remain',
+        'services.name text module.services.name "" ..40',
         'asset-number.name text module.asset-number.name "" ..40',
         'machines.ask switch module.machines.ask false',
         'email.host text module.email.smtpHost "" ..253',
@@ -254,6 +255,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     sql(file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (1, 1, 'Office PC', 'pc-1', 'PC-1', ?)", STAMP);
     sql(file, `INSERT INTO Vendors (Id, Name, CreatedAt, UpdatedAt) VALUES (1, 'Acme', ?, ?)`, STAMP, STAMP);
     sql(file, "INSERT INTO PreparedOrders (Id, ForName, ReviewOn, CreatedAt, CreatedBy) VALUES (1, 'Ada', '2099-01-01', ?, 'alex')", STAMP);
+    sql(file, "INSERT INTO ClientServices (Id, ClientId, Name, CreatedAt, UpdatedAt) VALUES (1, 1, 'Maintenance', ?, ?)", STAMP, STAMP);
     writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), local);
     const sessions = createSessionStore(file, { now });
     const cookie = `inv_session=${sessions.start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })}`;

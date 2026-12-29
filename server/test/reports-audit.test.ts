@@ -96,7 +96,7 @@ test('the kind of every action the app stores, about the thing it is stored with
             Location: 'Created Updated Deleted LocationCleared LocationCreated LocationDeleted LocationMerged LocationMoved LocationRenamed CheckPlaceOn CheckPlaceOff', Category: 'Created Updated Deleted',
             Tag: 'Created Deleted', Condition: 'Created Updated Deleted', NumberTemplate: 'Updated', ProductMetadata: 'Created', '': 'LookupCacheCleared', Server: 'LookupCacheCleared',
         },
-        clients: { Client: 'Created Updated Deleted', ClientMachine: 'Created Updated Deleted MachineAdded MachineChanged MachineDeleted', Vendor: 'Created Updated Deleted', '': 'ClientsImported' },
+        clients: { Client: 'Created Updated Deleted', ClientService: 'Created Updated Deleted', ClientMachine: 'Created Updated Deleted MachineAdded MachineChanged MachineDeleted', Vendor: 'Created Updated Deleted', '': 'ClientsImported' },
         accounts: { User: 'Created Updated Deleted Login SignedOut SignInFailed PasswordReset PasswordResetCompleted PasswordResetRequested Suspended Unsuspended System' },
         settings: { AppSetting: 'Created Updated Deleted', ApiKey: 'Created Updated Deleted', WebhookEndpoint: 'Created Updated Deleted', Server: 'CertificateChanged', '': 'TestSent' },
         data: { '': 'Exported BackupDownloaded', Server: 'BackupRestored BackupDownloaded', InventoryItem: 'Exported', Client: 'Exported' },

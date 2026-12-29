@@ -78,6 +78,7 @@ ${g.part(null, 'Was ein Kunde hatte')}
 </ul>
 <p>${g.w('Export CSV')} speichert, was die Liste zeigt.</p>
 <p>Was für den Kunden bereitgelegt und noch nicht übergeben ist, steht darüber unter ${g.w('Prepared Orders')}. Ein Klick darauf öffnet es, siehe ${g.see('prepared-orders')}.</p>
+<p>Ist das Modul für ${g.see('contracts')} eingeschaltet und gibt es welche, zeigt das Fenster auch, was mit dem Kunden vereinbart ist. Administratoren und Manager legen dort weitere an.</p>
 ${g.picture('client', 'Das Fenster eines Kunden mit ausgeliehenen und zurückgegebenen Artikeln')}
 
 ${g.part('pick-client', 'Den Kunden zuerst wählen')}
@@ -155,5 +156,31 @@ ${g.part(null, 'Wenn niemand kommt')}
 
 ${g.part(null, 'Das Modul ausschalten')}
 <p>Danach lässt sich nichts Neues mehr bereitlegen. Solange eine Bereitstellung offen ist, bleibt die Seite da, damit sie übergeben oder storniert werden kann. Vor der Rückkehr zu einer älteren Version der App siehe ${g.see('updates')}.</p>`,
+    },
+    contracts: {
+        title: 'Verträge',
+        body: (g) => html`
+<p>Manche Kunden bekommen mehr als Geräte: Wartung, Softwareupdates oder eine zugesagte Reaktionszeit. Auf der Seite ${g.w('Contracts')} steht, was mit jedem Kunden vereinbart ist. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Contracts')} ein und kann ihm dort einen anderen Namen geben. So heißen dann auch die Seite, der Eintrag im Menü und der Teil im Fenster eines Kunden. Nachsehen können alle. Administratoren und Manager legen Einträge an, ändern und löschen sie.</p>
+
+${g.part(null, 'Einen Eintrag anlegen')}
+${g.steps([
+    html`${g.w('Contracts')} öffnen und auf ${g.w('Add entry')} klicken.`,
+    html`Den Kunden wählen oder seine Kundennummer scannen.`,
+    html`Einen ${g.w('Name')} eingeben, etwa „Wartung“. Schon verwendete Namen werden vorgeschlagen.`,
+    html`Falls bekannt, ${g.w('Number')}, ${g.w('Start')}, ${g.w('End')} und ${g.w('Notes')} ausfüllen.`,
+    html`Auf ${g.w('Save')} klicken.`,
+])}
+<p>Ohne Ende läuft der Eintrag unbefristet. Der Kunde eines Eintrags lässt sich später nicht ändern. Für eine Verlängerung einen neuen Eintrag anlegen. Er kann denselben Namen haben.</p>
+
+${g.part(null, 'Was noch läuft')}
+<p>Die Liste zeigt, was nicht beendet ist, das früheste Ende zuerst. ${g.w('Ended')} oder ${g.w('Everything')} rechts zeigt den Rest. Suchen lässt sich nach Name, Nummer oder Kunde.</p>
+<ul>
+    <li>${g.w('Not started yet')}: beginnt erst noch</li>
+    <li>${g.w('Active')}: läuft heute</li>
+    <li>${g.w('Ends soon')}: endet innerhalb von 30 Tagen</li>
+    <li>${g.w('Ended')}: der letzte Tag ist vorbei</li>
+</ul>
+<p>Auch das Fenster eines Kunden zeigt seine Einträge, siehe ${g.see('clients')}. Ein Klick darauf öffnet den Eintrag.</p>
+${g.note(html`Wird ein Kunde gelöscht, werden seine Einträge mitgelöscht. Die Frage davor nennt ihre Zahl.`)}`,
     },
 };

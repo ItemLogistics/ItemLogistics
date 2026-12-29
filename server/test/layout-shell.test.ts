@@ -19,19 +19,19 @@ const ROLES: Readonly<Record<string, string | null>> = {
     admin: 'Admin', manager: 'Manager', staff: 'Staff', viewer: 'Viewer', 'd-hostile': 'Admin', anonymous: null, apikey: null, tray: null,
 };
 const ACTIVE: Readonly<Record<string, Active>> = {
-    '/Orders': 'Orders',
+    '/Orders': 'Orders', '/Services': 'Services',
     '/': 'Dashboard', '/Inventory': 'Inventory', '/Clients': 'Clients', '/Reports': 'Reports', '/Settings': 'Settings', '/UserGuide': 'UserGuide',
 };
 // The cases whose frame shows the hostile currency (data-fixtures.mjs, `setting` of the two cases)
 const HOSTILE_FRAMES = new Set(['hostile-frame', 'hostile-dashboard']);
 
 // The write cases whose page shows another state than the seed's, by "<file>|<key of the record>": a module switched off
-// for the case, the additional number (#457) switched on for it and what it is called then, and the display zone the last save that was not refused left (the area reports-zones)
+// for the case, the additional number (#457) or the contracts (#461) switched on for it and what they are called then, and the display zone the last save that was not refused left (the area reports-zones)
 interface WriteCase { readonly path: string; readonly moduleOff?: string; readonly setting?: Readonly<Record<string, string>>; readonly form?: Readonly<Record<string, string>> }
 const { loadWrites, writeKey, writesArea } = (await import(new URL('../lib/writes.mjs', EXPECTED).href)) as {
     loadWrites(): Promise<{ area: string; cases: WriteCase[] }[]>; writeKey(c: WriteCase): string; writesArea(area: string): string;
 };
-const STATES = new Map<string, { readonly off: string | null; readonly tz: string; readonly assetNumber?: string; readonly orders?: boolean }>();
+const STATES = new Map<string, { readonly off: string | null; readonly tz: string; readonly assetNumber?: string; readonly orders?: boolean; readonly services?: string }>();
 for (const { area, cases: writes } of await loadWrites()) {
     let tz = 'Europe/Berlin';
     const saved = area === 'reports-zones' ? JSON.parse(readFileSync(new URL(`${writesArea(area)}.json`, EXPECTED), 'utf8')) as Record<string, { answer: { location?: string } }> : {};
@@ -41,6 +41,7 @@ for (const { area, cases: writes } of await loadWrites()) {
             // There are prepared orders in that area, so its pages link to them, also while the module is off
             ...(area === 'orders' ? { orders: c.setting?.['module.orders.enabled'] === 'true' } : {}),
             off: c.moduleOff ?? null, tz, ...(c.setting?.['module.asset-number.enabled'] === 'true' ? { assetNumber: c.setting['module.asset-number.name'] ?? '' } : {}),
+            ...(c.setting?.['module.services.enabled'] === 'true' ? { services: c.setting['module.services.name'] ?? '' } : {}),
         });
     }
 }
@@ -97,9 +98,10 @@ function contextOf({ file, key, record }: Case) {
             lang, user, roles: role === null ? [] : [role], returnUrl: page.returnUrl ?? '%2F',
             // off:all, every module (tests/contract/lib/modules.mjs)
             modules: off === 'off:all' ? Object.fromEntries(MODULES.map((m) => [m.key, false]))
-                : { ...recordedModules(off?.replace(/^off:/, '') ?? state?.off ?? null), ...(state?.assetNumber === undefined ? {} : { 'asset-number': true }), ...(state?.orders === true ? { orders: true } : {}) },
+                : { ...recordedModules(off?.replace(/^off:/, '') ?? state?.off ?? null), ...(state?.assetNumber === undefined ? {} : { 'asset-number': true }), ...(state?.orders === true ? { orders: true } : {}), ...(state?.services === undefined ? {} : { services: true }) },
             ...(state?.orders === undefined ? {} : { ordersShown: true }),
             ...(state?.assetNumber === undefined ? {} : { assetNumber: state.assetNumber }),
+            ...(state?.services === undefined ? {} : { services: state.services }),
             currency: HOSTILE_FRAMES.has(name) ? HOSTILE_CURRENCY['module.cost.currency']! : '$',
             tz: file === 'first-run.json' ? '' : state?.tz ?? 'Europe/Berlin',
         }),

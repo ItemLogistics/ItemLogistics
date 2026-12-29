@@ -12,11 +12,11 @@
 import { readFileSync } from 'node:fs';
 import { counterOf, dbFile, inWrite, setCounter } from './app-db.mjs';
 import { expand } from './cases.mjs';
-import { SEED_TIME } from './fixtures.mjs';
+import { FIXTURES, SEED_TIME } from './fixtures.mjs';
 
 // The modules of the app (server/src/modules/registry.ts), in the order of modules.json, which is the run order.
-export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'numbers', 'asset-number', 'maintenance',
-    'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
+export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'services', 'numbers', 'asset-number',
+    'maintenance', 'machines', 'email', 'lookup', 'reports', 'labels', 'search', 'audit'];
 
 // readModules(): the records of modules.json, one per module, see modules.md.
 export const readModules = () => JSON.parse(readFileSync(new URL('../modules.json', import.meta.url), 'utf8'));
@@ -96,19 +96,38 @@ export function switchOff(dataDir, module) {
     return putSettings(dataDir, Object.fromEntries((module === ALL ? MODULES : [module]).map(m => [`module.${m}.enabled`, 'false'])));
 }
 
-// A page that links scripts only while its module is on, which is off in the seed; phase A meets their versions with switchedOnPage.
-const SWITCHED_ON = { module: 'orders', path: '/Orders' };
+// The pages that link scripts only while their module is on, which is off in the seed; phase A meets their versions with switchedOnPages.
+// entry: links them only when anything is agreed with a client too (#461).
+const SWITCHED_ON = [{ module: 'orders', path: '/Orders' }, { module: 'services', path: '/Services' }, { module: 'services', path: '/Clients', entry: true }];
 
-// switchedOnPage(who, dataDir): that page as an admin with its module on, for its asset versions (expected/assets.json); it is no record of its own.
-export async function switchedOnPage(who, dataDir) {
-    const restore = putSettings(dataDir, { [`module.${SWITCHED_ON.module}.enabled`]: 'true' });
-    try {
-        const { status, text } = await who.request('admin', { path: SWITCHED_ON.path, lang: 'en' });
-        if (status !== 200) throw new Error(`${SWITCHED_ON.path} with its module on: ${status}`);
-        return text;
-    } finally {
-        restore();
+// putEntry(dataDir): something agreed with the client of the seed, and a function that takes it away again, id counter included.
+function putEntry(dataDir) {
+    const sequence = inTransaction(dataDir, db => {
+        const seq = counterOf(db, 'ClientServices');
+        db.prepare("INSERT INTO ClientServices (ClientId, Name, CreatedAt, UpdatedAt) VALUES (?, 'Maintenance', ?, ?)").run(FIXTURES.client, SEED_TIME, SEED_TIME);
+        return seq;
+    });
+    return () => inTransaction(dataDir, db => {
+        db.prepare('DELETE FROM ClientServices').run();
+        setCounter(db, 'ClientServices', sequence);
+    });
+}
+
+// switchedOnPages(who, dataDir): those pages as an admin with their module on, for their asset versions (expected/assets.json); they are no records of their own.
+export async function switchedOnPages(who, dataDir) {
+    const texts = [];
+    for (const { module, path, entry = false } of SWITCHED_ON) {
+        const back = [putSettings(dataDir, { [`module.${module}.enabled`]: 'true' })];
+        try {
+            if (entry) back.push(putEntry(dataDir));
+            const { status, text } = await who.request('admin', { path, lang: 'en' });
+            if (status !== 200) throw new Error(`${path} with its module on: ${status}`);
+            texts.push(text);
+        } finally {
+            for (const restore of back) restore();
+        }
     }
+    return texts;
 }
 
 // The ntfy settings of the Settings page (read by Node, server/src/notify/settings.ts): the server, topic and token,

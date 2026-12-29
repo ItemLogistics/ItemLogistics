@@ -1,0 +1,297 @@
+<div class="il-inv-head il-srv-head">
+<h1 class="mb-0">
+"Verträge"
+</h1>
+</div>
+<section aria-label="Verträge" class="il-sheet il-inv" id="services-list">
+<form class="il-inv-order" method="get">
+<div class="il-inv-search">
+<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Nummer oder Kunde…" type="search">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<span class="il-inv-count">
+<span>
+"7 Einträge"
+</span>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Anzeigen" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<option selected="selected" value="current">
+"Nicht beendet"
+</option>
+<option value="ended">
+"Beendet"
+</option>
+<option value="all">
+"Alles"
+</option>
+</select>
+</div>
+</form>
+<table class="il-cl il-srv">
+<thead>
+<tr>
+<th scope="col">
+"Name"
+</th>
+<th scope="col">
+"Kunde"
+</th>
+<th scope="col">
+"Nummer"
+</th>
+<th scope="col">
+"Beginn"
+</th>
+<th scope="col">
+"Ende"
+</th>
+<th class="il-srv-state" scope="col">
+"Status"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="il-line" data-service="66001">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S <b>updates</b>"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+"S-1; \"x\""
+</td>
+<td>
+<span class="il-srv-word">
+"Beginn"
+</span>
+"<date>"
+</td>
+<td>
+<span class="il-srv-word">
+"Ende"
+</span>
+"<date>"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66002">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"=S+1"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66005">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S change"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+"S-2"
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66008">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S kit"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66003">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S later"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+<span class="il-srv-word">
+"Beginn"
+</span>
+"<date>"
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-calendar-event">
+</i>
+"Noch nicht begonnen"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66007">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S record"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66006">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S remove"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="service-title" class="modal fade il-win il-srv-win" id="serviceViewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-title">
+"Vertrag"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="service-wait">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="service-facts">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Schließen"
+</button>
+</div>
+</div>
+</div>
+</div>

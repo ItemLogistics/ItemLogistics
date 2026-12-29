@@ -35,7 +35,7 @@ test('a kit goes out: the reusable members as records, the consumable ones used 
         { completed: true, needsConfirmation: false, allowPartial: false, shortages: [] });
     assert.deepEqual([f.counters(f.drill), f.counters(f.screws).quantity], [{ quantity: 5, checkedOut: 2, lost: 0 }, 16]);
     assert.deepEqual(f.kits().map((r) => ({ ...r })), [{ Id: 1, KitItemId: f.kit, CheckedOutBy: 'Müller', Quantity: 2, CheckedOutAt: NOW_TEXT, CheckedInAt: null, IsLost: 0,
-        Notes: 'süß', ClientId: 3, JobNumber: 'J-9', NeedsReconciliation: 0, ReconciledAt: null }]);
+        Notes: 'süß', ClientId: 3, JobNumber: 'J-9', NeedsReconciliation: 0, ReconciledAt: null, ServiceId: null }]);
     const [record] = f.records();
     assert.deepEqual([record!['InventoryItemId'], record!['CheckedOutBy'], record!['Quantity'], record!['ClientId'], record!['Notes'], record!['JobNumber'], record!['KitCheckoutId']],
         [f.drill, 'Müller', 2, 3, 'süß', 'J-9', 1]);

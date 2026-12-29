@@ -80,10 +80,10 @@ test('no value of the frame adds structure, and each reads back', () => {
 
 test('the app-config block holds the values as JSON and nothing ends it', () => {
     for (const v of hostile) {
-        const page = layout(context({ user: {}, currency: v, tz: v }), { title: 'T', active: null, body: html`` }).toString();
+        const page = layout(context({ user: {}, currency: v, tz: v, services: v }), { title: 'T', active: null, body: html`` }).toString();
         const block = page.match(/<script type="application\/json" id="app-config">([^<]*)<\/script>/);
         assert.ok(block !== null, v);
-        assert.deepEqual(JSON.parse(block[1]!), { tz: v, canManage: true, modules: context({ user: {} }).modules, currency: v });
+        assert.deepEqual(JSON.parse(block[1]!), { tz: v, canManage: true, modules: context({ user: {} }).modules, currency: v, services: { all: v, one: v } });
     }
 });
 
@@ -190,7 +190,7 @@ const CLIENT: ClientRow = {
     createdAt: '2026-01-01 00:00:00', updatedAt: '2026-01-01 00:00:00', displayName: 'd',
 };
 const VIEW: ClientsView = {
-    canManage: true, query: 'q', count: 1, open: 1, mapLinks: true, templates: [{ id: 1, next: 'K-1' }, { id: 2, next: 'X-1' }], imported: 'i', problem: 'p',
+    canManage: true, query: 'q', count: 1, open: 1, services: true, mapLinks: true, templates: [{ id: 1, next: 'K-1' }, { id: 2, next: 'X-1' }], imported: 'i', problem: 'p',
 };
 const CLIENTS: Record<string, (v: string) => { client?: Partial<ClientRow>; view?: Partial<ClientsView> }> = {
     displayName: (v) => ({ client: { displayName: v } }),

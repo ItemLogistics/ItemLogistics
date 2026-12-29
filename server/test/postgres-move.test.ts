@@ -24,7 +24,9 @@ test('a file with rows in every table is moved: the same rows, numbers, sign-ins
     // The rows of 1.0.0, and a value in what came after it
     const { data, file } = dataFolder(t, "UPDATE ItemUnits SET AssetNumber = 'inv-1', AssetKey = 'INV-1' WHERE Id = 1; INSERT INTO Conditions (Name, Color) VALUES ('Broken', '#dc3545'); UPDATE ItemUnits SET ConditionId = 1 WHERE Id = 1"
         + `; INSERT INTO PreparedOrders (ForName, ReviewOn, CreatedAt, CreatedBy) VALUES ('Kai', '2026-12-27', '2026-12-20 08:00:00', 'ada'); INSERT INTO PreparedConsumables (OrderId, InventoryItemId, Quantity) VALUES (1, 3, 2);
-            INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (2, 'Prepared order 1', 1, '2026-12-20 08:00:00', 0); INSERT INTO CheckRecords VALUES (5, NULL); INSERT INTO PreparedRecords VALUES (5, 1, NULL)`), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
+            INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (2, 'Prepared order 1', 1, '2026-12-20 08:00:00', 0); INSERT INTO CheckRecords VALUES (5, NULL); INSERT INTO PreparedRecords VALUES (5, 1, NULL);
+            INSERT INTO ClientServices (ClientId, Name, Number, StartsOn, EndsOn, Notes, CreatedAt, UpdatedAt) VALUES (1, 'Wartung "X"', 'V-1', '2026-01-01', '2026-12-31', 'süß', '2026-12-20 08:00:00', '2026-12-20 08:00:00');
+            UPDATE CheckoutRecords SET ServiceId = 1 WHERE Id = 1; UPDATE KitCheckouts SET ServiceId = 7`), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
     noteOf(file);
     const before = rowsOf(file), numbers = numbersIn(file), check = await command(['audit', 'check', '--db', file]);
     const tables = new Set(before.map((line) => line.split(' ')[1]));
@@ -190,7 +192,7 @@ test('only a stopped server, an empty database and a file of this release', onPo
     refused(at('text.db'), /^the file cannot be used: /);
     writeFileSync(at('empty.db'), '');
     refused(at('empty.db'), /^the file has no tables of the app$/);
-    refused(file, /^the file has the tables of v0004_prepared_orders, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: [...MIGRATIONS, companies] });
+    refused(file, /^the file has the tables of v0005_client_services, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: [...MIGRATIONS, companies] });
     currentDb(at('changed.db'));
     onFile(at('changed.db'), (db) => db.exec('ALTER TABLE Tags ADD COLUMN Mine TEXT'));
     refused(at('changed.db'), /^the tables of the file are not those of this release: table Tags$/);

@@ -195,7 +195,7 @@ test('the Reports page: the script of the tab and reports.js after site.js, none
 
 test('the Clients page: its two scripts last, after its values and site.js; none waits and none is inline', () => {
     for (const roles of [['Admin'], ['Viewer']]) {
-        const view = { canManage: roles[0] === 'Admin', query: null, count: 0, open: null, mapLinks: true, templates: [], imported: null, problem: null };
+        const view = { canManage: roles[0] === 'Admin', query: null, count: 0, open: null, services: false, mapLinks: true, templates: [], imported: null, problem: null };
         const page = clientsPage(context({ user: {}, roles }), view, html``).toString();
         const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
             assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);

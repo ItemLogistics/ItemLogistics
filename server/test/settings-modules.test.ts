@@ -15,12 +15,13 @@ import { fingerprintLib, isBrowserScript } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'asset-number', 'machines', 'lookup', 'search', 'audit'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'services', 'asset-number', 'machines', 'lookup', 'search', 'audit'];
 const LANGS = ['en', 'de'] as const;
-/** As the contract test records the page: with every module on but those of the additional number (#457) and of the prepared orders (#454), which are off there as in a new installation. */
+const OFF = ['asset-number', 'orders', 'services'];
+/** As the contract test records the page: with every module on but those of the additional number (#457), of the prepared orders (#454) and of the contracts (#461), which are off there as in a new installation. */
 const asRecorded: typeof settingsApp = (t, options) => {
     const app = settingsApp(t, options);
-    for (const key of ['asset-number', 'orders']) setting(app.file, `module.${key}.enabled`, 'false');
+    for (const key of OFF) setting(app.file, `module.${key}.enabled`, 'false');
     return app;
 };
 const section = (name: string): string => `?tab=modules&section=${name}`;
@@ -84,7 +85,7 @@ test('with its module off the list has no button to a section, and the section s
                 { forms: want.forms, headings: want.headings, tabs: want.tabs, buttons: want.buttons, nav: want.nav, alerts: want.alerts }, key);
             if (name === module) assert.deepEqual(ownScripts(page), [], key);
             if (name === null) assert.deepEqual(switchesOf(page), Object.fromEntries(MODULES.map((m) => {
-                const [on, configure] = [m.key !== module && m.key !== 'asset-number' && m.key !== 'orders', SECTIONS.includes(m.key)];
+                const [on, configure] = [m.key !== module && !OFF.includes(m.key), SECTIONS.includes(m.key)];
                 return [m.key, { sends: on ? 'false' : 'true', checked: on, label: WORDS[lang][on ? 'on' : 'off'], button: on && configure,
                     hint: !on && configure ? WORDS[lang].hint : null }];
             })), key);
@@ -95,7 +96,7 @@ test('with its module off the list has no button to a section, and the section s
 test('each section loads its own script; an unknown or differently spelled section shows nothing', async (t) => {
     const { ask } = settingsApp(t);
     const scripts: Record<string, string[]> = { sds: ['/js/settings-lookups.js', '/js/settings-sds.js'], lookup: ['/js/settings-lookups.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
-        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], 'asset-number': [], machines: [], search: [], audit: ['/js/settings-audit.js'] };
+        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], services: [], 'asset-number': [], machines: [], search: [], audit: ['/js/settings-audit.js'] };
     for (const name of SECTIONS) assert.deepEqual(ownScripts(await (await ask(section(name))).text()), scripts[name], name);
     assert.deepEqual(ownScripts(await (await ask('?tab=modules')).text()), []);
     const nothing = contentOf(await (await ask(section('nothing'))).text());

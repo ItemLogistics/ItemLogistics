@@ -1,0 +1,70 @@
+<div class="il-inv-head il-srv-head">
+<h1 class="mb-0">
+"Contracts"
+</h1>
+</div>
+<section aria-label="Contracts" class="il-sheet il-inv" id="services-list">
+<form class="il-inv-order" method="get">
+<div class="il-inv-search">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name, number or client…" type="search" value="nothing">
+<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<span class="il-inv-count">
+<span>
+"0 entries"
+</span>
+<a href="/Services">
+"Clear filters"
+</a>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<option selected="selected" value="current">
+"Not ended"
+</option>
+<option value="ended">
+"Ended"
+</option>
+<option value="all">
+"Everything"
+</option>
+</select>
+</div>
+</form>
+<div class="il-inv-none">
+<p>
+"Nothing matches the filter."
+</p>
+</div>
+</section>
+<div aria-labelledby="service-title" class="modal fade il-win il-srv-win" id="serviceViewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-title">
+"Contract"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="service-wait">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="service-facts">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Close"
+</button>
+</div>
+</div>
+</div>
+</div>

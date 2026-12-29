@@ -11,12 +11,13 @@
 .il-cl-win .modal-title, .il-cl-win dd, .il-cl-question { overflow-wrap: anywhere; }
 .il-cl-win dl { align-items: baseline; }
 .il-cl-win dd:last-child { white-space: pre-line; }
-#client-history, #client-machines, #client-orders { margin-top: 20px; }
-#client-orders .il-ord-row { padding: 8px 0; }
-#client-orders .il-ord-row + .il-ord-row { border-top: 1px solid var(--il-line); }
-#client-orders .il-ord-row > span:first-child { flex-basis: 260px; }
-#client-orders a { font-weight: 600; }
-#client-orders small { display: block; }
+#client-history, #client-machines, #client-orders, #client-services { margin-top: 20px; }
+:is(#client-orders, #client-services) .il-ord-row { padding: 8px 0; }
+:is(#client-orders, #client-services) .il-ord-row + .il-ord-row { border-top: 1px solid var(--il-line); }
+:is(#client-orders, #client-services) .il-ord-row > span:first-child { flex-basis: 260px; }
+:is(#client-orders, #client-services) .il-ord-row a { font-weight: 600; }
+:is(#client-orders, #client-services) small { display: block; }
+#client-services h3 { min-width: 0; overflow-wrap: anywhere; }
 #client-machines > h4 { margin: 18px 0 0; font-size: 16px; }
 .il-cl-machine { padding: 10px 0; }
 .il-cl-machine + .il-cl-machine { border-top: 1px solid var(--il-line); }
@@ -29,7 +30,7 @@
 .il-cl-states { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 #client-history .table { margin: 0; font-size: 14px; }
 @media (max-width: 899.98px), (pointer: coarse) {
-    .il-cl-win dd a, #client-orders a, .il-cl-machine-head .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+    .il-cl-win dd a, :is(#client-orders, #client-services) .il-ord-row a, .il-srv-win dd a, .il-cl-machine-head .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* The list: a table on paper and for screen readers. On a screen each row is an .il-line; from 1200px it also has the address
@@ -117,6 +118,27 @@ h3 + .il-ord-item { border-top: 0; }
     .il-ord-unsaved > .btn { flex: 1 1 auto; }
 }
 
+/* ── What is agreed with the clients (#461): modules/services ─── */
+
+/* The list is that of the clients with other columns; on a phone what there is to know of an entry stands below its name */
+.il-srv-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.il-srv-whose { min-width: 0; max-width: 100%; gap: 8px; }
+.il-srv-whose > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media screen {
+    .il-srv tr { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) 110px 110px 170px; align-items: center; }
+    .il-srv-word { display: none; }
+}
+@media screen and (max-width: 899.98px) {
+    .il-srv thead { display: none; }
+    .il-srv tbody tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 4px 8px 10px; }
+    .il-srv td:is(:first-child, .il-srv-client, .il-srv-state) { flex: 1 0 100%; }
+    .il-srv td:empty { display: none; }
+    .il-srv-word { display: inline; }
+}
+.il-srv-win :is(.modal-title, dd, p) { overflow-wrap: anywhere; }
+.il-srv-win dd:last-child { white-space: pre-line; }
+.il-win.il-srv-win .modal-footer { display: flex; }
+
 /* ── The item window ─── */
 
 /* While an item is read, bars in the place of its texts; a light runs over them from left to right */
@@ -167,6 +189,6 @@ h3 + .il-ord-item { border-top: 0; }
 /* The list of the clients on paper */
 @media print {
     .il-cl tr { display: table-row; }
-    .il-cl tr::before, .il-cl .client-list-avatar, .il-ord-word { display: none; }
+    .il-cl tr::before, .il-cl .client-list-avatar, .il-ord-word, .il-srv-word { display: none; }
     .il-cl :is(th, td) { padding: 3px 5px; border-top: 1px solid var(--il-line); font-size: .8rem; }
 }

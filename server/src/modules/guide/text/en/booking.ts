@@ -78,6 +78,7 @@ ${g.part(null, 'What a client had')}
 </ul>
 <p>${g.w('Export CSV')} saves what the list shows.</p>
 <p>What is set aside for the client and not handed over yet stands above it, under ${g.w('Prepared Orders')}. A click on one opens it, see ${g.see('prepared-orders')}.</p>
+<p>While the module for ${g.see('contracts', 'contracts')} is on and there are any, the window also shows what is agreed with the client. Admins and Managers add more there.</p>
 ${g.picture('client', 'The window of a client with the items that are checked out and those that came back')}
 
 ${g.part('pick-client', 'Picking the client first')}
@@ -155,5 +156,31 @@ ${g.part(null, 'If nobody comes for it')}
 
 ${g.part(null, 'Switching the module off')}
 <p>Nothing new can be set aside then. As long as a prepared order is open, the page stays, so that it can be handed over or cancelled. For going back to an older version of the app, see ${g.see('updates')}.</p>`,
+    },
+    contracts: {
+        title: 'Contracts',
+        body: (g) => html`
+<p>Some clients get more than hardware: maintenance, software updates or a promised response time. The page ${g.w('Contracts')} keeps what is agreed with each client. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Contracts')} and can give it another name there. The page, the menu and the window of a client then use that name. Everybody can look things up. Admins and Managers add, change and delete entries.</p>
+
+${g.part(null, 'Adding an entry')}
+${g.steps([
+    html`Open ${g.w('Contracts')} and click ${g.w('Add entry')}.`,
+    html`Choose the client, or scan the customer number.`,
+    html`Type a ${g.w('Name')}, such as "Maintenance". Names that were used before are suggested.`,
+    html`If known, fill in ${g.w('Number')}, ${g.w('Start')}, ${g.w('End')} and ${g.w('Notes')}.`,
+    html`Click ${g.w('Save')}.`,
+])}
+<p>Without an end the entry runs until further notice. The client of an entry cannot be changed later. For a renewal, add a new entry. It can have the same name.</p>
+
+${g.part(null, 'What still runs')}
+<p>The list shows what has not ended, the earliest end first. ${g.w('Ended')} or ${g.w('Everything')} at the right shows the rest. Search by name, number or client.</p>
+<ul>
+    <li>${g.w('Not started yet')}: the start is still to come</li>
+    <li>${g.w('Active')}: runs today</li>
+    <li>${g.w('Ends soon')}: ends within 30 days</li>
+    <li>${g.w('Ended')}: the last day is over</li>
+</ul>
+<p>The window of a client shows its entries too, see ${g.see('clients')}. A click on one opens it.</p>
+${g.note(html`If a client is deleted, its entries are deleted too. The question before that says how many there are.`)}`,
     },
 };

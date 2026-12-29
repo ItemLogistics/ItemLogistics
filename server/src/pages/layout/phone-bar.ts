@@ -34,6 +34,7 @@ export function menuModal(ctx: PageContext, active: Active | null): Html {
       </div>
       <div class="modal-body">
         ${pages.orders}
+        ${pages.services}
         ${pages.reports}
         ${pages.settings}
         ${tools.terminal}

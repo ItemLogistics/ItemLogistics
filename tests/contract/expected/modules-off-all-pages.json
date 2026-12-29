@@ -54,5 +54,19 @@
 "pages/orders|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FOrders","body":""},
 "pages/orders|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FOrders","body":""},
 "pages/orders|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FOrders","body":""},
-"pages/orders|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FOrders","body":""}
+"pages/orders|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FOrders","body":""},
+"pages/services|anonymous|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
+"pages/services|anonymous|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
+"pages/services|admin|de|off:all": {"status":404,"type":"","body":""},
+"pages/services|admin|en|off:all": {"status":404,"type":"","body":""},
+"pages/services|manager|de|off:all": {"status":404,"type":"","body":""},
+"pages/services|manager|en|off:all": {"status":404,"type":"","body":""},
+"pages/services|viewer|de|off:all": {"status":404,"type":"","body":""},
+"pages/services|viewer|en|off:all": {"status":404,"type":"","body":""},
+"pages/services|staff|de|off:all": {"status":404,"type":"","body":""},
+"pages/services|staff|en|off:all": {"status":404,"type":"","body":""},
+"pages/services|apikey|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
+"pages/services|apikey|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
+"pages/services|tray|de|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""},
+"pages/services|tray|en|off:all": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FServices","body":""}
 }

@@ -27,6 +27,8 @@ export interface ClientsView {
     readonly count: number;
     /** The client whose window opens with the page (?open=) */
     readonly open: number | null;
+    /** Whether anything is agreed with a client (#461), and the module for it is on */
+    readonly services: boolean;
     /** Whether an address links to a map site */
     readonly mapLinks: boolean;
     readonly templates: readonly TemplateChoice[];
@@ -231,7 +233,9 @@ ${list(ctx, view, rows)}
 ${windows(ctx, canManage)}`;
     const scripts = html`
 ${jsonData('clients-page', { mapLinks: view.mapLinks, open: view.open, ...(ctx.ordersShown ? { orders: true } : {}) })}
-<script src="${ctx.assets.asset('/js/client-machines.js')}"></script>
+<script src="${ctx.assets.asset('/js/client-machines.js')}"></script>${view.services ? html`
+<script src="${ctx.assets.asset('/js/service-words.js')}"></script>
+<script src="${ctx.assets.asset('/js/client-services.js')}"></script>` : ''}
 <script src="${ctx.assets.asset('/js/clients.js')}"></script>
 `;
     return layout(ctx, { title: t('Clients'), active: 'Clients', body, scripts });

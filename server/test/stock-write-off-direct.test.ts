@@ -37,7 +37,7 @@ books('a free piece leaves with its number, on a record of its own for nobody', 
     const { record } = await shelf(s, a, null, 'motor burnt out');
     assert.deepEqual(s.recordsOf(drill).map((r) => ({ ...r })), [{
         Id: record.id, InventoryItemId: drill, CheckedOutBy: '', Quantity: 1, CheckedOutAt: LATER_TEXT, CheckedInAt: LATER_TEXT, IsLost: 0, Notes: 'motor burnt out', ClientId: null, JobNumber: null,
-        WrittenOffAt: LATER_TEXT, WrittenOffBy: 'alex', KitCheckoutId: null, UnitId: a, InstalledInUnitId: null, InstalledInClientMachineId: null, ComesBack: null, InstalledForClientId: null,
+        WrittenOffAt: LATER_TEXT, WrittenOffBy: 'alex', KitCheckoutId: null, UnitId: a, InstalledInUnitId: null, InstalledInClientMachineId: null, ComesBack: null, InstalledForClientId: null, ServiceId: null,
     }]);
     assert.deepEqual([s.counters(drill), s.counts(drill)], [{ quantity: 2, checkedOut: 0, lost: 0 }, [1, 1, 0]]);
     assert.deepEqual([s.unit(a), s.unit(b)['RetiredAt']], [{ LocationId: null, RetiredAt: LATER_TEXT, LeftStock: 1 }, null]);

@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identities } from '../lib/identities.mjs';
 import { expand, loadCases, readExpected, runCase } from '../lib/cases.mjs';
-import { offPlan, switchOff, switchedOnPage } from '../lib/modules.mjs';
+import { offPlan, switchOff, switchedOnPages } from '../lib/modules.mjs';
 import { contractTarget, intendedChanges } from '../lib/changes.mjs';
 import { unusedOf, wanted } from '../lib/postgres-differs.mjs';
 import { FIRST_RUN_ASSETS, addAssets, assetsRecord, collectAssets, partDiff } from '../lib/fingerprint.mjs';
@@ -59,7 +59,7 @@ for (const { module, area, runs } of offPlan(areas))
     });
 
 test('asset versions (expected/assets.json)', async () => {
-    collectAssets(await switchedOnPage(who, dataDir));
+    for (const page of await switchedOnPages(who, dataDir)) collectAssets(page);
     // With those of the first-run page, which first-admin.mjs compares with expected/first-run.json
     const met = addAssets(readExpected('first-run')[FIRST_RUN_ASSETS]);
     assert.deepEqual(assetsRecord(met), wanted('assets', '', readExpected('assets'), dataDir), 'tests/contract/run.sh record');

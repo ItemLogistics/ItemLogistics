@@ -39,6 +39,7 @@ const LIST = [
         { id: 'consumables', icon: 'bi-droplet' },
         { id: 'clients', icon: 'bi-people', parts: ['pick-client'] },
         { id: 'prepared-orders', icon: 'bi-bag-check', modules: ['orders'] },
+        { id: 'contracts', icon: 'bi-file-earmark-text', modules: ['services'] },
     ] },
     { key: 'terminal', sections: [
         { id: 'terminal', icon: 'bi-tablet-landscape' },

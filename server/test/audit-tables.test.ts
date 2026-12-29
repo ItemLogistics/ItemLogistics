@@ -93,13 +93,13 @@ test('every label is translated, also one written without N(), which the test of
 });
 
 test('no secret can be stored: these columns, and none that sounds like one', () => {
-    assert.deepEqual(named((column) => column === 'secret'), ['ApiKeys.KeyHash', 'ApiKeys.PreviousKeyHash', 'PreparedOrders.ForName', 'PreparedOrders.Wanted', 'Users.PasswordHash', 'Users.SecurityStamp', 'WebhookEndpoints.Secret']);
+    assert.deepEqual(named((column) => column === 'secret'), ['ApiKeys.KeyHash', 'ApiKeys.PreviousKeyHash', 'ClientServices.Name', 'ClientServices.Number', 'ClientServices.Notes', 'PreparedOrders.ForName', 'PreparedOrders.Wanted', 'Users.PasswordHash', 'Users.SecurityStamp', 'WebhookEndpoints.Secret']);
     assert.deepEqual(columns.filter(([name, column]) => column !== 'secret' && /hash|secret|password|token|[a-z]Stamp$/i.test(name.replace(/Timestamp$/, ''))).map(([name]) => name), []);
 });
 
 test('what is not stored, or not always', () => {
     assert.deepEqual(named((column) => column === 'skip'), [
-        'ApiKeys.LastUsedAt', 'AppSettings.UpdatedAt', 'ClientMachines.NumberKey', 'Clients.UpdatedAt', 'InventoryItems.CreatedAt', 'InventoryItems.UpdatedAt',
+        'ApiKeys.LastUsedAt', 'AppSettings.UpdatedAt', 'ClientMachines.NumberKey', 'ClientServices.UpdatedAt', 'Clients.UpdatedAt', 'InventoryItems.CreatedAt', 'InventoryItems.UpdatedAt',
         'InventoryItems.CheckedOutCount', 'InventoryItems.LostCount', 'InventoryItems.OutForMaintenanceCount', 'ItemCosts.UpdatedAt',
         'ItemUnits.SerialKey', 'ItemUnits.AssetKey', 'MaintenanceSchedules.UpdatedAt', 'ProductMetadata.FetchedAt', 'Users.LastLoginAt', 'Users.AccentColor', 'Vendors.UpdatedAt',
         'WebhookEndpoints.LastStatus', 'WebhookEndpoints.LastSentAt']);

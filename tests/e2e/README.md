@@ -275,6 +275,10 @@ after the other, and once in German on a phone.
 `t-orders-today` covers the prepared orders on the overview and in the window of a client (#454): nothing new with the module off, the group of the overdue ones with
 the way to each, the chips that show one kind of what there is to do, chosen by the address and kept by a return, by one that fails and by one without an answer, the
 line "Set aside", the orders of a client, a Viewer, and in German on a phone, light and dark.
+`t-services` covers the contracts of the clients (#461), called what an admin chose for them: nothing with the module off, the menu alone while there is none, one added with a scanned
+customer number and its days, changed by two people at once, one whose answer is lost, "Save" while a scanned number is looked up, one deleted and one that a checkout names, the
+window of a client and the question before it is deleted, the list with its search and filter, a Manager, a Viewer and Staff, a name of 40 characters in the menu at 900 px, also
+beside a kept client, and in German on a phone, upright and sideways.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

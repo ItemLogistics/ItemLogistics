@@ -58,6 +58,8 @@ export default [...withoutCsrf([
     post('orders-create-off', '/api/orders', { forName: 'Ada Example', reviewOn: '2099-01-01' }, { identities: BOOKERS, module: 'orders' }),
     post('orders-add-off', `/api/orders/${missing}/add`, { itemId: item.tester }, { identities: BOOKERS, module: 'orders', route: '/api/orders/{id:int}/add' }),
     ...['', '/ready', '/putback', '/handover', '/cancel'].map(action => post(`orders-${action.slice(1) || 'change'}-empty`, `/api/orders/${missing}${action}`, {}, { route: `/api/orders/{id:int}${action}` })),
+    // The contracts of the clients (#461): their module is off in the seed too
+    ...['add', 'change', 'delete'].map(action => post(`services-${action}-off`, `/api/services/${action}`, { id: missing, clientId: F.client, name: 'SLA' }, { module: 'services' })),
     // Without gone: 400 with a JSON error
     post('units-remove-empty', '/api/inventory/units/remove', {}),
     post('units-remove-missing', '/api/inventory/units/remove', { id: missing, gone: true }, { identities: MANAGERS }),

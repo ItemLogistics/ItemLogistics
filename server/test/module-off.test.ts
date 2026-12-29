@@ -77,10 +77,10 @@ const queries = (r: RouteEntry): string[] => ['', '?handler=Nope', '?kind=nope&i
 /** The answer of the guard; a route's own 404 is without no-store. */
 const isGone = ({ res, text }: { res: Response; text: string }): boolean => res.status === 404 && text === '' && res.headers.get('cache-control') === 'no-store';
 
-test('60 routes name their module', () => {
+test('66 routes name their module', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
     assert.deepEqual(Object.fromEntries(MODULES.map(({ key }) => [key, GATED.filter((r) => r.module === key).length])),
-        { sds: 5, cost: 3, forecast: 1, webhooks: 5, api: 5, kits: 8, jobs: 1, orders: 2, numbers: 1, 'asset-number': 0, maintenance: 11, machines: 2, email: 6, lookup: 5, reports: 1, labels: 1, search: 2, audit: 2 });
+        { sds: 5, cost: 3, forecast: 1, webhooks: 5, api: 5, kits: 8, jobs: 1, orders: 2, services: 6, numbers: 1, 'asset-number': 0, maintenance: 11, machines: 2, email: 6, lookup: 5, reports: 1, labels: 1, search: 2, audit: 2 });
     assert.deepEqual(GATED.filter((r) => r.roles === null).map(name), [], 'each needs a sign-in, so nobody else learns whether the module is on');
 });
 
@@ -153,7 +153,7 @@ test('without a stored switch the module counts as the registry says; a module t
         for (const query of queries(route)) {
             const got = await ask(route, query, 'Admin');
             assert.equal(isGone(got), !byDefault, name(route) + query);
-            if (route.page === true) assert.equal(got.res.status, 200, name(route) + query);
+            if (route.page === true) assert.equal(got.res.status, byDefault ? 200 : 404, name(route) + query);
             if (query.includes('=Export') || query.includes('=export')) assert.equal(got.res.headers.get('content-type'), 'text/csv', route.pattern + query);
         }
         for (const [value, on] of [['True', byDefault], ['', byDefault], ['true', true], ['false', false]] as const) {
