@@ -97,6 +97,7 @@ function renderReusableActions(item: ItemStatus): void {
             back: function (r, isLinked) { doCheckin(r.id, !!r.check, isLinked ? unit!.id : null); },
             lost: function (r) { doMarkLost(r.id); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit!.id); },
             condition: function (id) { doSetCondition(item, unit!.id, id); }, writeOff: doWriteOff,
+            software: scans && { run: function (_what, send) { changePiece(item, send); }, scan: codeRead },
             put: function (url, body, said) { void bookOne(url, body, said, t('Action failed.')); }, scans: scans
         }));
     } else if (needsSerial(item) && scans) askSerial(item, actions);

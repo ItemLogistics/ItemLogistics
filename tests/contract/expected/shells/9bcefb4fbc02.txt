@@ -835,6 +835,11 @@
 <button class="btn il-btn d-none" id="audit-show-more" onclick="showMoreAudit()" type="button">
 "Mehr anzeigen"
 </button>
+<a class="btn il-btn" href="/Reports?tab=audit" id="audit-report">
+<i aria-hidden="true" class="bi bi-shield-check">
+</i>
+"Im Bericht anzeigen"
+</a>
 </div>
 </div>
 </div>
@@ -1673,6 +1678,8 @@
 <script src="/js/box-card.js?v=<v>">
 </script>
 <script src="/js/unit-card.js?v=<v>">
+</script>
+<script src="/js/unit-software.js?v=<v>">
 </script>
 <script src="/js/write-off.js?v=<v>">
 </script>

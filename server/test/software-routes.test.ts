@@ -48,8 +48,8 @@ test('add, change, read and delete: the answers, the same request twice, and unk
     assert.deepEqual(added, { ...full, updatedAt: added['updatedAt'] });
     assert.match(String(added['updatedAt']), /^2026-12-15T12:00:00/);
     assert.deepEqual(await booked('add', { requestId: 'r1', kind: 'licence', ...BODY }), added, 'the same request again');
-    assert.deepEqual(await s.read(1), [200, { ...added, title: 'Adobe CC 2026' }]);
-    for (const role of ['Staff', 'Viewer']) { const { notes: _notes, hasKey: _has, ...open } = added; assert.deepEqual(await s.read(1, role), [200, { ...open, title: 'Adobe CC 2026' }], role); }
+    assert.deepEqual(await s.read(1), [200, { ...added, title: 'Adobe CC 2026', devices: [] }]);
+    for (const role of ['Staff', 'Viewer']) { const { notes: _notes, hasKey: _has, ...open } = added; assert.deepEqual(await s.read(1, role), [200, { ...open, title: 'Adobe CC 2026', devices: [] }], role); }
 
     s.time.add(60_000);
     const { key: _, ...noKey } = BODY, asked = { requestId: 'r2', id: 1, updatedAt: added['updatedAt'], removeKey: false, ...noKey, endsOn: '2026-12-15' };
@@ -118,7 +118,7 @@ test('the page: what has not expired, the earliest end first; the search, the ki
     await s.add('licence', licence({ version: '2026', endsOn: '2027-01-14', checkEvery: 1, checkUnit: 1, nextCheckOn: '2027-01-02' }));
     await s.add('licence', licence({ name: 'Backup', seats: 1 }));
     await s.add('software', software({ version: '9', endsOn: '2022-06-30' }));
-    const adobe = 'Adobe CC 2026 Licence Seats 5 End Jan 14, 2027 Expiring soon Next check Jan 2, 2027', debian = 'Debian 13 Software End: Not entered', backup = 'Backup Licence Seats 1 No end', old = 'Debian 9 Software End Jun 30, 2022 Expired';
+    const adobe = 'Adobe CC 2026 Licence Seats: 5 of 5 free End Jan 14, 2027 Expiring soon Next check Jan 2, 2027', debian = 'Debian 13 Software On no device End: Not entered', backup = 'Backup Licence Seats: 1 of 1 free No end', old = 'Debian 9 Software On no device End Jun 30, 2022 Expired';
     for (const [query, rows] of [
         ['', [adobe, backup, debian]], ['?show=expired', [old]], ['?show=ALL', [old, adobe, backup, debian]], ['?show=x&kind=y', [adobe, backup, debian]], ['?kind=licence', [adobe, backup]], ['?kind=Software', [debian]], ['?kind=software&show=all', [old, debian]],
         ['?q=debian%2013', [debian]], ['?q=%20CC%20', [adobe]], ['?q=2026', [adobe]], ['?q=debian&show=all', [old, debian]], ['?q=nothing', []],
@@ -129,11 +129,11 @@ test('the page: what has not expired, the earliest end first; the search, the ki
         assert.equal(page.includes('Nothing matches the filter.'), rows.length === 0);
         assert.equal(page.includes('>Clear filters</a>'), !['', '?show=x&kind=y'].includes(query), query);
     }
-    assert.deepEqual(rowsOf(await s.page('', { lang: 'de' })), ['Adobe CC 2026 Lizenz Plätze 5 Ende 14. Jan. 2027 Läuft bald ab Nächste Kontrolle 2. Jan. 2027', 'Backup Lizenz Plätze 1 Unbefristet', 'Debian 13 Software Ende: Nicht eingetragen']);
+    assert.deepEqual(rowsOf(await s.page('', { lang: 'de' })), ['Adobe CC 2026 Lizenz Plätze: 5 von 5 frei Ende 14. Jan. 2027 Läuft bald ab Nächste Kontrolle 2. Jan. 2027', 'Backup Lizenz Plätze: 1 von 1 frei Unbefristet', 'Debian 13 Software Auf keinem Gerät Ende: Nicht eingetragen']);
     // What has expired and is on a device all the same stays in the list, on top; of a removed piece it does not
     const drill = s.drill('Drill', 2), unit = s.unitOf(drill, 'A');
     s.put(4, unit);
-    assert.deepEqual(rowsOf(await s.page()), [old, adobe, backup, debian]);
+    assert.deepEqual(rowsOf(await s.page()), [old.replace('On no device', 'on 1 device'), adobe, backup, debian]);
     sql(s.file, "UPDATE ItemUnits SET RetiredAt = '2026-12-01 08:00:00' WHERE Id = ?", unit);
     assert.deepEqual(rowsOf(await s.page()), [adobe, backup, debian]);
 });
@@ -144,8 +144,9 @@ test('each role gets what it may do, and the window or the form the address asks
         for (const role of ROLES) {
             const page = await s.page('?add=licence', { role }), books = role === 'Admin' || role === 'Manager';
             for (const part of ['data-add="software"', 'data-add="licence"', 'id="softwareEditModal"', 'id="softwareDeleteModal"', 'id="software-edit"', 'id="software-key-show"', 'software-notes']) assert.equal(page.includes(part), books, `${role} ${part}`);
-            assert.ok(page.includes('id="softwareViewModal"'), role);
-            assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: 'licence' } : {}) }, ['software', ...(books ? ['software-form'] : [])]], role);
+            assert.ok(page.includes('id="softwareViewModal"') && page.includes('id="software-on"'), role);
+            for (const part of ['id="software-scan"', 'id="software-camera"', 'id="softwareVersionModal"']) assert.equal(page.includes(part), role !== 'Viewer', `${role} ${part}`);
+            assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: 'licence' } : {}) }, ['software', 'software-devices', ...(books ? ['software-form'] : [])]], role);
             assert.match(page, /<a href="\/Software" class="topnav-link active" aria-current="page">/);
         }
         await s.add('software', software({ name: `Debian ${count}` }));

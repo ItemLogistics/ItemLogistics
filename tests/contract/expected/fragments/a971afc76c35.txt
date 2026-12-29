@@ -14,7 +14,7 @@
 </div>
 <span class="il-inv-count">
 <span>
-"2 entries"
+"7 entries"
 </span>
 <a href="/Software">
 "Clear filters"
@@ -36,7 +36,16 @@
 <option value="current">
 "Not expired or still on a device"
 </option>
-<option selected="selected" value="expired">
+<option selected="selected" value="free">
+"With free seats"
+</option>
+<option value="noend">
+"Without an end date"
+</option>
+<option value="unused">
+"On no device"
+</option>
+<option value="expired">
 "Expired"
 </option>
 <option value="all">
@@ -66,60 +75,187 @@
 </tr>
 </thead>
 <tbody>
-<tr class="il-line" data-software="66005">
+<tr class="il-line" data-software="66006">
 <td>
 <button class="il-cl-name" type="button">
 <span>
 <b>
-"S late 9"
+"S twice (End <date>)"
 </b>
 </span>
 </button>
 </td>
 <td>
-"Software"
+"Licence"
 </td>
 <td>
+<span class="il-soft-word">
+"Seats:"
+</span>
+"2 of 2 free"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
 "End"
 </span>
 "<date>"
-<span class="il-st il-st-bad">
-<i aria-hidden="true" class="bi bi-x-circle">
-</i>
-"Expired"
-</span>
 </td>
 <td class="il-soft-check">
 </td>
 </tr>
-<tr class="il-line" data-software="66004">
+<tr class="il-line" data-software="66001">
 <td>
 <button class="il-cl-name" type="button">
 <span>
 <b>
-"S system 9"
+"S <b>office</b> \"2026\"; x"
 </b>
 </span>
 </button>
 </td>
 <td>
-"Software"
+"Licence"
 </td>
 <td>
+<span class="il-soft-word">
+"Seats:"
+</span>
+"9 of 10 free"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
 "End"
 </span>
 "<date>"
-<span class="il-st">
-<i aria-hidden="true" class="bi bi-x-circle">
-</i>
-"Expired"
+</td>
+<td class="il-soft-check">
+<span class="il-soft-word">
+"Next check"
 </span>
+"<date>"
+</td>
+</tr>
+<tr class="il-line" data-software="66002">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"=S+1"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats:"
+</span>
+"1 of 1 free"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66008">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S change"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats:"
+</span>
+"3 of 3 free"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66011">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S remove"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats:"
+</span>
+"1 of 1 free"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66007">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S twice (No end)"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats:"
+</span>
+"2 of 2 free"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66009">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S unkey"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats:"
+</span>
+"3 of 3 free"
+</td>
+<td class="il-soft-end">
+"No end"
 </td>
 <td class="il-soft-check">
 </td>
@@ -146,6 +282,15 @@
 </div>
 <div id="software-facts">
 </div>
+<section aria-labelledby="software-on-title" class="d-none" id="software-on">
+<div class="il-bar">
+<h3 class="mb-0" id="software-on-title">
+"Devices"
+</h3>
+</div>
+<div id="software-on-list">
+</div>
+</section>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">

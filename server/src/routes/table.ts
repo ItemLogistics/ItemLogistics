@@ -222,6 +222,11 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/software/change', roles: WRITERS, module: 'software' },
     { method: 'POST', pattern: '/api/software/delete', roles: WRITERS, module: 'software' },
     { method: 'POST', pattern: '/api/software/{id:int}/key', roles: WRITERS, module: 'software' },
+    { method: 'GET', pattern: '/api/software/choices', roles: 'Admin,Manager,Staff', module: 'software' },
+    { method: 'POST', pattern: '/api/software/find', roles: 'Admin,Manager,Staff', module: 'software' },
+    { method: 'POST', pattern: '/api/software/put', roles: 'Admin,Manager,Staff', module: 'software' },
+    { method: 'POST', pattern: '/api/software/take', roles: 'Admin,Manager,Staff', module: 'software' },
+    { method: 'POST', pattern: '/api/software/version', roles: 'Admin,Manager,Staff', module: 'software' },
     { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
     // Kits and maintenance (step 10e)
     { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN, module: 'kits' },

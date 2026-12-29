@@ -70,6 +70,7 @@
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
         window.partsInto?.rows(section(), s, rows); writeOffRows(s, rows);
+        window.unitSoftware?.rows(section(), rows, _canBook ? software : null);
         if (_canBook) conditionRows(section(), rows, units.conditions, (u, id, saved) => save(`condition ${u.id} ${id}`, 'units/condition', { id: u.id, conditionId: id }, { lock: `condition ${u.id}` }, saved), undefined, u => offerPlace(s, u, units.conditions!));
         section().classList.remove('d-none');
         section().querySelectorAll<HTMLElement>('[data-choose]').forEach(button => button.addEventListener('click', () => {
@@ -78,28 +79,12 @@
             form()!.scrollIntoView({ block: 'nearest' });
             if (window.matchMedia('(pointer: fine)').matches) document.getElementById('co-by')!.focus(); else itemView.el!.focus({ preventScroll: true });
         }));
-        section().querySelectorAll<HTMLElement>('[data-parts]').forEach(button => button.addEventListener('click', () => showParts(s.id, button)));
+        section().querySelectorAll<HTMLElement>('[data-parts]').forEach(button => button.addEventListener('click', () => partsBelow(s.id, button, { open: (part, piece) => openItemModal(part, piece && { unit: piece }), failed: message => { if (s.id === _currentItemId) showAlert('modal-alert', message, 'danger'); } })));
         section().querySelector('[data-all]')?.addEventListener('click', () => {
             isAll = true;
             showList(s, units);
             (section().querySelectorAll('[data-piece]')[FIRST]!.querySelector('button') || itemView.el!).focus();
         });
-    }
-
-    // What is in a filled piece, below it; pressed again it is hidden
-    async function showParts(id: number, button: HTMLElement) {
-        const isOpen = button.getAttribute('aria-expanded') === 'true';
-        button.parentElement!.querySelector('.il-inside')?.remove();
-        button.setAttribute('aria-expanded', String(!isOpen));
-        if (isOpen) return;
-        try {
-            const { unit } = (await itemStatus(id, { id: Number(button.dataset.parts) }))!;
-            if (!button.isConnected || button.getAttribute('aria-expanded') !== 'true' || button.parentElement!.querySelector('.il-inside')) return;
-            button.after(insideList(unit?.inside || [], { row: 'btn il-btn', open: (part, piece) => openItemModal(part, piece && { unit: piece }) }));
-        } catch (msg) {
-            button.setAttribute('aria-expanded', 'false');
-            if (id === _currentItemId) showAlert('modal-alert', msg as string, 'danger');
-        }
     }
 
     // ── The piece in the form that hands out ──
@@ -168,6 +153,15 @@
     }
 
     const link = (recordId: number, id: number) => save(`link ${recordId}`, 'units/link', { id, recordId }, { lock: `record ${recordId}`, once: true, fields: { ['link-unit-' + recordId]: '' } });
+    // What is on a piece (#459): unit-software.js sends it, and the item is read again
+    const software: UnitSoftwareHandlers = {
+        run: (what, send) => forItem(what, async item => {
+            let said: string;
+            try { said = await send(); } catch (message) { item.failed(typeof message === 'string' ? message : t('Action failed.')); return; }
+            await item.done(said);
+        }, { lock: 'software' }),
+        scan: code => deskTake(code), left: () => itemView.askNoMore()
+    };
     const save = (what: string, path: string, body: Record<string, unknown>, options: BookingOptions, saved?: () => void) => forItem(what, async item => {
         const res = await bookItem(path, body);
         if (res.success) saved?.();

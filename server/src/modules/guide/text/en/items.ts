@@ -289,7 +289,7 @@ ${g.note('Switching the module off hides only the buttons for installing and add
     software: {
         title: 'Software and Licences',
         body: (g) => html`
-<p>The page ${g.w('Software')} keeps which software and which licences there are, with their end, so that nothing runs out unnoticed. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Software')}. Everybody can look things up. Admins and Managers add, change and delete entries, and only they see the notes.</p>
+<p>The page ${g.w('Software')} keeps which software and which licences there are, with their end, so that nothing runs out unnoticed. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Software')}. Everybody can look things up. Admins and Managers add, change and delete entries, and only they see the notes. Staff put them on devices and take them off.</p>
 <ul>
     <li>${g.w('Licence')}: has a number of ${g.w('Seats')} and, if wanted, a key. Two licences can have the same name, for example after a second purchase.</li>
     <li>${g.w('Software')}: has neither. Each version is an entry of its own, such as "Debian 12" and "Debian 13", so its ${g.w('End of life')} is entered once.</li>
@@ -305,12 +305,26 @@ ${g.steps([
 ])}
 <p>An entry cannot be turned from software into a licence later, or the other way round.</p>
 
+${g.part(null, 'Which devices can have software')}
+<p>A device is a piece with a serial number. It can have software and licences once its category is ticked. An Admin or Manager does that under ${g.path('Settings', 'Categories')} with ${g.w('Its devices can have software')}. No category is ticked at first. When the tick is taken away, what is on a device stays there and can still be taken off.</p>
+
+${g.part(null, 'Putting something on a device')}
+<ul>
+    <li><strong>At the device:</strong> scan its serial number, or open the item and the piece there. Click ${g.w('Add')} below ${g.w('Software')}. Type the name and version of a software, or choose a licence that has a free seat.</li>
+    <li><strong>For several devices:</strong> open the entry on the page ${g.w('Software')} and scan one device after the other into ${g.w('Put on a device')}. The name of an item works there too. If several devices are meant, the window asks ${g.w('Which one?')}</li>
+</ul>
+<p>Each device with a licence uses one of its seats. ${g.w('With free seats')} on the page shows the licences that have some left. When a device is removed or written off, its seats are free again. If it comes back later, it has its software and licences again, even if more seats are then used than there are.</p>
+<p>${g.w('Take off')} removes the entry from this device only. The quantity of an item never changes by any of this.</p>
+
+${g.part(null, 'After an update')}
+<p>Click ${g.w('Change version')} at the device and enter the new version. To update several devices, open the entry of the old version, click ${g.w('Change version')} there and tick the devices. A repeated check goes along if the new version has none. An old version that no device has any more disappears by itself, unless an end or notes were entered for it.</p>
+
 ${g.part(null, 'What runs out')}
-<p>The list shows the earliest end first. ${g.w('Expiring soon')} appears 30 days before the end. Another number of days can be entered for each entry. ${g.w('Expired')} or ${g.w('Everything')} at the right shows what is over. Search by name or version. ${g.w('Not entered')} means that nobody has entered the end of a software yet.</p>
+<p>The list shows the earliest end first. ${g.w('Expiring soon')} appears 30 days before the end. Another number of days can be entered for each entry. ${g.w('Expired')} or ${g.w('Everything')} at the right shows what is over. Search by name or version. ${g.w('Not entered')} means that nobody has entered the end of a software yet. ${g.w('Without an end date')} lists the software on devices for which that is so, and ${g.w('On no device')} the software that no device has.</p>
 
 ${g.part(null, 'The licence key')}
 <p>Only Admins and Managers can see a key. Click ${g.w('Show key')} in the window of the licence, then ${g.w('Copy')} or ${g.w('Hide key')}. ${g.see('audit-history')} records who had it shown, but never the key itself. When a licence is changed, an empty field keeps the key. ${g.w('Remove key')} deletes it.</p>
-<p>A key can also be scanned into its field. In every other field on this page a scan is not taken.</p>
+<p>When a licence is added or changed, the key can also be scanned into its field. The other fields there and the search of this page take no scan.</p>
 ${g.note(html`The key is stored as plain text in the database. So it is in every backup too, see ${g.see('database')}. Older ones still have it after it was removed, and it moves along when the data goes to PostgreSQL. Look after the server and its backups accordingly.`)}`,
     },
 };

@@ -1,5 +1,5 @@
 // The rows of the write area software (#459): software and licences in each state, and an item with four pieces that have some of them, one of the pieces
-// removed. Added when the area starts and removed when it is over, as those of service-fixtures.mjs.
+// removed, in a category whose devices can have software, beside one in a category whose devices cannot. Added when the area starts and removed when it is over, as those of service-fixtures.mjs.
 import { SEED_TIME as T, SEED_TIME_LATER as T2 } from './fixtures.mjs';
 import { dbFile, inWrite } from './app-db.mjs';
 import { adder } from './item-write-fixtures.mjs';
@@ -19,22 +19,26 @@ const ENTRIES = {
 };
 const UNITS = ['one', 'two', 'three', 'removed'];
 const ids = names => Object.fromEntries(names.map((name, i) => [name, FIRST + i]));
-export const S = { ...ids(Object.keys(ENTRIES)), item: ITEM, unit: ids(UNITS) };
+export const S = { ...ids(Object.keys(ENTRIES)), item: ITEM, unit: { ...ids(UNITS), cable: FIRST + UNITS.length }, category: FIRST };
 
 export function setUpSoftware({ dataDir }) {
     const file = dbFile(dataDir);
     inWrite(file, db => {
         const { add, item } = adder(db);
         for (const [name, more] of Object.entries(ENTRIES)) add('SoftwareEntries', { Id: S[name], CreatedAt: T, UpdatedAt: T, ...more });
-        item(ITEM, 'S laptop', REUSABLE, 3);
+        add('Categories', { Id: S.category, Name: 'S devices', LocationRequired: 0, HasSoftware: 1 });
+        item(ITEM, 'S laptop', REUSABLE, 3, { CategoryId: S.category });
+        item(ITEM + 1, 'S cable', REUSABLE, 1);
+        add('ItemUnits', { Id: S.unit.cable, InventoryItemId: ITEM + 1, SerialNumber: 'S-cable', SerialKey: 'S-CABLE', CreatedAt: T, LeftStock: 0 });
         for (const name of UNITS) add('ItemUnits', { Id: S.unit[name], InventoryItemId: ITEM, SerialNumber: `S-${name}`, SerialKey: `S-${name}`.toUpperCase(), CreatedAt: T, LeftStock: 0, ...(name === 'removed' ? { RetiredAt: T2 } : {}) });
         [['system', 'one'], ['system', 'two'], ['late', 'three'], ['licence', 'one'], ['full', 'one'], ['full', 'two'], ['remove', 'removed']]
             .forEach(([entry, unit], i) => add('DeviceSoftware', { Id: FIRST + i, SoftwareId: S[entry], UnitId: S.unit[unit], CreatedAt: T }));
     });
     return () => inWrite(file, db => {
         for (const table of ['DeviceSoftware', 'SoftwareEntries']) db.prepare(`DELETE FROM ${table} WHERE Id >= ?`).run(FIRST);
-        db.prepare('DELETE FROM ItemUnits WHERE InventoryItemId = ?').run(ITEM);
-        db.prepare('DELETE FROM InventoryItems WHERE Id = ?').run(ITEM);
+        db.prepare('DELETE FROM ItemUnits WHERE InventoryItemId IN (?, ?)').run(ITEM, ITEM + 1);
+        db.prepare('DELETE FROM InventoryItems WHERE Id IN (?, ?)').run(ITEM, ITEM + 1);
+        db.prepare('DELETE FROM Categories WHERE Id = ?').run(S.category);
         db.prepare("DELETE FROM ScanRequests WHERE substr(RequestId, 1, 9) = 'software-'").run();
     });
 }

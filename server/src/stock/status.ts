@@ -23,6 +23,7 @@ import { nextDueDate } from './maintenance-due.ts';
 import { consumableIn } from './order-lines.ts';
 import { locationIn, placesAbove } from './place-tree.ts';
 import { assignJson, serviceJson, type ServiceOf } from './service-read.ts';
+import type { Asking } from './software-read.ts';
 import { markedJson, unitJson } from './unit-status.ts';
 import { pieceCounts, unitsOf } from './units.ts';
 
@@ -70,13 +71,13 @@ function dueDate(db: Db, item: number): string | null {
 
 /**
  * ItemStatusDto of the item with this Id; null when there is none. Call it inside one read transaction. unitId: one of its
- * numbered pieces is asked for as well; null also when the item has none with this Id.
+ * numbered pieces is asked for as well; null also when the item has none with this Id. asking: for whom the software on it is named (#459).
  */
-export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: number | null = null): Json {
+export function itemStatus(db: Db, id: number, as: TypeAs = 'number', unitId: number | null = null, asking?: Asking): Json {
     const item = itemById(db, id);
     if (item === null) return null;
     const above = placesAbove(db), where = machinesLater(db), service = serviceJson(db), assign = assignJson(db);
-    const unit = unitId === null ? null : unitJson(db, item, unitId, above, where, service);
+    const unit = unitId === null ? null : unitJson(db, item, unitId, above, where, service, asking);
     if (unitId !== null && unit === null) return null;
     const available = availableOf(item);
     const reusable = item.type === REUSABLE, kit = item.type === KIT;

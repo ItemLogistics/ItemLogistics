@@ -1,5 +1,5 @@
 // The page of the software and the licences that can be on devices (#459): its list, the window of an entry with the key of a licence for Admin and
-// Manager, and the question before an entry is deleted. The form is software-form.js. Where an entry stands says the server, as a page can stay open over
+// Manager, and the question before an entry is deleted. The form is software-form.js, the devices of an entry are in software-devices.js. Where an entry stands says the server, as a page can stay open over
 // midnight. The page writes before the script <script type="application/json" id="software-page">:
 //   open     the Id of the entry whose window opens with the page (?open=), or null
 //   add      software or licence: the form for a new one opens with the page (?add=)
@@ -8,7 +8,7 @@
     const part = (id: string) => document.getElementById(id)!;
     const button = (id: string) => document.getElementById(id) as HTMLButtonElement | null;
     const frame = (what: 'View' | 'Delete') => bootstrap.Modal.getOrCreateInstance(part(`software${what}Modal`));
-    const isShown = (what: 'View' | 'Edit' | 'Delete') => !!document.getElementById(`software${what}Modal`)?.classList.contains('show');
+    const isShown = (what: 'View' | 'Edit' | 'Delete' | 'Version') => !!document.getElementById(`software${what}Modal`)?.classList.contains('show');
     const mayChange = !!document.getElementById('softwareEditModal');
 
     function dropFromAddress(...names: string[]) {
@@ -41,7 +41,8 @@
     // A click anywhere on a row opens its entry. Who opened it with a key gets the cursor back there once every window is closed; after the mouse (detail
     // above 0) it stays away, or the Enter of the next scan would open the entry again.
     let opener: HTMLElement | null = null;
-    const windows = new Set<EventTarget>();
+    // How many are open or on their way: one that is opened again before it was gone counts twice until then
+    let windows = 0;
     let isOld = false;    // something may have been saved: the list is read again once every window is closed
     part('software-list').addEventListener('click', (e) => {
         const row = (e.target as Element).closest<HTMLElement>('[data-software]');
@@ -49,15 +50,25 @@
         opener = e.detail === 0 ? row.querySelector('button') : null;
         void show(Number(row.dataset.software));
     });
-    document.addEventListener('show.bs.modal', (e) => { windows.add(e.target!); });
-    document.addEventListener('hidden.bs.modal', (e) => {
-        windows.delete(e.target!);
-        if (isOld && !windows.size) location.reload();
-        if (!opener || windows.size) return;
+    document.addEventListener('show.bs.modal', () => { windows++; });
+    document.addEventListener('hidden.bs.modal', () => {
+        windows = Math.max(0, windows - 1);
+        if (!windows) void closed();
+        if (!opener || windows) return;
         const now = document.activeElement!;
         if (now === document.body || now.closest('.modal')) opener.focus();
         opener = null;
     });
+    /** What was scanned right before is still booked, and the message about one that was not is not lost with the page. */
+    let told: string[] = [];
+    async function closed() {
+        await softwareDevices.settled();
+        const isLeaving = isOld && !windows, text = [...new Set(told)].join(' ');
+        told = [];
+        if (text) (isLeaving ? showFlashToast : showToast)(text, 'warning');
+        if (isLeaving) location.reload();
+    }
+    function late(message: string) { if (windows) showToast(message, 'warning'); else told.push(message); }
     /** Why a request failed. One that got no answer may have been carried out. */
     function failed(message: unknown) {
         const text = typeof message === 'string' ? message : noAnswer();
@@ -73,19 +84,51 @@
         const sign = (tone: string, icon: string, word: string) => ` <span class="il-st${tone}"><i class="bi ${icon}" aria-hidden="true"></i>${escHtml(word)}</span>`;
         return escHtml(day(endsOn)) + (state === 'soon' ? sign(' il-st-warn', 'bi-hourglass-split', t('Expiring soon')) : state === 'expired' ? sign(used > 0 ? ' il-st-bad' : '', 'bi-x-circle', t('Expired')) : '');
     }
+    function seatsHtml({ seats, used }: SoftwareFull) {
+        if (seats === null) return '';
+        const text = escHtml(t('{0} of {1} seats used', used, seats));
+        return used <= seats ? text : `<span class="il-st il-st-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>${text}</span>`;
+    }
     function factsHtml(entry: SoftwareFull) {
-        const { kind, seats, endsOn, remindDays, checkEvery, checkUnit, nextCheckOn, checkedOn, checkedBy, notes } = entry, days = remindDays ?? 30;
+        const { kind, endsOn, remindDays, checkEvery, checkUnit, nextCheckOn, checkedOn, checkedBy, notes } = entry, days = remindDays ?? 30;
         const fact = (name: string, value: string, look = '') => (value ? `<dt>${escHtml(name)}</dt><dd${look && ` class="${look}"`}>${value}</dd>` : '');
         const checks = [checkEvery === null ? '' : every(checkEvery, checkUnit!), checkedOn === null ? '' : t('Last check on {0} by {1}', day(checkedOn), checkedBy ?? '-')].filter(Boolean);
-        return `<dl class="il-kv">${fact(t('Kind'), escHtml(kind === 'licence' ? t('Licence') : t('Software')))}${fact(t('Seats'), escHtml(seats))}` +
+        return `<dl class="il-kv">${fact(t('Kind'), escHtml(kind === 'licence' ? t('Licence') : t('Software')))}${fact(t('Seats'), seatsHtml(entry))}` +
             `${fact(kind === 'licence' ? t('End') : t('End of life'), endHtml(entry))}` +
             `${fact(t('Reminder'), endsOn === null ? '' : escHtml(days === 0 ? t('on the last day') : tn(days, '{0} day before', '{0} days before')))}` +
             `${fact(t('Repeated check'), checks.map(escHtml).join('<br>'))}${fact(t('Next check'), nextCheckOn === null ? '' : escHtml(day(nextCheckOn)))}${fact(t('Notes'), escHtml(notes), 'il-soft-notes')}</dl>`;
+    }
+    let shown: SoftwareFull | null = null;    // as it was read last
+    function draw(entry: SoftwareFull) {
+        shown = entry;
+        part('software-title').textContent = entry.title;
+        part('software-facts').innerHTML = factsHtml(entry);
+        if (mayChange) part('software-key-part').classList.toggle('d-none', !entry.hasKey);
+        softwareDevices.show(entry);
+    }
+    async function changed(id: number) {
+        const mine = turn;
+        isOld = true;
+        if (!isShown('View') || shown?.id !== id) return;
+        try {
+            const entry = await read(id);
+            if (mine === turn) draw(entry);
+        } catch (message) {
+            if (mine !== turn) return;
+            const isGone = message === t('This entry no longer exists.');
+            say('software-alert', typeof message === 'string' ? message : noServer(), undefined, isGone ? 'info' : 'danger');
+            if (!isGone) return;
+            // Taken off the last device, and nobody had entered more of it than its name and version
+            part('software-facts').textContent = '';
+            softwareDevices.show(null);
+            for (const name of ['software-edit', 'software-delete', 'software-key-show']) { const way = button(name); if (way) way.disabled = true; }
+        }
     }
     async function show(id: number) {
         const mine = ++turn, title = part('software-title'), wait = part('software-wait'), ways = [button('software-edit'), button('software-delete')];
         title.textContent = t('Software');
         part('software-facts').textContent = '';
+        softwareDevices.show(null);
         clearKey();
         if (mayChange) part('software-key-part').classList.add('d-none');
         hush('software-alert');
@@ -95,20 +138,18 @@
         try {
             const entry = await read(id);
             if (mine !== turn) return;
-            title.textContent = entry.title;
-            part('software-facts').innerHTML = factsHtml(entry);
-            if (mayChange) part('software-key-part').classList.toggle('d-none', !entry.hasKey);
+            draw(entry);
             keyOf = id;
-            for (const [i, go] of [() => softwareForm!.open(entry, entry.kind), () => askDelete(entry)].entries()) {
+            for (const [i, go] of [(now: SoftwareFull) => softwareForm!.open(now, now.kind), askDelete].entries()) {
                 const way = ways[i];
                 if (!way) continue;
                 way.disabled = false;
-                way.onclick = () => { frame('View').hide(); go(); };
+                way.onclick = () => { const now = shown ?? entry; frame('View').hide(); go(now); };
             }
         } catch (message) { if (mine === turn) say('software-alert', typeof message === 'string' ? message : noServer()); }
         if (mine === turn) wait.classList.add('d-none');
     }
-    part('softwareViewModal').addEventListener('hide.bs.modal', () => { turn++; clearKey(); });
+    part('softwareViewModal').addEventListener('hide.bs.modal', () => { turn++; shown = null; softwareDevices.show(null); clearKey(); });
 
     // ── The key of a licence ─────────────────────────────────────────────
     // It is asked for when somebody wants to see it, and only the value of its field ever has it. It goes with the window.
@@ -145,13 +186,13 @@
         } finally { if (mine === asks) way.disabled = false; }
     }
 
-    // A scanner types into whatever has the cursor and ends with Enter. Here only the key in the form takes a scan, wherever the cursor is: any other field
-    // gets back what it had, also the search of the page, which would write the code into the address. The Enter presses no button. A scan as in scan-keys.js:
+    // A scanner types into whatever has the cursor and ends with Enter. In the window of an entry it is meant for a device, wherever the cursor is; else
+    // only the key in the form takes one. Any other field gets back what it had, also the search of the page, which would write the code into the address. The Enter presses no button. A scan as in scan-keys.js:
     // at least three keys less than 50 ms apart, then Enter; some scanners send that twice. A key can have several lines, so its field gets every Enter.
     const GAP = 50, LEAST = 3, AGAIN = 300, search = part('software-list').querySelector('input[type=search]');
     let keys: SoftwareKeys | null = null, endedAt = -Infinity;
     window.addEventListener('keydown', (e) => {
-        const place = e.target as HTMLInputElement, at = e.timeStamp, inWindow = isShown('View') || isShown('Edit') || isShown('Delete');
+        const place = e.target as HTMLInputElement, at = e.timeStamp, inWindow = isShown('View') || isShown('Edit') || isShown('Delete') || isShown('Version');
         if (!inWindow && place !== search || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || window.softwareForm?.takes(place)) { keys = null; return; }
         if (e.key === 'Enter') {
             const scan = keys && at - keys.at < GAP && keys.code.trim().length >= LEAST ? keys : null, again = at - endedAt < AGAIN;
@@ -162,7 +203,7 @@
             if (!scan) return;
             endedAt = at;
             if (scan.before !== null) scan.place.value = scan.before;
-            if (isShown('Edit')) softwareForm!.refuse(); else showToast(t('Not taken. Scan it again.'), 'warning');
+            if (isShown('Edit')) softwareForm!.refuse(); else if (!isShown('View') || !softwareDevices.scan(scan.code.trim())) showToast(t('Not taken. Scan it again.'), 'warning');
             return;
         }
         if (e.key.length !== 1) return;
@@ -173,7 +214,7 @@
         keys.at = at;
     }, true);
 
-    window.softwareWindow = { read, say, hush, failed, day, every };
+    window.softwareWindow = { read, say, hush, failed, day, every, show, changed, late };
     document.addEventListener('DOMContentLoaded', () => {
         dropFromAddress('open', 'add');
         if (opensFirst !== null) void show(opensFirst);

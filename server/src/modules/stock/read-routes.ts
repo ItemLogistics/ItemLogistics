@@ -27,9 +27,11 @@ import type { Json } from '../../lib/dotnet-json.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { bindQuery } from '../../lib/query.ts';
+import { pageTexts } from '../../pages/texts.ts';
 import { jobHistory } from '../jobs/job-history.ts';
 import { firstItems, idBySku, reusableItems, scanned, searchItems } from '../../stock/list.ts';
 import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
+import type { Asking } from '../../stock/software-read.ts';
 import { itemStatus } from '../../stock/status.ts';
 import { itemUnits } from '../../stock/unit-status.ts';
 import { language, roles } from '../../visitor.ts';
@@ -58,7 +60,7 @@ export function numberKind(text: string): number | null {
     return kind;
 }
 
-export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: Texts): void {
+export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number): void {
     // One read transaction: a booking between two reads would give a status whose counts and records do not match
     const read = <T>(body: (d: Db) => T): T => db!.read((d) => {
         readTogether(d);
@@ -70,6 +72,8 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
     });
     // Results.Ok(null) wrote no body
     const orNothing = (c: Context, status: Json): Response => (status === null ? empty(c, 200) : ok(c, status));
+    // For whom the software on a piece is named (#459)
+    const asking = (c: Context): Asking => ({ texts: pageTexts(texts, language(c)), now: now() });
     /** A route of one item: the role, the Id, then the answer. */
     const ofItem = (path: string, answer: (c: Context, id: number) => Response): void => void app.get(path, (c) => {
         const stop = refused(c, db, SIGNED_IN);
@@ -91,10 +95,10 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
 
     ofItem('/api/inventory/status/:id', (c, id) => {
         const query = bindQuery(c.req.url, { unit: 'int?' });
-        return query === null ? empty(c, 400) : orNothing(c, read((d) => itemStatus(d, id, 'number', query.unit)));
+        return query === null ? empty(c, 400) : orNothing(c, read((d) => itemStatus(d, id, 'number', query.unit, asking(c))));
     });
 
-    ofItem('/api/inventory/units/:id', (c, id) => orNothing(c, read((d) => itemUnits(d, id))));
+    ofItem('/api/inventory/units/:id', (c, id) => orNothing(c, read((d) => itemUnits(d, id, asking(c)))));
 
     ofItem('/api/inventory/item/:id', (c, id) => {
         const status = read((d) => itemStatus(d, id, 'name'));

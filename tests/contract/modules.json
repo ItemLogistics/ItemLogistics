@@ -224,7 +224,10 @@
   {
     "module": "software",
     "node": [
+      "modules/settings/categories.ts",
+      "modules/terminal/view.ts",
       "pages/layout/nav.ts",
+      "pages/layout/tail.ts",
       "routes/table.ts",
       "stock/software-read.ts"
     ],
@@ -235,7 +238,12 @@
       "POST /api/software/add",
       "POST /api/software/change",
       "POST /api/software/delete",
-      "POST /api/software/{id:int}/key"
+      "POST /api/software/{id:int}/key",
+      "POST /api/software/find",
+      "POST /api/software/put",
+      "POST /api/software/take",
+      "POST /api/software/version",
+      "GET /api/software/choices"
     ],
     "pages": [
       "pages/software",

@@ -162,16 +162,6 @@
 </i>
 "Software"
 </a>
-<a class="topnav-link" href="/Reports">
-<i class="bi bi-bar-chart">
-</i>
-"Reports"
-</a>
-<a class="topnav-link" href="/Settings">
-<i class="bi bi-sliders">
-</i>
-"Settings"
-</a>
 </nav>
 <div data-keep="<acct>" id="desk-for">
 </div>
@@ -215,7 +205,7 @@
 <div class="position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index:1200">
 </div>
 <script id="app-config" type="application/json">
-"{\"tz\":\"Europe/Berlin\",\"canManage\":true,\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"orders\":false,\"services\":false,\"software\":true,\"numbers\":true,\"asset-number\":false,\"maintenance\":true,\"machines\":true,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true,\"audit\":true},\"currency\":\"$\"}"
+"{\"tz\":\"Europe/Berlin\",\"canManage\":false,\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"orders\":false,\"services\":false,\"software\":true,\"numbers\":true,\"asset-number\":false,\"maintenance\":true,\"machines\":true,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true,\"audit\":true},\"currency\":\"$\"}"
 </script>
 <script src="/lib/bootstrap/js/bootstrap.bundle.min.js">
 </script>
@@ -241,16 +231,6 @@
 <i class="bi bi-pc-display">
 </i>
 "Software"
-</a>
-<a class="menu-item" href="/Reports">
-<i class="bi bi-bar-chart">
-</i>
-"Reports"
-</a>
-<a class="menu-item" href="/Settings">
-<i class="bi bi-sliders">
-</i>
-"Settings"
 </a>
 <a class="menu-item" href="/Terminal">
 <i class="bi bi-tablet-landscape">
@@ -369,7 +349,7 @@
 </div>
 </div>
 </div>
-<div aria-labelledby="modal-item-name" class="modal fade il-item" data-can-book="1" data-can-write="1" id="itemDetailModal" tabindex="-1">
+<div aria-labelledby="modal-item-name" class="modal fade il-item" data-can-book="1" data-can-write="0" id="itemDetailModal" tabindex="-1">
 <div class="modal-dialog modal-dialog-scrollable">
 <div class="modal-content">
 <div class="il-item-back">
@@ -590,11 +570,6 @@
 "Jobs"
 </button>
 </li>
-<li class="nav-item" role="presentation">
-<button class="nav-link" data-bs-target="#view-pane-audit" data-bs-toggle="tab" id="view-tab-audit-btn" role="tab" type="button">
-"History"
-</button>
-</li>
 </ul>
 <div class="tab-content">
 <div class="tab-pane fade show active" id="view-pane-general" role="tabpanel">
@@ -713,20 +688,15 @@
 </label>
 <input class="form-control" id="adjust-notes" placeholder="Optional" type="text">
 </div>
-<button class="btn il-btn il-btn-go" type="submit">
+<button class="btn il-btn il-btn-go il-full" type="submit">
 <i class="bi bi-dash-lg">
 </i>
 "Consume stock"
 </button>
-<button class="btn il-btn" onclick="handleRestock()" type="button">
-<i class="bi bi-plus-lg">
-</i>
-"Refill"
-</button>
 </form>
 </section>
 </div>
-<div class="il-work d-none" data-can-book="1" data-can-write="1" id="actions-kit">
+<div class="il-work d-none" data-can-book="1" data-can-write="0" id="actions-kit">
 </div>
 </div>
 <div class="tab-pane fade" id="view-pane-jobs" role="tabpanel">
@@ -809,7 +779,7 @@
 </dl>
 </div>
 </div>
-<div class="tab-pane fade" data-can-write="1" id="view-pane-maintenance" role="tabpanel">
+<div class="tab-pane fade" data-can-write="0" id="view-pane-maintenance" role="tabpanel">
 <dl class="il-kv mb-3">
 <dt>
 "Last Maintained"
@@ -825,15 +795,6 @@
 </dd>
 </dl>
 <div id="modal-maintenance-actions">
-</div>
-</div>
-<div class="tab-pane fade" id="view-pane-audit" role="tabpanel">
-<div id="audit-list">
-</div>
-<div class="d-flex flex-wrap gap-2 mt-2">
-<button class="btn il-btn d-none" id="audit-show-more" onclick="showMoreAudit()" type="button">
-"Show more"
-</button>
 </div>
 </div>
 </div>
@@ -871,8 +832,6 @@
 <script src="/js/item-maintenance.js?v=<v>">
 </script>
 <script src="/js/item-jobs.js?v=<v>">
-</script>
-<script src="/js/item-audit.js?v=<v>">
 </script>
 <script src="/js/item-units.js?v=<v>">
 </script>
@@ -1408,10 +1367,6 @@
 <span class="il-st d-none" id="item-stock-badge">
 </span>
 </div>
-<a aria-label="Edit" class="btn il-btn il-btn-sq" href="#" id="item-edit-link" title="Edit">
-<i class="bi bi-pencil">
-</i>
-</a>
 </div>
 <div aria-label="Safety" class="il-note d-none" id="scan-sds-section" role="group">
 <span class="d-flex align-items-center gap-1" id="scan-sds-pictograms">
@@ -1503,15 +1458,10 @@
 </label>
 <input class="form-control" id="consume-notes" placeholder="Optional" type="text">
 </div>
-<button class="btn il-btn il-btn-go" id="btn-consume" onclick="doConsume()" type="button">
+<button class="btn il-btn il-btn-go il-full" id="btn-consume" onclick="doConsume()" type="button">
 <i class="bi bi-dash-lg">
 </i>
 "Consume stock"
-</button>
-<button class="btn il-btn" id="btn-restock" onclick="doRestock()" type="button">
-<i class="bi bi-plus-lg">
-</i>
-"Refill"
 </button>
 </div>
 </div>
@@ -1523,89 +1473,11 @@
 </h4>
 <div class="il-picks" id="search-results-list">
 </div>
-<button class="btn il-btn w-100 mt-2 d-none" id="picker-add-item" onclick="showQuickAddForm()" type="button">
-<i class="bi bi-plus-lg">
-</i>
-"Add New Item Instead"
-</button>
 </div>
 <div class="d-none text-center py-2" id="not-found">
 <p class="text-muted mb-2">
 "No item found."
 </p>
-<button class="btn il-btn" onclick="showQuickAddForm()" type="button">
-<i class="bi bi-plus-lg">
-</i>
-"Add Item"
-</button>
-</div>
-<div id="scanner-lookup-matched" style="display:none">
-</div>
-<input id="scanner-lookup-name" type="hidden">
-<input id="scanner-lookup-source" type="hidden">
-<div class="d-none" id="quick-add-form">
-<h4>
-"New Item"
-</h4>
-<div class="il-book">
-<div class="il-f il-full">
-<label for="qa-name">
-"Name"
-<span class="text-danger">
-"*"
-</span>
-</label>
-<input autocomplete="off" class="form-control" id="qa-name" type="text">
-<div class="il-err d-none" id="qa-name-error" role="alert">
-"Name is required."
-</div>
-</div>
-<div class="il-f il-full">
-<label for="qa-sku">
-"SKU / Barcode"
-</label>
-<div class="il-join">
-<input autocomplete="off" class="form-control" id="qa-sku" placeholder="Optional" type="text">
-<button aria-label="Lookup barcode" class="btn il-btn il-btn-sq" onclick="lookupQaBarcode()" title="Lookup barcode" type="button">
-<i class="bi bi-search">
-</i>
-</button>
-</div>
-</div>
-<input id="qa-metadata-source" type="hidden">
-<input id="qa-metadata-matched" type="hidden">
-<input id="qa-metadata-id" type="hidden">
-<div class="il-f">
-<label for="qa-type">
-"Item Type"
-</label>
-<select class="form-select" id="qa-type">
-<option value="1">
-"Reusable"
-</option>
-<option value="0">
-"Consumable"
-</option>
-</select>
-</div>
-<div class="il-f">
-<label for="qa-qty">
-"Qty"
-</label>
-<input class="form-control" id="qa-qty" min="1" type="number" value="1">
-</div>
-<div class="il-f il-full">
-<label for="qa-location">
-"Location"
-</label>
-<input autocomplete="off" class="form-control" id="qa-location" placeholder="Optional" type="text">
-</div>
-<button class="btn il-btn il-btn-go il-full" id="btn-quick-add" onclick="doQuickAdd()" type="button">
-<i class="bi bi-plus-lg">
-</i>
-"Add & Continue"
-</button>
-</div>
 </div>
 <button class="btn il-btn il-btn-quiet mt-3 w-100" onclick="resetScanner()" type="button">
 <i class="bi bi-arrow-left">
@@ -1672,6 +1544,8 @@
 <script src="/js/box-card.js?v=<v>">
 </script>
 <script src="/js/unit-card.js?v=<v>">
+</script>
+<script src="/js/unit-software.js?v=<v>">
 </script>
 <script src="/js/write-off.js?v=<v>">
 </script>

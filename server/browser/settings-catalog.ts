@@ -121,12 +121,14 @@ if (document.getElementById('manageCategoryModal')) {
     window.mgrCatAddItem = items.add;
 
     onSettingsRow('.js-manage-category', ({ id, name }) => items.open(id!, name!));
-    onSettingsRow('.js-edit-category', ({ id, name, color, locationRequired, template }) => {
+    onSettingsRow('.js-edit-category', ({ id, name, color, locationRequired, template, hasSoftware }) => {
         settingsField('editCatId').value = id!;
         settingsField('editCatName').value = name!;
         settingsField('editCatLocationRequired').checked = locationRequired === 'true';
         const templates = document.getElementById('editCatNumberTemplate') as HTMLSelectElement | null;    // only when the module is on
         if (templates) templates.value = template!;
+        const software = document.getElementById('editCatHasSoftware') as HTMLInputElement | null;    // that one too
+        if (software) software.checked = hasSoftware === 'true';
         chooseColour('editCat', color!);
         openSettingsWindow('editCategoryModal');
     });

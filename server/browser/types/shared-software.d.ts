@@ -25,9 +25,77 @@ interface SoftwareFull {
     readonly checkedOn: string | null;
     readonly checkedBy: string | null;
     readonly updatedAt: string;
+    /** Those it is on */
+    readonly devices: readonly SoftwareDevice[];
     /** These two only for Admin and Manager */
     readonly notes?: string | null;
     readonly hasKey?: boolean;
+}
+
+/** A device an entry is on, or one that can get it. */
+interface SoftwareDevice {
+    readonly unitId: number;
+    readonly itemId: number;
+    readonly item: string;
+    readonly serialNumber: string;
+    readonly place: string | null;
+    /** Who or what has it now */
+    readonly holder: string | null;
+}
+/** POST /api/software/find */
+interface SoftwareFound {
+    readonly devices: readonly SoftwareDevice[];
+    /** So many more there are, which are not named */
+    readonly more: number;
+    readonly isSimilar: boolean;
+    /** The one device it stands for */
+    readonly isExact: boolean;
+    /** Why no device is named */
+    readonly why: string | null;
+}
+/** GET /api/software/choices */
+interface SoftwareChoices {
+    readonly software: readonly { readonly name: string; readonly version: string | null }[];
+    readonly licences: readonly { readonly id: number; readonly label: string; readonly free: number; readonly seats: number }[];
+}
+/** POST /api/software/version */
+interface SoftwareMoved {
+    /** The entry the devices have now */
+    readonly id: number;
+    /** It took over the repeated check of the one before. */
+    readonly tookCheck: boolean;
+}
+
+/** The devices in the window of an entry (software-devices.js) */
+interface SoftwareDevices {
+    /** Draws them; null: none, while an entry is being read. */
+    show(entry: SoftwareFull | null): void;
+    /** A scan that was meant for a device; false: none is taken now. */
+    scan(code: string): boolean;
+    /** Everything that was scanned is booked or refused. */
+    settled(): Promise<void>;
+}
+
+/** What a piece has (unit-software.js) */
+interface UnitSoftwareParts {
+    /** For its card; null: it has none, and none can be added here. on: only for those who may change it */
+    card(unit: ItemUnit, on?: UnitSoftwareHandlers | null): HTMLElement | null;
+    /** Folded, below each row of a list of pieces ([data-piece]) */
+    rows(list: HTMLElement, pieces: UnitRow[], on: UnitSoftwareHandlers | null): void;
+}
+interface UnitSoftwareHandlers {
+    /** Runs a change, shows what it says or why it was refused, and reads the piece again. what: its name, the same for the same change */
+    run(what: string, send: () => Promise<string>): void;
+    /** A scanner typed into a field, which has again what it had. */
+    scan(code: string): void;
+    /** A field that something was typed into is gone. */
+    left?(): void;
+}
+
+/** A form at a piece, and the field that gets the cursor */
+interface UnitSoftwareForm {
+    readonly el: HTMLElement;
+    readonly first: HTMLInputElement;
 }
 
 /** The form of an entry (software-form.js) */

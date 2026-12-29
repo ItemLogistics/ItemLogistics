@@ -71,17 +71,15 @@ test('a check that was done, and a reminder that nobody wants again: days as day
 });
 
 test('what a piece gets, changes and loses is in the history of its item, with the version and the serial number', async (t) => {
-    const s = fixture(t), drill = s.drill('Laptop', 1), unit = s.unitOf(drill, '5CG1'), link = `/Inventory?open=${drill}`, old = await s.add('software', software({ version: '12' })), next = await s.add('software', software());
-    // The way a later release writes it
-    const write = async (sql: string, ...values: number[]): Promise<unknown> => {
-        await s.book(({ db }) => { db.prepare(sql).run(...values.map(BigInt)); });
-        return (await s.told('InventoryItem'))[0];
-    };
-    assert.deepEqual(await write(`INSERT INTO "DeviceSoftware" ("SoftwareId", "UnitId", "CreatedAt") VALUES (?, ?, '2026-12-15 12:00:00')`, old, unit), ['Updated', 'Laptop', link, ['Software: Debian 12', 'Serial number: 5CG1', 'Created on: Dec 15, 2026 12:00']]);
-    assert.deepEqual(await write('UPDATE "DeviceSoftware" SET "SoftwareId" = ? WHERE "UnitId" = ?', next, unit), ['Updated', 'Laptop', link, ['S/N 5CG1, Software: Debian 12 → Debian 13']]);
+    const s = fixture(t), item = s.computer('Laptop'), unit = s.unitOf(item, '5CG1'), link = `/Inventory?open=${item}`, old = await s.add('software', software({ version: '12', notes: 'stays' }));
+    const last = async (): Promise<unknown> => (await s.told('InventoryItem'))[0];
+    await s.putOn(unit, old);
+    assert.deepEqual(await last(), ['Updated', 'Laptop', link, ['Software: Debian 12', 'Serial number: 5CG1', 'Created on: Dec 15, 2026 12:00']]);
+    const { id: next } = await s.move(old, 'Debian 12', '13', [unit]);
+    assert.deepEqual(await last(), ['Updated', 'Laptop', link, ['S/N 5CG1, Software: Debian 12 → Debian 13']]);
     await s.change(old, software({ name: 'Debian', version: '12.9' }), {}, { now: NOW + 1_000 });
     assert.ok(JSON.stringify(await s.told('InventoryItem')).includes('Debian 12 → Debian 13'), 'what it was called then');
-    await write('DELETE FROM "DeviceSoftware" WHERE "UnitId" = ?', unit);
+    await s.takeOff(unit, next);
     await s.remove(old);
     assert.ok(JSON.stringify(await s.told('InventoryItem')).includes('Debian 12'));
     assert.equal((await s.access.readPaged((db) => checkHistory(db, null))).fault, null);

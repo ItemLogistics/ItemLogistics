@@ -54,6 +54,7 @@ ${g.table(['Was', 'Admin', 'Manager', 'Mitarbeiter', 'Betrachter'], [
     ['Ausleihen einem Vertrag zuordnen', g.yes, g.yes, g.yes, g.no],
     ['Software und Lizenzen ansehen', g.yes, g.yes, g.yes, g.yes],
     ['Software und Lizenzen anlegen, ändern und löschen, Lizenzschlüssel sehen', g.yes, g.yes, g.no, g.no],
+    ['Software und Lizenzen einem Gerät zuordnen, entfernen, Version ändern', g.yes, g.yes, g.yes, g.no],
     ['Artikel in Wartung geben und zurücknehmen', g.yes, g.yes, g.no, g.no],
     ['Artikel und Kisten durch Scannen umlagern, Prüfplätze benutzen', g.yes, g.yes, g.yes, g.no],
     ['Am Terminal arbeiten', g.yes, g.yes, g.yes, g.no],

@@ -1,0 +1,9 @@
+<script id="software-page" type="application/json">
+"{\"open\":66001,\"add\":\"licence\"}"
+</script>
+<script src="/js/software.js?v=<v>">
+</script>
+<script src="/js/software-devices.js?v=<v>">
+</script>
+<script src="/js/software-form.js?v=<v>">
+</script>

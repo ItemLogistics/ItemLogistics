@@ -197,7 +197,8 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/location-card.js')}"></script>
     <script src="${a.asset('/js/parts-card.js')}"></script>
     <script src="${a.asset('/js/box-card.js')}"></script>
-    <script src="${a.asset('/js/unit-card.js')}"></script>
+    <script src="${a.asset('/js/unit-card.js')}"></script>${ctx.modules['software'] === true ? html`
+    <script src="${a.asset('/js/unit-software.js')}"></script>` : ''}
     <script src="${a.asset('/js/write-off.js')}"></script>
     <script src="${a.asset('/js/item-level.js')}"></script>
     <script src="${a.asset('/js/check-in-undo.js')}"></script>

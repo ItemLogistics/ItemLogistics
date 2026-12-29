@@ -63,8 +63,18 @@
         removes.parentElement!.classList.toggle('d-none', !has);
         for (const name of NAMES) write(name, stored(entry)[name]);
         was = typed();
+        devices = entry?.kind === 'software' ? entry.used : 0;
+        warn();
         bootstrap.Modal.getOrCreateInstance(el).show();
     }
+    /** Software is one entry for all devices it is on. */
+    let devices = 0;
+    function warn() {
+        const box = part('software-all'), now = typed();
+        box.textContent = t('This changes it on all {0} devices. To update a single device, use Change version there.', devices);
+        box.classList.toggle('d-none', devices < 2 || now.name === was.name && now.version === was.version);
+    }
+    for (const name of ['name', 'version']) field(name).addEventListener('input', warn);
     removes.addEventListener('change', () => { key.disabled = removes.checked; if (removes.checked) key.value = ''; });
     el.addEventListener('shown.bs.modal', () => { if (edited === null) field('name').focus(); });
     el.addEventListener('hide.bs.modal', (e) => {
@@ -96,6 +106,8 @@
                 both.push(t('{0} was changed by somebody else. Now it is: {1}. Save again to replace that.', label(name), shown(name, now[name])));
         }
         was = now;
+        if (kind === 'software') devices = entry.used;
+        warn();
         return both;
     }
     function fields() {

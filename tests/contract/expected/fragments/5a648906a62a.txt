@@ -18,7 +18,7 @@
 <section aria-label="Software and licences" class="il-sheet il-inv" id="software-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search" value="s">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search">
 <button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
@@ -26,18 +26,15 @@
 </div>
 <span class="il-inv-count">
 <span>
-"8 entries"
+"11 entries"
 </span>
-<a href="/Software">
-"Clear filters"
-</a>
 </span>
 <div class="il-inv-sort">
 <select aria-label="Kind" autocomplete="off" class="form-select" name="kind" onchange="this.form.submit()">
-<option value="all">
+<option selected="selected" value="all">
 "Software and licences"
 </option>
-<option selected="selected" value="licence">
+<option value="licence">
 "Licences"
 </option>
 <option value="software">
@@ -45,13 +42,22 @@
 </option>
 </select>
 <select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
-<option value="current">
+<option selected="selected" value="current">
 "Not expired or still on a device"
+</option>
+<option value="free">
+"With free seats"
+</option>
+<option value="noend">
+"Without an end date"
+</option>
+<option value="unused">
+"On no device"
 </option>
 <option value="expired">
 "Expired"
 </option>
-<option selected="selected" value="all">
+<option value="all">
 "Everything"
 </option>
 </select>
@@ -78,6 +84,36 @@
 </tr>
 </thead>
 <tbody>
+<tr class="il-line" data-software="66005">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S late 9"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Software"
+</td>
+<td>
+"on 1 device"
+</td>
+<td class="il-soft-end">
+<span class="il-soft-word">
+"End"
+</span>
+"<date>"
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Expired"
+</span>
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
 <tr class="il-line" data-software="66006">
 <td>
 <button class="il-cl-name" type="button">
@@ -93,9 +129,9 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"2"
+"2 of 2 free"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
@@ -121,9 +157,9 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"10"
+"9 of 10 free"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
@@ -153,9 +189,9 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"1"
+"1 of 1 free"
 </td>
 <td class="il-soft-end">
 "No end"
@@ -178,9 +214,9 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"3"
+"3 of 3 free"
 </td>
 <td class="il-soft-end">
 "No end"
@@ -203,9 +239,9 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"2"
+"0 of 2 free"
 </td>
 <td class="il-soft-end">
 "No end"
@@ -228,12 +264,62 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"1"
+"1 of 1 free"
 </td>
 <td class="il-soft-end">
 "No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66010">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S rename 1"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Software"
+</td>
+<td>
+"On no device"
+</td>
+<td class="il-soft-end">
+<span class="il-soft-word">
+"End:"
+</span>
+"Not entered"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66003">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S system 13"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Software"
+</td>
+<td>
+"on 2 devices"
+</td>
+<td class="il-soft-end">
+<span class="il-soft-word">
+"End:"
+</span>
+"Not entered"
 </td>
 <td class="il-soft-check">
 </td>
@@ -253,9 +339,9 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"2"
+"2 of 2 free"
 </td>
 <td class="il-soft-end">
 "No end"
@@ -278,9 +364,9 @@
 </td>
 <td>
 <span class="il-soft-word">
-"Seats"
+"Seats:"
 </span>
-"3"
+"3 of 3 free"
 </td>
 <td class="il-soft-end">
 "No end"
@@ -338,6 +424,43 @@
 </div>
 </div>
 </div>
+<section aria-labelledby="software-on-title" class="d-none" id="software-on">
+<div class="il-bar">
+<h3 class="mb-0" id="software-on-title">
+"Devices"
+</h3>
+<button class="btn il-btn d-none" id="software-version-open" type="button">
+"Change version"
+</button>
+</div>
+<label class="il-label" for="software-scan">
+"Put on a device"
+</label>
+<div class="il-join">
+<input autocapitalize="off" autocomplete="off" class="form-control" id="software-scan" inputmode="none" placeholder="Type or scan…" spellcheck="false" type="text">
+<button aria-label="Search" class="btn il-btn il-btn-sq" id="software-scan-go" title="Search" type="button">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+<button aria-label="Start Camera" aria-pressed="false" class="btn il-btn il-btn-sq" id="software-camera" title="Start Camera" type="button">
+<i aria-hidden="true" class="bi bi-camera">
+</i>
+</button>
+</div>
+<div class="d-none" id="software-picture">
+<div class="scanner-viewport" id="software-viewport">
+<video autoplay="" id="software-video" muted="" playsinline="">
+</video>
+</div>
+</div>
+<input accept="image/*" capture="environment" class="d-none" id="software-photo" type="file">
+<div class="il-ord-said" id="software-said" role="status">
+</div>
+<div id="software-asked">
+</div>
+<div id="software-on-list">
+</div>
+</section>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn il-btn-risk" id="software-delete" type="button">
@@ -352,6 +475,38 @@
 </button>
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
 "Close"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="software-version-title" class="modal fade il-win il-soft-win" id="softwareVersionModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="software-version-title">
+"Change version"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="software-version-alert" role="alert">
+</div>
+<label class="il-label" for="software-new-version">
+"New version"
+</label>
+<input autocapitalize="off" autocomplete="off" class="form-control" id="software-new-version" maxlength="50" spellcheck="false" type="text">
+<div id="software-version-units">
+</div>
+<div class="il-soft-hint" id="software-version-done" role="status">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" id="software-version-go" type="button">
 </button>
 </div>
 </div>
@@ -386,6 +541,8 @@
 </label>
 <input autocomplete="off" class="form-control" id="software-version" maxlength="50" type="text">
 </div>
+<p class="il-note il-full d-none" id="software-all">
+</p>
 <div class="il-f il-half" data-only="licence">
 <label for="software-seats">
 "Seats"

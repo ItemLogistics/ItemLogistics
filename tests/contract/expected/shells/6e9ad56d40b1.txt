@@ -68,21 +68,10 @@
 "Open Camera"
 </span>
 </button>
-<button class="desk-btn desk-several" onclick="scanSeveralNow()" title="Scan several" type="button">
-<i class="bi bi-list-check">
-</i>
-<span>
-"Scan several"
-</span>
-</button>
 </div>
 <div class="desk-tools">
 <a class="topnav-btn" href="/UserGuide" title="User Guide">
 <i class="bi bi-book">
-</i>
-</a>
-<a class="topnav-btn" href="/Terminal" title="Terminal (touch checkout)">
-<i class="bi bi-tablet-landscape">
 </i>
 </a>
 <div class="dropdown">
@@ -162,9 +151,17 @@
 </i>
 "Software"
 </a>
+<a class="topnav-link" href="/Reports">
+<i class="bi bi-bar-chart">
+</i>
+"Reports"
+</a>
+<a class="topnav-link" href="/Settings">
+<i class="bi bi-sliders">
+</i>
+"Settings"
+</a>
 </nav>
-<div data-keep="<acct>" id="desk-for">
-</div>
 </header>
 <div id="content-wrapper">
 <main class="flex-grow-1 p-3 p-md-4" id="main" tabindex="-1">
@@ -232,10 +229,15 @@
 </i>
 "Software"
 </a>
-<a class="menu-item" href="/Terminal">
-<i class="bi bi-tablet-landscape">
+<a class="menu-item" href="/Reports">
+<i class="bi bi-bar-chart">
 </i>
-"Terminal"
+"Reports"
+</a>
+<a class="menu-item" href="/Settings">
+<i class="bi bi-sliders">
+</i>
+"Settings"
 </a>
 <a class="menu-item" href="/UserGuide">
 <i class="bi bi-book">
@@ -349,7 +351,7 @@
 </div>
 </div>
 </div>
-<div aria-labelledby="modal-item-name" class="modal fade il-item" data-can-book="1" data-can-write="0" id="itemDetailModal" tabindex="-1">
+<div aria-labelledby="modal-item-name" class="modal fade il-item" data-can-book="0" data-can-write="0" id="itemDetailModal" tabindex="-1">
 <div class="modal-dialog modal-dialog-scrollable">
 <div class="modal-content">
 <div class="il-item-back">
@@ -574,65 +576,6 @@
 <div class="tab-content">
 <div class="tab-pane fade show active" id="view-pane-general" role="tabpanel">
 <div class="il-work d-none" id="actions-reusable">
-<section class="il-work-do">
-<h3>
-"Check Out"
-</h3>
-<p class="il-note d-none" id="co-none">
-<i class="bi bi-info-circle">
-</i>
-"Out of stock - no units are available to check out."
-</p>
-<form autocomplete="off" class="il-book" id="co-form" novalidate="">
-<div class="il-f il-full">
-<label for="co-by">
-"Client"
-</label>
-<div class="position-relative">
-<input autocomplete="off" class="form-control" id="co-by" placeholder="Search by name…" type="text">
-<input id="co-client-id" type="hidden">
-<div class="client-list d-none" id="co-client-dd">
-</div>
-</div>
-<div class="il-err d-none" id="co-client-err" role="alert">
-"Please enter a name."
-</div>
-</div>
-<div class="il-f">
-<label for="co-qty">
-"Qty"
-</label>
-<div class="il-step">
-<button aria-hidden="true" data-step="-1" tabindex="-1" type="button">
-<i class="bi bi-dash-lg">
-</i>
-</button>
-<input id="co-qty" inputmode="numeric" min="1" type="number" value="1">
-<button aria-hidden="true" data-step="1" tabindex="-1" type="button">
-<i class="bi bi-plus-lg">
-</i>
-</button>
-</div>
-</div>
-<div class="il-f">
-<label for="co-job">
-"Job number"
-</label>
-<input autocomplete="off" class="form-control" id="co-job" maxlength="50" placeholder="Optional" type="text">
-</div>
-<div class="il-f il-full">
-<label for="co-notes">
-"Notes"
-</label>
-<input class="form-control" id="co-notes" placeholder="Optional" type="text">
-</div>
-<button class="btn il-btn il-btn-go il-full" type="submit">
-<i class="bi bi-box-arrow-up-right">
-</i>
-"Check Out"
-</button>
-</form>
-</section>
 <section class="il-work-out">
 <h3>
 "Active Checkouts"
@@ -653,50 +596,8 @@
 </section>
 </div>
 <div class="il-work d-none" id="actions-consumable">
-<section class="il-work-do">
-<h3>
-"Adjust Stock"
-</h3>
-<div class="mb-3" id="adjust-for">
 </div>
-<form autocomplete="off" class="il-book" id="adjust-form" novalidate="">
-<div class="il-f">
-<label for="adjust-qty">
-"Qty"
-</label>
-<div class="il-step">
-<button aria-hidden="true" data-step="-1" tabindex="-1" type="button">
-<i class="bi bi-dash-lg">
-</i>
-</button>
-<input id="adjust-qty" inputmode="numeric" min="1" type="number" value="1">
-<button aria-hidden="true" data-step="1" tabindex="-1" type="button">
-<i class="bi bi-plus-lg">
-</i>
-</button>
-</div>
-</div>
-<div class="il-f">
-<label for="adjust-job">
-"Job number"
-</label>
-<input autocomplete="off" class="form-control" id="adjust-job" maxlength="50" placeholder="Optional" type="text">
-</div>
-<div class="il-f il-full">
-<label for="adjust-notes">
-"Notes"
-</label>
-<input class="form-control" id="adjust-notes" placeholder="Optional" type="text">
-</div>
-<button class="btn il-btn il-btn-go il-full" type="submit">
-<i class="bi bi-dash-lg">
-</i>
-"Consume stock"
-</button>
-</form>
-</section>
-</div>
-<div class="il-work d-none" data-can-book="1" data-can-write="0" id="actions-kit">
+<div class="il-work d-none" data-can-book="0" data-can-write="0" id="actions-kit">
 </div>
 </div>
 <div class="tab-pane fade" id="view-pane-jobs" role="tabpanel">
@@ -1304,13 +1205,6 @@
 </i>
 </button>
 </div>
-<button aria-pressed="false" class="btn il-btn w-100 mt-2" id="scan-list-btn" onclick="toggleScanList()" type="button">
-<i class="bi bi-list-check">
-</i>
-<span id="scan-list-text">
-"Scan several"
-</span>
-</button>
 </div>
 <div class="text-center text-muted py-2 mb-2" id="scanner-idle">
 <span id="scanner-idle-label">
@@ -1485,10 +1379,6 @@
 "Scan Another Item"
 </button>
 </div>
-<div class="d-none" id="scan-list">
-<div data-account="<acct>" data-keep="<acct>" data-name="{{user-name}}" id="scan-list-box">
-</div>
-</div>
 </div>
 </div>
 </div>
@@ -1545,25 +1435,9 @@
 </script>
 <script src="/js/unit-card.js?v=<v>">
 </script>
+<script src="/js/unit-software.js?v=<v>">
+</script>
 <script src="/js/write-off.js?v=<v>">
-</script>
-<script src="/js/scan-pieces.js?v=<v>">
-</script>
-<script src="/js/scan-machines.js?v=<v>">
-</script>
-<script src="/js/scan-list-core.js?v=<v>">
-</script>
-<script src="/js/scan-list.js?v=<v>">
-</script>
-<script src="/js/scan-keys.js?v=<v>">
-</script>
-<script src="/js/scan-feedback.js?v=<v>">
-</script>
-<script src="/js/scan-several.js?v=<v>">
-</script>
-<script src="/js/install.js?v=<v>">
-</script>
-<script src="/js/machine-form.js?v=<v>">
 </script>
 <script src="/js/search-text.js?v=<v>">
 </script>
