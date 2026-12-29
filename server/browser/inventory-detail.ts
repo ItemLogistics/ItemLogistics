@@ -291,7 +291,7 @@ function showDetails(s: ItemDetails) {
 }
 
 // One checkout: who has how many since when, with the controls of the role. All texts are escaped here, controls are markup.
-// record: the Id of one in a machine, which takeOut (parts-card.js) asks below
+// record: the Id of one in a machine or in check, for what is asked below (parts-card.js, write-off.js)
 function outRow({ who, quantity, when, jobNumber, notes, serial, record }: OutRow, extra = '', controls = '') {
     const row = controls && `<div class="il-out-do">${controls}</div>`, isBeside = !extra && !controls.includes('<input');
     return `<div class="il-out"${record ? ` data-record="${record}"` : ''}>
@@ -326,7 +326,7 @@ function activeRow(c: CheckoutRecord) {
     // Of several pieces in a machine it is asked first how many come out: that question has a note of its own
     const back = _canBook ? `${c.installed && c.quantity > 1 ? '' : noteField('ci-notes-' + c.id)}
                 <button type="button" class="btn il-btn" onclick="handleCheckIn(${c.id}, ${!!c.check})"><i class="bi bi-box-arrow-in-down"></i>${returnText(c)}</button>` : '';
-    return outRow({ ...sayRecord(c, when), record: c.installed && c.id }, lost, back);
+    return outRow({ ...sayRecord(c, when), record: (c.installed || c.check) && c.id }, lost, back);
 }
 
 // Pieces in machines (#11) come after people and check, under a heading of their own. A row is one record, as it is booked
@@ -335,6 +335,7 @@ function buildActiveCheckouts(checkouts: CheckoutRecord[]) {
     const installed = rowsOf(true), others = rowsOf(false);
     redraw(document.getElementById('active-checkouts-list')!, (others.length ? outRows(others) : `<p class="text-muted mt-2">${t('No active checkouts.')}</p>`) +
         (installed.length ? `<h3 class="mt-3">${t('Installed')}</h3><div data-installed>${outRows(installed)}</div>` : ''));
+    if (_canWrite) checkouts.filter(c => c.check).forEach(offerWriteOff);
 }
 
 function lostRow(c: CheckoutRecord) {

@@ -79,16 +79,42 @@ function drawBadge(item: ItemStatus, left: number) {
     badge.className = `badge fs-6 ${!says ? 'd-none' : isOut ? 'bg-danger' : 'bg-warning text-dark'}`;
 }
 
+/** The page has this button for Admin and Manager only. */
+const mayManage = () => !!$id('term-restock-btn');
+
+// Written off without being lost (write-off.js)
+const WRITE_OFF: WriteOffLook = { open: 'btn btn-outline-danger term-btn px-3', risk: 'btn btn-danger term-btn px-3', btn: 'btn btn-outline-secondary term-btn px-3', input: 'form-control term-input' };
+async function termWriteOff(url: string, body: object): Promise<UnitQuestion | boolean> {
+    const no = lookupNo;
+    try {
+        const answer = await bookOne(url, body, sendAsking);
+        if (answer.status === 409) return await answer.json() as UnitQuestion;
+    } catch (message) {
+        showAlert(message || t('Action failed.'));
+        return false;
+    }
+    showAlert(t('Written off.'), 'success');
+    refresh(no);
+    return true;
+}
+
 /** Who has pieces of the item, each with the button that brings them back. */
 function drawHolders(item: ItemStatus) {
     const records = item.unit ? [] : partsLast(item.activeCheckouts || []);    // a piece has its own card
     // takeOut (parts-card.js) finds the row of a part in a machine by its record, and puts its question below it
     $('term-active-list').innerHTML = records.map((record) => `
-        <div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 term-co-item${record.installed ? ` flex-wrap gap-2" data-record="${record.id}` : ''}">
+        <div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 term-co-item${record.installed || record.check ? ` flex-wrap gap-2" data-record="${record.id}` : ''}">
             <div><span class="fw-semibold">${esc(holderText(record))}</span><span class="text-muted ms-1">${record.unit ? esc(serialText(record)) : `×${record.quantity}`}</span>
                 <div class="text-muted small">${fmtUtc(record.checkedOutAt, 'date')}</div></div>
             <button class="btn btn-success term-btn px-3" onclick="termCheckin(${record.id},${!!record.check})"><i class="bi bi-box-arrow-in-down me-1"></i>${returnText(record)}</button>
         </div>`).join('');
+    // In check it can be written off, too, for Admin and Manager
+    if (mayManage()) for (const record of records.filter((r) => r.check)) {
+        const back = document.querySelector(`#term-active-list [data-record="${record.id}"] > .btn`)!, buttons = document.createElement('div');
+        buttons.className = 'd-flex flex-wrap justify-content-end gap-2 ms-auto';
+        back.replaceWith(buttons);
+        buttons.append(writeOffButton(item, { record }, WRITE_OFF, () => buttons, { book: termWriteOff }), back);
+    }
     showIf('term-active', records.length > 0);
 }
 
@@ -96,7 +122,7 @@ function drawHolders(item: ItemStatus) {
 // pieces on the shelf all have a number: ask for one. The next scan is that number: the cursor goes into the field, but no keyboard of a
 // screen opens for it (sendScansTo takes the keys there), and a camera that read the label goes on
 function showPiece(item: ItemStatus) {
-    var box = $('term-reusable'), unit = item.unit, manage = !!$id('term-restock-btn');
+    var box = $('term-reusable'), unit = item.unit, manage = mayManage();
     box.querySelectorAll('[data-unit], [data-need]').forEach(function (el) { el.remove(); });
     if (window.machineForm) machineForm!.card(item, $('term-active'), { btn: 'btn btn-outline-secondary term-btn', chosen: 'btn btn-primary term-btn', input: 'form-control term-input' }, function () {});
     $('term-checkout-box').classList.toggle('d-none', unit ? !canTake(unit) || item.availableQuantity < 1 : needsSerial(item));
@@ -105,12 +131,12 @@ function showPiece(item: ItemStatus) {
     stepper.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(function (el) { el.disabled = !!unit; });
     if (unit) {
         var id = unit.id;
-        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', set: 'btn btn-outline-secondary term-btn px-3', put: 'btn btn-outline-primary term-btn w-100 mt-2', row: 'btn btn-outline-secondary term-btn' }, {
+        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', set: 'btn btn-outline-secondary term-btn px-3', put: 'btn btn-outline-primary term-btn w-100 mt-2', row: 'btn btn-outline-secondary term-btn', off: WRITE_OFF }, {
             open: termPick,
             back: function (r, isLinked) { termCheckin(r.id, !!r.check, isLinked ? id : null); },
             found: function (r) { termOnPiece('/api/inventory/found', { recordId: r.id, notes: null }, t('Marked as found.')); },
             link: function (r) { termOnPiece('/api/inventory/units/link', { id: id, recordId: r.id }, t('Changes saved.')); },
-            condition: function (condition) { termCondition(item, id, condition); },
+            condition: function (condition) { termCondition(item, id, condition); }, writeOff: termWriteOff,
             put: termOnPiece, scans: scans
         }));
         return;

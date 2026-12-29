@@ -24,7 +24,7 @@ import { search } from './module.ts';
 
 /** The version of what the index holds: of fold.ts, documents.ts and the translated sentences of the log, which test/activity-text.test.ts
     knows for each VERSION. A database with another one gets a new index. */
-export const VERSION = 4;
+export const VERSION = 5;
 /** Added for the items while the index has the additional numbers of the pieces (#457): so it is made anew when their module is switched. */
 const WITH_ASSETS = 1_000;
 const versionOf = (db: Db, part: PartName): number => (part === 'items' && hasAssetNumbers(db) ? VERSION + WITH_ASSETS : VERSION);

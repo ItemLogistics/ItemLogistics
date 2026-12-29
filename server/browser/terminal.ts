@@ -310,12 +310,15 @@ window.termStep = (id, by) => { inputOf(id).value = String(Math.max((parseInt(in
 
 // ── Booking ───────────────────────────────────────────────────────
 /** btn: off until the answer is there */
-function apiPost(url: string, body: object, btn?: HTMLButtonElement | null) {
+function apiPost(url: string, body: object, btn?: HTMLButtonElement | null, send = apiSend) {
     const setOff = (isOff: boolean) => { if (btn) btn.disabled = isOff; };
     setOff(true);
     var before = unbooked, no = lookupNo;
     unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
-    return apiSend(url, body).catch(function (msg) {
+    return send(url, body).then(function (answer) {
+        if (answer.status === 409 && no === lookupNo) unbooked = before;    // a question: nothing is booked yet
+        return answer;
+    }).catch(function (msg) {
         if (no === lookupNo) unbooked = before;
         if (msg === noAnswer()) refreshKeepingTyped(no);    // it may have been booked: the card shows what is true now
         throw msg;
@@ -351,11 +354,12 @@ window.termCheckout = () => {
     bookItem('term-checkout-btn', '/api/inventory/checkout', sent, says, { job: 'term-co-job', failed: t('Check out failed.') });
 };
 
-// The buttons of the card of a piece (unit-card.js), also those for its condition and its place, are off until it is shown again
-function bookOne(url: string, body: object) {
-    var buttons = $('term-reusable').querySelectorAll<HTMLButtonElement>('[data-act], [data-set], [data-set-condition], [data-put]');
+// The buttons of the card of a piece (unit-card.js), also those for its condition, its place and its write-off, are off until it is shown again
+function bookOne(url: string, body: object, send = apiSend) {
+    var buttons = $('term-reusable').querySelectorAll<HTMLButtonElement>('[data-act], [data-set], [data-set-condition], [data-put], [data-write-off]');
     buttons.forEach(function (b) { b.disabled = true; });
-    return apiPost(url, body).catch(function (msg) { buttons.forEach(function (b) { b.disabled = false; }); throw msg; });
+    var allow = function () { buttons.forEach(function (b) { b.disabled = false; }); };
+    return apiPost(url, body, null, send).then(function (answer) { if (answer.status === 409) allow(); return answer; }, function (msg) { allow(); throw msg; });
 }
 
 // unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)

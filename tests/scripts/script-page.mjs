@@ -6,7 +6,7 @@ import { webText } from '../../server/test/web-files.ts';
 export { browserScripts, isBrowserScript, webBytes, webPath, webText } from '../../server/test/web-files.ts';
 
 // The item window and the edit window in the order of the page (pages/layout/tail.ts)
-export const ITEM_WINDOW = ['client-pick.js', 'kept-client.js', 'item-level.js', 'check-in-undo.js', 'inventory-book.js', 'inventory-edit.js', 'inventory-detail.js', 'item-panel.js'];
+export const ITEM_WINDOW = ['client-pick.js', 'kept-client.js', 'item-level.js', 'check-in-undo.js', 'write-off.js', 'inventory-book.js', 'inventory-edit.js', 'inventory-detail.js', 'item-panel.js'];
 
 // Loads scripts by their names under /js/ into an empty page. Every element exists and has the given value; elements: those given whole.
 export function load(scripts, values = {}, elements = {}) {

@@ -78,7 +78,7 @@ test('what is installed: the machine, who has it or where it stands, and since w
     assert.deepEqual(cells(german).map((row) => row.slice(0, 3)), [['RAM', 'PC (S/N P1)', 'Anna']]);
     // The file has the same rows
     assert.ok(german.includes(`/Reports?handler=ExportCheckoutsCsv&amp;show=Installed&amp;client=${ANNA}&amp;q=&amp;from=&amp;to=&amp;overdue=`));
-    assert.match(await get(`?handler=ExportCheckoutsCsv&show=Installed&client=${ANNA}`), /SerialNumber,Machine Anna,,RAM,,1,Installed,2026-10-01 10:00,,,,,,PC \(S\/N P1\) $/);
+    assert.match(await get(`?handler=ExportCheckoutsCsv&show=Installed&client=${ANNA}`), /SerialNumber,Machine,CheckPlace Anna,,RAM,,1,Installed,2026-10-01 10:00,,,,,,PC \(S\/N P1\), $/);
 });
 
 test('expected back: a choice while it is asked or something is, the same page with a mark on each part, and a state of its own in the file', async (t) => {
@@ -94,7 +94,7 @@ test('expected back: a choice while it is asked or something is, the same page w
     for (const none of ['il-late', 'co-overdue', 'co-from', 'All clear']) assert.ok(!page.includes(none), none);
     assert.deepEqual(cells(await get('?tab=checkout&show=Installed', 'de')).map((row) => row[2]), ['Shelf A', 'Anna Wird zurückerwartet']);
     assert.ok((await get('?tab=checkout&show=ExpectedBack', 'de')).includes('>Filter: Wird zurückerwartet</p>'));
-    assert.match(await get('?handler=ExportCheckoutsCsv&show=ExpectedBack'), /SerialNumber,Machine Anna,,RAM,,1,Expected back,2026-10-01 10:00,,,,,,PC \(S\/N P1\) $/);
+    assert.match(await get('?handler=ExportCheckoutsCsv&show=ExpectedBack'), /SerialNumber,Machine,CheckPlace Anna,,RAM,,1,Expected back,2026-10-01 10:00,,,,,,PC \(S\/N P1\), $/);
     assert.match(await get('?handler=ExportCheckoutsCsv&show=Installed'), /,RAM,,2,Installed,.*,RAM,,1,Expected back,/);
     assert.equal(link(await get('?tab=checkout&show=ExpectedBack')), null);
 });

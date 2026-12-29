@@ -58,7 +58,7 @@ body { overflow: hidden auto; }
 .term-co-item { font-size: 1.05rem; }
 /* A part in a machine: its text is long, the button goes below it */
 .term-co-item[data-record] > .btn { margin-left: auto; }
-.term-co-item > .il-take { width: 100%; }
+.term-co-item > :is(.il-take, .il-note) { width: 100%; }
 .client-list { max-height: 240px; }
 .client-row { padding: .65rem .9rem; font-size: 1.1rem; }
 

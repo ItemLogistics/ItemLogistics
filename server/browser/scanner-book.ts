@@ -9,10 +9,13 @@ function scanQuantity(id: string): number | null {
 }
 function scanNotes(id: string): string | null { return scanField(id).value.trim() || null; }
 
-function book(url: string, body: object): Promise<Response> {
+function book(url: string, body: object, send = apiSend): Promise<Response> {
     var before = unbooked, no = lookupNo;
     unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
-    return apiSend(url, body).catch(function (msg) {
+    return send(url, body).then(function (answer) {
+        if (answer.status === 409 && no === lookupNo) unbooked = before;    // a question: nothing is booked yet
+        return answer;
+    }).catch(function (msg) {
         if (no === lookupNo) unbooked = before;
         if (msg === noAnswer()) refreshCurrentItem(no);    // it may have been booked: the card shows what is true now
         throw msg;
@@ -63,9 +66,9 @@ window.doCheckout = () => {
     }), t('Check out failed.'));
 };
 
-// The buttons of the records and of the card of a piece (unit-card.js), also those for its condition and its place, off until the answer is there
+// The buttons of the records and of the card of a piece (unit-card.js), also those for its condition, its place and its write-off, off until the answer is there
 function switchOff(): () => void {
-    const buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions :is([data-act], [data-set], [data-set-condition], [data-put])');
+    const buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions :is([data-act], [data-set], [data-set-condition], [data-put], [data-write-off])');
     const allow = (isAllowed: boolean): void => buttons.forEach((button) => { button.disabled = !isAllowed; });
     allow(false);
     return () => allow(true);
@@ -99,6 +102,23 @@ window.doCheckin = function (recordId, check, unitId) {
 };
 
 window.doMarkLost = (recordId) => { if (confirm(t('Mark this item as lost?'))) void bookOne('/api/inventory/lost', { recordId, notes: null }, t('Item marked as lost.'), t('Action failed.')); };
+
+// Written off without being lost (write-off.js), for Admin and Manager
+const WRITE_OFF: WriteOffLook = { open: 'btn il-btn il-btn-quiet il-btn-risk', risk: 'btn il-btn', btn: 'btn il-btn il-btn-quiet', input: 'form-control' };
+async function doWriteOff(url: string, body: object): Promise<UnitQuestion | boolean> {
+    const no = lookupNo, allowAgain = switchOff();
+    keptClient.touch();    // as apiSend does for a booking (kept-client.js)
+    try {
+        const answer = await book(url, body, sendAsking);
+        if (answer.status !== 409) { sayBooked(t('Written off.'), no); return true; }
+        allowAgain();
+        return await answer.json() as UnitQuestion;
+    } catch (message) {
+        allowAgain();
+        showActionAlert(typeof message === 'string' && message || t('Action failed.'));
+        return false;
+    }
+}
 
 // For Admin and Manager, on the card of a piece: it turned up, or it is the one that was lost without its number
 function doMarkFound(recordId: number): void { bookOne('/api/inventory/found', { recordId: recordId, notes: null }, t('Marked as found.'), t('Action failed.')); }

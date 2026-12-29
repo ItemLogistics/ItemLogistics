@@ -120,7 +120,7 @@ ${g.steps([
 ${g.part(null, 'Eine Nummer korrigieren oder entfernen')}
 <p>Der Stift neben einer Nummer korrigiert sie. Der Verlauf des Stücks bleibt. Das Kreuz entfernt die Nummer, solange das Stück auf Lager ist, und fragt, was mit ihm geschehen ist:</p>
 <ul>
-    <li>${g.w('Piece is gone (quantity -1)')} senkt die Menge um eins.</li>
+    <li>${g.w('Piece is gone (quantity -1)')} senkt die Menge um eins. Das berichtigt einen Fehler, zum Beispiel ein Stück, das es nie gab. Ein echtes Stück, das ausscheidet, wird ${g.see('broken-pieces', 'abgeschrieben')}.</li>
     <li>${g.w('Only remove the number')} behält die Menge. Das Stück hat dann keine Nummer.</li>
 </ul>
 <p>Wird dieselbe Nummer später wieder eingetragen, ist das Stück mit seinem Verlauf zurück.</p>
@@ -172,6 +172,41 @@ ${g.part(null, 'Die Stücke finden')}
     <li><strong>Im Inventar</strong> zeigt ${g.w('With a condition')} über der Liste die Artikel, die so ein Stück haben.</li>
     <li><strong>Im Bericht</strong> ${g.path('Reports', 'Serial numbers')} unter ${g.w('Condition')} wählen, welche Stücke die Liste zeigt, und auf ${g.w('Apply')} klicken. ${g.w('Print')} und ${g.w('Export CSV')} geben dieselben Stücke aus.</li>
 </ul>`,
+    },
+    'broken-pieces': {
+        title: 'Defekte Stücke und Testgeräte',
+        body: (g) => html`
+<p>Ein defektes Stück kann noch nützlich sein, zum Beispiel für Tests oder Schulungen. Zwei Dinge halten es von den anderen getrennt: ${g.see('conditions', 'Sein Zustand')} sagt, was mit ihm ist, und sein Platz sorgt dafür, dass es niemand mitnimmt. Ist es nicht mehr zu gebrauchen, wird es abgeschrieben.</p>
+
+${g.part(null, 'Ein defektes Stück behalten')}
+${g.steps([
+    html`Einmalig: unter ${g.path('Settings', 'Conditions')} einen Zustand wie „Defekt“ anlegen. Als ${g.w('Standard location')} ${g.see('check-places', 'einen Prüfplatz')} wählen, zum Beispiel das Reparaturregal.`,
+    html`Die Seriennummer des Stücks scannen und auf ${g.w('Set condition')} klicken.`,
+    html`Auf ${g.w('Put at {0}', 'Reparaturregal')} klicken und das Stück dort ablegen. Es ist dann in Prüfung, und niemand kann es ausleihen.`,
+])}
+<p>Ist es repariert, den Zustand entfernen und auf ${g.w('OK, back to stock')} klicken.</p>
+<p>Ein Testgerät, das ausgeliehen werden darf, braucht nur den Zustand. Es bleibt an einem normalen Lagerort, oder der Zustand bekommt einen Standard-Lagerort, der kein Prüfplatz ist.</p>
+<p>Ein Stück ohne Seriennummer kann keinen Zustand haben. Dafür einen Prüfplatz nur für defekte Stücke benutzen.</p>
+
+${g.part(null, 'Abschreiben, ohne es als verloren zu melden')}
+<p>Administratoren und Manager schreiben ab, was nicht mehr zu gebrauchen ist. Das geht bei einem Stück mit Seriennummer, das auf Lager ist, und bei allem, was in Prüfung ist:</p>
+${g.steps([
+    html`Das Stück scannen oder den Artikel öffnen. ${g.w('Write off')} steht auf der Karte und neben jedem Eintrag in Prüfung. In der Liste der Seriennummern ist es die Schaltfläche mit dem Minuszeichen.`,
+    html`Auf ${g.w('Write off')} klicken. Die App zeigt, wie hoch die Menge danach ist.`,
+    html`Bei Bedarf den Grund in ${g.w('Notes')} eintragen. Sind mehrere Stücke ohne Nummer in Prüfung, eintragen, wie viele davon ausscheiden.`,
+    html`Noch einmal auf ${g.w('Write off')} klicken.`,
+])}
+<p>Hat jemand das Stück, muss es zuerst zurückkommen. Ist es eingebaut, zuerst ausbauen. Sind andere Teile darin eingebaut, zuerst diese ausbauen. Wird ein Stück ohne Nummer abgeschrieben und hat der Artikel freie Stücke mit Nummer, kann die App fragen, welches es ist.</p>
+${g.warn('Das Abschreiben lässt sich nicht rückgängig machen.')}
+<p>${g.path('Reports', 'Lost Items')} zeigt das Stück unter ${g.w('Written off')}, mit dem Platz, an dem es war, der Notiz und wer es abgeschrieben hat. Wer es zuletzt hatte, steht dort nicht. Unter ${g.path('Reports', 'Checked Out')} steht es nicht, weil es nicht ausgeliehen war.</p>
+
+${g.part(null, 'Welche Schaltfläche wofür')}
+${g.table(['Was geschehen ist', 'Was zu tun ist'], [
+    ['Es ist defekt und bleibt hier', 'Ihm einen Zustand geben und es an einen Prüfplatz legen'],
+    ['Es ist defekt und wird entsorgt', html`${g.w('Write off')}`],
+    ['Es ist nicht zu finden', html`${g.w('Mark Lost')}. Taucht es nicht mehr auf, ${g.w('Write off')} unter ${g.w('Lost Items')}`],
+    ['Es gab es nie, die Nummer war ein Fehler', html`${g.w('Piece is gone (quantity -1)')} im Bearbeitungsfenster. Unter ${g.w('Written off')} steht es nicht, nur im ${g.w('Activity Log')}`],
+])}`,
     },
     'additional-number': {
         title: 'Zusatznummer',

@@ -7,6 +7,7 @@ import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks } from '../../../lib/zone.ts';
 import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
 import { lostCheckouts, writtenOffCheckouts, type CheckoutRecord } from '../../../stock/checkouts.ts';
+import { isDirect } from '../../../stock/dto.ts';
 import { machinesLater } from '../../../stock/machines.ts';
 import type { MachineNames } from '../../../stock/where-text.ts';
 import { sumOf } from '../../dashboard/summary.ts';
@@ -30,6 +31,8 @@ export interface LostRow {
     readonly notes: string | null;
     readonly writtenOffAt: string | null;
     readonly writtenOffBy: string | null;
+    /** It was written off without being lost (#455): lastCheckedOutBy says that it was in check, or is empty for the shelf, and nobody lost it. */
+    readonly direct: boolean;
     /** The serial number of the lost piece; null: none is known. */
     readonly serial: string | null;
     /** The additional number of that piece (#457), which is shown only while its module is on. */
@@ -65,7 +68,7 @@ async function report(db: Db, records: readonly CheckoutRecord[], { unknown, hol
             itemId: r.itemId, itemName: item?.name ?? unknown, itemLocation: r.shelf ?? item?.location ?? null, sku: item?.sku ?? null,
             lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, clientName: clientId === null ? null : clients.get(clientId)?.name ?? null,
             quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt, jobNumber: r.jobNumber, notes: r.notes,
-            writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, serial: r.serial, asset: r.asset, condition: r.condition,
+            writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, direct: isDirect(r), serial: r.serial, asset: r.asset, condition: r.condition,
             wasIn: !r.inMachine ? null : { machine, in: r.lost ? around : [] },
         };
         rows.push({ row, at: efTicks(newest(row)) });

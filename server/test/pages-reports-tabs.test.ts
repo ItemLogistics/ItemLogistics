@@ -38,7 +38,7 @@ const checkoutRow = (quantity: number): CheckoutRow => ({
 });
 const lostRow = (quantity: number): LostRow => ({
     itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, lastCheckedOutBy: 'Sam', storedBy: 'Sam', clientName: null, quantity, lostAt: TIME, jobNumber: null, notes: null,
-    writtenOffAt: null, writtenOffBy: null, serial: null, asset: null, condition: null, wasIn: null,
+    writtenOffAt: null, writtenOffBy: null, serial: null, asset: null, condition: null, direct: false, wasIn: null,
 });
 const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
     filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false, withInstalled: false }, rows, clients: new Map(), installed: { all: 0, here: 0 }, expected: false,

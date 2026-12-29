@@ -102,6 +102,8 @@
 "POST /api/inventory/units/remove": "rows",
 "POST /api/inventory/units/rename": "rows",
 "POST /api/inventory/writeoff": "rows",
+"POST /api/inventory/writeoff/check": "rows",
+"POST /api/inventory/writeoff/shelf": "rows",
 "POST /api/label-sizes": "rows",
 "POST /api/local/reset-admin": "rows",
 "POST /api/lookup/cache/clear": "event",

@@ -237,6 +237,32 @@ test('the condition in the edit window while requests wait: the last choice coun
     assert.deepEqual([41, 42].map(id => row(id).querySelector('[data-condition]').said), ['Broken', 'Broken']);
 });
 
+test('the condition of a piece without one while requests wait: the box shows what was chosen and offers "No condition" again (#455)', async () => {
+    const w = open(), field = w.byId('edit-serial'), row = () => w.byId('edit-serials').querySelector('[data-piece="42"]');
+    const choices = () => row().querySelectorAll('[data-set]').map(one => [one.said, one.getAttribute('aria-pressed')]);
+    const press = async nth => { row().querySelector('.il-conditions').tell('click', { target: row().querySelectorAll('[data-set]')[nth] }); await turn(); };
+    await w.edit(drill);
+    await w.answer({ quantity: 5, withoutNumber: 4, outWithout: 0, conditions, pieces: [piece(42, 'B', { condition: null })] });
+    field.value = 'C'; field.tell('keydown', { key: 'Enter' }); await turn();
+    w.asked().done(Response.json({ error: 'More numbers than pieces.', ask: 'quantity' }, { status: 409 })); await turn();
+    row().querySelector('[data-set-condition]').click();
+    assert.deepEqual(choices(), [['Broken', 'false'], ['Test device', 'false']]);
+    await press(0);
+    assert.deepEqual(choices(), [['Broken', 'true'], ['Test device', 'false'], ['No condition', 'false']]);
+    await press(2);
+    assert.deepEqual(choices(), [['Broken', 'false'], ['Test device', 'false']]);
+    w.none();
+    w.press('[data-no]'); await turn();
+    for (const condition of [BROKEN, null]) assert.deepEqual(await w.answer({ id: 42, condition }), ['POST', '/api/inventory/units/condition', { id: 42, conditionId: condition && condition.id }]);
+    w.none();
+    assert.equal(row().querySelector('[data-condition]'), null);
+    // Nothing waits: the answer closes the box
+    row().querySelector('[data-set-condition]').click();
+    await press(0);
+    await w.answer({ id: 42, condition: BROKEN });
+    assert.deepEqual([row().querySelector('.il-conditions'), row().querySelector('[data-set-condition]').getAttribute('aria-expanded')], [null, 'false']);
+});
+
 test('a write-off that asks: the box below the row, one answer for each piece, and nothing is booked without one', async () => {
     const w = open(), asked = []; let now = 5000, says = true;
     Object.assign(w.page, { performance: { now: () => now }, confirm: text => { asked.push(text); return says; },

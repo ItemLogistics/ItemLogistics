@@ -1,4 +1,4 @@
-// Bookings of one piece with a serial number (#10): out, back, lost, found and written off (src/stock/records.ts), the record
+// Bookings of one piece with a serial number (#10): out, back, lost and found (src/stock/records.ts), written off (src/stock/write-off.ts), the record
 // that gets its piece later (linkUnit), and a shelf of its own (setUnitPlace); what is refused, and in which words; bookings by
 // SKU beside numbered pieces; and that a message and a log line name the piece. At the end of each test the counters are those of the
 // records and no row points at one that is gone.

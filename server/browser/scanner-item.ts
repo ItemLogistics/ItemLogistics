@@ -91,24 +91,28 @@ function renderReusableActions(item: ItemStatus): void {
     document.getElementById('action-job')?.closest('.il-f')!.classList.toggle('il-full', !!unit);
     if (unit) {
         quantity.value = '1';
-        actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk', set: 'btn il-btn', put: 'btn il-btn w-100 mt-2', row: 'btn il-btn' }, {
+        actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk', set: 'btn il-btn', put: 'btn il-btn w-100 mt-2', row: 'btn il-btn', off: WRITE_OFF }, {
             open: lookupById,
             back: function (r, isLinked) { doCheckin(r.id, !!r.check, isLinked ? unit!.id : null); },
             lost: function (r) { doMarkLost(r.id); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit!.id); },
-            condition: function (id) { doSetCondition(item, unit!.id, id); },
+            condition: function (id) { doSetCondition(item, unit!.id, id); }, writeOff: doWriteOff,
             put: function (url, body, said) { void bookOne(url, body, said, t('Action failed.')); }, scans: scans
         }));
     } else if (needsSerial(item) && scans) askSerial(item, actions);
     var checkouts = unit ? [] : partsLast(item.activeCheckouts || []);
     showScanPart('active-checkouts', checkouts.length > 0);
     scanPart('checkout-list').innerHTML = checkouts.map(function (c) {
-        return '<div class="il-out"' + (c.installed ? ' data-record="' + c.id + '"' : '') + '><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>' + (c.unit ? escHtml(serialText(c)) : 'x' + c.quantity) + '</span> ' +
+        return '<div class="il-out"' + (c.installed || c.check ? ' data-record="' + c.id + '"' : '') + '><div class="il-out-say"><p><b>' + escHtml(holderText(c)) + '</b> <span>' + (c.unit ? escHtml(serialText(c)) : 'x' + c.quantity) + '</span> ' +
             '<span class="text-muted">' + window.fmtUtc(c.checkedOutAt, 'date') + '</span></p></div>' +
             (scans ? '<div class="il-out-do">' +
             (window.canManage ? '<button type="button" class="btn il-btn il-btn-quiet il-btn-risk" onclick="doMarkLost(' + c.id + ')">' + t('Mark Lost') + '</button>' : '') +
             '<button type="button" class="btn il-btn" onclick="doCheckin(' + c.id + ',' + !!c.check + ')"><i class="bi bi-box-arrow-in-down"></i>' + escHtml(returnText(c)) + '</button>' +
             '</div>' : '') + '</div>';
     }).join('');
+    if (window.canManage) checkouts.filter(function (c) { return !!c.check; }).forEach(function (c) {
+        var buttons = document.querySelector('#checkout-list [data-record="' + c.id + '"] .il-out-do');
+        if (buttons) buttons.prepend(writeOffButton(item, { record: c }, WRITE_OFF, function () { return buttons!; }, { book: doWriteOff }));
+    });
     if (window.machineForm) machineForm!.card(item, scanPart('active-checkouts'), { btn: 'btn il-btn', chosen: 'btn il-btn il-btn-go', input: 'form-control' }, pageIsOld);
 }
 

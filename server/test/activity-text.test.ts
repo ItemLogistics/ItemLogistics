@@ -198,7 +198,7 @@ const WORDS: readonly (readonly [expression: RegExp, file: string, written: RegE
     [/^(from|to)$/, 'stock/item-convert.ts', /const \[from, to\] = .*/],
 ];
 /** What stands in a line without quotes around it and is no wording: counts, roles, the job number, a number of a piece, the note. */
-const BARE = /^(?:(?:\w+\.)*quantity|items|notes|job|role\((?:user|edit)\.role\)|(?:before|old\.unit!)\.serialNumber)$/;
+const BARE = /^(?:(?:\w+\.)*quantity|left|items|notes|job|role\((?:user|edit)\.role\)|(?:before|old\.unit!)\.serialNumber)$/;
 
 /** The texts written in a piece of the source, each with everything it can become. */
 function textsIn(code: string): string[] {
@@ -294,6 +294,7 @@ const LOG_TEXTS: Readonly<Record<number, string>> = {
     2: 'b90654b595dc',
     3: '41be4610717e',
     4: 'ea66bc4b0a76',
+    5: '24e101c6a697',
 };
 test('the full-text search has the languages it was told, and gets a new index when one of their texts changes', () => {
     const line = "'Max' checked out 2x 'Bohrer'";

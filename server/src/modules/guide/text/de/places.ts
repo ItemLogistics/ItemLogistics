@@ -140,7 +140,7 @@ ${g.steps([
     html`Auf ${g.w('OK, back to stock')} klicken.`,
     'Das Stück an seinen festen Platz zurücklegen.',
 ])}
-<p>Oder den Artikel und dann das Etikett eines Regals scannen. Auf der Schaltfläche steht dann zum Beispiel ${g.w('Check finished. Usual place stays {0}', 'Regal A3')}. Ist das Stück defekt oder fehlt es, klickt ein Administrator oder Manager auf ${g.w('Mark Lost')}.</p>
+<p>Oder den Artikel und dann das Etikett eines Regals scannen. Auf der Schaltfläche steht dann zum Beispiel ${g.w('Check finished. Usual place stays {0}', 'Regal A3')}. Fehlt das Stück, klickt ein Administrator oder Manager auf ${g.w('Mark Lost')}. Ist es defekt, bleibt es dort und bekommt ${g.see('conditions', 'einen Zustand')}, oder es wird abgeschrieben, siehe ${g.see('broken-pieces')}.</p>
 ${g.note(html`${g.w('Move to {0}', 'Regal A3')} ändert nur den festen Platz. Freigegeben wird damit nichts.`)}
 <p><strong>Wie die Stücke zählen:</strong> Zur Gesamtmenge gehören sie weiter, sind aber weder verfügbar noch ausgeliehen. Im Artikel, in der Übersicht und in den Berichten stehen sie unter ${g.w('In check')}. Das Etikett des Prüfplatzes zeigt beim Scannen, was dort wartet.</p>
 <p>Ein Prüfplatz lässt sich nicht löschen oder ausschalten, solange dort etwas in Prüfung ist oder von dort als verloren gemeldet wurde. In dieser Zeit lässt er sich nur mit einem anderen Prüfplatz zusammenlegen.</p>`,

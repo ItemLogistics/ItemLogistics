@@ -5,7 +5,8 @@
 // a quote or a line end. The import takes the apostrophe of a guarded cell off again. The inventory ends with
 // SerialNumbers, which the import reads (#10). The three lists end with SerialNumber, the piece a line is about, and Machine, the
 // one a part is in or was in (#11). A machine is only there and never in the column of who had it, and the client is the one who
-// has the machine. A part expected back from that client has its own state in the files of the checkouts, the jobs and the pieces.
+// has the machine. The checkouts have CheckPlace behind it, where something is in check (#455). What was written off without being lost has
+// no time it was lost, and where it was in the place of who had it. A part expected back from that client has its own state in the files of the checkouts, the jobs and the pieces.
 // The additional number of a piece (#457) is there only while its module is on, under the name an admin gave it: in the list of the pieces
 // behind their serial numbers, and at the end of the lost ones. The condition of a piece (#455) is the last column of both, only while there is one.
 // The audit history (#236) has a line for each value that changed, and at its end the number and the check value of the last entry.
@@ -44,11 +45,12 @@ const parts = (header: string, lines: Iterable<string>, signal?: AbortSignal): P
 /** A part expected back has a state of its own. */
 const stateOf = ({ expectedBack, standing }: { readonly expectedBack: boolean; readonly standing: string }): string => (expectedBack ? 'Expected back' : standing);
 
-export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
+/** place: with the check place of what is in check, in the last column; a client has nothing there. */
+export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal, place = true): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber', 'Machine'], separator),
+    return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber', 'Machine', ...(place ? ['CheckPlace'] : [])], separator),
         rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' || r.machine !== null ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), stateOf(r), csvTime(r.checkedOutAt),
-            csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial, r.machine], separator)), signal);
+            csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial, r.machine, ...(place ? [r.checkPlace] : [])], separator)), signal);
 }
 
 function* jobLines(jobs: readonly JobSummary[]): Generator<(string | null)[]> {
@@ -79,8 +81,8 @@ export interface PieceColumns {
 export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSignal, { asset, conditions }: PieceColumns = { asset: null, conditions: false }): Promise<string[]> {
     const separator = csvSeparator(lang);
     return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes', 'SerialNumber', 'Machine', ...(asset === null ? [] : [headedAssetNumberName(asset)]), ...(conditions ? ['Condition'] : [])], separator),
-        rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.wasIn === null ? r.storedBy : '', r.clientName, r.jobNumber,
-            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset]), ...(conditions ? [r.condition] : [])], separator)), signal);
+        rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.direct && r.storedBy === '' ? 'On the shelf' : r.wasIn === null ? r.storedBy : '', r.clientName, r.jobNumber,
+            r.direct ? '' : csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset]), ...(conditions ? [r.condition] : [])], separator)), signal);
 }
 
 /** The pieces with a serial number. What is in check, or was lost there, has its place in a column of its own and nobody in that of a person. */

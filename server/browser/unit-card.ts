@@ -19,7 +19,7 @@ window.conditionHtml = function (unit) {
 // The button that opens what the piece can get, right behind the element after(), and closes it again. They are buttons and no list to choose from: a code that is
 // scanned while such a list has the cursor would choose in it. set(id): one was pressed, null for "No condition". The one the piece has only closes it.
 // kept: an element with the note which piece is open, so that a list that is drawn anew shows it again. waiting(): what was chosen last and is not stored yet,
-// undefined without such: that is what one more press is compared with, or the old condition could not be chosen again
+// undefined without such: that is the chosen one of the box and what one more press is compared with, or the old condition, also none, could not be chosen again
 function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { btn: string; choice: string; isIcon?: boolean }, after: () => Element, set: (id: number | null) => void, kept?: HTMLElement, waiting?: () => number | null | undefined): HTMLButtonElement {
     var button = document.createElement('button'), box: HTMLElement | null = null, now = unit.condition ? unit.condition.id : null;
     var words = now === null ? t('Set condition') : t('Change condition');
@@ -28,6 +28,7 @@ function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { 
     button.setAttribute('data-set-condition', '');
     button.innerHTML = '<i class="bi bi-bandaid' + (look.isIcon ? '' : ' me-1') + '" aria-hidden="true"></i>' + (look.isIcon ? '' : escHtml(words));
     if (look.isIcon) { button.title = words; button.setAttribute('aria-label', words + ': ' + serialText({ unit: unit })); }
+    function chosen(): number | null { var waits = waiting && waiting(); return waits === undefined ? now : waits; }
     function isKept(): boolean { return !!kept && kept.getAttribute('data-condition-of') === String(unit.id); }
     function show(isOpen: boolean): void {
         button.setAttribute('aria-expanded', String(isOpen));
@@ -36,21 +37,25 @@ function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { 
         box = null;
         if (!isOpen) return;
         var choices: { id: number | null; html: string }[] = conditions.map(function (c) { return { id: c.id, html: tagPillHtml(c.name) }; });
-        if (now !== null) choices.push({ id: null, html: escHtml(t('No condition')) });
+        var is = chosen();
+        if (now !== null || is !== null) choices.push({ id: null, html: escHtml(t('No condition')) });
         box = document.createElement('div');
         box.className = 'il-conditions';
         box.setAttribute('role', 'group');
         box.setAttribute('aria-label', t('Condition') + ': ' + serialText({ unit: unit }));
         box.innerHTML = choices.map(function (choice, i) {
-            return '<button type="button" class="' + look.choice + '" data-set="' + i + '" aria-pressed="' + (choice.id === now) + '">' + choice.html + '</button>';
+            return '<button type="button" class="' + look.choice + '" data-set="' + i + '" aria-pressed="' + (choice.id === is) + '">' + choice.html + '</button>';
         }).join('');
         box.addEventListener('click', function (e) {
             var pressed = (e.target as Element).closest<HTMLElement>('[data-set]');
             if (!pressed) return;
-            var id = choices[+pressed.dataset.set!]!.id, chosen = waiting && waiting();
-            if (id === (chosen === undefined ? now : chosen)) { show(false); button.focus(); return; }
+            var id = choices[+pressed.dataset.set!]!.id;
+            if (id === chosen()) { show(false); button.focus(); return; }
             if (kept) kept.removeAttribute('data-condition-of');
             set(id);
+            if (!waiting || !box) return;
+            show(true);    // with what was chosen: the list is drawn anew only with the answer, and the box is closed then
+            if (kept) kept.removeAttribute('data-condition-of');
         });
         after().after(box);
     }
@@ -139,10 +144,10 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     };
     window.saidThere = function (box) { return box.querySelector('[data-there]:checked') ? 0 : null; };
 
-    // can: { book, manage }, what the role may do. look: { btn, risk, set, put, row }, the classes of the buttons; set: those for the condition.
+    // can: { book, manage }, what the role may do. look: { btn, risk, set, put, row, off }, the classes of the buttons; set: those for the condition; off: as in write-off.js.
     // on: what they do. With the record they are about: back(record, isLinked): it comes back; isLinked: the record does not name the piece
     // yet; found; link: this lost record is about the piece; lost: only where the card has that button. Without one: condition(id): the piece
-    // gets this condition, null for none; put(url, body, said) and scans: as for putOffer (location-card.js); open(id, unit): a part in it was chosen.
+    // gets this condition, null for none; writeOff(url, body): it is written off without being lost, as book in write-off.js; put(url, body, said) and scans: as for putOffer (location-card.js); open(id, unit): a part in it was chosen.
     window.unitCard = function (item, can, look, on) {
         var unit = item.unit!, record = unit.record, records: CheckoutRecord[] = [], box = document.createElement('div');
         function button(act: UnitCardAct, r: CheckoutRecord, text: string, icon?: string, risk?: boolean): string {
@@ -190,8 +195,11 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         }
 
         if (unit.history.length) parts.push('<details class="mt-2"><summary>' + t('Checkout History') + ' (' + unit.history.length + ')</summary>' +
-            unit.history.map(function (r) { return '<div class="small mt-1"><b>' + escHtml(holderText(r)) + '</b> <span class="text-muted">' +
-                withJob(r, [day(r.checkedOutAt) + ' – ' + day(r.checkedInAt)]) + '</span></div>'; }).join('') + '</details>');
+            unit.history.map(function (r) {
+                // Written off without being lost: nobody had it on the shelf (#455)
+                var who = r.direct ? t('Written off') : holderText(r), about = r.direct ? line([r.checkedOutBy ? holderText(r) : t('On the shelf'), day(r.writtenOffAt)]) : withJob(r, [day(r.checkedOutAt) + ' – ' + day(r.checkedInAt)]);
+                return '<div class="small mt-1"><b>' + escHtml(who) + '</b> <span class="text-muted">' + about + '</span></div>';
+            }).join('') + '</details>');
 
         box.className = 'border rounded p-3 mb-3 text-break';
         box.setAttribute('data-unit', String(unit.id));
@@ -214,6 +222,8 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             var put = putOffer(item as ItemStatus, look.put, on);
             if (put) its.after(put);
         }
+        var off = can.manage && writeOffRow(item, look.off, { book: on.writeOff }), past = box.querySelector('details');
+        if (off && past) past.before(off); else if (off) box.append(off);
         box.addEventListener('click', function (e) {
             var pressed = (e.target as Element).closest<HTMLElement>('[data-act]');
             if (!pressed) return;

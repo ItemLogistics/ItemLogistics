@@ -60,12 +60,13 @@ int(record.itemId), int(record.id), record.checkedInAt) !== undefined || wentIn(
 /** Whether the record was one of a part in a machine. */
 const wasInstalled = (change: StockChange, record: RecordRow): boolean => record.installedIn !== null || wentIn(change, record.itemId, record.checkedOutAt);
 
-/** Whether the pieces of the record are still on the shelf: the numbered one itself, else as many. fitted: whether they leave a place for each numbered one is asked afterwards. */
+/** Whether the pieces of the record are still on the shelf: the numbered one itself, never another one in place of one that has left the stock since, else as many. fitted: whether they leave a place for each numbered one is asked afterwards. */
 function areThere(change: StockChange, item: StockItem, record: RecordRow, fitted: boolean): boolean {
     if (hasPiece(change.db, record.id)) {
         const piece = unitById(change.db, record.unit!.id);
         return piece !== null && freeAndAvailable(change.db, item, piece);
     }
+    if (record.unit !== null && unitById(change.db, record.unit.id)?.leftStock === true) return false;
     return Math.min(availableOf(item), (fitted ? null : pieceCounts(change.db, item))?.withoutNumber ?? Infinity) >= record.quantity;
 }
 
@@ -83,9 +84,9 @@ function namedBefore(change: StockChange, item: StockItem & { readonly name: str
     return before && (before.retired ? { id: before.id, serialNumber: before.serialNumber } : null);
 }
 
-/** The other records without a number that this release ended, from the same check place at the same time. */
+/** The other records without a number that this release ended, from the same check place at the same time. One whose piece has left the stock since had its number then. */
 const releasedWith = (change: StockChange, { id, itemId, checkedInAt }: RecordRow): RecordRow[] => all(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
-    INNER JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id" LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
+    INNER JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id" LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND ("n"."RetiredAt" IS NULL OR "n"."LeftStock" <> 0)
     WHERE "r"."InventoryItemId" = ?1 AND "r"."Id" <> ?2 AND "r"."CheckedInAt" = ?3 AND "r"."IsLost" = 0 AND "r"."WrittenOffAt" IS NULL AND "n"."Id" IS NULL
         AND "m"."LocationId" = (SELECT "LocationId" FROM "CheckRecords" WHERE "CheckoutRecordId" = ?2) ORDER BY "r"."Id"`, int(itemId), int(id), checkedInAt).map(recordRow);
 

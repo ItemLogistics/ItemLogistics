@@ -16,7 +16,7 @@ ${g.steps([
 ${g.table(['Report', 'What it shows'], [
     [g.w('Stock Levels'), html`All items with quantity, available number, location and expiry date. ${g.w('Low Stock Only')} shows only the items to reorder.`],
     [g.w('Checked Out'), 'Who has what, and for how long. Earlier checkouts are here too, see below.'],
-    [g.w('Lost Items'), html`What is lost, and who had it last. ${g.w('Written off')} shows what was written off, when and by whom.`],
+    [g.w('Lost Items'), html`What is lost, and who had it last. ${g.w('Written off')} shows what was written off, when and by whom, also what ${g.see('broken-pieces', 'was not lost')}.`],
     [g.w('Take Inventory'), 'A list to print for counting the stock, see below.'],
     [g.w('Serial numbers'), html`Every piece with a serial number: where it belongs, its status and who has it. The report is there only while the module ${g.see('additional-number')} is on or there are ${g.see('conditions', 'conditions')}.`],
     [g.w('Incomplete Kits'), html`Which ${g.see('kits', 'kits')} cannot be put together at the moment, and what is missing.`],
@@ -100,7 +100,7 @@ ${g.part(null, 'How long entries are kept')}
 
 ${g.part(null, 'Exporting')}
 <p>Admins, Managers and Viewers open ${g.w('Reports')} and click ${g.w('Export inventory (CSV)')}. The file holds all items. Some reports have ${g.w('Export CSV')} instead, which saves the list of the report. The checkouts of one client can be saved in the window of the client, by Staff too.</p>
-<p>The headings in the files are always English. Only the column of the ${g.see('additional-number')} has the name that an Admin gave the number. While there are ${g.see('conditions', 'conditions')}, ${g.w('Serial numbers')} and ${g.w('Lost Items')} have the condition of each piece in the last column. Commas stand between the columns. In the lists of the reports and of a client it is semicolons if the app is shown in German.</p>
+<p>The headings in the files are always English. Only the column of the ${g.see('additional-number')} has the name that an Admin gave the number. While there are ${g.see('conditions', 'conditions')}, ${g.w('Serial numbers')} and ${g.w('Lost Items')} have the condition of each piece in the last column. The file of ${g.w('Checked Out')} ends with <code>CheckPlace</code>, the check place of what is in check. Commas stand between the columns. In the lists of the reports and of a client it is semicolons if the app is shown in German.</p>
 ${g.note(html`A cell that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> gets an apostrophe in front, so that no spreadsheet takes it for a formula. The import removes it again.`)}
 
 ${g.part(null, 'Importing')}

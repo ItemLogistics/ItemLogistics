@@ -37,7 +37,7 @@ ${g.part(null, 'Wenn etwas verloren geht')}
     <li>${g.w('Write off')}: Der Artikel bleibt verloren. Die Gesamtmenge sinkt um diese Stücke. Hat der Artikel freie Stücke mit Seriennummer, fragt die App zuerst, welches es ist.</li>
 </ul>
 ${g.warn('Das Abschreiben lässt sich nicht rückgängig machen. Taucht der Artikel doch noch auf, die Menge von Hand erhöhen.')}
-<p>${g.path('Reports', 'Lost Items')} zeigt, was verloren ist und was abgeschrieben wurde.</p>`,
+<p>${g.path('Reports', 'Lost Items')} zeigt, was verloren ist und was abgeschrieben wurde. Ein defektes Stück ist nicht verloren: Es lässt sich direkt abschreiben, siehe ${g.see('broken-pieces')}.</p>`,
     },
     consumables: {
         title: 'Verbrauchen und auffüllen',

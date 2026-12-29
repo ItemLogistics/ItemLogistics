@@ -79,8 +79,10 @@ async function byId(db: Db, where = '', ...params: string[]): Promise<CheckoutRe
     return records;
 }
 
-/** Every record, by Id. */
-export const allCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db);
+/** SQL: what was written off without being lost (isDirect in dto.ts), a record nobody had. record: the alias of the table. */
+export const directSql = (record: string): string => `("${record}"."WrittenOffAt" IS NOT NULL AND "${record}"."CheckedInAt" IS NOT NULL AND "${record}"."CheckedInAt" = "${record}"."WrittenOffAt")`;
+/** Every record of a checkout, by Id: not what was written off without ever being one. */
+export const allCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db, ` AND NOT ${directSql('i')}`);
 /** Every record with a job number, by Id. */
 export const jobCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db, ' AND "i"."JobNumber" IS NOT NULL');
 /** What is out, the newest first (ORDER BY "CheckedOutAt" DESC, sorted here so that the read goes in pages). */

@@ -1,11 +1,11 @@
-// A write-off of a lost piece without a number while the item has free pieces with one (src/stock/records.ts writeOff): it asks which
+// A write-off of a lost piece without a number while the item has free pieces with one (src/stock/write-off.ts writeOff): it asks which
 // piece it was. What it offers and in which order, nothing written with the question, each of the answers, and what is refused.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { efDate } from '../src/db/db.ts';
 import { checkOutKit, markKitLost } from '../src/modules/kits/kit-book.ts';
 import { Question, type Which } from '../src/stock/change.ts';
-import { writeOff } from '../src/stock/records.ts';
+import { writeOff } from '../src/stock/write-off.ts';
 import { machines } from './machine-helpers.ts';
 import { list, row } from './scan-helpers.ts';
 import { NOW } from './signin-helpers.ts';

@@ -14,7 +14,7 @@ import { webText } from './script-page.mjs';
 const page = { console, navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' } } };
 page.window = page;
 vm.createContext(page);
-for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
+for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'write-off.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
     vm.runInContext(webText(`js/${name}`), page);
 const core = page.scanListCore, table = JSON.parse(readFileSync(new URL('../fixtures/scan-machines.json', import.meta.url), 'utf8'));
 

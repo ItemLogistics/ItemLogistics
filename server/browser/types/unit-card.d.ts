@@ -45,6 +45,7 @@ interface UnitCardLook {
     /** Of the button that puts the piece where its condition is kept */
     put: string;
     row: string;
+    off: WriteOffLook;
 }
 interface UnitCardHandlers extends PutHandlers {
     /** isLinked: it is said with it that the checkout was this piece. */
@@ -55,5 +56,7 @@ interface UnitCardHandlers extends PutHandlers {
     lost?(record: CheckoutRecord): void;
     /** The piece gets this condition, null for none (#455). */
     condition(id: number | null): void;
+    /** It is written off without being lost, for those who may manage (write-off.d.ts). */
+    writeOff: WriteOffHandlers['book'];
     open: OpenItem;
 }

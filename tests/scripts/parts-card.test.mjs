@@ -40,7 +40,7 @@ function pageWith(texts = {}, lang = 'en') {
         escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
     page.window = page;
     vm.createContext(page);
-    for (const name of ['i18n.js', 'item-level.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js']) vm.runInContext(webText(`js/${name}`), page);
+    for (const name of ['i18n.js', 'item-level.js', 'location-card.js', 'parts-card.js', 'box-card.js', 'unit-card.js', 'write-off.js', 'scan-pieces.js', 'scan-list-core.js']) vm.runInContext(webText(`js/${name}`), page);
     return page;
 }
 const page = pageWith(), german = pageWith(JSON.parse(read('server/texts/de.json')), 'de');

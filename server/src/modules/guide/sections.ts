@@ -50,6 +50,7 @@ const LIST = [
         { id: 'expiry-dates', icon: 'bi-calendar-x' },
         { id: 'serial-numbers', icon: 'bi-upc' },
         { id: 'conditions', icon: 'bi-bandaid' },
+        { id: 'broken-pieces', icon: 'bi-dash-circle' },
         { id: 'additional-number', icon: 'bi-tag', modules: ['asset-number'] },
         { id: 'installed-parts', icon: 'bi-pc-display', modules: ['machines'] },
     ] },

@@ -61,6 +61,8 @@ interface CheckoutRecord {
     jobNumber: string | null;
     writtenOffAt: string | null;
     writtenOffBy: string | null;
+    /** It was written off without being lost: from check, or from the shelf, where checkedOutBy is empty (#455) */
+    direct?: true;
     /** The numbered piece it is about; removed: its number was taken away since */
     unit?: UnitName & { removed?: true };
     check?: CheckMark;

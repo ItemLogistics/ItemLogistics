@@ -261,6 +261,10 @@ it only, and renaming and deleting a condition changes nothing else about its pi
 of the Terminal and in the view of an item puts the piece there, from a shelf, from a person and out of check, pressed twice only once; another label
 still works, what is not certain is asked in the list, a piece that was handed out since is refused, and a Viewer has no button. The overview has one line for what is in check where it belongs, with the way to
 the report. The location is renamed, put together with another one and deleted. Once in German on a phone.
+`t-write-off-direct` covers writing off what was never lost (#455): a free piece and one in check on their cards, some of the pieces in check in the view of
+the item and on the Terminal, the question which piece it is, a double press, two devices at once, and a card that is old by then; what somebody has must
+come back first. The report and its file say where it was and name nobody, the file of the checkouts has the check place, and Staff and Viewers have no
+button. Once in German on a phone. What was lost is written off in `t-writeoff`.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf
