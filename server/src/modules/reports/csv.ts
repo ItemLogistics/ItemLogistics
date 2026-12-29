@@ -5,7 +5,8 @@
 // a quote or a line end. The import takes the apostrophe of a guarded cell off again. The inventory ends with
 // SerialNumbers, which the import reads (#10). The three lists end with SerialNumber, the piece a line is about, and Machine, the
 // one a part is in or was in (#11). A machine is only there and never in the column of who had it, and the client is the one who
-// has the machine. The checkouts have CheckPlace behind it, where something is in check (#455). What was written off without being lost has
+// has the machine. The checkouts have CheckPlace behind it, where something is in check (#455), and at the end what each belongs to that was agreed with
+// its client (#461), only while there is such an entry and under the name an admin gave them. What was written off without being lost has
 // no time it was lost, and where it was in the place of who had it. A part expected back from that client has its own state in the files of the checkouts, the jobs and the pieces.
 // The additional number of a piece (#457) is there only while its module is on, under the name an admin gave it: in the list of the pieces
 // behind their serial numbers, and at the end of the lost ones. The condition of a piece (#455) is the last column of both, only while there is one.
@@ -45,12 +46,12 @@ const parts = (header: string, lines: Iterable<string>, signal?: AbortSignal): P
 /** A part expected back has a state of its own. */
 const stateOf = ({ expectedBack, standing }: { readonly expectedBack: boolean; readonly standing: string }): string => (expectedBack ? 'Expected back' : standing);
 
-/** place: with the check place of what is in check, in the last column; a client has nothing there. */
-export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal, place = true): Promise<string[]> {
+/** place: with the check place of what is in check; a client has nothing there. service: the heading of the last column (serviceColumn), null: the file has none. */
+export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal, { place = true, service = null }: { readonly place?: boolean; readonly service?: string | null } = {}): Promise<string[]> {
     const separator = csvSeparator(lang);
-    return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber', 'Machine', ...(place ? ['CheckPlace'] : [])], separator),
+    return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit', 'SerialNumber', 'Machine', ...(place ? ['CheckPlace'] : []), ...(service === null ? [] : [service])], separator),
         rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' || r.machine !== null ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), stateOf(r), csvTime(r.checkedOutAt),
-            csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial, r.machine, ...(place ? [r.checkPlace] : [])], separator)), signal);
+            csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName, r.serial, r.machine, ...(place ? [r.checkPlace] : []), ...(service === null ? [] : [r.service?.name ?? null])], separator)), signal);
 }
 
 function* jobLines(jobs: readonly JobSummary[]): Generator<(string | null)[]> {

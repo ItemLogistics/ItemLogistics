@@ -136,7 +136,7 @@ export function deadEnd({ method, target }: Address, page: string, modules: Modu
     if (entry.pattern === '/Reports' && tab !== null) {
         const wanted = REPORT_TABS.find(({ name }) => name === tab);
         if (wanted === undefined) return `no report ${tab}`;
-        if (!wanted.shown({ roles: ['Admin'], modules, reconcile: true, conditions: [] })) return `the report ${tab} is off`;
+        if (!wanted.shown({ roles: ['Admin'], modules, reconcile: true, conditions: [], services: false })) return `the report ${tab} is off`;
     }
     return off(entry.module) ?? off(HANDLER_MODULES[handler ?? '']) ?? (entry.pattern === '/Settings' ? off(SETTINGS_TABS[tab ?? '']) ?? off(url.searchParams.get('section')) : null);
 }

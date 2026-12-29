@@ -24,6 +24,8 @@ export interface Gates {
     readonly reconcile: boolean;
     /** The conditions a piece can have (#455) */
     readonly conditions: readonly Condition[];
+    /** Something is agreed with a client (#461), and that module is on */
+    readonly services: boolean;
 }
 
 /** What a title depends on besides the tab. */

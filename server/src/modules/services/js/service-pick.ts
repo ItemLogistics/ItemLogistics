@@ -15,6 +15,7 @@
 // check(client)               the client may be another one now. client: it was just picked, so its list is read again
 // value(select)               the Id of the entry to book with, or null
 // set(select, id)             this choice for the client the form has now, as in a booking that was kept
+// names(entries)              the entries as a select shows them: those with the same name, as after a renewal, say their number and end too
 // hold(select, on)            for another select of entries: after a choice with the mouse the cursor leaves it, and a scan typed into it goes to on.scan
 // keeps(get, key)             where the client that is kept is asked for, and the key its choice is kept under in this tab
 // html(id, look)              the select with its label, hidden. look: the classes of the box, the label and the select
@@ -53,6 +54,11 @@
         });
     }
 
+    const day = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(APP_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+    const names = (entries: readonly ServiceBrief[]): ServiceNamed[] => entries.map(({ id, name, number, endsOn }) => ({
+        id, name: entries.some((other) => other.id !== id && other.name === name) ? `${name} (${[number, endsOn === null ? t('No end') : `${t('End')} ${day(endsOn)}`].filter(Boolean).join(' · ')})` : name
+    }));
+
     // ── One select ───────────────────────────────────────────────────────
     const isKeptFor = (client: number | null) => client !== null && keeper()?.id === client;
     const keptFor = (client: number | null) => (kept !== null && kept.client === client ? kept : null);
@@ -66,7 +72,7 @@
             if (isGone(pick.own)) pick.own = undefined;
             if (isGone(before?.id)) keep(null);
         }
-        const id = chosen(pick), offered = list?.entries?.filter((entry) => entry.state !== 'ended' || entry.id === id) ?? (list?.isFailed || !before ? [] : [before]);
+        const id = chosen(pick), offered: readonly ServiceNamed[] = list?.entries ? names(list.entries.filter((entry) => entry.state !== 'ended' || entry.id === id)) : list?.isFailed || !before ? [] : [before];
         const isTyped = pick.own !== undefined && !isKeptFor(client), options = [{ id: null, name: t('No entry') }, ...offered];
         const look = JSON.stringify([options.map((option) => [option.id, option.name]), id, isTyped]);
         if (pick.look !== look) select.replaceChildren(...options.map((option) => {
@@ -167,6 +173,7 @@
             hold(select, on, () => choose(pick));
             draw(pick);
         },
+        names,
         hold,
         check,
         value(select) {

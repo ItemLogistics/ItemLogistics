@@ -133,12 +133,27 @@ test('each role gets what it may do, and the window or the form the address asks
         const page = await s.page('/Services?client=4&add=1', { role }), books = role === 'Admin' || role === 'Manager';
         for (const part of ['id="service-add"', 'id="serviceEditModal"', 'id="serviceDeleteModal"', 'id="service-edit"', 'id="service-names"']) assert.equal(page.includes(part), books, `${role} ${part}`);
         assert.ok(page.includes('id="serviceViewModal"'), role);
-        assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: true } : {}), ...(role === 'Viewer' ? {} : { canAssign: true }), client: { id: 4, name: 'Ada Miller' } },
+        assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: true } : {}), ...(role === 'Viewer' ? {} : { canAssign: true }), ...(role === 'Staff' ? {} : { canReport: true }), client: { id: 4, name: 'Ada Miller' } },
             [...(role === 'Viewer' ? [] : ['service-pick', 'service-link']), 'service-words', 'service-out', 'services']], role);
         assert.match(page, /<a href="\/Services" class="topnav-link active" aria-current="page" title="Contracts">/);
     }
-    assert.deepEqual(block(await s.page('/Services?open=1')), { open: 1, canAssign: true });
-    assert.deepEqual(block(await s.page('/Services?client=99&open=x')), { open: null, canAssign: true });
+    assert.deepEqual(block(await s.page('/Services?open=1')), { open: 1, canAssign: true, canReport: true });
+    assert.deepEqual(block(await s.page('/Services?client=99&open=x')), { open: null, canAssign: true, canReport: true });
+    // Without the reports there is no way to them
+    setting(s.file, 'module.reports.enabled', 'false');
+    assert.deepEqual(block(await s.page('/Services')), { open: null, canAssign: true });
+});
+
+test('an entry says whether the report has a checkout of it, open or ended; a kit without any other item is not in it', async (t) => {
+    const s = fixture(t), drill = s.drill('Drill', 9), { id } = await s.entry(), { id: other } = await s.entry({ name: 'SLA' });
+    const inReport = async (): Promise<unknown[]> => Promise.all([id, other].map(async (one) => ((await s.read(`/api/services/${one}`))[1] as Json)['inReport']));
+    sql(s.file, "INSERT INTO KitCheckouts (KitItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, NeedsReconciliation, ClientId, ServiceId) VALUES (?, 'Ada Miller', 1, '2026-12-01 08:00:00', 0, 0, 4, ?)", s.kit('Box of screws', []), id);
+    assert.deepEqual([(((await s.read(`/api/services/${id}`))[1] as Json)['out'] as Json[]).length, await inReport()], [1, [undefined, undefined]]);
+    const record = await s.out(drill);
+    s.link('CheckoutRecords', record, id);
+    assert.deepEqual(await inReport(), [true, undefined]);
+    await s.back(record);
+    assert.deepEqual(await inReport(), [true, undefined], 'also once it is over');
 });
 
 test('a chosen name stands in the menu, on the page and for the scripts, in every language; markup is text everywhere', async (t) => {

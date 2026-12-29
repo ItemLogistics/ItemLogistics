@@ -41,7 +41,7 @@ import { isBusy, type Log } from '../../signin/store.ts';
 import { bookStock, Refused, type StockChange } from '../../stock/change.ts';
 import { deleteClient } from '../../stock/clients.ts';
 import { CLIENT_NUMBER, freeNumbers, isOn, numberTemplates } from '../../stock/numbers.ts';
-import { anyService, hasServices } from '../../stock/service-read.ts';
+import { showsServices } from '../../stock/service-read.ts';
 import { language, roles, user } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { clientRecords, importClients } from './import.ts';
@@ -148,7 +148,7 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
         const canManage = (roles(c) ?? []).some((role) => WRITERS.includes(role));
         const { clients, ...shown } = db!.read((d) => ({
             clients: query === null ? listClients(d) : searchClients(d, query),
-            mapLinks: switchOn(d, 'privacy.maps'), services: hasServices(d) && anyService(d),
+            mapLinks: switchOn(d, 'privacy.maps'), services: showsServices(d),
             templates: canManage && isOn(d)
                 ? numberTemplates(d).filter((n) => n.kind === CLIENT_NUMBER).map((n) => ({ id: n.id, next: freeNumbers(d, n, 1)[0]!.number })) : [],
         }));

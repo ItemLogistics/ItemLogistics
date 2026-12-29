@@ -36,11 +36,12 @@ ${g.part(null, 'Eine Ausleihe finden')}
 ${g.steps([
     html`${g.path('Reports', 'Checked Out')} öffnen.`,
     html`Unter ${g.w('Show')} auswählen, was in der Liste stehen soll: was gerade ausgeliehen ist, was zurückgegeben, verloren oder abgeschrieben ist, oder ${g.w('Everything')}.`,
-    html`Einen Kunden auswählen oder in ${g.w('Item or person')} etwas eingeben. Ein Teil des Namens genügt. Auch SKU, Seriennummer, Lagerort und Auftragsnummer werden gefunden.`,
+    html`Einen Kunden auswählen oder in ${g.w('Item or person')} etwas eingeben. Ein Teil des Namens genügt. Auch SKU, Seriennummer, Lagerort, Auftragsnummer und der Name eines ${g.see('contracts', 'Vertrags')} werden gefunden.`,
     html`Auf ${g.w('Apply')} klicken.`,
 ])}
 <p>Die Listen der beendeten Ausleihen beginnen mit den letzten 30 Tagen. Für eine frühere Zeit ${g.w('Ended from')} und ${g.w('To')} ändern.</p>
 <p>Was länger als 7 Tage ausgeliehen ist, wird als überfällig markiert. Stücke ${g.see('check-places', 'in Prüfung')} sind nie überfällig.</p>
+<p>Sobald es ${g.see('contracts')} gibt, zeigt ein Feld mit dem Namen dieses Moduls nur, was zu einem davon gehört, mit ${g.w('With any entry')} alles, was zu irgendeinem gehört. Was in einem Gerät steckt (${g.w('Installed')}), gehört zum selben wie die Ausleihe des Geräts. Nach dem Ausbau eines Teils ist das nicht mehr bekannt.</p>
 
 ${g.part(null, 'Den Bestand zählen')}
 ${g.steps([
@@ -101,7 +102,7 @@ ${g.part(null, 'Wie lange Einträge bleiben')}
 
 ${g.part(null, 'Exportieren')}
 <p>Administratoren, Manager und Betrachter öffnen ${g.w('Reports')} und klicken auf ${g.w('Export inventory (CSV)')}. In der Datei stehen alle Artikel. Manche Berichte haben stattdessen ${g.w('Export CSV')}. Damit wird die Liste des Berichts gespeichert. Die Ausleihen eines Kunden lassen sich im Fenster des Kunden speichern, auch von Mitarbeitern.</p>
-<p>Die Überschriften in den Dateien sind immer englisch. Nur die Spalte der ${g.see('additional-number')} heißt so, wie ein Administrator die Nummer genannt hat. Solange es ${g.see('conditions')} gibt, steht der Zustand jedes Stücks bei ${g.w('Serial numbers')} und ${g.w('Lost Items')} in der letzten Spalte. Die Datei von ${g.w('Checked Out')} endet mit <code>CheckPlace</code>, dem Prüfplatz von allem, was in Prüfung ist. Zwischen den Spalten stehen Kommas. In den Listen der Berichte und eines Kunden sind es Semikolons, wenn die App auf Deutsch angezeigt wird.</p>
+<p>Die Überschriften in den Dateien sind immer englisch. Nur die Spalten der ${g.see('additional-number')} und der Verträge können einen Namen haben, den ein Administrator gewählt hat. Solange es ${g.see('conditions')} gibt, steht der Zustand jedes Stücks bei ${g.w('Serial numbers')} und ${g.w('Lost Items')} in der letzten Spalte. <code>CheckPlace</code> in der Datei von ${g.w('Checked Out')} ist der Prüfplatz von allem, was in Prüfung ist. Solange es ${g.see('contracts')} gibt, steht in dieser Datei und in der eines Kunden in der letzten Spalte, zu welchem die Ausleihe gehört. Die Spalte heißt ${g.file('Contract')} oder so, wie ein Administrator das Modul genannt hat. Zwischen den Spalten stehen Kommas. In den Listen der Berichte und eines Kunden sind es Semikolons, wenn die App auf Deutsch angezeigt wird.</p>
 ${g.note(html`Beginnt eine Zelle mit <code>=</code>, <code>+</code>, <code>-</code> oder <code>@</code>, steht in der Datei ein Apostroph davor. So hält keine Tabellenkalkulation sie für eine Formel. Der Import entfernt ihn wieder.`)}
 
 ${g.part(null, 'Importieren')}

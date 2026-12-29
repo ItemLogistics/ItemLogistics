@@ -120,7 +120,7 @@ function secretWord(table: string, name: string): string | null {
 
 /** The names of the values of an event (audit/events.ts). */
 const VALUES: Readonly<Record<string, string>> = {
-    list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'), onlyNumbered: N('Additional number'), condition: N('Condition'),
+    list: N('List'), rows: N('Rows'), show: N('Selection'), clientId: N('Client'), client: N('Client'), from: N('From'), to: N('To'), onlyOverdue: N('Overdue'), onlyNumbered: N('Additional number'), condition: N('Condition'), service: N('Contract'),
     text: N('Search'), jobNumber: N('Job number'), item: N('Item'), file: N('File'), saved: N('Rows saved'), refused: N('Rows refused'), version: N('Version'),
     before: N('Version before'), migrations: N('State of the database'), added: N('New database changes'), channel: N('Channel'), status: N('Status'), change: N('Change'),
     user: N('User'), apiKey: N('API key'), kind: N('Kind'), origin: N('From where'), batch: N('Change'), names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
@@ -139,7 +139,7 @@ const LINKS = new Set(['InventoryItemTags.TagId', 'KitComponents.ComponentItemId
 /** The Id of another row without a name beside it. */
 const NUMBERS = new Set(['KitCheckoutId', 'CheckoutRecordId']);
 /** The things behind the numbers of an event. */
-const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', condition: 'Condition', batch: '' };
+const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', condition: 'Condition', service: 'ClientService', batch: '' };
 /** The columns with the login name of an account. */
 const LOGINS = new Set(['Username', 'WrittenOffBy', 'ReadyBy', 'CreatedBy', 'EndedBy']);
 
@@ -330,6 +330,7 @@ export class Describer {
             if (name === 'change' && (value === 'saved' || value === 'removed')) return value === 'saved' ? t('Saved') : t('Removed');
             if (name === 'onlyOverdue' || name === 'onlyNumbered') return t('yes');
             if (name === 'condition' && (value === 'any' || value === 'none')) return value === 'any' ? t('With a condition') : t('Without a condition');
+            if (name === 'service' && value === 'any') return t('With any entry');
             if (name === 'until' || name === 'from' || name === 'to') return this.#day(value);
             if (name === 'clientId' && Number.isSafeInteger(value)) return entry.taken ? `#${String(value)}` : names.client(value as number);
             // What the audit history itself was narrowed down to

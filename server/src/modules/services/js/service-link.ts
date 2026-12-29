@@ -25,7 +25,7 @@
 
     function question({ id, service }: CheckoutRecord | KitCheckout, kind: 'record' | 'kit', entries: ServiceBrief[]): HTMLElement {
         const box = document.createElement('div'), name = `assign-${kind}-${id}`;
-        const offered: ServiceNamed[] = entries.filter((entry) => entry.state !== 'ended' || entry.id === service?.id);
+        const offered = servicePick!.names(entries.filter((entry) => entry.state !== 'ended' || entry.id === service?.id));
         box.className = 'il-out-do il-assign mt-2';
         box.dataset.assign = '';
         // The option it has now is marked as selected, or the item would count as one with something typed (isTyped in item-panel.js)

@@ -9,6 +9,7 @@ import { moment } from '../lib/ef-date.ts';
 import { addDays } from '../lib/zone.ts';
 import { displayName } from '../modules/dashboard/summary.ts';
 import { isOn } from '../modules/registry.ts';
+import { directSql } from './checkouts.ts';
 import { intOrNull, textOrNull } from './dto.ts';
 import { int32 } from './items.ts';
 
@@ -59,6 +60,19 @@ export const listServices = (db: Db, client: number | null = null): ClientServic
     ? all(db, `SELECT ${COLUMNS} FROM ${FROM} ORDER BY ${ORDER}`) : all(db, `SELECT ${COLUMNS} FROM ${FROM} WHERE "s"."ClientId" = ? ORDER BY ${ORDER}`, int(client))).map(listed);
 
 export const anyService = (db: Db): boolean => get(db, `SELECT 1 FROM ${FROM} LIMIT 1`) !== undefined;
+
+/** Whether pages and files that are about more than the entries show something of them: not while the module is off or there is none. */
+export const showsServices = (db: Db): boolean => hasServices(db) && anyService(db);
+
+/**
+ * The entries with a checkout in the report Checked Out (allCheckouts), open or ended, by their Ids; one: only this entry is asked for. A kit has no
+ * line there but those of its members, so an entry that only a kit of consumables names is none of them.
+ */
+export function reportedServices(db: Db, one: number | null = null): Set<number> {
+    return new Set((one === null
+        ? all(db, `SELECT DISTINCT "r"."ServiceId" FROM "CheckoutRecords" AS "r" WHERE "r"."ServiceId" IS NOT NULL AND NOT ${directSql('r')} -- any order`)
+        : all(db, `SELECT DISTINCT "r"."ServiceId" FROM "CheckoutRecords" AS "r" WHERE "r"."ServiceId" = ? AND NOT ${directSql('r')} -- any order`, int(one))).map((r) => int32(r['ServiceId'], 'ServiceId')));
+}
 
 /** The names that were used before, each once. */
 export const usedNames = (db: Db): string[] => all(db, `SELECT DISTINCT "s"."Name" FROM ${FROM} ORDER BY "s"."Name"`).map((r) => String(r['Name']));

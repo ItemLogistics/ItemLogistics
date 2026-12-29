@@ -30,7 +30,7 @@
 .il-cl-states { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 #client-history .table { margin: 0; font-size: 14px; }
 @media (max-width: 899.98px), (pointer: coarse) {
-    .il-cl-win dd a, :is(#client-orders, #client-services) .il-ord-row a, .il-srv-win dd a, .il-cl-machine-head .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+    .il-cl-win dd a, :is(#client-orders, #client-services) .il-ord-row a, .il-srv-win :is(dd, .il-bar) a, .il-cl-machine-head .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* The list: a table on paper and for screen readers. On a screen each row is an .il-line; from 1200px it also has the address
