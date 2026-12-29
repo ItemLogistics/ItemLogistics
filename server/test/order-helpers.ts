@@ -29,7 +29,7 @@ export function withOrdersOf(s: Pieces) {
         ready: (id: number, on = true) => s.book((c) => setReady(c, id, on)),
         aside: (id: number, itemId: number, quantity = 1, unitId: number | null = null, more: Partial<SetAside> = {}): Promise<Added> =>
             s.book((c) => setAside(c, id, { requestId: requestId(), itemId, unitId, quantity, recordId: null, ...more })),
-        putBack: (id: number, named: Named, request = requestId()): Promise<Booked> => s.book((c) => putBack(c, id, request, named)),
+        putBack: (id: number, named: Named | readonly Named[], request = requestId()): Promise<Booked> => s.book((c) => putBack(c, id, request, 'itemId' in named ? [named] : named)),
         /** Hands over these lines, or all; as: what the page showed when it is not what the order has. */
         hand: (id: number, named: readonly Named[] | null = null, as: { clientId?: number | null; forName?: string; jobNumber?: string | null; requestId?: string } = {}): Promise<Booked> => {
             const { client, forName, jobNumber } = order(id);

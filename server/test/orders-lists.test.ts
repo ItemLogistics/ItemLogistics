@@ -15,7 +15,7 @@ import { pieces } from './unit-helpers.ts';
 
 const KEY = 'orders-lists-'.padEnd(43, 'k');
 const LISTS = ['/Inventory', '/Inventory?state=aside', '/Reports?tab=checkout', '/Reports?tab=checkout&show=Prepared', '/Reports?tab=pieces', '/Reports?tab=stock', '/Reports?tab=inventory', '/Reports?tab=expiry',
-    '/Reports?handler=ExportCheckoutsCsv', '/Reports?handler=ExportPiecesCsv', '/api/cost/valuation', '/'];
+    '/Reports?handler=ExportCheckoutsCsv', '/Reports?handler=ExportPiecesCsv', '/api/cost/valuation', '/', '/Orders', '/Orders?show=ended', '/api/orders', '/api/orders?show=ended'];
 
 function switchOn(s: Orders): void {
     for (const name of ['reports', 'cost', 'asset-number']) {

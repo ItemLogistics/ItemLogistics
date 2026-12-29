@@ -4,7 +4,7 @@
 import { open, ok, summary, out, watchCalls, settled, until } from './lib.mjs';
 const { browser, context } = await open(+process.argv[2], { locale: 'de-DE', onContext: watchCalls, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const page = await context.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-for (const u of ['/', '/Inventory', '/Terminal', '/Clients', '/Reports', '/Settings', '/UserGuide']) {
+for (const u of ['/', '/Inventory', '/Terminal', '/Clients', '/Orders', '/Reports', '/Settings', '/UserGuide']) {
   const r = await page.goto(u); await settled(page);
   const o = await page.evaluate(async () => {
     await document.fonts.ready;

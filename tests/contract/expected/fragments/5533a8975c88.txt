@@ -1,0 +1,11 @@
+<script id="orders-page" type="application/json">
+"{\"open\":null,\"locations\":[{\"id\":1,\"name\":\"Shelf A\"},{\"id\":2,\"name\":\"Workbench\"}]}"
+</script>
+<script src="/js/order-view.js?v=<v>">
+</script>
+<script src="/js/order-edit.js?v=<v>">
+</script>
+<script src="/js/order-steps.js?v=<v>">
+</script>
+<script src="/js/orders.js?v=<v>">
+</script>

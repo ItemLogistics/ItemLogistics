@@ -1,0 +1,141 @@
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Prepared Orders"
+</h1>
+</div>
+<section aria-label="Prepared Orders" class="il-sheet il-inv" id="orders-list">
+<nav aria-label="Prepared Orders" class="il-inv-order">
+<a class="il-chip" href="/Orders">
+"Waiting"
+</a>
+<a aria-current="page" class="il-chip" href="/Orders?show=ended">
+"Ended"
+</a>
+</nav>
+<table class="il-cl il-ord has-jobs">
+<thead>
+<tr>
+<th scope="col">
+"For"
+</th>
+<th scope="col">
+"Job number"
+</th>
+<th scope="col">
+"Location"
+</th>
+<th scope="col">
+"Ended on"
+</th>
+<th scope="col">
+"Pieces"
+</th>
+<th class="il-ord-state" scope="col">
+"Status"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="il-line" data-order="66004">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Prepared order 66004"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</td>
+<td class="il-ord-pieces">
+"5 pieces"
+</td>
+<td class="il-ord-state">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Cancelled"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66003">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Prepared order 66003"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</td>
+<td class="il-ord-pieces">
+"4 pieces"
+</td>
+<td class="il-ord-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Handed over"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="order-title" class="modal fade il-win il-win-full il-ord-win" id="orderModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="order-title">
+"New prepared order"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="order-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="order-wait">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="order-main">
+<div class="il-ord-line" id="order-state">
+</div>
+<div id="order-facts">
+</div>
+<div id="order-lines">
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" id="order-close" type="button">
+"Close"
+</button>
+</div>
+</div>
+</div>
+</div>

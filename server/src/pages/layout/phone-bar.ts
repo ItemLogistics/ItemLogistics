@@ -33,6 +33,7 @@ export function menuModal(ctx: PageContext, active: Active | null): Html {
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>
       </div>
       <div class="modal-body">
+        ${pages.orders}
         ${pages.reports}
         ${pages.settings}
         ${tools.terminal}

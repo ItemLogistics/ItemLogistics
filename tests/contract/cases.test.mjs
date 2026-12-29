@@ -60,7 +60,7 @@ const writes = await loadWrites();
 const MODULE_VIEWS = {
     '/': 'modules/dashboard/view/page.ts', '/Public': 'modules/public-view/view.ts', '/Auth/Login': 'signin/pages/views.ts',
     '/Auth/ForgotPassword': 'signin/pages/views.ts', '/Auth/ResetPassword': 'signin/pages/views.ts', '/Auth/Setup': 'signin/pages/views.ts',
-    '/Reports': 'modules/reports/view/page.ts', '/Clients': 'modules/clients/view.ts', '/Terminal': 'modules/terminal/view.ts',
+    '/Reports': 'modules/reports/view/page.ts', '/Clients': 'modules/clients/view.ts', '/Orders': 'modules/orders/view.ts', '/Terminal': 'modules/terminal/view.ts',
     '/Inventory': 'modules/inventory/view/page.ts', '/UserGuide': 'modules/guide/page.ts',
     '/Settings': 'modules/settings/index.ts', '/Error': 'pages/error-page.ts',
 };

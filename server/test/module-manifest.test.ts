@@ -253,6 +253,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     sql(file, `INSERT INTO Clients (Id, FirstName, LastName, CreatedAt, UpdatedAt) VALUES (1, 'Ada', 'Mueller', ?, ?)`, STAMP, STAMP);
     sql(file, "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (1, 1, 'Office PC', 'pc-1', 'PC-1', ?)", STAMP);
     sql(file, `INSERT INTO Vendors (Id, Name, CreatedAt, UpdatedAt) VALUES (1, 'Acme', ?, ?)`, STAMP, STAMP);
+    sql(file, "INSERT INTO PreparedOrders (Id, ForName, ReviewOn, CreatedAt, CreatedBy) VALUES (1, 'Ada', '2099-01-01', ?, 'alex')", STAMP);
     writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), local);
     const sessions = createSessionStore(file, { now });
     const cookie = `inv_session=${sessions.start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })}`;

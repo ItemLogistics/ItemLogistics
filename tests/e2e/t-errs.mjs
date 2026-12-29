@@ -32,7 +32,7 @@ const settingsTabs = ['account', 'general', 'users', 'network', 'certificates', 
   'categories', 'tags', 'conditions', 'locations', 'vendors', 'about', 'security', 'api'].map(t => '/Settings?tab=' + t);
 const reportTabs = ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'valuation',
   'forecast', 'maintenance', 'jobs'].map(t => '/Reports?tab=' + t);
-const urls = ['/', '/Inventory', '/Inventory?open=1', '/Clients', '/Clients?open=1', '/Terminal', '/public', '/Activity',
+const urls = ['/', '/Inventory', '/Inventory?open=1', '/Clients', '/Clients?open=1', '/Orders', '/Terminal', '/public', '/Activity',
   '/Reports', '/Reports?tab=barcodes&show=locations', ...reportTabs, ...settingsTabs];
 
 const roles = [[0, 'Admin'], [1, 'Manager'], [2, 'Viewer'], [3, 'Staff']];

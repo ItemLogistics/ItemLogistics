@@ -72,6 +72,8 @@ export default [
     fp('clients-search-none', `/Clients?q=${encodeURIComponent('"><b>niemand</b>')}`, { identities: ['admin'] }),
     fp('clients-search-blank', '/Clients?q=%20%20', { identities: ['admin'] }),
     fp('clients-open-text', '/Clients?open=abc&q=', { identities: ['admin'] }),
+    // The prepared orders (#454): their module is off in the seed, which has none. More: writes/orders.mjs
+    fp('orders', '/Orders'),
     fp('reports', '/Reports', { identities: READERS, fingerprint: REPORT_FINGERPRINT }),
     ...REPORT_TABS.map(tab => fp(`reports-${tab}`, `/Reports?tab=${tab}`, { identities: READERS, fingerprint: REPORT_FINGERPRINT })),
     fp('settings', '/Settings', { identities: READERS }),

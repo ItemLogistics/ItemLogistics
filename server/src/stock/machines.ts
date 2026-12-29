@@ -417,6 +417,11 @@ export const partCounts = (db: Db, item: number): Map<number, number> => new Map
     WHERE "u"."InventoryItemId" = ? AND ${INSIDE} GROUP BY "r"."InstalledInUnitId" -- any order`, int(item))
     .map((r) => [int32(r['InstalledInUnitId'], 'InstalledInUnitId'), int32(r['Parts'], 'Quantity')]));
 
+/** How many pieces are installed in each of these numbered pieces (units: their Ids as JSON); not the lost ones, and one with nothing inside is not in it. */
+export const piecesInMachines = (db: Db, units: string): Map<number, number> => new Map(all(db, `SELECT "r"."InstalledInUnitId", sum("r"."Quantity") AS "Parts"
+    FROM "CheckoutRecords" AS "r" WHERE "r"."InstalledInUnitId" IN ${idsIn()} AND ${INSTALLED} GROUP BY "r"."InstalledInUnitId" -- any order`, units)
+    .map((r) => [int32(r['InstalledInUnitId'], 'InstalledInUnitId'), int32(r['Parts'], 'Quantity')]));
+
 /** The records by which numbered pieces are installed now, of those of these Ids that are. */
 export const installedRecords = (db: Db, units: readonly number[]): RecordRow[] => (units.length === 0 ? [] : all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
     WHERE "r"."UnitId" IN ${idsIn()} AND ${INSTALLED} ORDER BY "r"."Id"`, JSON.stringify(units)).map(recordRow));

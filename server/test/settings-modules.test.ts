@@ -17,10 +17,10 @@ import { ALEX } from './signin-helpers.ts';
 
 const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'asset-number', 'machines', 'lookup', 'search', 'audit'];
 const LANGS = ['en', 'de'] as const;
-/** As the contract test records the page: with every module on but that of the additional number (#457), which is off there as in a new installation. */
+/** As the contract test records the page: with every module on but those of the additional number (#457) and of the prepared orders (#454), which are off there as in a new installation. */
 const asRecorded: typeof settingsApp = (t, options) => {
     const app = settingsApp(t, options);
-    setting(app.file, 'module.asset-number.enabled', 'false');
+    for (const key of ['asset-number', 'orders']) setting(app.file, `module.${key}.enabled`, 'false');
     return app;
 };
 const section = (name: string): string => `?tab=modules&section=${name}`;
@@ -84,7 +84,7 @@ test('with its module off the list has no button to a section, and the section s
                 { forms: want.forms, headings: want.headings, tabs: want.tabs, buttons: want.buttons, nav: want.nav, alerts: want.alerts }, key);
             if (name === module) assert.deepEqual(ownScripts(page), [], key);
             if (name === null) assert.deepEqual(switchesOf(page), Object.fromEntries(MODULES.map((m) => {
-                const [on, configure] = [m.key !== module && m.key !== 'asset-number', SECTIONS.includes(m.key)];
+                const [on, configure] = [m.key !== module && m.key !== 'asset-number' && m.key !== 'orders', SECTIONS.includes(m.key)];
                 return [m.key, { sends: on ? 'false' : 'true', checked: on, label: WORDS[lang][on ? 'on' : 'off'], button: on && configure,
                     hint: !on && configure ? WORDS[lang].hint : null }];
             })), key);

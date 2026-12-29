@@ -1,5 +1,5 @@
-// t-prepared.mjs <port>: what is set aside in a prepared order (#454) wherever stock is shown. The orders are written into the database, as no page makes one
-// yet: a numbered piece and two others of an item with one with Kim and one in check, and some of a consumable that expires. The Inventory page with its chip, the
+// t-prepared.mjs <port>: what is set aside in a prepared order (#454) wherever stock is shown. The orders are written into the database (t-orders
+// makes them on their page): a numbered piece and two others of an item with one with Kim and one in check, and some of a consumable that expires. The Inventory page with its chip, the
 // view of both items, the scan window, the Terminal, "Scan several", the label of the location and the reports say in which order they are and link to it, and
 // nothing there books them. What is not set aside works as ever. Once in German, as wide as a phone.
 import { open, ok, summary, until, settled, watchCalls, signIn, apiPost, out, holds, dbFile } from './lib.mjs'; import { openDb } from './db.mjs';

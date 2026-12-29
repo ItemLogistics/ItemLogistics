@@ -1,7 +1,7 @@
 // t-modules-off.mjs <port>: the scripts of the pages with every module off (#65 step 15a, #49). As admin, on a desktop: the
 // dashboard, the scan window with a known and an unknown code and its form for a new item, the inventory with its add
 // window, the item and the edit window of a consumable, a tool and a kit, the clients with the view, the edit and the add
-// window, the Terminal with the same three items, every tab of the settings, the account and the public page. No script may
+// window, the page and the window of the prepared orders, the Terminal with the same three items, every tab of the settings, the account and the public page. No script may
 // fail, no window may show a message instead of its content (the windows catch their own errors), and none may ask for an
 // address that is not there: a route of a module that is off answers 404. The Reports page is off as well (404).
 // The same tour with every module on comes first and has to meet an address of each of them, so that it is known to reach
@@ -10,7 +10,7 @@
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
 // when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
 // the rest of the kit; both are done at the end.
-// A module missing from the settings is off or on as its default, so all seventeen are written, and put back at the end.
+// A module missing from the settings is off or on as its default, so all eighteen are written, and put back at the end.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
 import { openDb } from './db.mjs';
 
@@ -19,7 +19,7 @@ const db = (sql, ...args) => {
   const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
-const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'asset-number', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit', 'machines'];
+const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'numbers', 'asset-number', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit', 'machines'];
 const KEYS = [...MODULES.map(m => `module.${m}.enabled`), 'module.kits.reconcile'];
 const before = KEYS.map(k => [k, db('select Value from AppSettings where Key=?', k)[0]]);
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
@@ -42,7 +42,7 @@ const TABS = ['account', 'general', 'users', 'network', 'certificates', 'publicv
 // The functions of a module's controls, told by their names, each with the first step that shows it. What is on a tab of a
 // window counts as shown when the tab can be chosen. What is there with all modules on and gone with all off has to match,
 // so a name the pattern does not know is reported. (lookupById opens an item in the scan window: no module.)
-const MODULE_CONTROL = /kit|recon|sds|cost|valuation|forecast|webhook|apikey|job|template|maint|vendor|mail|upc|lookup(?!ById)|metadata|^md[A-Z]|audit|checkHistory/i;
+const MODULE_CONTROL = /kit|recon|sds|cost|valuation|forecast|webhook|apikey|job|template|maint|vendor|mail|upc|lookup(?!ById)|metadata|^md[A-Z]|openOrder|audit|checkHistory/i;
 let controls = new Map();
 const done = async () => {
   await settled(page);
@@ -103,6 +103,7 @@ async function tour(on) {
   ok(await page.inputValue('#edit-firstname') === client.first, `${at}: shows the client`); await loaded('#edit-firstname', '#client-edit-alert');
   await go('/Clients'); at = 'new client'; await page.locator('button[onclick="openClientEdit(null)"]').first().click(); await shown('opens', '#edit-firstname'); await done();
   await loaded('#edit-firstname', '#client-edit-alert');
+  await go('/Orders'); if (on) { at = 'new prepared order'; await page.click('button[onclick="openOrder(null)"]'); await shown('opens', '#order-form'); await done(); }
   await go('/Terminal');
   for (const [what, item] of items) {
     at = `Terminal, ${what}`; await page.fill('#term-search-input', item.sku); await page.press('#term-search-input', 'Enter');
@@ -112,7 +113,7 @@ async function tour(on) {
   for (const path of [...TABS, '/Account', '/Public']) await go(path);
 }
 
-const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata|search\/(?:items|past))\b/;
+const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|orders|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata|search\/(?:items|past))\b/;
 const run = async on => {
   for (const m of MODULES) set(`module.${m}.enabled`, String(on));
   asked = []; errors = []; controls = new Map();
@@ -156,8 +157,8 @@ try {
   const own = off.asked.filter(r => OWN.test(r.path)), bad = off.asked.filter(r => r.status >= 400);
   ok(own.length === 0, 'all off: no script asks for an address of a module', list(own).join(' | '));
   ok(bad.length === 0, 'all off: every address asked for is there', list(bad).join(' | '));
-  for (const name of ['install', 'machine-form']) { const has = run => run.asked.filter(r => r.path.startsWith(`/js/${name}.js`)).length;
-    ok(has(on) > 0 && has(off) === 0, `the script for parts in a machine is there with all on, and not with all off: ${name}`, `${has(on)}, ${has(off)}`); }
+  for (const name of ['install', 'machine-form', 'order-scan']) { const has = run => run.asked.filter(r => r.path.startsWith(`/js/${name}.js`)).length;
+    ok(has(on) > 0 && has(off) === 0, `the script of a module is there with all on, and not with all off: ${name}`, `${has(on)}, ${has(off)}`); }
   if (own.length || bad.length) console.log(list([...own, ...bad]).map(l => '     ' + l).join('\n'));
   const gone = [...on.controls].filter(([name]) => !off.controls.has(name));
   ok(gone.some(([name]) => name === 'renderJobHistory') && gone.some(([name]) => name === 'lookupQaBarcode') && gone.some(([name]) => name === 'loadValuation'),

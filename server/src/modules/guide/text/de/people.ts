@@ -48,6 +48,7 @@ ${g.table(['Was', 'Admin', 'Manager', 'Mitarbeiter', 'Betrachter'], [
     ['Kunden sehen und ihre Ausleihen als Datei speichern', g.yes, g.yes, g.yes, g.yes],
     ['Ausleihen, zurückgeben und verbrauchen', g.yes, g.yes, g.yes, g.no],
     ['Kits ausleihen und zurückgeben', g.yes, g.yes, g.yes, g.no],
+    ['Artikel in Bereitstellungen bereitlegen und übergeben', g.yes, g.yes, g.yes, g.no],
     ['Artikel in Wartung geben und zurücknehmen', g.yes, g.yes, g.no, g.no],
     ['Artikel und Kisten durch Scannen umlagern, Prüfplätze benutzen', g.yes, g.yes, g.yes, g.no],
     ['Am Terminal arbeiten', g.yes, g.yes, g.yes, g.no],

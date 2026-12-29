@@ -67,6 +67,8 @@ async function story(t: TestContext) {
 }
 type Story = Awaited<ReturnType<typeof story>>;
 const textOf = (markup: string): string => markup.replace(/<script[\s\S]*?<\/script>|<[^>]+>/g, ' ').replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&#x27;', "'").replace(/\s+/g, ' ');
+/** A page without the links of the frame to the prepared orders. */
+const withoutLink = (page: string): string => page.replace(/<a href="\/Orders"[^>]*>.*?<\/a>/gs, '');
 const told = (name: string, body: (s: Story) => Promise<void>): Promise<void> => test(name, async (t) => { const s = await story(t); await body(s); s.done(); });
 const records = (status: Json, name = 'activeCheckouts'): Json[] => status[name] as Json[];
 /** The cells of a table body, as text. */
@@ -158,7 +160,8 @@ told('the dashboard and what is overdue: neither with somebody nor in check', as
 });
 
 told('the Inventory page: a state and a choice of its own while something is set aside, and only then', async (s) => {
-    const page = await s.get('/Inventory');
+    // The frame links to the orders while their module is on
+    const page = withoutLink(await s.get('/Inventory'));
     assert.ok(!page.includes('state=aside') && !page.includes('bi-bag-check'), 'nothing of it without an order');
     await s.fill();
     const now = await s.said('/Inventory?state=aside'), german = await s.said('/Inventory?state=aside', { lang: 'de' });
@@ -185,7 +188,7 @@ told('the report of what is out: a standing and a list of its own while there is
     const all = ['/Reports?tab=checkout', '/Reports?tab=checkout&show=Returned', '/Reports?tab=checkout&show=InCheck', '/Reports?tab=pieces', '/Reports?tab=stock', '/Reports?tab=inventory', '/Reports?tab=expiry',
         '/Reports?handler=ExportCsv', '/Reports?handler=ExportCheckoutsCsv&show=Returned'];
     const before = await Promise.all(all.map((path) => s.get(path)));
-    assert.ok(!before.join('').includes('Prepared') && !before.join('').includes('Set aside'), 'nothing of it without an order');
+    assert.ok(!withoutLink(before.join('')).includes('Prepared') && !before.join('').includes('Set aside'), 'nothing of it without an order');
     await s.fill();
     const open = await s.said('/Reports?tab=checkout'), own = await s.said('/Reports?tab=checkout&show=Prepared'), german = await s.said('/Reports?tab=checkout&show=Prepared', { lang: 'de' });
     // One piece is with Kim; the four of the order are said below it
@@ -207,7 +210,8 @@ told('the report of what is out: a standing and a list of its own while there is
     const days = async (show: string): Promise<string[]> => cells(await s.get(`/Reports?tab=checkout&show=${show}`), 'rco-tbody').map((row) => row.at(-1)!);
     assert.deepEqual([await days('Prepared'), (await days('People')).map((text) => /\d+$/.exec(text)?.[0])], [['-', '-', '-'], ['20']]);
     for (const order of [s.miller, s.roth]) await s.cancel(order);
-    assert.deepEqual(await Promise.all(all.map((path) => s.get(path))), before);
+    // The frame links to the orders as long as one is open
+    assert.deepEqual((await Promise.all(all.map((path) => s.get(path)))).map(withoutLink), before.map(withoutLink));
 });
 
 told('the report of the serial numbers names the order and where that stands; its file has it for the person', async (s) => {

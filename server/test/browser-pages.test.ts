@@ -8,6 +8,7 @@ import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { clientsPage } from '../src/modules/clients/view.ts';
+import { ordersPage } from '../src/modules/orders/view.ts';
 import type { DashboardSummary } from '../src/modules/dashboard/summary.ts';
 import { dashboardPage } from '../src/modules/dashboard/view/page.ts';
 import { userGuidePage } from '../src/modules/guide/page.ts';
@@ -87,6 +88,7 @@ const signed = (o: ContextOptions) => context({ user: {}, ...o });
 const PAGES: Readonly<Record<string, (o: ContextOptions) => Html>> = {
     inventory: (o) => inventoryFrame(signed(o), { canWrite: isWriter(o), query: inventoryQuery('/Inventory'), list: {} as InventoryList })(html``),
     clients: (o) => clientsPage(signed(o), { canManage: isWriter(o), query: null, count: 0, open: null, mapLinks: true, templates: [], imported: null, problem: null }, html``),
+    orders: (o) => ordersPage(signed(o), { ended: false, today: '2026-12-26', count: 0, open: null, canBook: o.roles?.includes('Viewer') !== true, locations: [] }, html``),
     dashboard: (o) => dashboardPage(signed(o), SUMMARY, '2026-12-26'),
     'dashboard-notice': (o) => dashboardPage(signed(o), SUMMARY, '2026-12-26', NOTICE),
     guide: (o) => userGuidePage(signed(o), { texts, version: '1' }),
@@ -100,6 +102,9 @@ test('the pages: an admin with all modules on loads the list of the page, everyb
             part(page({ lang, roles: [role], modules }).toString(), name, `${name} ${lang} ${role} ${JSON.stringify(modules)}`);
     }
     same(PAGES['inventory']!({ modules: allOn('lookup') }).toString(), 'inventory-no-lookup');
+    // While the module is off nothing can be set aside, and a Viewer books nothing
+    same(PAGES['orders']!({ modules: allOn('orders') }).toString(), 'orders-off');
+    same(PAGES['orders']!({ roles: ['Viewer'] }).toString(), 'orders-viewer');
     same(PAGES['terminal']!({ modules: allOn('machines') }).toString(), 'terminal-no-machines');
 });
 

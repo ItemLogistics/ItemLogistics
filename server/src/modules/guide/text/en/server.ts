@@ -90,6 +90,13 @@ ${g.warn(html`With <code>rollback --yes</code>, everything entered since the upd
 <p>With PostgreSQL the data always stays as it is, also with <code>rollback --yes</code>, see ${g.see('database')}.</p>
 <p>Both ways also bring back the networks the app was allowed to reach before the update. Networks added since then have to be entered again, see ${g.see('internet')}.</p>
 
+<p>Versions before 1.3 do not know ${g.see('prepared-orders', 'prepared orders')}. If the data of now is kept, hand over or cancel every open prepared order before going back. If that was missed:</p>
+<ul>
+    <li><strong>The newer version will be installed again:</strong> leave the quantities as they are. Cancelling the prepared order there brings the consumables back.</li>
+    <li><strong>It will never be installed again:</strong> correct the quantity of these consumables by hand. Reusable items are shown as in check, and ${g.w('OK, back to stock')} releases them.</li>
+    <li><strong>It was corrected by hand, and the newer version came back after all:</strong> lower the quantity again before cancelling the prepared order.</li>
+</ul>
+
 ${g.part(null, 'When the power fails during an update')}
 <p>Switch the server on again. It puts things in order before the app starts: either the update is finished, or the old version is back with its data (with PostgreSQL the data stays as it is). <code>sudo itemlogistics-update status</code> says which.</p>
 

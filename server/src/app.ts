@@ -24,6 +24,7 @@ import { registerPublicViewPage } from './modules/public-view/routes.ts';
 import { CacheLog } from './modules/lookup/cache.ts';
 import { registerInventoryRoutes } from './modules/inventory/routes.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
+import { registerOrderRoutes } from './modules/orders/routes.ts';
 import { registerReportsRoutes } from './modules/reports/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { NO_HOST, registerSettings } from './modules/settings/index.ts';
@@ -157,6 +158,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerPublicViewPage(app, pages, now);
     registerReportsRoutes(app, pages, now);
     registerClientRoutes(app, pages, texts, now, log);
+    registerOrderRoutes(app, pages, texts, now, log);
     registerTerminalPage(app, pages);
     registerInventoryRoutes(app, pages, now);
     // One brake, one set of hash turns for the four pages

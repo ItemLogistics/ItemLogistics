@@ -11,12 +11,12 @@
 // record.
 import { identities } from './lib/identities.mjs';
 import { expand, loadCases, readExpected, runCase, writeExpected } from './lib/cases.mjs';
-import { offPlan, switchOff } from './lib/modules.mjs';
+import { offPlan, switchOff, switchedOnPage } from './lib/modules.mjs';
 import { PHASE_L_AREAS, leftAfterRun, loadWrites, newRun, phaseAreas, runWrite, writeKey, writesArea } from './lib/writes.mjs';
 import { phaseUpstream } from './lib/upstream.mjs';
 import { startReceiver } from './lib/receiver.mjs';
 import { headerCase, headerRuns } from './lib/headers.mjs';
-import { FIRST_RUN_ASSETS, addAssets, assetsOutside, assetsRecord, saveParts } from './lib/fingerprint.mjs';
+import { FIRST_RUN_ASSETS, addAssets, assetsOutside, assetsRecord, collectAssets, saveParts } from './lib/fingerprint.mjs';
 
 const { BASE_URL: baseUrl, DATA_DIR: dataDir } = process.env;
 const [phase, ...only] = process.argv.slice(2);
@@ -78,6 +78,7 @@ if (phase === 'writes') {
     const headers = {};
     for (const { key, c, identity, lang } of headerRuns()) headers[key] = await headerCase(who, c, identity, lang);
     save('headers', headers);
+    collectAssets(await switchedOnPage(who, dataDir));
     const assets = assetsRecord(addAssets(readExpected('first-run')[FIRST_RUN_ASSETS]));
     writeExpected('assets', assets);
     console.log(`expected/assets.json: ${Object.keys(assets).length} asset paths`);

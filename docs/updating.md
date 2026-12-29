@@ -157,6 +157,19 @@ What happens to the data in SQLite ([PostgreSQL](#with-postgresql) keeps all of 
 | Passwords | those of the time of the set | stay |
 | Pushes, webhooks and mails not sent yet | dropped (`notify-dropped`, reason `rollback`), as the newer version may have sent them | stay |
 
+### Prepared orders
+
+A version before 1.3 does not know prepared orders. Where the data stays (`--keep-data`, or PostgreSQL), hand over or
+cancel every open prepared order before going back. In the older version, reusable items that are still set aside are
+shown as in check, and "OK, back to stock" releases them. Consumables that are still set aside are missing from the
+stock:
+
+- If the newer version will be installed again, leave the quantities as they are. Cancelling the prepared order there
+  brings the consumables back.
+- Only if it will never be installed again, correct the quantities by hand.
+- If they were corrected and the newer version was installed again after all, lower the quantities again before
+  cancelling the prepared order.
+
 ## After a power cut
 
 Each step of `apply` and `rollback` is recorded in `/var/lib/itemlogistics-update/state/state.json`. The unit

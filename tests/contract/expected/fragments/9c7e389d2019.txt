@@ -1,0 +1,550 @@
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Bereitstellungen"
+</h1>
+<div>
+<button class="btn il-btn il-btn-go" onclick="openOrder(null)" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Neue Bereitstellung"
+</button>
+</div>
+</div>
+<section aria-label="Bereitstellungen" class="il-sheet il-inv" id="orders-list">
+<nav aria-label="Bereitstellungen" class="il-inv-order">
+<a aria-current="page" class="il-chip" href="/Orders">
+"Wartend"
+</a>
+<a class="il-chip" href="/Orders?show=ended">
+"Beendet"
+</a>
+</nav>
+<table class="il-cl il-ord has-jobs">
+<thead>
+<tr>
+<th scope="col">
+"Für"
+</th>
+<th scope="col">
+"Auftragsnummer"
+</th>
+<th scope="col">
+"Lagerort"
+</th>
+<th scope="col">
+"Wiedervorlage am"
+</th>
+<th scope="col">
+"Stücke"
+</th>
+<th class="il-ord-state" scope="col">
+"Status"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="il-line" data-order="66001">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Ada Example"
+</b>
+<small>
+"Bereitstellung 66001"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+"Auftrag P-1"
+</td>
+<td class="il-ord-place">
+"P <table>"
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"8 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+"Überfällig"
+</span>
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-bag-check">
+</i>
+"Bereit zur Übergabe"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66002">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"=P <i>empty</i>; \"x\""
+</b>
+<small>
+"Bereitstellung 66002"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"0 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-bag">
+</i>
+"Noch nichts bereitgelegt"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66005">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Bereitstellung 66005"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"0 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-bag">
+</i>
+"Noch nichts bereitgelegt"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66006">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Bereitstellung 66006"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"0 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-bag">
+</i>
+"Noch nichts bereitgelegt"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66007">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Bereitstellung 66007"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"9 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-bag-check">
+</i>
+"Bereit zur Übergabe"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66008">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Ada Example"
+</b>
+<small>
+"Bereitstellung 66008"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+"Auftrag P-2"
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"9 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-hourglass-split">
+</i>
+"In Vorbereitung"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66009">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Bereitstellung 66009"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"5 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-hourglass-split">
+</i>
+"In Vorbereitung"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66010">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Bereitstellung 66010"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"1 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-hourglass-split">
+</i>
+"In Vorbereitung"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-order="66011">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"Paula Person"
+</b>
+<small>
+"Bereitstellung 66011"
+</small>
+</span>
+</button>
+</td>
+<td class="il-ord-job">
+</td>
+<td class="il-ord-place">
+</td>
+<td class="il-ord-day">
+<span class="il-ord-word">
+"Wiedervorlage am"
+</span>
+"<date>"
+</td>
+<td class="il-ord-pieces">
+"1 Stück"
+</td>
+<td class="il-ord-state">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-hourglass-split">
+</i>
+"In Vorbereitung"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="order-title" class="modal fade il-win il-win-full il-ord-win" id="orderModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="order-title">
+"Neue Bereitstellung"
+</h2>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="order-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="order-wait">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="order-main">
+<div class="il-ord-line" id="order-state">
+</div>
+<form autocomplete="off" class="il-form il-fields d-none" id="order-form" novalidate="">
+<div class="il-f il-full">
+<label for="order-for">
+"Für"
+</label>
+<div class="position-relative">
+<input class="form-control" id="order-for" placeholder="Name oder Kundennummer…" type="text">
+<input id="order-client" type="hidden">
+<div class="client-list d-none" id="order-clients">
+</div>
+</div>
+</div>
+<div class="il-f il-full">
+<label for="order-wanted">
+"Gewünscht"
+</label>
+<textarea class="form-control" id="order-wanted" rows="2">
+</textarea>
+</div>
+<div class="il-f il-half">
+<label for="order-job">
+"Auftragsnummer"
+</label>
+<input class="form-control" id="order-job" maxlength="50" type="text">
+</div>
+<div class="il-f il-half">
+<label for="order-place">
+"Lagerort"
+</label>
+<input class="form-control" id="order-place" list="order-places" type="text">
+</div>
+<div class="il-f il-full">
+<span class="il-label">
+"Wiedervorlage am"
+</span>
+<div aria-label="Wiedervorlage am" class="il-ord-days" role="group">
+<button aria-pressed="false" class="il-chip" data-days="7" type="button">
+"In 7 Tagen"
+</button>
+<button aria-pressed="false" class="il-chip" data-months="1" type="button">
+"In 1 Monat"
+</button>
+<input aria-label="Eigenes Datum" class="form-control" id="order-day" type="date">
+</div>
+</div>
+<div class="il-full il-ord-save">
+<button class="btn il-btn" id="order-save" type="submit">
+"Speichern"
+</button>
+<div class="form-check d-none" id="order-ready-line">
+<input class="form-check-input" id="order-ready" type="checkbox">
+<label class="form-check-label" for="order-ready">
+"Bereit zur Übergabe"
+</label>
+</div>
+</div>
+</form>
+<div id="order-facts">
+</div>
+<section aria-label="Bereitlegen" class="il-ord-scan d-none" id="order-scan">
+<label class="il-label" for="order-code">
+"Bereitlegen"
+</label>
+<div class="il-join">
+<input autocomplete="off" class="form-control" data-own-scans="" id="order-code" placeholder="Eingeben oder scannen…" type="text">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" id="order-search" title="Suche" type="button">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+<button aria-label="Kamera starten" aria-pressed="false" class="btn il-btn il-btn-sq" id="order-camera" title="Kamera starten" type="button">
+<i aria-hidden="true" class="bi bi-camera">
+</i>
+</button>
+</div>
+<div class="d-none" id="order-picture">
+<div class="scanner-viewport" id="order-viewport">
+<video autoplay="" id="order-video" muted="" playsinline="">
+</video>
+</div>
+</div>
+<input accept="image/*" capture="environment" class="d-none" id="order-photo" type="file">
+<div class="il-ord-said" id="order-said" role="status">
+</div>
+<div id="order-asked">
+</div>
+</section>
+<div id="order-lines">
+</div>
+</div>
+<div class="d-none" id="order-step">
+</div>
+<datalist id="order-places">
+<option value="B check">
+</option>
+<option value="M Shelf">
+</option>
+<option value="Öllager">
+</option>
+<option value="P <table>">
+</option>
+<option value="P Attic">
+</option>
+<option value="P Cellar">
+</option>
+<option value="P check">
+</option>
+<option value="P Corner">
+</option>
+<option value="P Garage">
+</option>
+<option value="P Hall">
+</option>
+<option value="P Import Shelf">
+</option>
+<option value="P Old Room">
+</option>
+<option value="P Van">
+</option>
+<option value="Shelf A">
+</option>
+<option value="U check">
+</option>
+<option value="U own shelf">
+</option>
+<option value="U scan check">
+</option>
+<option value="U shelf">
+</option>
+<option value="W Van">
+</option>
+<option value="Workbench">
+</option>
+</datalist>
+</div>
+<div class="modal-footer">
+<div class="il-ord-unsaved d-none" id="order-unsaved" role="alert">
+<span>
+"Die Änderungen sind noch nicht gespeichert."
+</span>
+<button class="btn il-btn il-btn-go" id="order-unsaved-save" type="button">
+"Speichern"
+</button>
+<button class="btn il-btn" id="order-unsaved-drop" type="button">
+"Verwerfen"
+</button>
+<button class="btn il-btn" id="order-unsaved-stay" type="button">
+"Weiter bearbeiten"
+</button>
+</div>
+<button class="btn il-btn il-btn-go d-none" id="order-hand" type="button">
+"Übergeben"
+</button>
+<button class="btn il-btn il-btn-risk d-none" id="order-cancel" type="button">
+"Bereitstellung stornieren"
+</button>
+<button class="btn il-btn d-none" id="order-back" type="button">
+"Zurück"
+</button>
+<button class="btn il-btn il-btn-go d-none" id="order-do" type="button">
+"Übergeben"
+</button>
+<button class="btn il-btn" data-bs-dismiss="modal" id="order-close" type="button">
+"Schließen"
+</button>
+</div>
+</div>
+</div>
+</div>

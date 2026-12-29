@@ -54,6 +54,10 @@ export default [...withoutCsrf([
     // The condition (#455): the seed has none
     post('units-condition-empty', '/api/inventory/units/condition', {}),
     post('units-condition-missing', '/api/inventory/units/condition', { id: missing, conditionId: 1 }),
+    // The prepared orders (#454): their module is off in the seed, which has none, so nothing can be made or set aside
+    post('orders-create-off', '/api/orders', { forName: 'Ada Example', reviewOn: '2099-01-01' }, { identities: BOOKERS, module: 'orders' }),
+    post('orders-add-off', `/api/orders/${missing}/add`, { itemId: item.tester }, { identities: BOOKERS, module: 'orders', route: '/api/orders/{id:int}/add' }),
+    ...['', '/ready', '/putback', '/handover', '/cancel'].map(action => post(`orders-${action.slice(1) || 'change'}-empty`, `/api/orders/${missing}${action}`, {}, { route: `/api/orders/{id:int}${action}` })),
     // Without gone: 400 with a JSON error
     post('units-remove-empty', '/api/inventory/units/remove', {}),
     post('units-remove-missing', '/api/inventory/units/remove', { id: missing, gone: true }, { identities: MANAGERS }),

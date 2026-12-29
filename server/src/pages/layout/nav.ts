@@ -28,7 +28,7 @@ export function tokenField(raw: Uint8Array | null): Html {
 /** The class of a link of the frame; the one of the open page is "active", and a screen reader hears that it is the open one. */
 const link = (cssClass: string, open: boolean): Html => html`class="${cssClass}${open ? ' active' : ''}"${open ? html` aria-current="page"` : ''}`;
 
-export interface PageLinks { readonly dashboard: Html; readonly inventory: Html; readonly clients: Html; readonly reports: Html; readonly settings: Html }
+export interface PageLinks { readonly dashboard: Html; readonly inventory: Html; readonly clients: Html; readonly orders: Html; readonly reports: Html; readonly settings: Html }
 
 /** The links to the pages, for the desk, the phone bar and its menu; one the visitor may not use, or whose module is off, is empty. */
 export function pageLinks(ctx: PageContext, active: Active | null, cssClass: string): PageLinks {
@@ -39,6 +39,7 @@ export function pageLinks(ctx: PageContext, active: Active | null, cssClass: str
         dashboard: html`<a href="/" ${to('Dashboard')}><i class="bi bi-speedometer2"></i> ${t('Dashboard')}</a>`,
         inventory: html`<a href="/Inventory" ${to('Inventory')}><i class="bi bi-boxes"></i> ${t('Inventory')}</a>`,
         clients: html`<a href="/Clients" ${to('Clients')}><i class="bi bi-people"></i> ${t('Clients')}</a>`,
+        orders: ctx.ordersShown ? html`<a href="/Orders" ${to('Orders')}><i class="bi bi-bag-check"></i> ${t('Prepared Orders')}</a>` : none,
         reports: notStaff && frameFlags(ctx).reportsOn ? html`<a href="/Reports" ${to('Reports')}><i class="bi bi-bar-chart"></i> ${t('Reports')}</a>` : none,
         settings: notStaff ? html`<a href="/Settings" ${to('Settings')}><i class="bi bi-sliders"></i> ${t('Settings')}</a>` : none,
     };
@@ -102,6 +103,7 @@ export function nav(ctx: PageContext, { active, search = null }: Page, raw: Uint
                 ${pages.dashboard}
                 ${pages.inventory}
                 ${pages.clients}
+                ${pages.orders}
                 ${pages.reports}
                 ${pages.settings}
             </nav>${keptClient(ctx)}

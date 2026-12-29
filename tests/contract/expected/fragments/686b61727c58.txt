@@ -1,0 +1,11 @@
+<script id="orders-page" type="application/json">
+"{\"open\":66001,\"locations\":[{\"id\":80001,\"name\":\"B check\",\"check\":true},{\"id\":13,\"name\":\"M Shelf\"},{\"id\":12,\"name\":\"\\u00D6llager\"},{\"id\":66001,\"name\":\"P \\u003Ctable\\u003E\"},{\"id\":6,\"name\":\"P Attic\"},{\"id\":7,\"name\":\"P Cellar\"},{\"id\":66002,\"name\":\"P check\",\"check\":true},{\"id\":4,\"name\":\"P Corner\"},{\"id\":10,\"name\":\"P Garage\"},{\"id\":5,\"name\":\"P Hall\"},{\"id\":11,\"name\":\"P Import Shelf\"},{\"id\":3,\"name\":\"P Old Room\"},{\"id\":9,\"name\":\"P Van\"},{\"id\":1,\"name\":\"Shelf A\"},{\"id\":50003,\"name\":\"U check\",\"check\":true},{\"id\":50002,\"name\":\"U own shelf\"},{\"id\":50004,\"name\":\"U scan check\",\"check\":true},{\"id\":50001,\"name\":\"U shelf\"},{\"id\":8,\"name\":\"W Van\"},{\"id\":2,\"name\":\"Workbench\"}]}"
+</script>
+<script src="/js/order-view.js?v=<v>">
+</script>
+<script src="/js/order-edit.js?v=<v>">
+</script>
+<script src="/js/order-steps.js?v=<v>">
+</script>
+<script src="/js/orders.js?v=<v>">
+</script>

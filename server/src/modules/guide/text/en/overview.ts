@@ -125,6 +125,7 @@ ${g.table(['State', 'Meaning'], [
     [g.w('Lost'), 'At least one piece was marked lost'],
     [g.w('Expiring soon'), 'The item expires within 30 days'],
     [g.w('In check'), html`At least one piece is at a ${g.see('check-places', 'check place')}`],
+    [g.w('Prepared'), html`At least one piece is set aside in a ${g.see('prepared-orders', 'prepared order')}`],
     [g.w('Out for maintenance'), html`At least one piece is away for ${g.see('maintenance', 'maintenance')}`],
     [g.w('Checked Out'), 'At least one piece is out'],
 ])}
