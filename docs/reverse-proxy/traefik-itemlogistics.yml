@@ -1,0 +1,21 @@
+# ItemLogistics behind Traefik 3 (docs/reverse-proxy.md), second of two files: the app and its certificate. Put it at
+# /etc/traefik/itemlogistics.yml and change the name and the two certificate files. Traefik takes over a change of this file by
+# itself, but not a new certificate under the same name: restart it then.
+
+http:
+  routers:
+    itemlogistics:
+      rule: "Host(`inventory.example.com`)"
+      entryPoints: [websecure]
+      service: itemlogistics
+      tls: {}
+  services:
+    itemlogistics:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:8080"
+
+tls:
+  certificates:
+    - certFile: /etc/ssl/itemlogistics/server.crt
+      keyFile: /etc/ssl/itemlogistics/server.key

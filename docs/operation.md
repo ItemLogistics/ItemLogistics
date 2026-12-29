@@ -75,7 +75,8 @@ dashboard when the certificate or its authority ends. A certificate and key in P
 `.pfx` with `openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem`. Let's Encrypt is also
 available there, but it needs internet and a public DNS name; its certificates are renewed while the app runs.
 
-**Reverse proxy.** Put nginx, Caddy or another proxy in front and let it handle TLS. Set a port, and the app runs in
+**Reverse proxy.** Put nginx, Apache, Caddy, Traefik or another proxy in front and let it handle TLS. [reverse-proxy.md](reverse-proxy.md)
+has a ready example for each of these four. Set a port, and the app runs in
 proxy mode: it listens only on that port, plain HTTP, ignores its own HTTPS settings and honours `X-Forwarded-*`
 headers. Settings > Network is then locked. A sample drop-in with comments comes with the package; it sets port 8080,
 so change the port in it first if needed:
