@@ -10,6 +10,7 @@ import type { HostState } from '../src/hosting/host-state.ts';
 import { clientsPage } from '../src/modules/clients/view.ts';
 import { ordersPage } from '../src/modules/orders/view.ts';
 import { servicesPage } from '../src/modules/services/view.ts';
+import { softwarePage } from '../src/modules/software/view.ts';
 import type { DashboardSummary } from '../src/modules/dashboard/summary.ts';
 import { dashboardPage } from '../src/modules/dashboard/view/page.ts';
 import { userGuidePage } from '../src/modules/guide/page.ts';
@@ -91,6 +92,7 @@ const PAGES: Readonly<Record<string, (o: ContextOptions) => Html>> = {
     clients: (o) => clientsPage(signed(o), { canManage: isWriter(o), query: null, count: 0, open: null, services: false, mapLinks: true, templates: [], imported: null, problem: null }, html``),
     'clients-services': (o) => clientsPage(signed(o), { canManage: isWriter(o), query: null, count: 0, open: null, services: true, mapLinks: true, templates: [], imported: null, problem: null }, html``),
     services: (o) => servicesPage(signed({ services: '', ...o }), { query: null, show: 'current', client: null, today: '2026-12-26', count: 0, canManage: isWriter(o), canAssign: o.roles?.includes('Viewer') !== true, names: [], open: null, add: false }, html``),
+    software: (o) => softwarePage(signed(o), { query: null, kind: 'all', show: 'current', count: 0, isEmpty: true, canManage: isWriter(o), open: null, add: null }, html``),
     orders: (o) => ordersPage(signed(o), { ended: false, today: '2026-12-26', count: 0, open: null, canBook: o.roles?.includes('Viewer') !== true, locations: [] }, html``),
     dashboard: (o) => dashboardPage(signed(o), SUMMARY, '2026-12-26'),
     'dashboard-notice': (o) => dashboardPage(signed(o), SUMMARY, '2026-12-26', NOTICE),
@@ -107,7 +109,7 @@ test('the pages: an admin with all modules on loads the list of the page, everyb
     same(PAGES['inventory']!({ modules: allOn('lookup') }).toString(), 'inventory-no-lookup');
     // While the module is off nothing can be set aside, and a Viewer books nothing
     same(PAGES['orders']!({ modules: allOn('orders') }).toString(), 'orders-off');
-    for (const name of ['orders', 'services']) same(PAGES[name]!({ roles: ['Viewer'] }).toString(), `${name}-viewer`);
+    for (const name of ['orders', 'services', 'software']) same(PAGES[name]!({ roles: ['Viewer'] }).toString(), `${name}-viewer`);
     same(PAGES['terminal']!({ modules: allOn('machines') }).toString(), 'terminal-no-machines');
     same(PAGES['terminal']!({ modules: allOn('services') }).toString(), 'terminal-no-services');
 });

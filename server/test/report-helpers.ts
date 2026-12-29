@@ -35,6 +35,8 @@ const DEFAULTS = {
     ItemUnits: { CreatedAt: MADE, LeftStock: 0 },
     ClientMachines: { CreatedAt: MADE },
     ClientServices: { CreatedAt: MADE, UpdatedAt: MADE },
+    SoftwareEntries: { CreatedAt: MADE, UpdatedAt: MADE },
+    DeviceSoftware: { CreatedAt: MADE },
     MaintenanceSchedules: { IntervalValue: 0, IntervalUnit: 1, UpdatedAt: MADE },
     MaintenanceVisits: { Quantity: 1, OutForMaintenanceAt: MADE },
     ActivityLogs: { Username: 'sam', Action: 'Created', Timestamp: MADE },

@@ -156,16 +156,20 @@
 @media (min-width: 900px) and (min-height: 480.02px) {
     #app-wrapper:has(> .il-keys) ~ #toast-container { bottom: 40px !important; }
 }
-/* With a page an admin named, the second line can be full: that name gives way to the others, which come closer, and the kept client (desk.css) gets a line of its own */
+/* With a page an admin named, or that of the software, the second line can be full: that name gives way to the others, which come closer, and the kept client (desk.css) gets a line of its own */
 @media (min-width: 900px) and (min-height: 480.02px) {
-    #topnav-links:has(.nav-name) { min-width: 0; max-width: 100%; }
-    #topnav-links:has(.nav-name) > .topnav-link { flex: none; }
+    #topnav-links:has(.nav-name, [href="/Software"]) { min-width: 0; max-width: 100%; }
+    #topnav-links:has(.nav-name, [href="/Software"]) > .topnav-link { flex: none; }
     #topnav-links > .topnav-link:has(> .nav-name) { flex: 0 1 auto; min-width: 80px; }
-    #topnav-links:has(.nav-name) + #desk-for:empty { padding: 0; }
-    #topnav-links:has(.nav-name) + #desk-for:not(:empty) { flex-basis: 200px; }
+    #topnav-links:has(.nav-name, [href="/Software"]) + #desk-for:empty { padding: 0; }
+    #topnav-links:has(.nav-name, [href="/Software"]) + #desk-for:not(:empty) { flex-basis: 200px; }
 }
 @media (min-width: 900px) and (max-width: 1099.98px) and (min-height: 480.02px) {
-    #topnav-links:has(.nav-name) > .topnav-link { padding: 0 8px; }
+    #topnav-links:has(.nav-name, [href="/Software"]) > .topnav-link { padding: 0 8px; }
+}
+/* Both of them: there is room for the words alone */
+@media (min-width: 900px) and (max-width: 999.98px) and (min-height: 480.02px) {
+    #topnav-links:has(.nav-name):has([href="/Software"]) > .topnav-link i { display: none; }
 }
 
 /* ── The page between the bars: it takes the height that is left and scrolls, its footer stays at the lower edge ─── */

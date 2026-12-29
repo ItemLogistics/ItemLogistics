@@ -154,9 +154,9 @@ test('categories: the answers of the forms, and what a form without a field leav
     contractRows(s);
     const say = (kind: string, text: string) => ['302', 'tab=categories', `${kind}=${text}`];
     assert.deepEqual(await s.post('AddCategory', { name: ' New ', color: '#112233', locationRequired: 'true', numberTemplateId: '1' }), say('success', "Category 'New' created."));
-    assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'New', Color: '#112233', LocationRequired: 1, NumberTemplateId: 1 });
+    assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'New', Color: '#112233', LocationRequired: 1, NumberTemplateId: 1, HasSoftware: null });
     assert.deepEqual(await s.post('EditCategory', { categoryId: '3', name: 'Newer', color: '' }, 'de'), say('success', 'Kategorie geändert.'));
-    assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'Newer', Color: null, LocationRequired: 1, NumberTemplateId: 1 });
+    assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'Newer', Color: null, LocationRequired: 1, NumberTemplateId: 1, HasSoftware: null });
     // The form's box ticked, then its hidden field; the empty choice of a template
     addItem(s.file, 1, 0, { CategoryId: 3 });
     addItem(s.file, 2, 0, { CategoryId: 3 });
@@ -167,7 +167,7 @@ test('categories: the answers of the forms, and what a form without a field leav
     sql(s.file, "UPDATE InventoryItems SET Location = 'Shelf A' WHERE Id = 2");
     assert.deepEqual(await s.post('EditCategory', form), say('success', 'Category updated. 1 of its items has no location yet.'));
     assert.deepEqual(await s.post('EditCategory', { categoryId: '3', name: 'Newer', locationRequired: 'false' }), say('success', 'Category updated.'));
-    assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'Newer', Color: null, LocationRequired: 0, NumberTemplateId: null });
+    assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'Newer', Color: null, LocationRequired: 0, NumberTemplateId: null, HasSoftware: null });
     const before = s.all('Categories');
     assert.deepEqual(await s.post('AddCategory', { name: 'TOOLS' }), say('error', "A category named 'TOOLS' already exists."));
     assert.deepEqual(await s.post('AddCategory', { name: 'Other', numberTemplateId: '2' }, 'de'), say('error', 'Diese Nummernvorlage gibt es nicht mehr.'));

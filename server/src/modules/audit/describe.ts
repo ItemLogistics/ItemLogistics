@@ -87,7 +87,7 @@ export interface WholeEntry {
 const THINGS: Readonly<Record<string, string>> = {
     InventoryItem: N('Item'), Location: N('Location'), Category: N('Category'), Tag: N('Tag'), Condition: N('Condition'), NumberTemplate: N('Number template'), Client: N('Client'),
     ClientMachine: N('Machine'), Vendor: N('Vendor'), ProductMetadata: N('Product Metadata'), User: N('Account'), ApiKey: N('API key'),
-    WebhookEndpoint: N('Webhook'), AppSetting: N('Setting'), PreparedOrder: N('Prepared order'), ClientService: N('Contract'), Server: N('Server'),
+    WebhookEndpoint: N('Webhook'), AppSetting: N('Setting'), PreparedOrder: N('Prepared order'), ClientService: N('Contract'), Software: N('Software'), Server: N('Server'),
 };
 const ORIGINS: Readonly<Record<From, string>> = {
     page: N('Page'), terminal: N('Terminal'), api: N('Public API'), cli: N('Command line'), server: N('Server'), taken: N('Taken over from other data'),
@@ -112,6 +112,7 @@ export function kindText({ t }: PageTexts, kind: Kind): string {
 const SECRETS: Readonly<Record<string, string | null>> = {
     PasswordHash: N('Password'), SecurityStamp: null, KeyHash: N('Key'), PreviousKeyHash: null, Secret: N('Secret'), ForName: N('For'), Wanted: N('Wanted'),
     'ClientServices.Name': N('Name'), 'ClientServices.Number': N('Number'), 'ClientServices.Notes': N('Notes'),
+    'SoftwareEntries.LicenceKey': N('Licence key'), 'SoftwareEntries.Notes': N('Notes'),
 };
 function secretWord(table: string, name: string): string | null {
     const key = [`${table}.${name}`, name].find((key) => Object.hasOwn(SECRETS, key));
@@ -126,13 +127,13 @@ const VALUES: Readonly<Record<string, string>> = {
     user: N('User'), apiKey: N('API key'), kind: N('Kind'), origin: N('From where'), batch: N('Change'), names: N('Names'), until: N('Valid until'), removed: N('Removed entries'), recipients: N('Recipients'),
 };
 
-const YES_NO = new Set(['LocationRequired', 'IsPublic', 'IsMetadataMatched', 'AllowPartial', 'IsLost', 'ComesBack', 'NeedsReconciliation', 'Enabled', 'IsActive', 'LeftStock']);
-const DAYS = new Set(['ExpiryDate', 'PurchaseDate', 'DateOfBirth', 'LastMaintainedDate', 'ReviewOn', 'StartsOn', 'EndsOn']);
+const YES_NO = new Set(['LocationRequired', 'IsPublic', 'IsMetadataMatched', 'AllowPartial', 'IsLost', 'ComesBack', 'NeedsReconciliation', 'Enabled', 'IsActive', 'LeftStock', 'HasSoftware']);
+const DAYS = new Set(['ExpiryDate', 'PurchaseDate', 'DateOfBirth', 'LastMaintainedDate', 'ReviewOn', 'StartsOn', 'EndsOn', 'NextCheckOn', 'CheckedOn', 'EndSeenFor']);
 const TIME = /(?:[a-z]At|^Timestamp)$/;
 /** The columns with a number for each of these words, all of them kept in English (modules/texts/stored.ts). */
 const WORDS: Readonly<Record<string, readonly string[]>> = {
     'InventoryItems.ItemType': ['Consumable', 'Reusable', 'Kit'], 'Users.Role': ROLES, 'MaintenanceSchedules.IntervalUnit': ['Days', 'Months', 'Years'],
-    'NumberTemplates.Kind': [N('Clients'), N('Items')],
+    'SoftwareEntries.CheckUnit': ['Days', 'Months', 'Years'], 'NumberTemplates.Kind': [N('Clients'), N('Items')],
 };
 /** The rows that only tie two things together: without the row the other thing is "removed" from this one. */
 const LINKS = new Set(['InventoryItemTags.TagId', 'KitComponents.ComponentItemId', 'CheckPlaces.LocationId']);
@@ -141,7 +142,7 @@ const NUMBERS = new Set(['KitCheckoutId', 'CheckoutRecordId']);
 /** The things behind the numbers of an event. */
 const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', condition: 'Condition', service: 'ClientService', batch: '' };
 /** The columns with the login name of an account. */
-const LOGINS = new Set(['Username', 'WrittenOffBy', 'ReadyBy', 'CreatedBy', 'EndedBy']);
+const LOGINS = new Set(['Username', 'WrittenOffBy', 'ReadyBy', 'CreatedBy', 'EndedBy', 'CheckedBy']);
 
 /** The line the app writes about a movement of the stock repeats what the entry says itself. */
 const isRepeated = ({ action, username, at }: EntryHead, name: string, value: unknown): boolean =>

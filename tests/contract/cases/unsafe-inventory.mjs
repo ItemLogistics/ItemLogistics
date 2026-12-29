@@ -60,6 +60,9 @@ export default [...withoutCsrf([
     ...['', '/ready', '/putback', '/handover', '/cancel'].map(action => post(`orders-${action.slice(1) || 'change'}-empty`, `/api/orders/${missing}${action}`, {}, { route: `/api/orders/{id:int}${action}` })),
     // The contracts of the clients (#461): their module is off in the seed too
     ...['add', 'change', 'delete', 'assign'].map(action => post(`services-${action}-off`, `/api/services/${action}`, { id: missing, clientId: F.client, name: 'SLA' }, { module: 'services' })),
+    // The software and the licences (#459): off in the seed as well
+    ...['add', 'change', 'delete'].map(action => post(`software-${action}-off`, `/api/software/${action}`, { id: missing, kind: 'software', name: 'Debian' }, { module: 'software' })),
+    post('software-key-off', `/api/software/${missing}/key`, {}, { module: 'software', route: '/api/software/{id:int}/key' }),
     // Without gone: 400 with a JSON error
     post('units-remove-empty', '/api/inventory/units/remove', {}),
     post('units-remove-missing', '/api/inventory/units/remove', { id: missing, gone: true }, { identities: MANAGERS }),

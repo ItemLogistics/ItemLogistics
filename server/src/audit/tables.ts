@@ -7,7 +7,7 @@ const N = (text: string): string => text;
 
 /** What an entry is about: AuditEntries.EntityType. InventoryItem and User are the names the activity log has for them. */
 export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'Condition' | 'NumberTemplate' | 'Client' | 'ClientMachine' | 'Vendor'
-    | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting' | 'PreparedOrder' | 'ClientService';
+    | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting' | 'PreparedOrder' | 'ClientService' | 'Software';
 
 /**
  * A stored column whose value is not always stored, or not as it is:
@@ -70,7 +70,7 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
         thing: 'Category', owner: 'Id',
         columns: {
             Id: 'key', Name: { label: N('Name') }, Color: { label: N('Color') }, LocationRequired: { label: N('Items need a location') },
-            NumberTemplateId: { label: N('Number template') },
+            NumberTemplateId: { label: N('Number template') }, HasSoftware: { label: N('Its devices can have software') },
         },
     },
     // Its only column leads to the location, and the row alone says that it is a check place, so the column is stored
@@ -117,6 +117,11 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
     },
     // The status an admin or a manager gives a piece with a serial number (#455)
     Conditions: { thing: 'Condition', owner: 'Id', columns: { Id: 'key', Name: { label: N('Name') }, Color: { label: N('Color') }, LocationId: { label: N('Standard location') } } },
+    // Which software or licence is on a piece (#459)
+    DeviceSoftware: {
+        thing: 'InventoryItem', owner: 'UnitId', parent: 'ItemUnits',
+        columns: { Id: 'key', SoftwareId: { label: N('Software') }, UnitId: { label: N('Serial number') }, CreatedAt: { label: N('Created on') } },
+    },
     InventoryItemTags: {
         thing: 'InventoryItem', owner: 'InventoryItemId', columns: { InventoryItemId: 'key', TagId: { label: N('Tag') } },
     },
@@ -241,6 +246,16 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
     SearchQueue: { leftOut: SEARCH },
     SearchState: { leftOut: SEARCH },
     Sessions: { leftOut: TOKENS },
+    // Software and licences on devices (#459). Notes are where people put keys and names of accounts too
+    SoftwareEntries: {
+        thing: 'Software', owner: 'Id',
+        columns: {
+            Id: 'key', Name: { label: N('Name') }, Version: { label: N('Version') }, Seats: { label: N('Seats') }, LicenceKey: 'secret', EndsOn: { label: N('End') },
+            RemindDays: { label: N('Reminder (days before the end)') }, CheckEvery: { label: N('Repeat check every') }, CheckUnit: { label: N('Unit of the interval') },
+            NextCheckOn: { label: N('Next check') }, CheckedOn: { label: N('Last checked on') }, CheckedBy: { label: N('Checked by') }, EndSeenFor: { label: N('No more reminder for the end on') },
+            Notes: 'secret', CreatedAt: { label: N('Created on') }, UpdatedAt: 'skip',
+        },
+    },
     StockMovements: {
         thing: 'InventoryItem', owner: 'InventoryItemId',
         columns: {

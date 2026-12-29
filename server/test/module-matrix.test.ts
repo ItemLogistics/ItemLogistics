@@ -1,4 +1,4 @@
-// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 40
+// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 42
 // states. In each of them every page, every tab of Reports and Settings, every file and every other GET route is asked for, as
 // Admin and Viewer, with all on and all off as all four roles, and the open ones without a sign-in:
 //   - nothing fails (500) and nothing is logged as an error;
@@ -60,6 +60,7 @@ const ASKED: readonly Asked[] = GET.filter((r) => r.pattern !== '/.well-known/ac
         case '/Clients': return [one(''), one('?open=1')];
         case '/Orders': return [one(''), one('?open=1'), one('?show=ended')];
         case '/Services': return [one(''), one('?open=1'), one('?client=1&add=1'), one('?show=all')];
+        case '/Software': return [one(''), one('?open=1'), one('?add=licence'), one('?show=all&q=a')];
         case '/api/orders': return [one(''), one('?show=ended')];
         case '/api/inventory/form-data': return [one(''), one('?item=1')];
         case '/api/inventory/status': return [one('?sku=TIES')];
@@ -268,6 +269,22 @@ test('what a checkout belongs to (#461) shows nowhere while its module is off, a
     const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/Services"[\s\S]*?<\/a>/g, '').replace(/,?"services":\{[^}]*\}/g, '').replace(/\s*<script src="\/js\/service-[^>]*><\/script>/g, '').replace(/\s*<div class="[^"]*" data-service-pick>[\s\S]*?<\/div>/g, '')
         .replace(/"services":(?:true|false)/g, '').replace(/\s+/g, ' ');
     const other = [...none].filter(([at, text]) => bare(text) !== bare(before.get(at)!)).map(([at]) => at.replace(/^\w+ (\/\w*).*/, '$1'));
+    assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide'], 'the guide and the list of the modules');
+});
+
+test('software and licences (#459) show on their own page alone: while their module is off nothing of them is there, and while it is on nothing else but the way to it is new', async (t) => {
+    const { file, turn, ask } = await matrix(t), asked = ASKED.filter(({ handler, entry }) => handler !== 'DownloadBackup' && !/software/i.test(entry.pattern));
+    const answers = (on: boolean): Promise<Map<string, string>> => { turn(state('', (key) => key !== 'audit' && (on || key !== 'software'))); return answersOf(file, ask, asked); };
+    sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) SELECT Id, 'SN-1', 'SN-1', '2026-01-01 00:00:00', 0 FROM InventoryItems WHERE SKU = 'DRILL'");
+    for (const id of [1, 2]) sql(file, "INSERT INTO DeviceSoftware (SoftwareId, UnitId, CreatedAt) VALUES (?, 1, '2026-01-01 00:00:00')", id);
+    sql(file, 'UPDATE Categories SET HasSoftware = 1');
+    await answers(false);
+    const off = await answers(false), on = await answers(true);
+    for (const table of ['DeviceSoftware', 'SoftwareEntries']) sql(file, `DELETE FROM ${table}`);
+    sql(file, 'UPDATE Categories SET HasSoftware = NULL');
+    assert.deepEqual([differ(off, await answers(false)), differ(on, await answers(true))], [[], []], 'with entries as without');
+    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/Software"[\s\S]*?<\/a>/g, '').replace(/"software":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => at.replace(/^\w+ (\/\w*).*/, '$1'));
     assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide'], 'the guide and the list of the modules');
 });
 

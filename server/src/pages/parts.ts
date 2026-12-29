@@ -70,7 +70,7 @@ export const group = (name: string | Html, inside: Html, place: FieldPlace = {})
     `);
 
 export const input = (id: string, type: string, more: Attributes = {}): Html => html`<input${attrs({ type, id, class: 'form-control', ...more })} />`;
-export const textarea = (id: string, rows: number): Html => html`<textarea${attrs({ id, class: 'form-control', rows })}></textarea>`;
+export const textarea = (id: string, rows: number, more: Attributes = {}): Html => html`<textarea${attrs({ id, class: 'form-control', rows, ...more })}></textarea>`;
 
 interface TickLook {
     /** Drawn as a switch */

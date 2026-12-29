@@ -1,0 +1,506 @@
+<div class="il-inv-head">
+<h1 class="mb-0">
+"Software"
+</h1>
+<div>
+<button class="btn il-btn il-btn-go" data-add="software" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add software"
+</button>
+<button class="btn il-btn il-btn-go" data-add="licence" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add licence"
+</button>
+</div>
+</div>
+<section aria-label="Software and licences" class="il-sheet il-inv" id="software-list">
+<form class="il-inv-order" method="get">
+<div class="il-inv-search">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search" value="s">
+<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<span class="il-inv-count">
+<span>
+"8 entries"
+</span>
+<a href="/Software">
+"Clear filters"
+</a>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Kind" autocomplete="off" class="form-select" name="kind" onchange="this.form.submit()">
+<option value="all">
+"Software and licences"
+</option>
+<option selected="selected" value="licence">
+"Licences"
+</option>
+<option value="software">
+"Software"
+</option>
+</select>
+<select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<option value="current">
+"Not expired or still on a device"
+</option>
+<option value="expired">
+"Expired"
+</option>
+<option selected="selected" value="all">
+"Everything"
+</option>
+</select>
+</div>
+</form>
+<table class="il-cl il-soft">
+<thead>
+<tr>
+<th scope="col">
+"Name"
+</th>
+<th scope="col">
+"Kind"
+</th>
+<th scope="col">
+"Seats"
+</th>
+<th scope="col">
+"End"
+</th>
+<th scope="col">
+"Next check"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="il-line" data-software="66006">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S twice (End <date>)"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"2"
+</td>
+<td class="il-soft-end">
+<span class="il-soft-word">
+"End"
+</span>
+"<date>"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66001">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S <b>office</b> \"2026\"; x"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"10"
+</td>
+<td class="il-soft-end">
+<span class="il-soft-word">
+"End"
+</span>
+"<date>"
+</td>
+<td class="il-soft-check">
+<span class="il-soft-word">
+"Next check"
+</span>
+"<date>"
+</td>
+</tr>
+<tr class="il-line" data-software="66002">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"=S+1"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"1"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66008">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S change"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"3"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66012">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S full"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"2"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66011">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S remove"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"1"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66007">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S twice (No end)"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"2"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+<tr class="il-line" data-software="66009">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S unkey"
+</b>
+</span>
+</button>
+</td>
+<td>
+"Licence"
+</td>
+<td>
+<span class="il-soft-word">
+"Seats"
+</span>
+"3"
+</td>
+<td class="il-soft-end">
+"No end"
+</td>
+<td class="il-soft-check">
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="software-title" class="modal fade il-win il-soft-win" id="softwareViewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="software-title">
+"Software"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="software-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="software-wait">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="software-facts">
+</div>
+<div class="d-none d-print-none" id="software-key-part">
+<button class="btn il-btn" id="software-key-show" type="button">
+<i aria-hidden="true" class="bi bi-eye">
+</i>
+"Show key"
+</button>
+<div class="d-none" id="software-key-box">
+<label class="il-label" for="software-key-text">
+"Licence key"
+</label>
+<textarea autocapitalize="off" autocomplete="off" class="form-control il-soft-key" id="software-key-text" readonly="" rows="3" spellcheck="false">
+</textarea>
+<div class="il-soft-do">
+<button class="btn il-btn" id="software-key-copy" type="button">
+<i aria-hidden="true" class="bi bi-copy">
+</i>
+<span id="software-key-copied">
+"Copy"
+</span>
+</button>
+<button class="btn il-btn" id="software-key-hide" type="button">
+<i aria-hidden="true" class="bi bi-eye-slash">
+</i>
+"Hide key"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn il-btn-risk" id="software-delete" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Delete"
+</button>
+<button class="btn il-btn" id="software-edit" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+"Edit"
+</button>
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Close"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="software-edit-title" class="modal fade il-win il-soft-win" id="softwareEditModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="software-edit-title">
+"Add software"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="software-edit-alert" role="alert">
+</div>
+<div class="il-form il-fields">
+<div class="il-f il-full">
+<label for="software-name">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="software-name" maxlength="100" type="text">
+</div>
+<div class="il-f il-half">
+<label for="software-version">
+"Version"
+</label>
+<input autocomplete="off" class="form-control" id="software-version" maxlength="50" type="text">
+</div>
+<div class="il-f il-half" data-only="licence">
+<label for="software-seats">
+"Seats"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="software-seats" inputmode="numeric" max="100000" min="1" step="1" type="number">
+</div>
+<div class="il-f il-full" data-only="licence">
+<label for="software-key">
+"Licence key"
+</label>
+<textarea aria-describedby="software-key-hint" autocapitalize="off" autocomplete="off" class="form-control il-soft-key d-print-none" id="software-key" rows="3" spellcheck="false">
+</textarea>
+<div class="il-soft-hint" id="software-key-hint">
+"Only Admin and Manager can see it. It is part of every backup."
+</div>
+<div class="form-check il-check">
+<input class="form-check-input" id="software-remove-key" type="checkbox">
+<label class="form-check-label" for="software-remove-key">
+"Remove key"
+</label>
+</div>
+</div>
+<div class="il-f il-half">
+<label for="software-end" id="software-end-label">
+"End"
+</label>
+<input class="form-control" id="software-end" type="date">
+</div>
+<div class="il-f il-full">
+<label class="il-soft-remind" for="software-remind">
+"Remind"
+<input autocomplete="off" class="form-control" id="software-remind" inputmode="numeric" max="730" min="0" placeholder="30" step="1" type="number">
+"days before the end"
+</label>
+</div>
+<div class="il-f il-half">
+<label for="software-every">
+"Repeat check every"
+</label>
+<div class="il-join">
+<input autocomplete="off" class="form-control" id="software-every" inputmode="numeric" max="999" min="1" step="1" type="number">
+<select aria-label="Unit of the interval" autocomplete="off" class="form-select" id="software-unit">
+<option value="0">
+"Days"
+</option>
+<option value="1">
+"Months"
+</option>
+<option value="2">
+"Years"
+</option>
+</select>
+</div>
+</div>
+<div class="il-f il-half">
+<label for="software-next">
+"Next check on"
+</label>
+<input class="form-control" id="software-next" type="date">
+</div>
+<div class="il-f il-full">
+<label for="software-notes">
+"Notes"
+</label>
+<textarea autocapitalize="off" autocomplete="off" class="form-control" id="software-notes" rows="3" spellcheck="false">
+</textarea>
+</div>
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" id="software-save" type="button">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Save"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="software-delete-title" class="modal fade il-win il-soft-win" id="softwareDeleteModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="software-delete-title">
+"Delete"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="software-delete-alert" role="alert">
+</div>
+<p class="mb-0">
+"Delete"
+<strong id="software-delete-name">
+</strong>
+"? This cannot be undone."
+</p>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-risk" id="software-delete-go" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Delete"
+</button>
+</div>
+</div>
+</div>
+</div>

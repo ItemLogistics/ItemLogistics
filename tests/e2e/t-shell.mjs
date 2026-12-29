@@ -33,7 +33,7 @@ const old = { public: stored('public.view.enabled'), currency: stored('module.co
   hidden: db('select Id from InventoryItems where IsPublic=0').map(r => r.Id) };
 setting('public.view.enabled', 'true'); db('update InventoryItems set IsPublic=1');
 setting('module.cost.currency', CURRENCY);
-const MODULES = { sds: false, cost: false, forecast: false, webhooks: false, api: false, kits: false, jobs: false, orders: false, services: false, numbers: false,
+const MODULES = { sds: false, cost: false, forecast: false, webhooks: false, api: false, kits: false, jobs: false, orders: false, services: false, software: false, numbers: false,
   'asset-number': false, maintenance: false, machines: false, email: false, lookup: true, reports: true, labels: true, search: true, audit: true };      // the key and the default of each module (ModuleRegistry)
 
 // Script errors, console errors (but the blocked way out of the test browser, and the refusal a step asks for while

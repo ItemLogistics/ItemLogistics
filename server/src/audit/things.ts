@@ -4,6 +4,7 @@
 // transaction: the names it reads may be gone later.
 import { isBehindIndex } from '../db/search-names.ts';
 import { get, ident, int, type Db } from '../db/db.ts';
+import { labelOf } from '../stock/software-label.ts';
 import type { Change, Value } from './changeset.ts';
 import { TABLES, type Recorded, type Thing } from './tables.ts';
 
@@ -24,13 +25,13 @@ export const keyOf = (table: string): readonly string[] => KEYS[table] ?? ID;
  */
 export const NAMES: Readonly<Record<string, string>> = {
     ApiKeys: 'Name', AppSettings: 'Key', Categories: 'Name', ClientMachines: 'Number', Clients: 'Number', ClientServices: 'Id', Conditions: 'Name', InventoryItems: 'Name',
-    ItemUnits: 'SerialNumber', Locations: 'Name', NumberTemplates: 'Prefix', PreparedOrders: 'Id', ProductMetadata: 'Name', Tags: 'Name', Users: 'Username', Vendors: 'Name', WebhookEndpoints: 'Url',
+    ItemUnits: 'SerialNumber', Locations: 'Name', NumberTemplates: 'Prefix', PreparedOrders: 'Id', ProductMetadata: 'Name', SoftwareEntries: 'Name', Tags: 'Name', Users: 'Username', Vendors: 'Name', WebhookEndpoints: 'Url',
 };
 
 /** The columns with the Id of a row whose name is stored beside it. A client, its machines and contracts, an account and a checkout are stored by Id only. */
 export const NAMED: Readonly<Record<string, string>> = {
     CategoryId: 'Categories', ComponentItemId: 'InventoryItems', ConditionId: 'Conditions', ConsumableItemId: 'InventoryItems', InstalledInUnitId: 'ItemUnits', LocationId: 'Locations',
-    NumberTemplateId: 'NumberTemplates', ParentId: 'Locations', SelectedMetadataId: 'ProductMetadata', TagId: 'Tags', UnitId: 'ItemUnits',
+    NumberTemplateId: 'NumberTemplates', ParentId: 'Locations', SelectedMetadataId: 'ProductMetadata', SoftwareId: 'SoftwareEntries', TagId: 'Tags', UnitId: 'ItemUnits',
     VendorId: 'Vendors',
 };
 
@@ -127,9 +128,11 @@ export class Rows {
         return id === null ? null : { type: listed.thing, id };
     }
 
-    /** What the row of a table is called now, or was when this transaction deleted it; null when it has no name. */
+    /** What the row of a table is called now, or was when this transaction deleted it; null when it has no name. Software has its version behind its name. */
     name(table: string, id: Value): string | null {
         const column = NAMES[table], name = column === undefined ? undefined : this.#column(table, id, column);
-        return name === undefined || name === null ? null : String(name);
+        if (name === undefined || name === null) return null;
+        const version = table === 'SoftwareEntries' ? this.#column(table, id, 'Version') ?? null : null;
+        return labelOf(String(name), version === null ? null : String(version));
     }
 }

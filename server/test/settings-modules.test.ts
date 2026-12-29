@@ -17,8 +17,8 @@ import { ALEX } from './signin-helpers.ts';
 
 const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'services', 'asset-number', 'machines', 'lookup', 'search', 'audit'];
 const LANGS = ['en', 'de'] as const;
-const OFF = ['asset-number', 'orders', 'services'];
-/** As the contract test records the page: with every module on but those of the additional number (#457), of the prepared orders (#454) and of the contracts (#461), which are off there as in a new installation. */
+const OFF = ['asset-number', 'orders', 'services', 'software'];
+/** As the contract test records the page: with every module on but those of the additional number (#457), of the prepared orders (#454), of the contracts (#461) and of the software (#459), which are off there as in a new installation. */
 const asRecorded: typeof settingsApp = (t, options) => {
     const app = settingsApp(t, options);
     for (const key of OFF) setting(app.file, `module.${key}.enabled`, 'false');

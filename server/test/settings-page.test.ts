@@ -51,8 +51,8 @@ test('the tabs: all of them, each for the roles and modules Index.cshtml showed 
 });
 
 test('the navigation of every tab for every role and language is the recorded one', async (t) => {
-    // The contract test records it without the prepared orders (#454) and the contracts (#461), as in a new installation
-    const { ask } = settingsApp(t, { tables: EMPTY, off: ['orders', 'services'] });
+    // The contract test records it without the prepared orders (#454), the contracts (#461) and the software (#459), as in a new installation
+    const { ask } = settingsApp(t, { tables: EMPTY, off: ['orders', 'services', 'software'] });
     for (const tab of ALL) for (const [identity, roles] of Object.entries(READERS)) for (const lang of LANGS) {
         const name = tab === 'account' ? 'smoke|settings' : `settings|settings-${tab}`;
         const [area, id] = name.split('|') as [string, string];
@@ -72,7 +72,7 @@ test('the navigation of every tab for every role and language is the recorded on
 
 test('with a module off its tab is missing in the navigation, as recorded, and empty when it is asked for', async (t) => {
     for (const [module, tab] of [['numbers', 'numbers'], ['maintenance', 'vendors']] as const) {
-        const { ask } = settingsApp(t, { tables: { ...EMPTY, tabs: [{ key: tab, shown: TABS.find((x) => x.key === tab)!.shown, body: () => html`<p>shown</p>` }] }, off: [module, 'orders', 'services'] });
+        const { ask } = settingsApp(t, { tables: { ...EMPTY, tabs: [{ key: tab, shown: TABS.find((x) => x.key === tab)!.shown, body: () => html`<p>shown</p>` }] }, off: [module, 'orders', 'services', 'software'] });
         for (const [identity, roles] of Object.entries(READERS)) for (const lang of LANGS) {
             const want = bodyOf(`modules-off-${module}`, `settings/settings-${tab}|${identity}|${lang}|off:${module}`);
             const query = `?tab=${tab}`;

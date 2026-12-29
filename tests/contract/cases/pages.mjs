@@ -12,6 +12,7 @@ export default [
     { name: 'clients', path: '/Clients' },
     { name: 'orders', path: '/Orders' },
     { name: 'services', path: '/Services' },
+    { name: 'software', path: '/Software' },
     { name: 'clients-search', path: '/Clients?q=ada' },
     { name: 'terminal', path: '/Terminal' },
     { name: 'user-guide', path: '/UserGuide' },

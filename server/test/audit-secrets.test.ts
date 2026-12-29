@@ -14,6 +14,7 @@ import { checkHistory } from '../src/audit/check.ts';
 import { shownAs } from '../src/audit/setting-values.ts';
 import { TABLES } from '../src/audit/tables.ts';
 import { SERVER } from '../src/audit/who.ts';
+import { apiDate } from '../src/lib/answers.ts';
 import type { Setting } from '../src/modules/manifest.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
@@ -118,6 +119,22 @@ const service = (name: string, field: string): { write(app: App, marker: string)
     remove: async ({ file, send }) => { for (const { Id } of rows(file, `SELECT Id FROM ClientServices WHERE substr(${name}, 1, 6) = 'mArK3r'`)) await send('/api/services/delete', { id: Number(Id) }, { json: true }); },
 });
 
+const software = (name: string, field: string): { write(app: App, marker: string): Promise<unknown>; stored(app: App): string[]; remove(app: App): Promise<unknown> } => ({
+    write: async ({ json }, marker) => {
+        const input = (at: string) => ({ name: 'Adobe CC', seats: 5, [field]: `${marker}${at}\r\nx` }), added = await json('/api/software/add', { requestId: `${marker}${name}add`, kind: 'licence', ...input('new') });
+        await json('/api/software/change', { requestId: `${marker}${name}change`, id: added['id'], updatedAt: added['updatedAt'], removeKey: false, ...input('edit') });
+    },
+    stored: (app) => column(app, `SoftwareEntries.${name}`).filter((value) => value.startsWith('mArK3r')),
+    // Only what is secret, then the whole entry
+    remove: async ({ file, send }) => {
+        for (const { Id } of rows(file, `SELECT Id FROM SoftwareEntries WHERE substr(${name}, 1, 6) = 'mArK3r'`)) {
+            const id = Number(Id), updatedAt = apiDate(String(rows(file, 'SELECT UpdatedAt AS v FROM SoftwareEntries WHERE Id = ?', id)[0]!['v']));
+            await send('/api/software/change', { requestId: `remove ${id}`, id, updatedAt, removeKey: true, name: 'Adobe CC', seats: 5 }, { json: true });
+            await send('/api/software/delete', { id }, { json: true });
+        }
+    },
+});
+
 /** Every secret: how it is written, twice so that there is an old value too, what is stored of it, and how it goes again. */
 const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>; stored(app: App): string[]; remove?(app: App): Promise<unknown> }> = {
     'module.email.smtpPassword': {
@@ -157,6 +174,8 @@ const ROUTES: Record<string, { write(app: App, marker: string): Promise<unknown>
     'PreparedOrders.ForName': order('ForName', (marker) => ({ forName: marker })), 'PreparedOrders.Wanted': order('Wanted', (marker) => ({ wanted: marker })),
     // What is agreed with a client (#461): the same
     'ClientServices.Name': service('Name', 'name'), 'ClientServices.Number': service('Number', 'number'), 'ClientServices.Notes': service('Notes', 'notes'),
+    // A licence (#459)
+    'SoftwareEntries.LicenceKey': software('LicenceKey', 'key'), 'SoftwareEntries.Notes': software('Notes', 'notes'),
     'Users.PasswordHash': {
         // By an admin with a new account and an edit, by the link of a mail, by the script on the server, and the own one
         write: async ({ db, file, send, json }, marker) => {

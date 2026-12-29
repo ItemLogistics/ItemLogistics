@@ -286,4 +286,31 @@ ${g.part(null, 'Arbeitsspeicher und Festplatten als Mehrwegartikel')}
 <p>Einen Verbrauchsartikel öffnet dafür ein Administrator oder Manager, klickt auf ${g.w('Edit')} und dann auf ${g.w('Convert to {0}', 'Mehrweg')}, siehe ${g.see('changing-type')}. Die Menge bleibt gleich. Was vorher verbraucht wurde, erscheint in keinem Gerät.</p>
 ${g.note('Beim Ausschalten des Moduls verschwinden nur die Schaltflächen zum Einbauen und Hinzufügen. Was eingebaut ist, wird weiter angezeigt und lässt sich ausbauen.')}`,
     },
+    software: {
+        title: 'Software und Lizenzen',
+        body: (g) => html`
+<p>Auf der Seite ${g.w('Software')} steht, welche Software und welche Lizenzen es gibt und wann sie enden. So läuft nichts unbemerkt ab. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Software')} ein. Nachsehen können alle. Administratoren und Manager legen Einträge an, ändern und löschen sie, und nur sie sehen die Notizen.</p>
+<ul>
+    <li>${g.w('Licence')}: hat eine Anzahl ${g.w('Seats')} und auf Wunsch einen Schlüssel. Zwei Lizenzen können gleich heißen, zum Beispiel nach einem zweiten Kauf.</li>
+    <li>${g.w('Software')}: hat beides nicht. Jede Version ist ein eigener Eintrag, etwa „Debian 12“ und „Debian 13“. Das ${g.w('End of life')} wird so nur einmal eingetragen.</li>
+</ul>
+
+${g.part(null, 'Einen Eintrag anlegen')}
+${g.steps([
+    html`${g.w('Software')} öffnen und auf ${g.w('Add software')} oder ${g.w('Add licence')} klicken.`,
+    html`Den ${g.w('Name')} und, falls bekannt, die ${g.w('Version')} eingeben. Eine Lizenz braucht auch ihre ${g.w('Seats')}.`,
+    'Falls bekannt, das Ende wählen. Das ist der letzte gültige Tag.',
+    html`Muss etwas regelmäßig nachgesehen werden, etwa Sicherheitsupdates, ${g.w('Repeat check every')} ausfüllen. Ohne einen Tag unter ${g.w('Next check on')} zählt die erste Kontrolle ab heute.`,
+    html`Auf ${g.w('Save')} klicken.`,
+])}
+<p>Aus Software lässt sich später keine Lizenz machen, und umgekehrt auch nicht.</p>
+
+${g.part(null, 'Was abläuft')}
+<p>Die Liste zeigt das früheste Ende zuerst. ${g.w('Expiring soon')} erscheint 30 Tage vor dem Ende. Für jeden Eintrag lässt sich eine andere Zahl von Tagen eingeben. ${g.w('Expired')} oder ${g.w('Everything')} rechts zeigt, was vorbei ist. Suchen lässt sich nach Name oder Version. ${g.w('Not entered')} heißt, dass für eine Software noch niemand das Ende eingetragen hat.</p>
+
+${g.part(null, 'Der Lizenzschlüssel')}
+<p>Nur Administratoren und Manager können einen Schlüssel sehen. Dafür im Fenster der Lizenz auf ${g.w('Show key')} klicken, danach auf ${g.w('Copy')} oder ${g.w('Hide key')}. Der ${g.see('audit-history')} hält fest, wer ihn sich hat anzeigen lassen, aber nie den Schlüssel selbst. Beim Ändern einer Lizenz bleibt der Schlüssel erhalten, wenn das Feld leer ist. ${g.w('Remove key')} löscht ihn.</p>
+<p>Ein Schlüssel lässt sich auch in sein Feld scannen. In allen anderen Feldern dieser Seite wird ein Scan nicht übernommen.</p>
+${g.note(html`Der Schlüssel steht als lesbarer Text in der Datenbank. Er ist deshalb auch in jeder Sicherung, siehe ${g.see('database')}. In älteren ist er auch noch, nachdem er entfernt wurde, und er zieht mit um, wenn die Daten zu PostgreSQL wechseln. Server und Sicherungen entsprechend sorgfältig behandeln.`)}`,
+    },
 };

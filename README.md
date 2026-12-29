@@ -41,6 +41,7 @@ The pictures show made-up demo data.
 - Reusable items: check out and check in, tracked per person or client. An item can be switched to consumable and back.
 - Prepared orders: set items aside for a client by scanning, days before they are handed over, with a day to look at them again. Handing over makes normal checkouts.
 - Contracts: what is agreed with a client beside the hardware, such as maintenance or software updates, with a start and an end, under a name of your choice. The matching one can be chosen at a checkout, or later, and is shown there. The report and its CSV file say it too, and can be narrowed to one of them.
+- Software and licences: which ones there are, with version, end, seats and a check that comes back regularly. Licence keys are kept for Admins and Managers alone.
 - Consumables: consume and restock. A minimum quantity marks an item as low on stock.
 - Conditions of your own for single pieces with a serial number, such as "Broken" or "Test device", kept under Settings > Conditions. Each can have a standard location, and a scan then offers to put the piece there.
 - Writing off a broken piece directly, without marking it as lost first: from the shelf or from a check place.
@@ -83,6 +84,7 @@ Full-text search and Audit History.
 | Kits & Bundles | items grouped into kits that are checked out, used or restocked at once | |
 | Prepared Orders | sets items aside for a client before they are handed over, all or in part; an order that is still open can be ended while the module is off | |
 | Contracts | what is agreed with each client, such as maintenance, software updates or response times, with a number, a start and an end, and what is out under it; its name in the menu can be chosen | |
+| Software | software and licences with version, end, seats, licence key and a check that comes back regularly | |
 | Job Numbers | a job number on checkouts and usage, job reports | |
 | Number Templates | the next number of a template, such as `K-0100`, for new items and clients | |
 | Additional Number | one more number for each piece with a serial number, such as the inventory number of the bookkeeping, under a name of your choice; a scan and the search find the piece by it, and a report lists all pieces with it for the bookkeeping | |

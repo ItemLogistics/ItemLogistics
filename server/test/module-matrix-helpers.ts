@@ -81,6 +81,8 @@ export function matrixDb(t: { after(fn: () => void): void }): Seed {
     for (const ended of [null, made]) sql(file, 'INSERT INTO PreparedOrders (ClientId, ForName, ReviewOn, CreatedAt, CreatedBy, EndedAt, EndedBy, Outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         client, 'Ada Example', '2020-01-01', made, 'alex', ended, ended && 'alex', ended && 'Cancelled');
     sql(file, "INSERT INTO ClientServices (ClientId, Name, Number, EndsOn, CreatedAt, UpdatedAt) VALUES (?, 'Maintenance', 'V-1', '2099-12-31', ?, ?)", client, made, made);
+    // A licence with a key and notes, which are shown nowhere, and a software on the numbered drill (#459)
+    sql(file, "INSERT INTO SoftwareEntries (Name, Version, Seats, LicenceKey, EndsOn, Notes, CreatedAt, UpdatedAt) VALUES ('Adobe CC', NULL, 5, ?, '2099-12-31', ?, ?, ?), ('Debian', '13', NULL, NULL, '2020-01-01', NULL, ?, ?)", `${SECRET}-licence`, 'by phone', made, made, made, made);
     addKey(file, 'matrix');
     sql(file, 'UPDATE Users SET PasswordHash = ?, SecurityStamp = ?', `${SECRET}-hash`, `${SECRET}-stamp`);
     sql(file, 'INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt) VALUES (1, ?, ?, ?)', `${SECRET}-reset`, ago(-1), made);

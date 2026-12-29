@@ -94,7 +94,7 @@ test('the kind of every action the app stores, about the thing it is stored with
         items: { InventoryItem: 'Created Updated Deleted CategoryChanged TypeConverted KitComponentLinked KitComponentQuantity KitComponentUnlinked MaintenanceSchedule TagAdded TagRemoved', '': 'ItemsImported' },
         catalogue: {
             Location: 'Created Updated Deleted LocationCleared LocationCreated LocationDeleted LocationMerged LocationMoved LocationRenamed CheckPlaceOn CheckPlaceOff', Category: 'Created Updated Deleted',
-            Tag: 'Created Deleted', Condition: 'Created Updated Deleted', NumberTemplate: 'Updated', ProductMetadata: 'Created', '': 'LookupCacheCleared', Server: 'LookupCacheCleared',
+            Tag: 'Created Deleted', Condition: 'Created Updated Deleted', NumberTemplate: 'Updated', ProductMetadata: 'Created', Software: 'Created Updated Deleted LicenceKeyShown', '': 'LookupCacheCleared', Server: 'LookupCacheCleared',
         },
         clients: { Client: 'Created Updated Deleted', ClientService: 'Created Updated Deleted', ClientMachine: 'Created Updated Deleted MachineAdded MachineChanged MachineDeleted', Vendor: 'Created Updated Deleted', '': 'ClientsImported' },
         accounts: { User: 'Created Updated Deleted Login SignedOut SignInFailed PasswordReset PasswordResetCompleted PasswordResetRequested Suspended Unsuspended System' },

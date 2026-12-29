@@ -286,4 +286,31 @@ ${g.part(null, 'Memory and disks as reusable items')}
 <p>To change a consumable, an Admin or Manager opens it, clicks ${g.w('Edit')} and then ${g.w('Convert to {0}', 'Reusable')}, see ${g.see('changing-type')}. The quantity stays. What was used up before is not listed in any machine.</p>
 ${g.note('Switching the module off hides only the buttons for installing and adding. What is installed is still shown and can be taken out.')}`,
     },
+    software: {
+        title: 'Software and Licences',
+        body: (g) => html`
+<p>The page ${g.w('Software')} keeps which software and which licences there are, with their end, so that nothing runs out unnoticed. An Admin turns the module on under ${g.path('Settings', 'Modules', 'Software')}. Everybody can look things up. Admins and Managers add, change and delete entries, and only they see the notes.</p>
+<ul>
+    <li>${g.w('Licence')}: has a number of ${g.w('Seats')} and, if wanted, a key. Two licences can have the same name, for example after a second purchase.</li>
+    <li>${g.w('Software')}: has neither. Each version is an entry of its own, such as "Debian 12" and "Debian 13", so its ${g.w('End of life')} is entered once.</li>
+</ul>
+
+${g.part(null, 'Adding an entry')}
+${g.steps([
+    html`Open ${g.w('Software')} and click ${g.w('Add software')} or ${g.w('Add licence')}.`,
+    html`Type the ${g.w('Name')} and, if known, the ${g.w('Version')}. A licence also needs its ${g.w('Seats')}.`,
+    'If known, choose the end. That is the last good day.',
+    html`If something has to be looked at regularly, such as security updates, fill in ${g.w('Repeat check every')}. Without a day under ${g.w('Next check on')} the first check is counted from today.`,
+    html`Click ${g.w('Save')}.`,
+])}
+<p>An entry cannot be turned from software into a licence later, or the other way round.</p>
+
+${g.part(null, 'What runs out')}
+<p>The list shows the earliest end first. ${g.w('Expiring soon')} appears 30 days before the end. Another number of days can be entered for each entry. ${g.w('Expired')} or ${g.w('Everything')} at the right shows what is over. Search by name or version. ${g.w('Not entered')} means that nobody has entered the end of a software yet.</p>
+
+${g.part(null, 'The licence key')}
+<p>Only Admins and Managers can see a key. Click ${g.w('Show key')} in the window of the licence, then ${g.w('Copy')} or ${g.w('Hide key')}. ${g.see('audit-history')} records who had it shown, but never the key itself. When a licence is changed, an empty field keeps the key. ${g.w('Remove key')} deletes it.</p>
+<p>A key can also be scanned into its field. In every other field on this page a scan is not taken.</p>
+${g.note(html`The key is stored as plain text in the database. So it is in every backup too, see ${g.see('database')}. Older ones still have it after it was removed, and it moves along when the data goes to PostgreSQL. Look after the server and its backups accordingly.`)}`,
+    },
 };

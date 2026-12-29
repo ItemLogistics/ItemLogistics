@@ -17,7 +17,7 @@ import { join, relative } from 'node:path';
 export const stockTables = ['InventoryItems', 'CheckoutRecords', 'KitCheckouts', 'KitConsumableAllocations',
     'MaintenanceVisits', 'StockMovements', 'NumberTemplates', 'ScanRequests', 'Locations', 'Clients',
     'CheckPlaces', 'CheckRecords', 'ItemUnits', 'ClientMachines', 'PreparedOrders', 'PreparedRecords', 'PreparedConsumables',
-    'ClientServices'];
+    'ClientServices', 'SoftwareEntries', 'DeviceSoftware'];
 
 const lineOf = (code, at) => code.slice(0, at).split('\n').length;
 

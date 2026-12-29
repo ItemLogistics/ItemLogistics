@@ -23,6 +23,8 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
     CheckRecords: (s, item) => add(s.file, 'CheckRecords', { CheckoutRecordId: s.insert('CheckoutRecords',
         { InventoryItemId: item, CheckedOutBy: 'In check: Returns', Quantity: 1, CheckedOutAt: AT, IsLost: 0 }), LocationId: null }),
     CheckoutRecords: (s, item) => s.insert('CheckoutRecords', { InventoryItemId: item, CheckedOutBy: 'Sam', Quantity: 1, CheckedOutAt: AT, CheckedInAt: AT, IsLost: 0 }),
+    DeviceSoftware: (s, item) => s.insert('DeviceSoftware', { SoftwareId: s.insert('SoftwareEntries', { Name: 'Debian', CreatedAt: AT, UpdatedAt: AT }),
+        UnitId: s.insert('ItemUnits', { InventoryItemId: item, SerialNumber: 'FXD', SerialKey: 'FXD', CreatedAt: AT }), CreatedAt: AT }),
     InventoryItemTags: (s, item) => addTag(s.file, 100 + item, `tag ${item}`, item),
     ItemCosts: (s, item) => s.insert('ItemCosts', { InventoryItemId: item, UnitCost: '1.50', UpdatedAt: AT }),
     ItemUnits: (s, item) => s.insert('ItemUnits', { InventoryItemId: item, SerialNumber: 'FXC', SerialKey: 'FXC', CreatedAt: AT }),
@@ -48,7 +50,7 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
 function hangingTables(file: At): string[] {
     const db = openDb(file, { readOnly: true });
     try {
-        const tables = tablesOf(db), found = new Set(['InventoryItems', ...tables.filter((name) => columnsOf(db, name).some((column) => /(Item|CheckoutRecord)Id$/.test(column)))]);
+        const tables = tablesOf(db), found = new Set(['InventoryItems', ...tables.filter((name) => columnsOf(db, name).some((column) => /(Item|CheckoutRecord)Id$|^UnitId$/.test(column)))]);
         for (let before = 0; before < found.size;) {
             before = found.size;
             for (const { table, to } of linksOf()) if (found.has(to)) found.add(table);

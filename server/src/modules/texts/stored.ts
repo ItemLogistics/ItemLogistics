@@ -16,7 +16,7 @@ export const STORED_TEXTS: readonly string[] = [
     N('WriteOff'),
     // Events of the audit history (audit/events.ts), and what a failed sign-in is about (signin/failures.ts)
     N('SignedOut'), N('SignInFailed'), N('Exported'), N('BackupDownloaded'), N('BackupRestored'), N('ItemsImported'), N('ClientsImported'),
-    N('CertificateChanged'), N('TestSent'), N('RestartRequested'), N('LookupCacheCleared'), N('NotificationsPaused'), N('NotificationsResumed'),
+    N('CertificateChanged'), N('TestSent'), N('RestartRequested'), N('LookupCacheCleared'), N('LicenceKeyShown'), N('NotificationsPaused'), N('NotificationsResumed'),
     N('ServerUpdated'), N('ValuesErased'), N('HistoryStarted'), N('unknown name'), N('{0} more failed sign-ins'),
     // Notes of its entry of a restore (audit/carry.ts); the first one also says where such an entry comes from
     N('Taken over from the data before the restore'), N('The history since the backup could not be taken over.'),

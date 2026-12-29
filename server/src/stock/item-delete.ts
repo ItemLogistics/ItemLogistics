@@ -22,6 +22,7 @@ export const ITEM_TABLES: Readonly<Record<string, string>> = {
     PreparedRecords: '"CheckoutRecordId" IN (SELECT "Id" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1)',
     CheckRecords: '"CheckoutRecordId" IN (SELECT "Id" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1)',
     CheckoutRecords: '"InventoryItemId" = ?1',
+    DeviceSoftware: '"UnitId" IN (SELECT "Id" FROM "ItemUnits" WHERE "InventoryItemId" = ?1)',
     ItemUnits: '"InventoryItemId" = ?1',
     InventoryItemTags: '"InventoryItemId" = ?1',
     ItemCosts: '"InventoryItemId" = ?1',

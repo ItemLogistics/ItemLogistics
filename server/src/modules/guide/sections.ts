@@ -55,6 +55,7 @@ const LIST = [
         { id: 'broken-pieces', icon: 'bi-dash-circle' },
         { id: 'additional-number', icon: 'bi-tag', modules: ['asset-number'] },
         { id: 'installed-parts', icon: 'bi-pc-display', modules: ['machines'] },
+        { id: 'software', icon: 'bi-window-stack', modules: ['software'] },
     ] },
     { key: 'places', sections: [
         { id: 'categories', icon: 'bi-tags' },

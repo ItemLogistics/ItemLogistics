@@ -50,7 +50,7 @@ test('a new category: trimmed, without a log or a message; blank or taken it is 
     assert.deepEqual(await s.book((c) => createCategory(c, ' Tools ', ' #112233 ')), { id: 1, name: 'Tools', color: '#112233' });
     assert.deepEqual(await s.book((c) => createCategory(c, 'Parts', ' ')), { id: 2, name: 'Parts', color: null });
     assert.deepEqual(rows(s.file, 'SELECT * FROM Categories WHERE Id = 1').map((r) => ({ ...r })),
-        [{ Id: 1, Name: 'Tools', Color: '#112233', LocationRequired: 0, NumberTemplateId: null }]);
+        [{ Id: 1, Name: 'Tools', Color: '#112233', LocationRequired: 0, NumberTemplateId: null, HasSoftware: null }]);
     const before = s.whole();
     for (const name of [null, '', ' \u00a0']) assert.equal(await refusal(s.book((c) => createCategory(c, name, null))), 'Category name is required.');
     assert.equal(await refusal(s.book((c) => createCategory(c, 'New', '#112233;inset:0'))), 'Choose a color from the list.');

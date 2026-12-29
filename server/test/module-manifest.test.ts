@@ -256,6 +256,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     sql(file, `INSERT INTO Vendors (Id, Name, CreatedAt, UpdatedAt) VALUES (1, 'Acme', ?, ?)`, STAMP, STAMP);
     sql(file, "INSERT INTO PreparedOrders (Id, ForName, ReviewOn, CreatedAt, CreatedBy) VALUES (1, 'Ada', '2099-01-01', ?, 'alex')", STAMP);
     sql(file, "INSERT INTO ClientServices (Id, ClientId, Name, CreatedAt, UpdatedAt) VALUES (1, 1, 'Maintenance', ?, ?)", STAMP, STAMP);
+    sql(file, "INSERT INTO SoftwareEntries (Id, Name, Seats, LicenceKey, CreatedAt, UpdatedAt) VALUES (1, 'Adobe CC', 5, ?, ?, ?)", marker, STAMP, STAMP);
     writeFileSync(join(folderOf(file), LOCAL_KEY_FILE), local);
     const sessions = createSessionStore(file, { now });
     const cookie = `inv_session=${sessions.start({ userId: ALEX.id, username: ALEX.username, persistent: false, replaces: [] })}`;

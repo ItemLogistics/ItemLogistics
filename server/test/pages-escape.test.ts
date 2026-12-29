@@ -28,9 +28,11 @@ import { reportsBody } from '../src/modules/reports/view/page.ts';
 import { piecesTab } from '../src/modules/reports/view/pieces.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
 import { stockTab } from '../src/modules/reports/view/stock.ts';
+import { rowsOfSoftware, softwarePage } from '../src/modules/software/view.ts';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import type { ClientRow } from '../src/stock/borrower.ts';
 import type { ReportItem } from '../src/stock/items.ts';
+import type { SoftwareEntry } from '../src/stock/software-read.ts';
 import { allOn, context, fingerprintLib, type ContextOptions } from './pages-helpers.ts';
 
 const { HOSTILE } = (await import(new URL('../../tests/contract/lib/data-fixtures.mjs', import.meta.url).href)) as { HOSTILE: Record<string, string> };
@@ -215,6 +217,20 @@ test('the Clients page (#65 step 10f): no text of a client, the search or a mess
         for (const v of hostile) {
             assert.deepEqual(structure(page(v)), plain, `${field}: ${v}`);
             assert.ok(values(page(v)).includes(readBack(v)), `${field}: ${v}`);
+        }
+    }
+});
+
+test('the Software page (#459): no name, version or search adds structure, and each reads back; notes and who checked are not on it', () => {
+    const ENTRY: SoftwareEntry = { id: 1, name: 'n', version: 'v', seats: 5, hasKey: true, endsOn: '2027-01-14', remindDays: null, checkEvery: 1, checkUnit: 1, nextCheckOn: '2027-01-02', checkedOn: '2026-12-01', checkedBy: 'c', notes: 'x', updatedAt: '2026-01-01 00:00:00', used: 0, apart: null };
+    const page = (entry: Partial<SoftwareEntry>, query = 'q'): string =>
+        softwarePage(ctx, { query, kind: 'all', show: 'current', count: 1, isEmpty: false, canManage: true, open: 1, add: null }, join([...rowsOfSoftware(ctx, '2026-12-15', [{ ...ENTRY, ...entry }])])).toString();
+    for (const [field, shown, build] of [['name', true, (v: string) => page({ name: v })], ['version', true, (v: string) => page({ version: v })], ['query', true, (v: string) => page({}, v)], ['notes', false, (v: string) => page({ notes: v })], ['checkedBy', false, (v: string) => page({ checkedBy: v })]] as const) {
+        const plain = structure(build(PLAIN));
+        for (const v of hostile) {
+            assert.deepEqual(structure(build(v)), plain, `${field}: ${v}`);
+            if (shown) assert.ok(values(build(v)).includes(readBack(v)), `${field}: ${v}`);
+            else assert.equal(values(build(v)), values(page({})), `${field}: ${v}`);
         }
     }
 });
