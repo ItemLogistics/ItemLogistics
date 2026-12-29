@@ -3,7 +3,7 @@
 // refused row saves nothing. The pushes of a list are one message (bookStock with batch). A check place as the target puts the
 // pieces into check (check.ts, #9). A row about a piece with a serial number goes on in move-unit.ts (#10), and a row without
 // one never books a piece that has one. With a machine as the target the rows are installed in it (move-install.ts, #11); parts
-// in a machine come out of it where a loan would end.
+// in a machine come out of it where a loan would end. A list can say in which view it was scanned, and then books only what fits that (scan-view.ts, #462).
 import { get, int } from '../db/db.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { isOn } from '../modules/registry.ts';
@@ -21,11 +21,13 @@ import { anyInstalled, machinesNow, type Where } from './machines.ts';
 import { endAnswers, install, machineTarget, type MachineTarget } from './move-install.ts';
 import { beforeList, bookingOrder, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
-import { checkId, savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
+import { checkId, inRow, RowRefused, savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
+import { checkView, goesToStock, type ScanView } from './scan-view.ts';
 import { serviceFor } from './services.ts';
 import { whereWas } from './unit-write.ts';
 import { pieceCounts, unitById } from './units.ts';
 
+export { RowRefused };
 export const MAX_ROWS = 200;
 /** Of one row. */
 export const MAX_QUANTITY = 1_000_000;
@@ -39,6 +41,8 @@ export interface ScanRow {
     readonly moveAll: boolean;
     /** The piece with a serial number that is meant. */
     readonly unitId: number | null;
+    /** In a list to a check place that names its view: these pieces need no check and go back to their usual place. */
+    readonly toStock?: boolean;
 }
 
 /** Where a list goes: the location, else the client, else the person of that name, else back where it came from. A machine is named alone. */
@@ -59,15 +63,8 @@ export interface ScanList {
     readonly comesBack: boolean | null;
     /** What was agreed with the client that the checkouts belong to (#461). Only for a person, and one that does not fit counts as none. */
     readonly serviceId?: number | null;
-}
-
-/** A row of a list that was refused. Nothing of the list was saved. */
-export class RowRefused extends Refused {
-    readonly row: number;
-    constructor(row: number, message: string) {
-        super(message);
-        this.row = row;
-    }
+    /** What the list is for (ScanView in scan-view.ts); null: it does not say, and is booked by its target alone. */
+    readonly view?: string | null;
 }
 
 /** The list was discarded before (discardUnlessBooked): its id books nothing any more. */
@@ -122,6 +119,7 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     const saved = savedList(change, requestId);
     if (saved === 'discarded') throw new ListDiscarded(change.t('This list was discarded.'));
     if (saved !== null) return saved;
+    const view = checkView(change, list);
 
     // A row can move a machine, but where its parts were is what the page saw
     const ids = [...new Set(rows.map((row) => row.itemId))], at = machinesNow(change.db, ids);
@@ -134,11 +132,7 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     const end = target.into === null ? null : endAnswers(meant.flatMap(({ unitId }) => (unitId === null ? [] : [unitId])), target.into);
     bookingOrder(meant, items).forEach((i) => {
         const row = meant[i]!;
-        try {
-            bookRow(change, row, target, at, list.jobNumber, kitCheckouts, items.get(row.itemId)!);
-        } catch (error) {
-            throw error instanceof Refused ? new RowRefused(i, error.message) : error;
-        }
+        inRow(i, () => bookRow(change, row, goesToStock(view, row) ? NOWHERE : target, at, list.jobNumber, view, kitCheckouts, items.get(row.itemId)!));
     });
     end?.(change);
     rows.forEach(({ itemId, unitId }, i) => {
@@ -186,11 +180,11 @@ function targetOf(change: StockChange, list: ScanList, items: readonly number[],
     return { ...NOWHERE, person: name, clientId, serviceId: serviceFor(change, clientId, list.serviceId) };
 }
 
-function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, job: string | null, kitCheckouts: Set<number>, before: Before | null): void {
+function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, job: string | null, view: ScanView | null, kitCheckouts: Set<number>, before: Before | null): void {
     const { t } = change, { quantity, unitId } = row;
     const item = itemOr(change, row.itemId);
     if (target.into !== null) {
-        const kit = install(change, item, { unitId, quantity, recordId: stillOpen(change, before, item.id, row.recordId) }, target.into, before);
+        const kit = install(change, item, { unitId, quantity, recordId: stillOpen(change, before, item.id, row.recordId) }, target.into, before, view === 'install');
         if (kit !== null) kitCheckouts.add(kit);
         return;
     }

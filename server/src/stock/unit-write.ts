@@ -54,6 +54,10 @@ export function refuseSetAside(change: StockChange, item: { readonly name: strin
     if (order !== null) throw setAsideIn(change, itemText(item, record), order);
 }
 
+/** What is in check is only released by whoever says that it is fine. serial: of a numbered piece; null: pieces without one. */
+export const inCheck = ({ t }: StockChange, item: { readonly name: string }, serial: string | null): Refused =>
+    new Refused(serial !== null ? t('S/N {0} is in check. Release it first.', serial) : t('{0} is in check. Release it first.', item.name));
+
 /** Why a piece that is on this record cannot leave the shelf. */
 function heldBy(change: StockChange, piece: Unit, record: RecordRow): string {
     const { db, t } = change, { serialNumber } = piece;

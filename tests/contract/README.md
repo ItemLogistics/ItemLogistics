@@ -285,8 +285,8 @@ order of `writes/<area>.mjs`). It runs after phase A, after the write check of p
   is named. It adds, changes and deletes a client's machine, and gives a machine of the inventory the number it did not have,
   with the question where it is (409). From `ask-on` to `ask-off` the switch `module.machines.ask` is on, set through the
   settings page: a list into a client's machine is refused without `comesBack`, then booked with either answer, and the reads
-  say `asks` and `comesBack`. The row of the setting stays behind, so `save-module-machines` in `writes-page-config` names it
-  as `<ask-on:AppSettings:1>`. Its rows are those of `lib/machine-fixtures.mjs`, added in its `setUp` like those of `units`.
+  say `asks` and `comesBack`. The row of the setting stays behind: `<ask-on:AppSettings:1>` in `save-module-machines`. Last are
+  lists that name their view (#462), and what does not fit it. The rows of `lib/machine-fixtures.mjs` are added in its `setUp`.
 - **Pages data and the brake.** `pages-data` runs first: its `setUp` adds the rows of `lib/data-fixtures.mjs` (relative to
   the clock, hostile texts, fixed dates kept unmasked with `times`) and removes them at its end; it also keeps the users and
   the categories tab of Settings with the rows phase A has not (suspended users, a category whose items need a location).

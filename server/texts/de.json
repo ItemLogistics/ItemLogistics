@@ -1787,6 +1787,7 @@
   "{0} is already the number of {1}, which has left the stock.": "{0} ist schon die Nummer von {1}. Dieses Stück gehört nicht mehr zum Bestand.",
   "{0} is already the number of {1}.": "{0} ist schon die Nummer von {1}.",
   "{0} is checked out to {1}. It has to come back before it can be written off.": "{0} ist an {1} ausgeliehen und muss zurückgenommen werden, bevor es abgeschrieben werden kann.",
+  "{0} is in check. Release it first.": "{0} ist in Prüfung und muss zuerst freigegeben werden.",
   "{0} is installed in {1}. It has to be taken out before it can be written off.": "{0} ist in {1} eingebaut und muss ausgebaut werden, bevor es abgeschrieben werden kann.",
   "{0} is low: {1} available (min {2})": "Knapp: {0} (noch {1}, Mindestmenge {2})",
   "{0} is no longer a consumable. Put it back and set it aside again.": "{0} ist kein Verbrauchsartikel mehr. Zurücklegen und erneut bereitlegen.",

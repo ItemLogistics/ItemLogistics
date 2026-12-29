@@ -19,6 +19,24 @@ export type KitBack = { readonly kitId: number; readonly name: string };
 /** The answer of a booked list. */
 export type ScanResult = { readonly rows: number; readonly kitsBack: readonly KitBack[] };
 
+/** A row of a list that was refused. Nothing of the list was saved. */
+export class RowRefused extends Refused {
+    readonly row: number;
+    constructor(row: number, message: string) {
+        super(message);
+        this.row = row;
+    }
+}
+
+/** Checks or books a row of a list: what it is refused for gets the number of the row. */
+export function inRow(row: number, body: () => void): void {
+    try {
+        body();
+    } catch (error) {
+        throw error instanceof Refused ? new RowRefused(row, error.message) : error;
+    }
+}
+
 const MAX_ID = 100;
 const noId = (t: Translate): Refused => new Refused(t('The request has no valid id.'));
 /** The id of a request, refused when it is none. */
