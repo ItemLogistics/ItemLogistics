@@ -185,7 +185,7 @@ test('what is in a machine: by name, lost pieces apart, what was taken out or wr
     // Out are the pieces with somebody, not the installed ones, nor those in check
     s.lend(ram, null as never, 'Sam');
     await s.check(ram, 1, 0);
-    assert.deepEqual(s.read((db) => [checkedOutOf(db, { id: ram, checkedOut: s.counters(ram).checkedOut }), installedOf(db, ram), installedOf(db, laptop.item)]), [{ out: 1, inCheck: 1, installed: 2 }, 2, 0]);
+    assert.deepEqual(s.read((db) => [checkedOutOf(db, { id: ram, checkedOut: s.counters(ram).checkedOut }), installedOf(db, ram), installedOf(db, laptop.item)]), [{ out: 1, inCheck: 1, installed: 2, prepared: 0, orders: [] }, 2, 0]);
     assert.deepEqual([...s.read(installedByItem).values()].sort(), [1, 1, 1, 2]);
     s.sound();
 });

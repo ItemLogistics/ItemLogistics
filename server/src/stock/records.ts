@@ -27,7 +27,7 @@ import { int32, REUSABLE } from './items.ts';
 import { machineText, PART_LOG } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
 import { FreePlaces, type Possible } from './unit-places.ts';
-import { linkNamed, pieceOf, refuseUnlessOnShelf, refuseUnlessTakeable } from './unit-write.ts';
+import { linkNamed, pieceOf, refuseSetAside, refuseUnlessOnShelf, refuseUnlessTakeable } from './unit-write.ts';
 import { itemText, pieceCounts } from './units.ts';
 
 /** A record as a booking left it, and its item with the counters from before. */
@@ -131,15 +131,29 @@ export function checkOut(change: StockChange, input: CheckOut, can?: Possible): 
     const unit = pieceToTake(change, item, input, can);
 
     const { clientId, name } = findBorrower(change.db, input.clientId ?? null, input.checkedOutBy);
-    const job = jobNumber(input.jobNumber);
+    return lend(change, item, { quantity: input.quantity, unit, notes: input.notes, clientId, name, job: jobNumber(input.jobNumber) });
+}
+
+/** What goes to whom. */
+export interface Loan {
+    readonly quantity: number;
+    readonly unit: RecordUnit | null;
+    readonly notes: string | null;
+    readonly clientId: number | null;
+    readonly name: string;
+    readonly job: string | null;
+}
+
+/** The booking of a checkout, once it is certain that the pieces are there: on the shelf (checkOut), or in the prepared order they are handed over from (order-book.ts). */
+export function lend(change: StockChange, item: StockItem, { quantity, unit, notes, clientId, name, job }: Loan): Booked {
     const record = insertRecord(change, {
-        itemId: item.id, checkedOutBy: name, quantity: input.quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false,
-        notes: input.notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null,
+        itemId: item.id, checkedOutBy: name, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false,
+        notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null,
     }), what = itemText(item, record);
-    setCheckedOut(change, item, item.checkedOut + input.quantity);
-    change.log('CheckOut', item.id, `'${name}' checked out ${input.quantity}x '${what}'${jobSuffix(job)}`);
-    change.push({ out: true, item: what, who: name, quantity: input.quantity },
-        () => change.notice('checkout', { item: what, by: name, client: null, quantity: input.quantity }));
+    setCheckedOut(change, item, item.checkedOut + quantity);
+    change.log('CheckOut', item.id, `'${name}' checked out ${quantity}x '${what}'${jobSuffix(job)}`);
+    change.push({ out: true, item: what, who: name, quantity },
+        () => change.notice('checkout', { item: what, by: name, client: null, quantity }));
     recordEvent(change, 'item.checkout', item, record);
     return { record, item };
 }
@@ -155,7 +169,7 @@ export const asOne = (records: readonly RecordRow[]): RecordRow =>
     (records.length === 1 ? records[0]! : { ...records[0]!, quantity: records.reduce((sum, { quantity }) => sum + quantity, 0), unit: null });
 
 /** The pieces of these records of an item, all in one place, are available again; the answer is them as one record. The first one gets the note. */
-function closeRecords(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): RecordRow {
+export function closeRecords(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): RecordRow {
     const closed = asOne(records.map((record, i) => closeRecord(change, record, i === 0 ? notes : null)));
     setCheckedOut(change, item, item.checkedOut - closed.quantity);
     return closed;
@@ -204,6 +218,7 @@ export function checkIn(change: StockChange, recordId: number, notes: string | n
     if (old.isLost) throw new Refused(change.t('This item was marked lost and cannot be checked in.'));
     if (old.checkedInAt !== null) throw new Refused(change.t('This item is already checked in.'));
     const item = reusableOf(change, old);
+    refuseSetAside(change, item, old);
     if (unitId !== null && old.unit?.id !== unitId) old = linkNamed(change, item, old, unitId);
     const isCheck = isMarked(change.db, old.id);
     if (isCheck || old.installedIn !== null) {
@@ -230,7 +245,9 @@ export function markLost(change: StockChange, recordId: number, notes: string | 
     const old = openRecord(change, recordId);
     if (old.isLost) throw new Refused(change.t('This item is already marked lost.'));
     if (old.checkedInAt !== null) throw new Refused(change.t('Cannot mark a returned item as lost.'));
-    return bookEach(change, reusableOf(change, old), old, notes, (item, record, note) => loseOne(change, item, record, note));
+    const item = reusableOf(change, old);
+    refuseSetAside(change, item, old);
+    return bookEach(change, item, old, notes, (item, record, note) => loseOne(change, item, record, note));
 }
 
 function loseOne(change: StockChange, item: StockItem, old: RecordRow, notes: string | null): RecordRow {

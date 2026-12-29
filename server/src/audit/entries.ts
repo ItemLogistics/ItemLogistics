@@ -97,6 +97,8 @@ interface Facts {
     /** The Ids of the deleted rows, by each table of LINKS */
     readonly deleted: ReadonlyMap<string, ReadonlySet<Value>>;
     readonly renewed: ReadonlySet<Change>;
+    /** Something was handed over from a prepared order (#454) for a client, who may be deleted by now: the checkouts have the name alone then */
+    readonly handedToClient: boolean;
 }
 
 const SHEETS = 'SafetyDataSheets', FETCHED = 'FetchedAt';
@@ -123,12 +125,15 @@ const gives = (change: Change, table: string, column: string): boolean => change
 const LINKS: Readonly<Record<string, string>> = { ClientId: 'Clients', InstalledInClientMachineId: 'ClientMachines' };
 const LINKED: ReadonlySet<string | undefined> = new Set(Object.values(LINKS));
 
-const factsOf = (changes: readonly Change[], lines: readonly Line[]): Facts => ({
+const factsOf = (changes: readonly Change[], lines: readonly Line[], rows: Rows): Facts => ({
     times: new Set(lines.map((line) => line.at)),
     gaveNumber: changes.some((change) => gives(change, 'InventoryItems', 'SKU') || gives(change, 'Clients', 'Number') || gives(change, 'ClientMachines', 'Number')),
     deleted: new Map(Object.values(LINKS).map((table) =>
         [table, new Set(changes.filter((change) => change.table === table && change.op === 'delete').map((change) => valueOf(change, 'old', 'Id')))])),
     renewed: renewedSheets(changes),
+    // The row of a part that was split off for it is new
+    handedToClient: changes.some((change) => gives(change, 'PreparedRecords', 'HandedOverAt')
+        && !isEmpty(rows.of('PreparedOrders', rows.current(change, 'OrderId'), 'ClientId'))),
 });
 
 /** The client or the machine whose deletion emptied this link of a checkout; undefined for every other change. */
@@ -159,7 +164,9 @@ function keptAs(only: Only, change: Change, rows: Rows, facts: Facts): Kept {
         // A copy of an older record keeps its time, and so does one that is changed or deleted
         case 'own-booking':
             return change.op === 'insert' && Object.keys(LINKS).every((link) => valueOf(change, 'new', link) === null)
-                && facts.times.has(valueOf(change, 'new', 'CheckedOutAt')) ? 'value' : 'nothing';
+                && facts.times.has(valueOf(change, 'new', 'CheckedOutAt'))
+                // Not of a part that was split off for the hand over: that one has ended, and names the order
+                ? facts.handedToClient && isEmpty(valueOf(change, 'new', 'CheckedInAt')) ? 'hidden' : 'value' : 'nothing';
         case 'typed':
             return change.op === 'update' && facts.gaveNumber ? 'nothing' : 'value';
         case 'address':
@@ -297,7 +304,7 @@ function assign(lines: readonly Line[], find: (subject: Subject) => Group | unde
 export const entriesOf = (db: Db, changes: readonly Change[], gone: ReadonlySet<Change> = erasedRows(changes)): Entry[] => keepStatements(db, () => {
     const listed = changes.map((change) => ({ change, as: recordedAs(change) }));
     const recorded = new Map(listed.flatMap(({ change, as }) => (as === null ? [] : [[change, as] as const])));
-    const lines = linesOf(changes), facts = factsOf(changes, lines), rows = new Rows(db, [...recorded.keys()]);
+    const lines = linesOf(changes), rows = new Rows(db, [...recorded.keys()]), facts = factsOf(changes, lines, rows);
     const groups = new Map<string, Group>(), lost: { readonly table: string; readonly row: EntryRow; readonly own: Change['op'] }[] = [];
     const unlinked = new Map<string, number>();
     const groupOf = ({ type, id }: Subject): Group => {

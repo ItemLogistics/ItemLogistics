@@ -8,14 +8,14 @@ export type Kind = (typeof KINDS)[number];
 const THINGS: Readonly<Record<Thing | 'Server', Kind>> = {
     InventoryItem: 'items', Location: 'catalogue', Category: 'catalogue', Tag: 'catalogue', Condition: 'catalogue', NumberTemplate: 'catalogue', ProductMetadata: 'catalogue',
     Client: 'clients', ClientMachine: 'clients', Vendor: 'clients', User: 'accounts', ApiKey: 'settings', WebhookEndpoint: 'settings', AppSetting: 'settings',
-    Server: 'server',
+    PreparedOrder: 'stock', Server: 'server',
 };
 
 /** What is done with the stock of an item; about any other thing these actions say nothing of the kind. */
 const BOOKINGS: ReadonlySet<string> = new Set([
     'CheckOut', 'CheckIn', 'CheckInUndone', 'CheckStart', 'CheckDone', 'Lost', 'Found', 'WriteOff', 'Consume', 'Restock', 'LocationChanged',
     'KitCheckOut', 'KitCheckIn', 'KitLost', 'KitReconcile', 'MaintenanceOut', 'MaintenanceReturn', 'PartIn', 'PartOut',
-    'UnitLinked', 'UnitAdded', 'UnitRemoved', 'UnitRenamed', 'UnitRestored', 'UnitMoved', 'AssetNumberChanged', 'ConditionChanged',
+    'UnitLinked', 'UnitAdded', 'UnitRemoved', 'UnitRenamed', 'UnitRestored', 'UnitMoved', 'AssetNumberChanged', 'ConditionChanged', 'SetAside', 'PutBack', 'HandedOver',
 ]);
 const EVENTS: ReadonlyMap<string, Kind> = new Map([
     ...['Login', 'SignedOut', 'SignInFailed', 'PasswordResetRequested'].map((action) => [action, 'accounts'] as const),

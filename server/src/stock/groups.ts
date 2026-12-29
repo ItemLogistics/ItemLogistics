@@ -12,6 +12,9 @@
 // it is only taken when a row names it: an item of which nothing else is out is like one of which nothing is out, as long as
 // something is on the shelf.
 //
+// What is set aside in one prepared order (#454, orders.ts) without a number is one group as well. Such a group is taken only when it is named,
+// like one that stays, and then the booking is refused, as only the order itself books it.
+//
 // What was lost from one check place or out of one machine is one group in the same way, apart from what is still there.
 import { all, int, type Db } from '../db/db.ts';
 import type { StockChange } from './change.ts';
@@ -29,7 +32,7 @@ export interface Group {
     readonly mark: Mark | null;
     /** The machine they are in; it can be gone. */
     readonly machine: MachineRef | null;
-    /** They stay with the client who has the machine: a row means them only when it names them. */
+    /** They stay with the client who has the machine, or are set aside in a prepared order: a row means them only when it names them. */
     readonly stays: boolean;
     readonly quantity: number;
     /** The numbered piece it is about; null: its pieces have no number, or it was removed since. */
@@ -50,12 +53,13 @@ export function openGroups(db: Db, itemId: number, at: Where, lost = false): Gro
         LEFT JOIN "ItemUnits" AS "n" ON "n"."Id" = "r"."UnitId" AND "n"."RetiredAt" IS NULL
         WHERE "r"."InventoryItemId" = ? AND ${lost ? '"r"."IsLost" <> 0' : '"r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0'} ORDER BY "r"."CheckedOutAt", "r"."Id"`, int(itemId))) {
         const record = recordRow(row), mark = marks.get(record.id) ?? null;
-        const machine = mark === null ? record.installedIn : null, there = { mark, machine, stays: machine !== null && stays(record, at(machine)) };
+        const machine = mark === null ? record.installedIn : null, order = mark?.order;
+        const there = { mark, machine, stays: order !== undefined || (machine !== null && stays(record, at(machine))) };
         if (flag(row['Numbered'])) {
             groups.push({ records: [record], ...there, unit: record.unit });
             continue;
         }
-        const place = mark !== null ? `check ${mark.id}` : machine !== null ? `${machine.kind} ${machine.id} ${there.stays}` : null;
+        const place = order !== undefined ? `order ${order.id}` : mark !== null ? `check ${mark.id}` : machine !== null ? `${machine.kind} ${machine.id} ${there.stays}` : null;
         const known = place === null ? undefined : held.get(place);
         if (known !== undefined) {
             known.push(record);

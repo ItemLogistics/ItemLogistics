@@ -13,7 +13,7 @@
 // with a client or not as the machine they are in was with one then.
 import { Refused, type StockChange } from './change.ts';
 import { intoCheck, namedGroup, tooMany } from './check.ts';
-import { marksOf } from './check-places.ts';
+import { marksOf, sameMark } from './check-places.ts';
 import type { RecordRow } from './dto.ts';
 import { groupWithout, openGroups, recordFor, type Group } from './groups.ts';
 import { refuseCircle } from './install.ts';
@@ -23,7 +23,7 @@ import { REUSABLE } from './items.ts';
 import { sameMachine, type Machine, type Where } from './machines.ts';
 import { checkIn, checkOut } from './records.ts';
 import { cannotBe, FreePlaces, type Possible } from './unit-places.ts';
-import { linkUnit, notOnShelf, pieceOf, refuseUnlessFree, refuseUnlessOnShelf, refuseUnlessTakeable, whereWas } from './unit-write.ts';
+import { linkUnit, notOnShelf, pieceOf, refuseSetAside, refuseUnlessFree, refuseUnlessOnShelf, refuseUnlessTakeable, setAsideIn, whereWas } from './unit-write.ts';
 import { itemText, lastBack, openRecordOf, pieceCounts, stillOutSince, type Unit } from './units.ts';
 
 /** The part of a row that says which piece is meant and where it was. */
@@ -131,7 +131,7 @@ export const pieceOn = (before: Before | null, recordId: number | null): number 
 /** A group without a number as the rows before have left it; refused when they have used all of it. */
 function leftOf(change: StockChange, itemId: number, was: Group, at: Where): Group {
     const left = openGroups(change.db, itemId, at).find((g) => groupWithout(g)
-        && (was.mark !== null ? g.mark !== null && g.mark.id === was.mark.id
+        && (was.mark !== null ? g.mark !== null && sameMark(g.mark, was.mark)
             : was.machine !== null ? sameMachine(g.machine, was.machine) && g.stays === was.stays : g.records[0]!.id === was.records[0]!.id));
     if (left === undefined) throw tooMany(change, was);
     return left;
@@ -185,12 +185,13 @@ function groupOf(change: StockChange, item: StockItem, piece: Unit, recordId: nu
     if (groups.length + Number(can.there) + Number(can.lost.length > 0) > 1) throw whereWas(change, item, piece);
     if (can.lost.length > 0) throw new Refused(change.t('S/N {0} is marked as lost. Mark it as found first.', piece.serialNumber));
     if (group === undefined) return null;
+    if (group.mark?.order !== undefined) throw setAsideIn(change, itemText(item, { unit: piece }), group.mark.order);
     if (group.stays) throw whereWas(change, item, piece);
     return leftOf(change, item.id, group, before.at);
 }
 
 /** The record of a group becomes the one of the piece: that which was found for it before the list (beforeList), else the one it names. */
-function linkIn(change: StockChange, item: StockItem, piece: Unit, { records }: Group, recordId: number | null, before: Before): RecordRow {
+export function linkIn(change: StockChange, item: StockItem, piece: Unit, { records }: Group, recordId: number | null, before: Before): RecordRow {
     const { record } = before.free.get(piece.id)!, back = lastBack(change.db, piece.id), fit = records.filter((r) => fits(back, r));
     return linkUnit(change, item, records.find((r) => r.id === record) ?? fit.find((r) => r.id === recordId) ?? fit[0] ?? records[0]!, piece.id);
 }
@@ -200,6 +201,7 @@ export function returnUnit(change: StockChange, item: StockItem, row: UnitRow, p
     const { db, t } = change, piece = pieceIn(change, item, row), open = openRecordOf(db, piece.id);
     // Lost, or somewhere else than the row says
     if (open !== null && (open.isLost || (row.recordId !== null && row.recordId !== open.id))) refuseUnlessFree(change, piece);
+    if (open !== null) refuseSetAside(change, item, open);
     // An item with an active piece has a Before, so none is missing here
     const group = open === null ? groupOf(change, item, piece, row.recordId, before!) : null;
     const record = group === null ? open : linkIn(change, item, piece, group, row.recordId, before!);
@@ -231,6 +233,7 @@ export function pieceToInstall(change: StockChange, item: StockItem, row: UnitRo
         if (!open.isLost && sameMachine(open.installedIn, machine.ref)) throw already();
         // Lost, or somewhere else than the row says
         if (open.isLost || (row.recordId !== null && row.recordId !== open.id)) refuseUnlessFree(change, piece);
+        refuseSetAside(change, item, open);
         return { piece, record: open };
     }
     // An item with an active piece has a Before
@@ -242,10 +245,15 @@ export function pieceToInstall(change: StockChange, item: StockItem, row: UnitRo
 
 /**
  * One piece gets another shelf, where it belongs from now on. That also says that a free one is on none of the checkouts without a
- * number, so it must be certain: else it is asked for, and answered in a list, which takes the piece back too.
+ * number, so it must be certain: else it is asked for, and answered in a list, which takes the piece back too. What is set aside in a prepared
+ * order stays there until that is over.
  */
 export function moveUnit(change: StockChange, itemId: number, unitId: number, locationId: number): void {
     const item = itemById(change.db, itemId), piece = item === null ? null : pieceOf(change, item.id, unitId);
-    if (item !== null && piece !== null && openRecordOf(change.db, piece.id) === null) refuseUnlessOnShelf(change, item, piece, null, new FreePlaces(change.db, item).of(piece.id));
+    if (item !== null && piece !== null) {
+        const open = openRecordOf(change.db, piece.id);
+        if (open === null) refuseUnlessOnShelf(change, item, piece, null, new FreePlaces(change.db, item).of(piece.id));
+        else refuseSetAside(change, item, open);
+    }
     setUnitPlace(change, itemId, unitId, locationId);
 }

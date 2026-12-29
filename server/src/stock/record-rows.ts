@@ -20,7 +20,7 @@ export function insertRecord(change: StockChange, record: Omit<RecordRow, 'id'>)
 
 /**
  * Splits pieces off an open record into a record of their own, a copy with every other column (the kit it belongs to
- * and the machine it is in too, and whether it is in check), so that a part can be booked alone. The sum stays, so no counter changes. A record of a
+ * and the machine it is in too, whether it is in check, and the prepared order it is set aside in), so that a part can be booked alone. The sum stays, so no counter changes. A record of a
  * numbered piece has one piece, so it is never split.
  */
 export function splitOff(change: StockChange, record: RecordRow, quantity: number): RecordRow {
@@ -30,6 +30,8 @@ export function splitOff(change: StockChange, record: RecordRow, quantity: numbe
     run(change.db, 'UPDATE "CheckoutRecords" SET "Quantity" = ? WHERE "Id" = ?', int(record.quantity - quantity), int(id));
     const part = insertRecord(change, { ...rest, quantity });
     run(change.db, 'INSERT INTO "CheckRecords" ("CheckoutRecordId", "LocationId") SELECT ?, "LocationId" FROM "CheckRecords" WHERE "CheckoutRecordId" = ?', int(part.id), int(id));
+    run(change.db, 'INSERT INTO "PreparedRecords" ("CheckoutRecordId", "OrderId", "HandedOverAt") SELECT ?, "OrderId", "HandedOverAt" FROM "PreparedRecords" WHERE "CheckoutRecordId" = ?',
+        int(part.id), int(id));
     return part;
 }
 

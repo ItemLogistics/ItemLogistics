@@ -7,7 +7,7 @@ const N = (text: string): string => text;
 
 /** What an entry is about: AuditEntries.EntityType. InventoryItem and User are the names the activity log has for them. */
 export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'Condition' | 'NumberTemplate' | 'Client' | 'ClientMachine' | 'Vendor'
-    | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting';
+    | 'ProductMetadata' | 'User' | 'ApiKey' | 'WebhookEndpoint' | 'AppSetting' | 'PreparedOrder';
 
 /**
  * A stored column whose value is not always stored, or not as it is:
@@ -16,7 +16,8 @@ export type Thing = 'InventoryItem' | 'Location' | 'Category' | 'Tag' | 'Conditi
  *   'Taken by ...' into the movement of a scanned list, in the language of whoever books it
  * - own-booking: the borrower's name, only in a record without a client that this very booking made. A deleted client leaves
  *   its name in its records, and a later copy or deletion of such a record would bring it back. Not of a part in a client's
- *   machine (#11): the machine stands there then, and its name often says whose it is
+ *   machine (#11): the machine stands there then, and its name often says whose it is. Of a prepared order for a client that is deleted
+ *   by now (#454) only that there is one
  * - typed: not when the template gave a number away in the same transaction
  * - address: scheme, host and port only, as the rest of an address often holds a token
  * - known-key: only for settings known to be harmless; of any other one only that it changed
@@ -187,6 +188,25 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
         },
     },
     PasswordResetTokens: { leftOut: TOKENS },
+    PreparedConsumables: {
+        thing: 'PreparedOrder', owner: 'OrderId',
+        columns: {
+            Id: 'key', OrderId: 'key', InventoryItemId: { label: N('Item') }, Quantity: { label: N('Quantity set aside') }, HandedOver: { label: N('Quantity handed over') },
+        },
+    },
+    // Who gets it can be the name of a client, which must not stay here when that one is deleted, and what is wanted can say it too (#454)
+    PreparedOrders: {
+        thing: 'PreparedOrder', owner: 'Id',
+        columns: {
+            Id: 'key', ClientId: { label: N('Client') }, ForName: 'secret', Wanted: 'secret', JobNumber: { label: N('Job number') }, LocationId: { label: N('Location') },
+            ReviewOn: { label: N('Review on') }, ReadyAt: { label: N('Ready to hand over since') }, ReadyBy: { label: N('Marked as ready by') }, CreatedAt: { label: N('Created on') },
+            CreatedBy: { label: N('Created by') }, HandedOverAt: { label: N('First handed over on') }, EndedAt: { label: N('Ended on') }, EndedBy: { label: N('Ended by') }, Outcome: { label: N('Outcome') },
+        },
+    },
+    PreparedRecords: {
+        thing: 'PreparedOrder', owner: 'OrderId',
+        columns: { CheckoutRecordId: { label: N('Record of the item') }, OrderId: 'key', HandedOverAt: { label: N('Handed over on') } },
+    },
     ProductMetadata: {
         thing: 'ProductMetadata', owner: 'Id',
         columns: {

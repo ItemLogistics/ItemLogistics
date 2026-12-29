@@ -12,6 +12,7 @@ import { postgresOf, runSqlite, type Migration } from '../src/db/migration.ts';
 import { MIGRATIONS } from '../src/db/migrations.ts';
 import { headSchema, migrate, type MigrateOptions } from '../src/db/migrator.ts';
 import { compareSchema, readSchema } from '../src/db/schema.ts';
+import { preparedOrders } from '../src/db/v0004-prepared-orders.ts';
 import { renderCurrentSql, renderPostgresSql, renderStart } from '../src/db/schema-file.ts';
 import { openDb, runScript } from '../src/db/sqlite.ts';
 import { POSTGRES_START } from '../src/db/start/postgres.ts';
@@ -87,12 +88,15 @@ async function sound(file: string, migrations: readonly Migration[]): Promise<vo
 }
 /**
  * The search answers, and its triggers still note a change. A release with another VERSION of the index makes it anew with its first write.
- * It is the search of this release, which also reads the columns of its own migrations: the invented releases do not have them, so a copy gets them.
+ * It is the search of this release, which also reads the columns and tables of its own migrations: the invented releases do not have them, so a copy gets them.
  */
 async function searchWorks(made: string): Promise<void> {
     const file = `${made}.searched`;
     copyFileSync(made, file);
     change(file, 'ALTER TABLE ItemUnits ADD COLUMN AssetNumber TEXT NULL; ALTER TABLE ItemUnits ADD COLUMN AssetKey TEXT NULL');
+    const db = openDb(file);
+    runSqlite(preparedOrders, db, { note: () => {} });
+    db.close();
     if (rowsOf(file, "SELECT Version FROM SearchState WHERE Part = 'items'")[0] !== String(VERSION)) await dbAccess(file).write(SERVER, () => {});
     assert.deepEqual(read(file, (db) => [findItems(db, 'schrauben')?.ids, findItems(db, 'pmp-a1')?.ids, findItems(db, 'tools', 9)?.ids]), [[1], [5], [2, 5]]);
     const before = indexState(file).queue;

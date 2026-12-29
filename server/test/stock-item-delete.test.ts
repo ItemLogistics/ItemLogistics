@@ -16,6 +16,8 @@ type Items = ReturnType<typeof items>;
 const kitCheckout = (s: Items, kit: number, more: Cells = {}): number => s.insert('KitCheckouts',
     { KitItemId: kit, CheckedOutBy: 'Bea', Quantity: 1, CheckedOutAt: AT, CheckedInAt: AT, IsLost: 0, NeedsReconciliation: 0, ...more });
 
+const endedOrder = (s: Items): number => s.insert('PreparedOrders', { ForName: 'Bea', ReviewOn: '2027-01-20', CreatedAt: AT, CreatedBy: 'alex', EndedAt: AT, EndedBy: 'alex', Outcome: 'Cancelled' });
+
 /** For each table that hangs on an item: a row for that item. A new table needs one here, and its place in ITEM_TABLES. */
 const RECIPES: Record<string, (s: Items, item: number) => void> = {
     CheckRecords: (s, item) => add(s.file, 'CheckRecords', { CheckoutRecordId: s.insert('CheckoutRecords',
@@ -33,6 +35,11 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
         { KitCheckoutId: kitCheckout(s, item), ConsumableItemId: 900, AllocatedQuantity: 1, UsedQuantity: 0 }),
     MaintenanceSchedules: (s, item) => s.insert('MaintenanceSchedules', { InventoryItemId: item, IntervalValue: 1, IntervalUnit: 1, UpdatedAt: AT }),
     MaintenanceVisits: (s, item) => s.insert('MaintenanceVisits', { InventoryItemId: item, Quantity: 1, OutForMaintenanceAt: AT, ReturnedAt: AT }),
+    PreparedConsumables: (s, item) => s.insert('PreparedConsumables', { OrderId: endedOrder(s), InventoryItemId: item, Quantity: 1, HandedOver: 0 }),
+    PreparedRecords: (s, item) => {
+        add(s.file, 'PreparedRecords', { CheckoutRecordId: s.insert('CheckoutRecords',
+            { InventoryItemId: item, CheckedOutBy: 'Prepared order 1', Quantity: 1, CheckedOutAt: AT, CheckedInAt: AT, IsLost: 0 }), OrderId: endedOrder(s) });
+    },
     SafetyDataSheets: (s, item) => s.insert('SafetyDataSheets', { InventoryItemId: item, Source: 'test', ChemicalName: 'Water', FetchedAt: AT }),
     StockMovements: (s, item) => s.insert('StockMovements', { InventoryItemId: item, ChangeType: 'Consume', Quantity: -1, Timestamp: AT }),
 };
@@ -41,7 +48,7 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
 function hangingTables(file: At): string[] {
     const db = openDb(file, { readOnly: true });
     try {
-        const tables = tablesOf(db), found = new Set(['InventoryItems', ...tables.filter((name) => columnsOf(db, name).some((column) => /ItemId$/.test(column)))]);
+        const tables = tablesOf(db), found = new Set(['InventoryItems', ...tables.filter((name) => columnsOf(db, name).some((column) => /(Item|CheckoutRecord)Id$/.test(column)))]);
         for (let before = 0; before < found.size;) {
             before = found.size;
             for (const { table, to } of linksOf()) if (found.has(to)) found.add(table);

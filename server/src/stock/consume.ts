@@ -71,18 +71,29 @@ export function consume(change: StockChange, input: Consume): Changed {
     const client = input.clientId === undefined || input.clientId === null ? null : clientById(change.db, input.clientId);
     if (client === null && input.clientId !== undefined && input.clientId !== null) throw new Refused(t('Client not found.'));
 
-    const job = jobNumber(input.jobNumber);
-    const { notes } = input;
     const quantity = item.quantity - input.quantity;
     setQuantity(change, item, quantity);
-    change.log('Consume', item.id, `Consumed ${input.quantity}x '${item.name}'${client === null ? '' : ` for '${client.displayName}'`}${jobSuffix(job)}`
-        + (notes === null ? '' : `: ${notes}`));
-    addMovement(change, item, {
-        type: 'Consume', quantity: input.quantity, notes, jobNumber: job, clientId: client?.id ?? null, usedBy: input.usedBy ?? client?.displayName ?? null,
-    });
-    change.event('item.consumed', { item: itemPayload(item, quantity), actor: change.actor.username, quantity: input.quantity, notes });
+    useUp(change, item, quantity, { quantity: input.quantity, notes: input.notes, job: jobNumber(input.jobNumber), client, usedBy: input.usedBy ?? client?.displayName ?? null });
     tellLowStock(change, item, quantity);
     return { item, quantity };
+}
+
+/** What is used up by whom. */
+export interface Use {
+    readonly quantity: number;
+    readonly notes: string | null;
+    readonly job: string | null;
+    /** displayName: null for one that is deleted */
+    readonly client: { readonly id: number; readonly displayName: string | null } | null;
+    readonly usedBy: string | null;
+}
+
+/** The booking of a use, of which the stock already knows: left is what it has now. The pieces left it just before (consume), or when they were set aside (order-book.ts). */
+export function useUp(change: StockChange, item: StockItem, left: number, { quantity, notes, job, client, usedBy }: Use): void {
+    change.log('Consume', item.id, `Consumed ${quantity}x '${item.name}'${client === null || client.displayName === null ? '' : ` for '${client.displayName}'`}${jobSuffix(job)}`
+        + (notes === null ? '' : `: ${notes}`));
+    addMovement(change, item, { type: 'Consume', quantity, notes, jobNumber: job, clientId: client?.id ?? null, usedBy });
+    change.event('item.consumed', { item: itemPayload(item, left), actor: change.actor.username, quantity, notes });
 }
 
 /** Pieces of a consumable are added. */

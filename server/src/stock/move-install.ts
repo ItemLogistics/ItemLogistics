@@ -19,6 +19,7 @@ import { answersIn, machineOf, needsAnswer, PART_LOG, sameMachine, withClient, t
 import { pieceToInstall, type Before } from './move-unit.ts';
 import { endAnswer, insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut, tellInstalled } from './records.ts';
+import { setAsideIn } from './unit-write.ts';
 import { itemText, openRecordOf, pieceCounts } from './units.ts';
 
 /** The machine of a list, the client it is with, and the job its parts are for. */
@@ -62,15 +63,17 @@ export function machineTarget(change: StockChange, ref: MachineRef, { job, comes
 /** Where the pieces of a row without a serial number come from. */
 function sourceOf(change: StockChange, item: StockItem, { quantity, recordId }: InstallRow, { machine, at }: MachineTarget): Source {
     const { db, t } = change, without = pieceCounts(db, item)?.withoutNumber ?? availableOf(item);
-    const open = openGroups(db, item.id, at).filter(groupWithout), others = open.filter((g) => !sameMachine(g.machine, machine.ref));
+    // What is set aside in a prepared order is no source; if a row names it, or nothing else is left, that is said
+    const all = openGroups(db, item.id, at).filter(groupWithout), open = all.filter((g) => g.mark?.order === undefined), others = open.filter((g) => !sameMachine(g.machine, machine.ref));
     const already = (): Refused => new Refused(t('{0} is already installed in {1}.', item.name, machine.text));
     let group: Group;
     if (recordId !== null && recordId !== 0) {
-        group = namedGroup(change, item, open, recordId);
+        group = namedGroup(change, item, all, recordId);
         if (!others.includes(group)) throw already();
     } else {
         if (recordId === 0 || without >= quantity || others.length === 0) {
             if (recordId === null && without === 0 && open.length > 0) throw already();
+            if (recordId === null && without === 0 && all.length > 0) throw ask(change, item, all);
             refuseUnlessWithout(change, item, quantity);
             return SHELF;
         }
@@ -89,6 +92,7 @@ function sourceOf(change: StockChange, item: StockItem, { quantity, recordId }: 
 /** The pieces leave where they were; the kit checkout they came back from, if any. */
 function leave(change: StockChange, item: StockItem, { records, mark, machine }: Source): number | null {
     if (records.length === 0) return null;
+    if (mark?.order !== undefined) throw setAsideIn(change, itemText(item, records[0]!), mark.order);
     if (mark !== null) release(change, item, records, null);
     else if (machine !== null) takeOut(change, item, records, null);
     else for (const { id } of records) checkIn(change, id, null);

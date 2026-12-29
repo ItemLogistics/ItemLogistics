@@ -1,4 +1,4 @@
-// The frozen database of 1.0.0 as a SQLite file of its own, for the tests of a migration on it (asset-number-cases.ts, condition-cases.ts).
+// The frozen database of 1.0.0 as a SQLite file of its own, for the tests of a migration on it (asset-number-cases.ts, condition-cases.ts, order-cases.ts).
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { TestContext } from 'node:test';

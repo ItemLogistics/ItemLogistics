@@ -32,7 +32,7 @@ const LIMITS: Readonly<Record<string, number>> = {
     'Categories.Name': INDEXED_MAX, 'ClientMachines.NumberKey': SERIAL_MAX, 'Clients.Number': INDEXED_MAX, 'Conditions.Name': INDEXED_MAX, 'InventoryItems.SKU': INDEXED_MAX, 'ItemUnits.AssetKey': SERIAL_MAX, 'ItemUnits.SerialKey': SERIAL_MAX,
     'Locations.Name': INDEXED_MAX, 'LookupCache.ExpiresAt': BY_CODE, 'LookupCache.Query': Math.floor(MAX_QUERY_BYTES / 3), 'LookupCache.Service': 20, 'NodeState.Key': BY_CODE,
     // The number of a webhook, or an address of a mail (isAddress)
-    'NotificationDeliveries.Channel': 20, 'NotificationDeliveries.State': 20, 'NotificationDeliveries.Target': MAX_ADDRESS, 'PasswordResetTokens.TokenHash': BY_CODE,
+    'NotificationDeliveries.Channel': 20, 'NotificationDeliveries.State': 20, 'NotificationDeliveries.Target': MAX_ADDRESS, 'PasswordResetTokens.TokenHash': BY_CODE, 'PreparedOrders.EndedAt': BY_CODE,
     // Only a barcode that may be sent has a product
     'ProductMetadata.Barcode': MAX_QUERY, 'ScanRequests.CreatedAt': BY_CODE, 'ScanRequests.RequestId': 100, 'SchemaMigrations.Id': BY_CODE, 'SearchQueue.Part': BY_CODE, 'SearchState.Part': BY_CODE,
     'Sessions.Id': BY_CODE, 'StockMovements.Timestamp': BY_CODE, 'Tags.Name': INDEXED_MAX, 'Users.Username': INDEXED_MAX,

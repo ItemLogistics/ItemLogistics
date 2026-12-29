@@ -1,6 +1,6 @@
 // t-boxes.mjs <port>: a location in another one (#23), a box on a shelf, in Settings > Locations: the window offers what fits, the
 // items of the box show the new shelf without being changed, circles are refused with their text, and a shelf is deleted with
-// its boxes only after a question that counts them.
+// its boxes only after a question that counts them. The question also counts the open prepared orders (#454) that stand there.
 import { open, ok, summary, watchCalls, settled, out, WAIT_MS } from './lib.mjs'; import { openDb } from './db.mjs';
 const port = +process.argv[2], shots = out(port);
 const db = (sql, ...a) => { const d = openDb(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname);
@@ -77,6 +77,14 @@ ok(!loc(shelf) && isIn(box) === null && isIn(small) === box && item() === untouc
 // Taken out by hand
 await list(page); await put(page, small, 'Not in another location');
 ok(isIn(small) === null && (await message(page)).includes(`'${small}' is no longer in another location.`), 'a box is taken out', await message(page));
+
+// Prepared orders that stand in the workshop, one of them ended
+for (const ended of [null, null, '2026-12-01 08:00:00']) db("insert into PreparedOrders (ForName, LocationId, ReviewOn, CreatedAt, CreatedBy, EndedAt) values ('Miller', ?, '2099-01-01', '2026-12-01 08:00:00', 'x', ?)", loc(workshop), ended);
+await list(page); accept = false; asked.length = 0;
+await row(page, workshop).locator('form button[type=submit]').click(); if (!await row(page, workshop).locator('form').evaluate(f => !!f.pwaBusy)) await settled(page);
+ok(asked.join() === `Delete location '${workshop}'? 2 open prepared orders there then have no location. Its printed label stops working.` && loc(workshop), 'the question counts the open prepared orders there', asked.join());
+accept = true; await submit(page, row(page, workshop).locator('form button[type=submit]'));
+ok(!loc(workshop) && db('select LocationId from PreparedOrders where LocationId is not null').length === 0, 'the orders then stand nowhere', await message(page));
 
 // On a phone, in German, on a shelf with a long name in one word
 const long = 'Box ' + 'Lagerplatz'.repeat(9); db('insert into Locations (Name) values (?)', long);

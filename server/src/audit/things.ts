@@ -13,14 +13,18 @@ export const LOG_COLUMNS = ['Id', 'UserId', 'Username', 'Action', 'EntityType', 
 /** The key of a table that has no Id. */
 const KEYS: Readonly<Record<string, readonly string[]>> = {
     CheckPlaces: ['LocationId'], CheckRecords: ['CheckoutRecordId'], InventoryItemTags: ['InventoryItemId', 'TagId'],
+    PreparedRecords: ['CheckoutRecordId'],
 };
 const ID = ['Id'];
 export const keyOf = (table: string): readonly string[] => KEYS[table] ?? ID;
 
-/** The column that names a row. A client and its machine are known by their number: their names are nowhere but in the values about them. */
+/**
+ * The column that names a row. A client and its machine are known by their number: their names are nowhere but in the values about them.
+ * So is a prepared order, whose number is its Id.
+ */
 export const NAMES: Readonly<Record<string, string>> = {
     ApiKeys: 'Name', AppSettings: 'Key', Categories: 'Name', ClientMachines: 'Number', Clients: 'Number', Conditions: 'Name', InventoryItems: 'Name',
-    ItemUnits: 'SerialNumber', Locations: 'Name', NumberTemplates: 'Prefix', ProductMetadata: 'Name', Tags: 'Name', Users: 'Username', Vendors: 'Name', WebhookEndpoints: 'Url',
+    ItemUnits: 'SerialNumber', Locations: 'Name', NumberTemplates: 'Prefix', PreparedOrders: 'Id', ProductMetadata: 'Name', Tags: 'Name', Users: 'Username', Vendors: 'Name', WebhookEndpoints: 'Url',
 };
 
 /** The columns with the Id of a row whose name is stored beside it. A client, its machines, an account and a checkout are stored by Id only. */
@@ -103,6 +107,11 @@ export class Rows {
             this.#read.set(asked, row === undefined ? undefined : row['Value'] as string | null);
         }
         return this.#read.get(asked);
+    }
+
+    /** A column of another row, as it is now; undefined when there is none. */
+    of(table: string, key: Value, column: string): Value {
+        return this.#column(table, key, column);
     }
 
     /** A column of a changed row, also one that did not change. */

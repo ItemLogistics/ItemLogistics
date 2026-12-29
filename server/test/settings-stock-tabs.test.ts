@@ -151,6 +151,24 @@ test('locations: pieces with their own shelf, in the list, the window and the an
     assert.deepEqual(s.all('ItemUnits').map((r) => r['LocationId']), [null, null]);
 });
 
+test('locations: the open prepared orders that stand there, for the question before one is deleted; nothing of it without', async (t) => {
+    const s = app(t);
+    sql(s.file, "INSERT INTO Locations (Id, Name) VALUES (7, 'Rack'), (8, 'Shelf A')");
+    const order = (id: number, place: number, ended: string | null): void => sql(s.file, `INSERT INTO PreparedOrders (Id, ForName, LocationId, ReviewOn, CreatedAt, CreatedBy, EndedAt, Outcome)
+        VALUES (?, 'Miller', ?, '2027-01-20', '2026-12-15 12:00:00', 'alex', ?, ?)`, id, place, ended, ended === null ? null : 'Cancelled');
+    order(1, 8, '2026-12-15 13:00:00');
+    assert.ok(!/prepared|orders/i.test((await s.text('?tab=locations')).replace(/^[^]*id="locs-tbody"|<\/tbody>[^]*$/g, '')), 'an ended one is no reason to ask');
+    order(2, 7, null);
+    order(3, 7, null);
+    const page = await s.text('?tab=locations');
+    assert.match(page, /data-name="Rack" data-count="0" data-orders="2"/);
+    assert.deepEqual([count(page, 'data-orders='), count(page, '<input type="hidden" name="orders" value="2">')], [1, 1]);
+    for (const orders of [undefined, '1']) assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', ...(orders === undefined ? {} : { orders }) }),
+        ['302', 'tab=locations', "error=Location 'Rack' was not removed. The prepared orders there have changed in the meantime."]);
+    assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', orders: '2' }), ['302', 'tab=locations', 'success=Location deleted.']);
+    assert.deepEqual(s.all('PreparedOrders').map((r) => r['LocationId']), [8, null, null]);
+});
+
 test('locations: one in another one, in the list, the forms and their refusals; nothing of it without', async (t) => {
     const s = app(t);
     sql(s.file, "INSERT INTO Locations (Id, Name) VALUES (6, 'Workshop'), (7, 'Shelf A'), (8, 'Box 7'), (9, 'Returns')");

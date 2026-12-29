@@ -15,20 +15,26 @@ import { REUSABLE } from './items.ts';
 import { machineText, type Where } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, setCheckedOut, takeOut } from './records.ts';
+import { setAsideIn } from './unit-write.ts';
 import { itemText, pieceCounts } from './units.ts';
 
-/** The group with this record; refused when none is open. */
+/** The group with this record, to be booked; refused when none is open, and when it is set aside in a prepared order. */
 export function namedGroup(change: StockChange, item: StockItem, groups: readonly Group[], recordId: number): Group {
     const group = groups.find((g) => g.records.some((r) => r.id === recordId));
     if (group === undefined) throw new Refused(change.t('This checkout of {0} is no longer open.', item.name));
+    if (group.mark?.order !== undefined) throw setAsideIn(change, itemText(item, group), group.mark.order);
     return group;
 }
 
-/** Several readings are possible, and none is guessed. */
-export const ask = (change: StockChange, item: StockItem, groups: readonly Group[]): Refused => new Refused(groups.some((g) => g.machine !== null)
-    ? change.t('Some pieces of {0} are installed or with somebody. Choose which ones are meant.', item.name) : groups.every((g) => g.mark === null)
-    ? change.t('Several people have {0}. Choose whose it is.', item.name)
-    : change.t('Some pieces of {0} are in check. Choose which ones are meant.', item.name));
+/** Several readings are possible, and none is guessed. What is set aside in a prepared order is none of them, but says why nothing is left. */
+export function ask(change: StockChange, item: StockItem, all: readonly Group[]): Refused {
+    const groups = all.filter((g) => g.mark?.order === undefined), order = all[0]?.mark?.order;
+    if (groups.length === 0 && order !== undefined) return setAsideIn(change, item.name, order);
+    return new Refused(groups.some((g) => g.machine !== null)
+        ? change.t('Some pieces of {0} are installed or with somebody. Choose which ones are meant.', item.name) : groups.every((g) => g.mark === null)
+        ? change.t('Several people have {0}. Choose whose it is.', item.name)
+        : change.t('Some pieces of {0} are in check. Choose which ones are meant.', item.name));
+}
 
 /** The pieces on the shelf that have no serial number. */
 const onShelf = (change: StockChange, item: StockItem): number => pieceCounts(change.db, item)?.withoutNumber ?? availableOf(item);
@@ -87,6 +93,7 @@ function startCheck(change: StockChange, itemId: number, quantity: number, place
  */
 export function intoCheck(change: StockChange, item: StockItem, { records, mark, machine, quantity, unit }: Omit<Group, 'stays'>, place: Place): number | null {
     let kit: number | null = null;
+    if (mark?.order !== undefined) throw setAsideIn(change, itemText(item, { unit }), mark.order);
     if (mark === null) {
         if (machine !== null) takeOut(change, item, records, null, place.name);
         else for (const record of records) {

@@ -181,7 +181,10 @@ export function newQuantity(change: StockChange, item: StockItem, quantity: numb
     // Only lowering is refused: an item that is already below can still be renamed or corrected upwards
     if (quantity >= item.quantity) return quantity;
     if (item.type === REUSABLE && quantity < item.checkedOut + item.lost + item.maintenance) {
-        const { out, inCheck, installed } = checkedOutOf(change.db, item);
+        const { out, inCheck, installed, prepared, orders } = checkedOutOf(change.db, item);
+        if (prepared > 0)
+            throw new Refused(change.t('Cannot set Quantity to {0}: {1} set aside in prepared orders ({2}), {3} checked out, {4} in check, {5} installed, {6} lost, {7} in maintenance.',
+                quantity, prepared, orders.join(', '), out, inCheck, installed, item.lost, item.maintenance));
         if (installed > 0)
             throw new Refused(change.t('Cannot set Quantity to {0}: {1} checked out, {2} in check, {3} installed, {4} lost, {5} in maintenance.',
                 quantity, out, inCheck, installed, item.lost, item.maintenance));

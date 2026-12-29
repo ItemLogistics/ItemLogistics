@@ -326,6 +326,43 @@ CREATE TABLE "PasswordResetTokens" (
     FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
 
+CREATE TABLE "PreparedConsumables" (
+    "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "OrderId" INTEGER NOT NULL,
+    "InventoryItemId" INTEGER NOT NULL,
+    "Quantity" INTEGER NOT NULL,
+    "HandedOver" INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY ("OrderId") REFERENCES "PreparedOrders" ("Id") ON DELETE CASCADE,
+    FOREIGN KEY ("InventoryItemId") REFERENCES "InventoryItems" ("Id") ON DELETE CASCADE
+);
+
+CREATE TABLE "PreparedOrders" (
+    "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "ClientId" INTEGER NULL,
+    "ForName" TEXT NOT NULL,
+    "Wanted" TEXT NULL,
+    "JobNumber" TEXT NULL,
+    "LocationId" INTEGER NULL,
+    "ReviewOn" TEXT NOT NULL,
+    "ReadyAt" TEXT NULL,
+    "ReadyBy" TEXT NULL,
+    "CreatedAt" TEXT NOT NULL,
+    "CreatedBy" TEXT NOT NULL,
+    "HandedOverAt" TEXT NULL,
+    "EndedAt" TEXT NULL,
+    "EndedBy" TEXT NULL,
+    "Outcome" TEXT NULL,
+    FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE SET NULL
+);
+
+CREATE TABLE "PreparedRecords" (
+    "CheckoutRecordId" INTEGER NOT NULL PRIMARY KEY,
+    "OrderId" INTEGER NOT NULL,
+    "HandedOverAt" TEXT NULL,
+    FOREIGN KEY ("CheckoutRecordId") REFERENCES "CheckoutRecords" ("Id") ON DELETE CASCADE,
+    FOREIGN KEY ("OrderId") REFERENCES "PreparedOrders" ("Id") ON DELETE CASCADE
+);
+
 CREATE TABLE "ProductMetadata" (
     "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "Barcode" TEXT NOT NULL,
@@ -551,6 +588,18 @@ CREATE UNIQUE INDEX "IX_PasswordResetTokens_TokenHash" ON "PasswordResetTokens" 
 
 CREATE INDEX "IX_PasswordResetTokens_UserId" ON "PasswordResetTokens" ("UserId");
 
+CREATE INDEX "IX_PreparedConsumables_InventoryItemId" ON "PreparedConsumables" ("InventoryItemId");
+
+CREATE UNIQUE INDEX "IX_PreparedConsumables_OrderId_InventoryItemId" ON "PreparedConsumables" ("OrderId", "InventoryItemId");
+
+CREATE INDEX "IX_PreparedOrders_ClientId" ON "PreparedOrders" ("ClientId");
+
+CREATE INDEX "IX_PreparedOrders_EndedAt" ON "PreparedOrders" ("EndedAt");
+
+CREATE INDEX "IX_PreparedOrders_LocationId" ON "PreparedOrders" ("LocationId");
+
+CREATE INDEX "IX_PreparedRecords_OrderId" ON "PreparedRecords" ("OrderId");
+
 CREATE INDEX "IX_ProductMetadata_Barcode" ON "ProductMetadata" ("Barcode");
 
 CREATE INDEX "IX_SafetyDataSheets_InventoryItemId" ON "SafetyDataSheets" ("InventoryItemId");
@@ -678,3 +727,4 @@ INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0001_start', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0002_asset_number', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0003_conditions', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0004_prepared_orders', '2000-01-01 00:00:00');

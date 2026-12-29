@@ -22,7 +22,9 @@ import { ownCluster } from './postgres-start-helpers.ts';
 const NOTHING = "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace";
 test('a file with rows in every table is moved: the same rows, numbers, sign-ins and history, and audit check says the same before and after', onPostgres, async (t) => {
     // The rows of 1.0.0, and a value in what came after it
-    const { data, file } = dataFolder(t, "UPDATE ItemUnits SET AssetNumber = 'inv-1', AssetKey = 'INV-1' WHERE Id = 1; INSERT INTO Conditions (Name, Color) VALUES ('Broken', '#dc3545'); UPDATE ItemUnits SET ConditionId = 1 WHERE Id = 1"), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
+    const { data, file } = dataFolder(t, "UPDATE ItemUnits SET AssetNumber = 'inv-1', AssetKey = 'INV-1' WHERE Id = 1; INSERT INTO Conditions (Name, Color) VALUES ('Broken', '#dc3545'); UPDATE ItemUnits SET ConditionId = 1 WHERE Id = 1"
+        + `; INSERT INTO PreparedOrders (ForName, ReviewOn, CreatedAt, CreatedBy) VALUES ('Kai', '2026-12-27', '2026-12-20 08:00:00', 'ada'); INSERT INTO PreparedConsumables (OrderId, InventoryItemId, Quantity) VALUES (1, 3, 2);
+            INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (2, 'Prepared order 1', 1, '2026-12-20 08:00:00', 0); INSERT INTO CheckRecords VALUES (5, NULL); INSERT INTO PreparedRecords VALUES (5, 1, NULL)`), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
     noteOf(file);
     const before = rowsOf(file), numbers = numbersIn(file), check = await command(['audit', 'check', '--db', file]);
     const tables = new Set(before.map((line) => line.split(' ')[1]));
@@ -58,7 +60,7 @@ test('a file with rows in every table is moved: the same rows, numbers, sign-ins
 
 /** The other columns for an amount, each with 3.9 in its first row. */
 const AMOUNTS = ['CheckoutRecords.Quantity', 'InventoryItems.CheckedOutCount', 'InventoryItems.OutForMaintenanceCount', 'ItemCosts.UsefulLifeMonths', 'KitCheckouts.Quantity', 'KitComponents.Quantity',
-    'KitConsumableAllocations.AllocatedQuantity', 'KitConsumableAllocations.UsedQuantity', 'MaintenanceSchedules.IntervalValue', 'MaintenanceVisits.Quantity', 'NumberTemplates.Digits', 'NumberTemplates.NextNumber'].map((name) => name.split('.') as [string, string]);
+    'KitConsumableAllocations.AllocatedQuantity', 'KitConsumableAllocations.UsedQuantity', 'MaintenanceSchedules.IntervalValue', 'MaintenanceVisits.Quantity', 'NumberTemplates.Digits', 'NumberTemplates.NextNumber', 'PreparedConsumables.HandedOver', 'PreparedConsumables.Quantity'].map((name) => name.split('.') as [string, string]);
 test('odd values: amounts become whole numbers, a sign-in and a message with one stay behind, all of them are named', onPostgres, (t) => {
     const { file } = dataFolder(t, `
         UPDATE InventoryItems SET Quantity = 7.9, MinimumQuantity = ' 12 pieces' WHERE Id = (SELECT min(Id) FROM InventoryItems);
@@ -67,6 +69,7 @@ test('odd values: amounts become whole numbers, a sign-in and a message with one
         UPDATE Tags SET Name = 'a' || char(0) || 'b' WHERE Id = (SELECT min(Id) FROM Tags);
         INSERT INTO Notifications (Id, Kind, Name, Payload, CreatedAt) VALUES (900, 'notice', 'checkout', '{}', '2026-01-01 00:00:00'), (901, 'notice', 'checkout', '{}', 1);
         INSERT INTO NotificationDeliveries (Id, NotificationId, "Key", Channel, Target, State, NextAt, NotAfter, CreatedAt) VALUES (900, 900, 'a', 'mail', 'x', 'pending', 1, 2, 3), (901, 901, 'b', 'mail', 'x', 'pending', 1, 2, 3), (902, 901, 'c', 'mail', 'y', 'pending', 1.5, 2, 3);
+        INSERT INTO PreparedConsumables (OrderId, InventoryItemId, Quantity) VALUES (1, 3, 2);
         INSERT INTO Sessions SELECT 'odd', UserId, UserCreatedAt, Stamp, Persistent, 'secret', ExpiresAt, RenewedAt, EndedAt FROM Sessions LIMIT 1;
         UPDATE sqlite_sequence SET seq = 0 WHERE name = 'Tags'; ${AMOUNTS.map(([table, column]) => `UPDATE ${table} SET ${column} = 3.9 WHERE Id = (SELECT min(Id) FROM ${table})`).join('; ')}`);
     const address = testDatabase(t), before = rowsOf(file), [low, high, move, tag, top] = onFile(file, (db) => ['min(Id) FROM InventoryItems', 'max(Id) FROM InventoryItems', 'min(Id) FROM StockMovements', 'min(Id) FROM Tags', 'max(Id) FROM Tags']
@@ -187,7 +190,7 @@ test('only a stopped server, an empty database and a file of this release', onPo
     refused(at('text.db'), /^the file cannot be used: /);
     writeFileSync(at('empty.db'), '');
     refused(at('empty.db'), /^the file has no tables of the app$/);
-    refused(file, /^the file has the tables of v0003_conditions, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: [...MIGRATIONS, companies] });
+    refused(file, /^the file has the tables of v0004_prepared_orders, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: [...MIGRATIONS, companies] });
     currentDb(at('changed.db'));
     onFile(at('changed.db'), (db) => db.exec('ALTER TABLE Tags ADD COLUMN Mine TEXT'));
     refused(at('changed.db'), /^the tables of the file are not those of this release: table Tags$/);

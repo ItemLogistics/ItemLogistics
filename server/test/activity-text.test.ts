@@ -285,7 +285,7 @@ test('every line the source writes is in the list of the sentences', () => {
     }
     seen.add(UNIT_LOG.linked);
     assert.deepEqual(wrong, []);
-    assert.equal(all.match(/INSERT INTO "?ActivityLogs|insertMany\(db, 'ActivityLogs'/g)?.length, 9, 'another place that writes lines: this test must read them too');
+    assert.equal(all.match(/INSERT INTO "?ActivityLogs|insertMany\(db, 'ActivityLogs'/g)?.length, 10, 'another place that writes lines: this test must read them too');
     assert.deepEqual([...seen].sort(), Object.keys(SENTENCES).sort());
 });
 /** The translated sentences of the log, as a hash, of each VERSION of the index that has them. A line is added and never changed: a database
@@ -295,13 +295,14 @@ const LOG_TEXTS: Readonly<Record<number, string>> = {
     3: '41be4610717e',
     4: 'ea66bc4b0a76',
     5: '24e101c6a697',
+    6: 'c07f227a8f91',
 };
 test('the full-text search has the languages it was told, and gets a new index when one of their texts changes', () => {
     const line = "'Max' checked out 2x 'Bohrer'";
     searchLogIn(repositoryTexts());
     assert.deepEqual(inOthers('CheckOut', line), ['„Max“ hat 2x „Bohrer“ ausgeliehen']);
     assert.deepEqual(inOthers('CheckOut', 'something else'), []);
-    const texts = [...Object.values(SENTENCES).flat().map(({ text }) => text), ...Object.values(TAILS), 'In check: {0}', 'Admin', 'Manager', 'Viewer', 'Staff'];
+    const texts = [...Object.values(SENTENCES).flat().map(({ text }) => text), ...Object.values(TAILS), 'In check: {0}', 'Prepared order {0}', 'Admin', 'Manager', 'Viewer', 'Staff'];
     const said = LANGUAGES.filter((lang) => lang !== DEFAULT_LANGUAGE).map((lang) => texts.map((text) => repositoryTexts().catalog(lang)!.get(text)));
     const now = createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 12), at = Object.keys(LOG_TEXTS).length + 1;
     assert.equal(VERSION, at, 'each VERSION of modules/search/keep.ts has its line in LOG_TEXTS');
