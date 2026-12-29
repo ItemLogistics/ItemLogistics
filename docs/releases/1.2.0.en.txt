@@ -1,0 +1,9 @@
+Broken pieces and test devices can be marked, kept at a place of their own, and written off directly.
+
+- New in the settings: conditions such as "Broken" or "Test device", each with a colour if wanted. Staff can set one on the card of a piece with a serial number. It is a hint: the place still decides whether a piece can be checked out.
+- A condition can have a standard location, for example a check place. After a scan a button offers to put the piece there.
+- Admins and managers can write off a free piece with a serial number, and pieces in check, without marking them as lost first.
+- A filter in the inventory and the report "Serial numbers" find pieces by their condition.
+- Corrected: a return can no longer be undone after its piece has left the stock.
+
+The CSV file "Checked Out" has a new last column. The database is extended during the update. A backup made with 1.2.0 cannot be restored in an older version.
