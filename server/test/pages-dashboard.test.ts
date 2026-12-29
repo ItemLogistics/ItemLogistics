@@ -2,7 +2,7 @@
 // token's headers as recorded, 403 without roles, 503 without the database, 500 without a shell context, the error page
 // in the frame when the page fails after that (a date nobody can read); the body (#199): the day and the figures, the groups
 // of "To do today" with their rows, what each role may do, the lists beside it, the links to the reports and the rest of a long
-// list; PROFESSIONAL_SERVICES_HOSTED read from the environment on each request.
+// list; PROFESSIONAL_SERVICES_HOSTED read from the environment on each request. What the prepared orders add (#454): dashboard-orders.test.ts.
 // The contract test records the whole page on its data fixtures (tests/contract/writes/pages-data.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ function request(values: { lang?: string; roles?: string | null; shell?: string 
 }
 
 const NONE = { count: 0, rows: [] };
-const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, overdue: NONE, inCheck: NONE,
+const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, overdue: NONE, inCheck: NONE,
     expiring: NONE, maintenance: NONE, lowStock: NONE, otherOut: NONE, lost: NONE, items: { free: 0, out: 0, lost: 0 }, activity: [] };
 const TODAY = '2026-12-21';
 const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
@@ -48,7 +48,7 @@ const FULL: DashboardSummary = { ...EMPTY, totalItems: 3, totalQuantity: -2, che
     lost: list(LOST), activity: [{ id: 1, username: 'alex', action: 'Login', details: null, timestamp: '2025-03-01 10:20:30' }] };
 
 const pageOf = (s: DashboardSummary, options: ContextOptions = {}): string => {
-    const page = dashboardPage(context({ user: {}, ...options }), s, TODAY).toString();
+    const page = dashboardPage(context({ user: {}, modules: allOn('orders'), ...options }), s, TODAY).toString();
     return page.slice(page.indexOf('<main'), page.indexOf('</main>'));
 };
 /** The text of a piece of markup, with single spaces. */

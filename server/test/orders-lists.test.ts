@@ -15,7 +15,7 @@ import { pieces } from './unit-helpers.ts';
 
 const KEY = 'orders-lists-'.padEnd(43, 'k');
 const LISTS = ['/Inventory', '/Inventory?state=aside', '/Reports?tab=checkout', '/Reports?tab=checkout&show=Prepared', '/Reports?tab=pieces', '/Reports?tab=stock', '/Reports?tab=inventory', '/Reports?tab=expiry',
-    '/Reports?handler=ExportCheckoutsCsv', '/Reports?handler=ExportPiecesCsv', '/api/cost/valuation', '/', '/Orders', '/Orders?show=ended', '/api/orders', '/api/orders?show=ended'];
+    '/Reports?handler=ExportCheckoutsCsv', '/Reports?handler=ExportPiecesCsv', '/api/cost/valuation', '/', '/?todo=orders', '/Orders', '/Orders?show=ended', '/api/orders', '/api/orders?show=ended'];
 
 function switchOn(s: Orders): void {
     for (const name of ['reports', 'cost', 'asset-number']) {
@@ -36,7 +36,7 @@ test('no list and no answer asks once for every piece or order: 24 of them take 
     const table = s.shelf('Table'), drill = s.drill('Drill', 60), glue = s.consumable('Glue', 60), units = Array.from({ length: 24 }, (_, i) => s.add(drill, `N${i}`));
     const fill = async (some: readonly number[]): Promise<void> => {
         for (const unit of some) {
-            const order = await s.make({ forName: `Miller ${unit}`, locationId: table });
+            const order = await s.make({ forName: `Miller ${unit}`, locationId: table, reviewOn: '2026-12-01' });
             await s.aside(order, drill, 1, unit);
             await s.aside(order, drill, 1);
             await s.aside(order, glue, 1);
@@ -77,10 +77,12 @@ for (const name of ['=1+1', '<b>x', 'Nr; "x"']) test(`an order for ${name} at a 
         (_, v: unknown) => (typeof v === 'bigint' ? Number(v) : v));
     assert.equal(said.split(JSON.stringify(ref)).length - 1, 3, said);
     assert.ok(said.includes(JSON.stringify([{ id: order, name, pieces: 4, reviewOn: '2027-01-20' }])), said);
+    await s.make({ forName: name, locationId: table, reviewOn: '2026-12-01' });    // its day has come, for the dashboard
     // In a page it is text
     for (const path of LISTS.filter((p) => !p.includes('handler=') && !p.startsWith('/api'))) for (const lang of ['en', 'de']) {
         const page = await get(s, path, lang);
         if (name !== '=1+1') assert.ok(!page.includes(name), path);
+        if (path.startsWith('/?') || path === '/') assert.ok(page.includes(`href="/Orders?open=${order + 1}"`), path);
     }
     // In a file it is one cell, and nothing a table reckons with
     const cell = name === '=1+1' ? "'=1+1" : name.includes('"') ? '"Nr; ""x"""' : name;

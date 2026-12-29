@@ -110,6 +110,22 @@
         held = null;
     }
 
+    // The customer number of a client scanned into "For" of a new order. Only the server knows whether a code is one, so "Save" waits for it. What
+    // was typed there meanwhile counts, not the scan.
+    let finding: Promise<void> | null = null;
+    function scanned(code: string) {
+        const before = entered().who, isSame = () => orderWindow.id() === null && el.classList.contains('show') && entered().who === before;
+        const mine: Promise<void> = apiGet<ClientRow[]>(`/api/clients/search?q=${encodeURIComponent(code)}`).then((clients) => {
+            if (!isSame() || finding !== mine) return;
+            const client = clients.find((c) => c.number && c.number.toUpperCase() === code.toUpperCase());
+            if (!client) { refuse(); return; }
+            hush();
+            write('who', JSON.stringify([String(client.id), client.displayName]));
+            scanFeedback.play('ok');
+        }, () => { if (isSame() && finding === mine) refuse(); }).finally(() => { if (finding === mine) finding = null; });
+        finding = mine;
+    }
+
     // Who gets it is one value: the client with the name, or a name alone
     function entered(): OrderEntered {
         return { who: JSON.stringify([field('order-client').value, field('order-for').value.trim()]), wanted: field('order-wanted').value.trim(), job: field('order-job').value.trim(),
@@ -167,6 +183,7 @@
     async function send(): Promise<boolean> {
         hush();
         const id = orderWindow.id();
+        await finding;
         if (!await places.settled()) return false;
         // What somebody else changed meanwhile comes into the fields nobody typed into here
         if (id !== null && !await read()) return false;
@@ -199,7 +216,7 @@
         field('order-save').disabled = true;
         return saving;
     }
-    window.orderEdit = { isChanged, save, taken, refuse };
+    window.orderEdit = { isChanged, save, taken, scanned, refuse };
     part('order-form').addEventListener('submit', (e) => { e.preventDefault(); void save(); });
 
     field('order-ready').addEventListener('change', async () => {

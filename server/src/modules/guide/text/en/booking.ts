@@ -77,6 +77,7 @@ ${g.part(null, 'What a client had')}
     <li>${g.w('Used')}: consumables that were recorded for the client</li>
 </ul>
 <p>${g.w('Export CSV')} saves what the list shows.</p>
+<p>What is set aside for the client and not handed over yet stands above it, under ${g.w('Prepared Orders')}. A click on one opens it, see ${g.see('prepared-orders')}.</p>
 ${g.picture('client', 'The window of a client with the items that are checked out and those that came back')}
 
 ${g.part('pick-client', 'Picking the client first')}
@@ -149,7 +150,7 @@ ${g.steps([
 <p>Reusable items are now ordinary checkouts of the client, see ${g.see('checkout')}. Consumables count as used from now on. If nothing is left in the prepared order, it has ended. ${g.w('Ended')} above the list shows the last 100 of these, with what was in them.</p>
 
 ${g.part(null, 'If nobody comes for it')}
-<p>From the day of the review on, the prepared order stands at the top of the list, with ${g.w('Review today')} and later ${g.w('Overdue')}. Choose a later day, or end it: ${g.w('Cancel prepared order')} puts everything back to its usual place. Another location can be chosen for what comes back. Only pieces with a serial number get it, and at a check place all reusable items go into check. Parts that are installed in a machine stay installed.</p>
+<p>From the day of the review on, the prepared order stands at the top of the list, with ${g.w('Review today')} and later ${g.w('Overdue')}. The ${g.see('dashboard', g.w('Dashboard'))} shows it under ${g.w('Overdue prepared orders')}. Choose a later day, or end it: ${g.w('Cancel prepared order')} puts everything back to its usual place. Another location can be chosen for what comes back. Only pieces with a serial number get it, and at a check place all reusable items go into check. Parts that are installed in a machine stay installed.</p>
 <p>If a part was handed over before, the button is called ${g.w('Finish prepared order')}. What was handed over stays with the client.</p>
 
 ${g.part(null, 'Switching the module off')}

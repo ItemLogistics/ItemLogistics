@@ -1,9 +1,10 @@
-// The Clients page: the list, the window of a client with its machines (client-machines.js) and its checkouts, the windows to add, change and delete one. The page writes
+// The Clients page: the list, the window of a client with what is prepared for it (#454), its machines (client-machines.js) and its checkouts, the windows to add, change and delete one. The page writes
 // before this script <script type="application/json" id="clients-page">:
 //   mapLinks   whether an address links to a map site (Settings, "Connections to the internet")
 //   open       the Id of the client whose window opens with the page (?open=), or null
+//   orders     true, only while there are prepared orders to show
 (function () {
-    const { mapLinks, open: opensFirst } = JSON.parse(document.getElementById('clients-page')!.textContent!) as ClientsPage;
+    const { mapLinks, open: opensFirst, orders: hasOrders } = JSON.parse(document.getElementById('clients-page')!.textContent!) as ClientsPage;
     const part = (id: string) => document.getElementById(id)!;
     const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
     const frame = (what: 'View' | 'Edit' | 'Delete') => bootstrap.Modal.getOrCreateInstance(part(`client${what}Modal`));
@@ -70,6 +71,20 @@
             contactField(t('Notes'), escHtml(client.notes)) + '</dl>';
     }
 
+    // The prepared orders of a client that still wait (#454), each with the way to its window; nothing while there is none
+    function preparedHtml(orders: OrderBrief[]) {
+        const sign = (tone: string, icon: string, text: string) => `<span class="il-st${tone && ` il-st-${tone}`}"><i class="bi ${icon}" aria-hidden="true"></i>${escHtml(text)}</span>`;
+        const row = (o: OrderBrief) => {
+            const day = new Date(`${o.reviewOn}T00:00:00`).toLocaleDateString(APP_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+            const below = [tn(o.pieces, '{0} piece', '{0} pieces'), `${t('Review on')} ${day}`, placeText(o), window.modules?.jobs && o.jobNumber && t('Job {0}', o.jobNumber)];
+            const due = !o.isOverdue ? '' : o.isDueToday ? sign('warn', 'bi-calendar-event', t('Review today')) : sign('bad', 'bi-exclamation-triangle', t('Overdue'));
+            const is = !o.pieces ? sign('', 'bi-bag', t('Nothing set aside yet')) : o.state === 'ready' ? sign('ok', 'bi-bag-check', t('Ready to hand over')) : sign('info', 'bi-hourglass-split', t('In preparation'));
+            return `<div class="il-ord-row" data-order="${o.id}"><span><a href="/Orders?open=${o.id}">${escHtml(t('Prepared order {0}', o.id))}</a><small>${escHtml(below.filter(Boolean).join(' · '))}</small></span>` +
+                `<span class="il-ord-state">${due}${is}</span></div>`;
+        };
+        return orders.length ? `<div id="client-orders"><div class="il-bar"><h3 class="mb-0">${escHtml(t('Prepared Orders'))}</h3></div>${orders.map(row).join('')}</div>` : '';
+    }
+
     // The checkouts of a client: one button for each state with its number, the export takes the same list.
     function showCheckouts(id: number, checkouts: ClientCheckout[], show: string) {
         var states = [['All', t('Everything')], ['Out', t('Checked out')], ['Returned', t('Returned')], ['Lost', t('Lost')], ['WrittenOff', t('Written off')], ['Used', t('Used')]] as [string, string][];
@@ -131,15 +146,16 @@
         const machines = document.createElement('div');
         machines.id = 'client-machines';
         try {
-            const [client, checkouts] = await Promise.all([
+            const [client, checkouts, prepared] = await Promise.all([
                 apiGet<ClientDetails>(`/api/clients/${id}`),
                 apiGet<ClientCheckout[] | null>(`/api/clients/${id}/history`).catch(() => null),
+                hasOrders ? apiGet<OrderBrief[]>(`/api/orders?client=${id}`).then(preparedHtml, message => `<p class="text-danger" role="alert">${escHtml(message)}</p>`) : '',
                 clientMachines(machines, id, { mayChange: !!next[0]![0], open(itemId, unit) { frame('View').hide(); openItemModal(itemId, { unit }); } })
             ]);
             if (turn !== viewTurn) return;    // another client was opened since
             const name = client.displayName;
             showHead(name);
-            box.innerHTML = contactCard(client);
+            box.innerHTML = contactCard(client) + prepared;
             if (machines.hasChildNodes()) box.append(machines);
             if (checkouts?.length) {
                 box.insertAdjacentHTML('beforeend', '<div id="client-history"></div>');

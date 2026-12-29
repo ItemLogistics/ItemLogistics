@@ -12,4 +12,6 @@ declare function deleteClient(): void;
 interface ClientsPage {
     mapLinks: boolean;
     open: number | null;
+    /** Only while there are prepared orders to show */
+    orders?: true;
 }

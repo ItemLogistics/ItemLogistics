@@ -23,7 +23,7 @@ const WHO = { clientId: null, forName: 'Paula Person', jobNumber: null }, HAND =
 export const setUp = setUpOrders;
 
 const reads = [
-    get('orders-list', '/api/orders'), get('orders-list-ended', '/api/orders?show=ended'),
+    get('orders-list', '/api/orders'), get('orders-list-ended', '/api/orders?show=ended'), get('orders-list-client', `/api/orders?client=${F.client}`),
     ...['read', 'empty', 'handed', 'cancelled'].map(one), get('orders-one-missing', `/api/orders/${F.missing}`, { route: '/api/orders/{id:int}' }),
 ];
 const pages = [

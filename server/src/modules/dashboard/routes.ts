@@ -1,9 +1,11 @@
-// GET /, the overview (#199): for any signed-in visitor, in the frame of the layout, read only (summary.ts).
+// GET /, the overview (#199): for any signed-in visitor, in the frame of the layout, read only (summary.ts). ?todo= shows one kind
+// of what there is to do (view/chips.ts); everything else on the page stays the same.
 // The page holds the sign-in's token (the layout), so tokenHeaders. 403 without roles and 503 without the database, as every
 // page; a failure after the context is read shows the error page in the frame (500).
 import type { Context, Hono } from 'hono';
 import { isHosted } from '../../activity/recent.ts';
 import type { HostState } from '../../hosting/host-state.ts';
+import { queryValues } from '../../lib/aspnet-query.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { today, zoneOfPage } from '../../lib/zone.ts';
 import { pageContext, type PageDeps } from '../../pages/context.ts';
@@ -29,7 +31,7 @@ export function registerDashboardPage(app: Hono, deps: PageDeps & { readonly hos
         });
         const notice = await updateNotice({ host: deps.host, db: deps.db!, roles: ctx.roles, userId: user(c)?.id ?? null, now: time });
         const warnings = ctx.roles.includes('Admin') ? certificateWarnings(ctx.texts, deps.host, time) : [];
-        const page = dashboardPage(ctx, summary, today(zone, time), notice, warnings);
+        const page = dashboardPage(ctx, summary, today(zone, time), notice, warnings, queryValues(c.req.url, 'todo')[0]);
         tokenHeaders(c);
         return pageResponse(c, page);
     });

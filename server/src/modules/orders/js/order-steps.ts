@@ -172,6 +172,6 @@
         if (!scan) return;
         if (scan.place && scan.before !== null) scan.place.value = scan.before;
         orderEdit.taken();
-        orderEdit.refuse();
+        if (!step && orderWindow.id() === null && target.id === 'order-for') orderEdit.scanned(scan.code.trim()); else orderEdit.refuse();
     }, true);
 }());

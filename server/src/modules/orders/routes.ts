@@ -1,6 +1,7 @@
 // The prepared orders (#454): their page and what its window reads and books. The rules are in stock/orders.ts, order-add.ts and order-book.ts.
 //   GET /Orders (alias /Orders/Index)       every signed-in visitor   the page; ?show=ended: the last ones that ended, ?open= opens the window of one
-//   GET /api/orders[?show=ended]            every signed-in visitor   [{id, forName, jobNumber, location, reviewOn, isOverdue, state, pieces, endedAt}]
+//   GET /api/orders[?show=ended][&client=]  every signed-in visitor   [{id, forName, jobNumber, location, reviewOn, isOverdue, state, pieces, endedAt}]; client: only those of the client with this Id;
+//        locationIn: the places its location is in, and isDueToday: true, each only when there is something to say, also for one order
 //   GET /api/orders/{id:int}                every signed-in visitor   one with its lines (orderJson); there is none: 404 without a body
 // and for Admin, Manager and Staff, a booking each (stock/booking.ts):
 //   POST /api/orders                        {requestId, forName, clientId, wanted, jobNumber, locationId, reviewOn}   {id}
@@ -31,6 +32,7 @@ import { setAside } from '../../stock/order-add.ts';
 import type { HandedLine, OrderLine } from '../../stock/order-lines.ts';
 import { orderContents, orderRows, outcomeState, type OrderContents, type OrderRow, type PreparedLine } from '../../stock/order-list.ts';
 import { changeOrder, createOrder, setReady } from '../../stock/orders.ts';
+import { locationIn, placesAbove, type Above } from '../../stock/place-tree.ts';
 import { roles } from '../../visitor.ts';
 import { bookingRoutes, STAFF } from '../stock/booking.ts';
 import type { Texts } from '../texts/catalog.ts';
@@ -60,8 +62,10 @@ export function linesOf({ t }: Pick<StockChange, 't'>, lines: readonly (Named | 
     return (lines ?? []) as Named[];
 }
 
-const rowJson = ({ id, forName, jobNumber, location, reviewOn, isOverdue, state, pieces, endedAt }: OrderRow): Json =>
-    ({ id, forName, jobNumber, location, reviewOn, isOverdue, state, pieces, endedAt: apiDate(endedAt) });
+/** The day is the one isOverdue was found with: a page that stays open over midnight does not know it. */
+const rowJson = ({ id, forName, jobNumber, location, reviewOn, isOverdue, state, pieces, endedAt }: OrderRow, day: string, above: Above): Json => ({
+    id, forName, jobNumber, location, ...locationIn(above, location), reviewOn, isOverdue, ...(isOverdue && reviewOn === day ? { isDueToday: true } : {}), state, pieces, endedAt: apiDate(endedAt),
+});
 
 const lineJson = ({ itemId, name, sku, consumable, unitId, serialNumber, quantity }: OrderLine): { readonly [name: string]: Json } =>
     ({ itemId, name, sku, consumable, unitId, serialNumber, quantity });
@@ -69,10 +73,10 @@ const preparedJson = ({ condition, installed, expiry, ...line }: PreparedLine): 
     ({ ...lineJson(line), ...(condition === undefined ? {} : { condition: { ...condition } }), ...(installed === undefined ? {} : { installed }), ...(expiry === undefined ? {} : { expiry }) });
 const handedJson = ({ at, ...line }: HandedLine): Json => ({ ...lineJson(line), ...(at === null ? {} : { at: apiDate(at) }) });
 
-/** An order as the window reads it. A client who was deleted is only the name. */
-export const orderJson = (o: OrderContents): Json => ({
+/** An order as the window reads it. A client who was deleted is only the name. day: as in rowJson */
+export const orderJson = (o: OrderContents, day: string, above: Above): Json => ({
     id: o.id, forName: o.forName, client: o.client === null ? null : { ...o.client }, wanted: o.wanted, jobNumber: o.jobNumber, location: o.location === null ? null : { ...o.location },
-    reviewOn: o.reviewOn, isOverdue: o.isOverdue, state: o.state, readyAt: apiDate(o.readyAt), readyBy: o.readyBy, createdAt: apiDate(o.createdAt), createdBy: o.createdBy,
+    ...locationIn(above, o.location?.name ?? null), reviewOn: o.reviewOn, isOverdue: o.isOverdue, ...(o.isOverdue && o.reviewOn === day ? { isDueToday: true } : {}), state: o.state, readyAt: apiDate(o.readyAt), readyBy: o.readyBy, createdAt: apiDate(o.createdAt), createdBy: o.createdBy,
     handedOverAt: apiDate(o.handedOverAt), endedAt: apiDate(o.endedAt), endedBy: o.endedBy,
     lines: o.lines.map(preparedJson), handedOver: o.handedOver.map(handedJson), wentBack: o.wentBack.map(lineJson),
 });
@@ -110,13 +114,22 @@ export function registerOrderRoutes(app: Hono, deps: PageDeps, texts: Texts, now
 
     app.get('/api/orders', (c) => {
         const stop = refused(c, db, SIGNED_IN);
-        return stop ?? ok(c, db!.read((d) => orderRows(d, wantsEnded(c.req.url), today(zoneOfDb(d), now()))).map(rowJson));
+        if (stop !== null) return stop;
+        const [asked] = queryValues(c.req.url, 'client'), client = asked === undefined ? null : routeInt(asked);
+        if (asked !== undefined && client === null) return ok(c, []);    // no client has it
+        return ok(c, db!.read((d) => {
+            const day = today(zoneOfDb(d), now()), rows = orderRows(d, wantsEnded(c.req.url), day, client), above = placesAbove(d);
+            return rows.map((row) => rowJson(row, day, above));
+        }));
     });
     app.get('/api/orders/:id', (c) => {
         const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
-        const id = routeInt(c.req.param('id')), order = id === null ? null : db!.read((d) => orderContents(d, id, today(zoneOfDb(d), now())));
-        return order === null ? empty(c, 404) : ok(c, orderJson(order));
+        const id = routeInt(c.req.param('id')), answer = id === null ? null : db!.read((d) => {
+            const day = today(zoneOfDb(d), now()), order = orderContents(d, id, day);
+            return order === null ? null : orderJson(order, day, placesAbove(d));
+        });
+        return answer === null ? empty(c, 404) : ok(c, answer);
     });
 
     registerBookings(app, db, texts, now, log);

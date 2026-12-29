@@ -161,6 +161,30 @@ told('an order whose pieces got more numbers than an order may have lines is sti
     assert.equal(((await s.read(id))['handedOver'] as Json[]).length, many);
 });
 
+told('the orders of one client: those that wait or those that ended, and none for a client nobody is', async (s) => {
+    s.client(1, 'C-1', 'Ada', 'Bee');
+    s.client(2, 'C-2', 'Roth', null);
+    const drill = s.drill('Drill', 5), one = { itemId: drill, unitId: null, quantity: 1 }, ids = async (query: string) => (await s.list(query)).map((o) => [o['id'], o['pieces']]);
+    const later = await s.make({ clientId: 1, reviewOn: '2027-02-01' }), first = await s.make({ clientId: 1 }), other = await s.make({ clientId: 2 }), nobody = await s.make();
+    for (const id of [later, later, other]) await s.booked(`/${id}/add`, one);
+    assert.deepEqual([await ids('?client=1'), await ids('?client=2'), await ids('?client=3'), await ids('?client=1&show=ended')], [[[first, 0], [later, 2]], [[other, 1]], [], []]);
+    for (const none of ['', 'x', '0', '-1', '1%20OR%201=1', '99999999999']) assert.deepEqual(await ids(`?client=${none}`), [], none);
+    assert.deepEqual(await s.list('?client=2'), (await s.list()).filter((o) => o['id'] === other), 'each as in the whole list');
+    assert.equal((await ids('')).length, 4);
+    await s.booked(`/${later}/cancel`, { lines: [{ ...one, quantity: 2 }] });
+    await s.booked(`/${nobody}/cancel`, { lines: [] });
+    assert.deepEqual([await ids('?client=1'), await ids('?show=ended&client=1')], [[[first, 0]], [[later, 2]]]);
+});
+
+told('the list and the order name the places around its location, the nearest first', async (s) => {
+    const hall = s.shelf('Hall'), shelf = s.shelf('Shelf A'), box = s.shelf('Box 3');
+    for (const [inside, around] of [[box, shelf], [shelf, hall]]) sql(s.file, `UPDATE Locations SET ParentId = ${around} WHERE Id = ${inside}`);
+    s.client(1, 'C-1', 'Ada', 'Bee');
+    for (const locationId of [box, hall, null]) await s.make({ clientId: 1, locationId });
+    for (const query of ['', '?client=1']) assert.deepEqual((await s.list(query)).map((o) => [o['location'], o['locationIn']]), [['Box 3', ['Shelf A', 'Hall']], ['Hall', undefined], [null, undefined]], query);
+    for (const [i, around] of [['Shelf A', 'Hall'], undefined, undefined].entries()) assert.deepEqual((await s.read(Number((await s.list())[i]!['id'])))['locationIn'], around, 'and the order itself');
+});
+
 told('the list of the ended orders: the last hundred, the one that ended last first', async (s) => {
     // The later the number, the earlier it ended, so that the order of the numbers is not what is seen
     sql(s.file, `INSERT INTO PreparedOrders (ForName, ReviewOn, CreatedAt, CreatedBy, EndedAt, EndedBy, Outcome)
@@ -176,6 +200,11 @@ for (const [day, isOverdue] of [['2027-01-19', false], [REVIEW, true], ['2027-01
         setting(s.file, 'general.timezone', 'Pacific/Auckland');
         const id = await s.make(), other = await s.make({ reviewOn: '2027-06-01', forName: 'Roth' }), early = await s.make({ reviewOn: '2027-01-02', forName: 'Bea' });
         assert.deepEqual((await s.list()).map((o) => [o['id'], o['isOverdue'], o['state'], o['pieces']]), [[early, true, 'preparation', 0], [id, isOverdue, 'preparation', 0], [other, false, 'preparation', 0]]);
-        assert.equal((await s.read(id))['isOverdue'], isOverdue);
+        assert.deepEqual((await s.list()).filter((o) => 'isDueToday' in o).map((o) => [o['id'], o['isDueToday']]), day === REVIEW ? [[id, true]] : [], 'said only on the day itself');
+        const read = await s.read(id);
+        assert.deepEqual([read['isOverdue'], read['isDueToday']], [isOverdue, day === REVIEW ? true : undefined], 'the order itself says the same');
+        await s.booked(`/${id}/cancel`, { lines: [] });
+        assert.ok((await s.list('?show=ended')).every((o) => o['isOverdue'] === false && !('isDueToday' in o)), 'an ended one is not due');
+        assert.equal('isDueToday' in await s.read(id), false);
     }, Date.parse(`${day}T20:00:00Z`) - 86_400_000);
 }

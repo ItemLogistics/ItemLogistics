@@ -102,6 +102,18 @@ test('?open= opens the window of one client; the page says whether an address li
     assert.deepEqual(await block1(''), { mapLinks: false, open: null });
 });
 
+test('the window asks for the prepared orders (#454) only while there can be one: then the page says so', async (t) => {
+    const file = database(t), { page } = serve(file), asks = async () => (block(await page('/Clients'), 'clients-page') as { orders?: boolean }).orders;
+    assert.equal(await asks(), undefined);
+    setting(file, 'module.orders.enabled', 'true');
+    assert.equal(await asks(), true);
+    setting(file, 'module.orders.enabled', 'false');
+    assert.equal(await asks(), undefined);
+    // An open order is finished with the module off, too
+    add(file, 'PreparedOrders', { Id: 1, ForName: 'Ada', ReviewOn: '2027-01-20', CreatedAt: '2026-12-01 00:00:00', CreatedBy: 'kim' });
+    assert.equal(await asks(), true);
+});
+
 test('the import offers a number with a client template only, while the module is on', async (t) => {
     const file = database(t);
     const { page } = serve(file);
