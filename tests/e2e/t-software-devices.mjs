@@ -27,7 +27,12 @@ const { browser, context, page } = await open(port, { locale: 'en-US', onContext
 const errors = [], sent = [], addresses = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept()); p.on('request', r => { addresses.push(r.url()); if (r.method() === 'POST' && r.url().includes('/api/software/')) sent.push([r.url().split('/api/software/')[1], r.postDataJSON()]); }); return p; }; watch(page);
 // The page Software reads itself again when its windows are closed: that can break off a goto, which is then sent again once the page is there
 const go = async (address, p = page) => { for (let left = 5; ; left--) try { await p.goto(address); break; } catch (error) { if (!left || !/ERR_ABORTED|interrupted/.test(error.message)) throw error; await p.waitForLoadState(); } await settled(p); }, loads = async (press, p = page) => { await Promise.all([p.waitForNavigation(), press()]); await settled(p); };
-const shown = async (id, p = page) => { await p.locator(`${id}.show`).waitFor(); await settled(p); }, closed = async (id, p = page) => { await p.locator(`${id} .modal-header [data-bs-dismiss]`).click(); await p.locator(id).waitFor({ state: 'hidden' }); await settled(p); };
+const shown = async (id, p = page) => { await p.locator(`${id}.show`).waitFor(); await settled(p); }, 
+  // The page may read itself again now: a click that still meets the old one would be lost, so the next step waits for the new one
+  closed = async (id, p = page) => {
+    await p.evaluate(() => { window.__leaves = false; navigation.addEventListener('navigate', () => { window.__leaves = true; }, { once: true }); });
+    await p.locator(`${id} .modal-header [data-bs-dismiss]`).click(); await p.locator(id).waitFor({ state: 'hidden' }); await settled(p); await p.waitForFunction(() => !window.__leaves); await settled(p);
+  };
 const lose = (url, p = page) => p.route(url, async route => { await route.fetch(); await route.abort(); }, { times: 1 });
 const post = async (what, action, body) => { const r = await apiPost(page, `/api/software/${action}`, body); ok(r.ok(), what, r.ok() ? '' : await r.text()); return r.ok() ? await r.json().catch(() => null) : null; };
 const EMPTY = { version: null, seats: null, key: null, endsOn: null, remindDays: null, checkEvery: null, checkUnit: null, nextCheckOn: null, notes: null };
