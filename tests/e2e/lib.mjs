@@ -136,14 +136,22 @@ export const watchCalls = context => context.addInitScript(() => {
     return answer;
   };
 });
+// acrossLoads(page, read): what read() says, which only reads the page. A page can load itself again at any moment (Software does when its
+// windows are closed), which ends a read in the middle of it: then it is read again, once the page is there.
+export async function acrossLoads(page, read) {
+  for (let left = 5; ; left--) try { return await read(); } catch (error) {
+    if (!left || !/Execution context was destroyed/.test(error.message)) throw error;
+    await page.waitForLoadState();
+  }
+}
 // settled(page, { except, text }): waits until no call of the page is open (see watchCalls), so that a check after it sees
 // the result and not how fast the machine is. except: a part of the address of calls that may stay open (one the test holds
 // back). Returns what the element `text` (a selector) shows in that same moment, '' while it is hidden: a success message
 // goes by itself after 2.5 s. A call still open after 30 s is a FAIL of its own, and the test goes on.
-export const settled = (page, { except = '', text = '' } = {}) => page.waitForFunction(([except, text]) => {
+export const settled = (page, { except = '', text = '' } = {}) => acrossLoads(page, () => page.waitForFunction(([except, text]) => {
   if ([...(window.__calls?.values() ?? [])].some(url => !except || !url.includes(except))) return null;
   const el = text && document.querySelector(text); return { shown: el && el.checkVisibility() ? el.innerText.trim() : '' };
-}, [except, text], { polling: 20, timeout: 30000 }).then(async found => (await found.jsonValue()).shown,
+}, [except, text], { polling: 20, timeout: 30000 }).then(async found => (await found.jsonValue()).shown)).catch(
   e => { ok(false, 'the calls of the page are answered within 30 s', e.message.split('\n')[0]); return ''; });
 // until(f, ms): asks every 50 ms until f() is true, for at most ms; returns what it said last. For what has no call of the page:
 // a row in the database, a push, a dialog. The limit is generous, as it only passes when the test fails.
@@ -249,14 +257,8 @@ export function ageSession(file, token, ms) {
 // apiPost(page, url, data, options): page.request.post with the RequestVerificationToken header of the page, as the
 // fetch of site.js adds it: a changing request of a signed-in browser needs the token of its sign-in (#65 step 5).
 export async function apiPost(page, url, data, options = {}) {
-  const read = () => page.evaluate(() =>
-    (document.getElementById('af-token') || document.querySelector('input[name="__RequestVerificationToken"]'))?.value ?? '');
-  // A page that reads itself again just now: the token is that of the page after it. Nothing was sent yet
-  const token = await read().catch(async error => {
-    if (!/Execution context was destroyed/.test(error.message)) throw error;
-    await page.waitForLoadState();
-    return read();
-  });
+  const token = await acrossLoads(page, () => page.evaluate(() =>
+    (document.getElementById('af-token') || document.querySelector('input[name="__RequestVerificationToken"]'))?.value ?? ''));
   return page.request.post(url, { data, ...options, headers: { RequestVerificationToken: token, ...options.headers } });
 }
 
