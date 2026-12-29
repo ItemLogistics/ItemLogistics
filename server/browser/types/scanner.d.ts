@@ -6,10 +6,6 @@ declare function closeModal(): void;
 declare function resetScanner(): void;
 /** Looks up what is in the field. */
 declare function doManualSearch(): void;
-// The choices in a list of matches
-declare function pickListedLocation(): void;
-declare function pickListedClient(): void;
-declare function pickListedMachine(id: number): void;
 /** Shows an item in the scan window. */
 declare function lookupById(id: number, unit?: { id: number } | null): void;
 declare function lookupBarcode(code: string): void;

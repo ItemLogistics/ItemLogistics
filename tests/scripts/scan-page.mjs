@@ -95,7 +95,7 @@ export function several({ locked = '', answers = {}, target = null, timed = fals
     };
     const clock = { now: 1e12 }, sent = [];
     const send = { disabled: false, click: () => { if (on.canSend()) sent.push(taken.length); } };
-    load(['scan-keys.js', 'scan-several.js'], {
+    load(['scan-keys.js', 'scan-messages.js', 'scan-camera.js', 'scan-several.js'], {
         scanList: (box, look, events) => { on = events; return list; },
         findItems: code => answers[code] ?? Promise.reject('No item found.'),
         scanFeedback: { play: kind => played.push(kind), wake() {} },
@@ -156,7 +156,7 @@ export const GONE = {};
 export function whole(codes, { statuses = () => null, keep, install = false, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], cleared = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : found.machine ? { machines: [found.machine] } : { items: [found] };
-    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
+    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js', 'scan-keys.js', 'scan-messages.js', 'scan-camera.js', 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, piecesFrom, noQuantity, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },

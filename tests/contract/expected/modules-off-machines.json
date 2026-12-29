@@ -113,10 +113,10 @@
 "settings/settings-modules-machines|apikey|en|off:machines": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmachines","body":""},
 "settings/settings-modules-machines|tray|de|off:machines": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmachines","body":""},
 "settings/settings-modules-machines|tray|en|off:machines": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmachines","body":""},
-"fingerprints/terminal|admin|de|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"15ad5da61f14","body":"","scripts":""}},
-"fingerprints/terminal|admin|en|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"4d5561088c62","body":"","scripts":""}},
-"fingerprints/terminal|manager|de|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"d604a35be262","body":"","scripts":""}},
-"fingerprints/terminal|manager|en|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"1c4793b3aca9","body":"","scripts":""}},
-"fingerprints/terminal|staff|de|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"dd4389e793a9","body":"","scripts":""}},
-"fingerprints/terminal|staff|en|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"20d5c413c01a","body":"","scripts":""}}
+"fingerprints/terminal|admin|de|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"98ebadaaa667","body":"","scripts":""}},
+"fingerprints/terminal|admin|en|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"1628965e04dc","body":"","scripts":""}},
+"fingerprints/terminal|manager|de|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"73e8285edda7","body":"","scripts":""}},
+"fingerprints/terminal|manager|en|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"e0a5920666ac","body":"","scripts":""}},
+"fingerprints/terminal|staff|de|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"d9344472ecf2","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:machines": {"status":200,"type":"text/html","fingerprint":{"shell":"1ff8dc485cef","body":"","scripts":""}}
 }

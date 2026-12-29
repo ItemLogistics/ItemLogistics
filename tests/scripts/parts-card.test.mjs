@@ -229,7 +229,7 @@ test('the Terminal: "Check In" and "Take Out" on the card that is still there wh
     Object.assign(page, { lookupNo: 2, currentItem: null, cardItem: ram({ activeCheckouts: [{ id: 9 }, rec(1), rec(2, { quantity: 4 })] }), refresh() {}, showAlert: message => said.push(message), offerPieceUndo: (record, name) => undo.push(name),
         bookOne: async (url, body) => { sent.push([url, plain(body)]); return { json: async () => ({ unit: {} }) }; } });
     page.document.querySelector = () => asked;
-    only(page, 'terminal.js', 'window.termCheckin = ');
+    only(page, 'terminal-book.js', 'window.termCheckin = ');
     page.termCheckin(9, false, null); await later(); page.termCheckin(1, false, null); await later(); page.termCheckin(2, false, null); await later();
     assert.deepEqual([sent, said, undo], [[['/api/inventory/checkin', { recordId: 9, notes: null }], ['/api/inventory/checkin', { recordId: 1, notes: null }]], ['Checked in.', 'Taken out.'], ['RAM']]);
     assert.ok(asked.querySelector('[data-take-qty]'), 'of four it asks how many');

@@ -35,5 +35,3 @@ interface ScanListOptions {
     account?: string;
     name?: string;
 }
-/** A booking on its way or without an answer: what is kept of it on the page. */
-type ScanListBooking = Omit<ScanKept, 'rows'>;

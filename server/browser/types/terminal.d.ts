@@ -10,11 +10,6 @@ declare function termPickMachine(id: number): void;
 declare function termReset(): void;
 /** One more or one less in a field */
 declare function termStep(id: string, by: number): void;
-declare function termCheckout(): void;
-/** check: they were in check; unitId: the piece that came back, when the checkout does not name it */
-declare function termCheckin(recordId: number, check?: boolean, unitId?: number | null): Promise<unknown> | void;
-declare function termConsume(): void;
-declare function termRestock(): void;
 /** "Scan several" on or off */
 declare function termToggleList(): void;
 /** Switches the camera on. ignored: a code in front of it that was read already */

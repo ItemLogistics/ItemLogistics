@@ -21,7 +21,7 @@ function load(localStorage = storage()) {
     const page = { console, localStorage, navigator: { languages: ['en'] }, document: { addEventListener() {}, documentElement: { lang: 'en' } } };
     page.window = page;
     vm.createContext(page);
-    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-list.js'])
+    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js'])
         vm.runInContext(webText(`js/${name}`), page);
     return page.scanList;
 }
