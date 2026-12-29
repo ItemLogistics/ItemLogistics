@@ -1,0 +1,8 @@
+Items can be set aside for a client before they are handed over, and contracts with clients can be kept and named at a checkout.
+
+- New module "Prepared Orders": scan items and consumables into an order some days before the client gets them. Nobody else can take them until then. Handing over, all or a part, makes normal checkouts. Cancelling puts everything back.
+- Prepared orders whose day of the review has come stand on the dashboard. Buttons there show only the maintenance, the overdue checkouts or these orders.
+- New module "Contracts": what is agreed with a client, such as maintenance or software updates, with a number, a start and an end. An admin can give it another name.
+- The matching contract can be chosen at a checkout or assigned later. The report "Checked Out" names it and can be narrowed to one.
+
+Both modules are off at first and are switched on in the settings, under Modules. The database is extended during the update. Before going back to an older version, hand over or cancel every open prepared order. A backup made with 1.3.0 cannot be restored in an older version.

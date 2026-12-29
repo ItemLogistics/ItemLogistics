@@ -1,0 +1,8 @@
+Artikel lassen sich für einen Kunden vor der Übergabe bereitlegen, und Verträge mit Kunden lassen sich festhalten und bei einer Ausleihe angeben.
+
+- Neues Modul „Bereitstellungen“: Artikel und Verbrauchsmaterial einige Tage vorher für einen Kunden in eine Bereitstellung scannen. Bis dahin kann sie niemand sonst nehmen. Beim Übergeben, ganz oder teilweise, werden daraus normale Ausleihen. Beim Stornieren kommt alles zurück.
+- Bereitstellungen, deren Tag der Wiedervorlage gekommen ist, stehen in der Übersicht. Knöpfe zeigen dort nur die Wartung, die überfälligen Ausleihen oder diese Bereitstellungen.
+- Neues Modul „Verträge“: was mit einem Kunden vereinbart ist, etwa Wartung oder Softwareupdates, mit Nummer, Beginn und Ende. Ein Administrator kann ihm einen anderen Namen geben.
+- Der passende Vertrag lässt sich bei einer Ausleihe wählen oder später zuordnen. Der Bericht „Ausgeliehen“ nennt ihn und lässt sich auf einen eingrenzen.
+
+Beide Module sind zuerst aus und werden in den Einstellungen unter „Module“ eingeschaltet. Die Datenbank wird beim Update erweitert. Vor der Rückkehr zu einer älteren Version jede offene Bereitstellung übergeben oder stornieren. Eine Sicherung aus 1.3.0 lässt sich in keiner älteren Version wiederherstellen.
