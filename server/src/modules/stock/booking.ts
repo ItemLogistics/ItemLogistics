@@ -37,9 +37,12 @@ export interface BookingOptions {
     readonly maxBytes?: number;
 }
 
-/** The route of one booking: book answers with the JSON of the answer, or nothing for an empty one. id: the number in an address with :id, else 0. */
+/**
+ * The route of one booking: book answers with the JSON of the answer, or nothing for an empty one. id: the number in an address with :id, else 0.
+ * lang: the language of the change, for a day in a text.
+ */
 export type BookingRoute = <F extends Fields>(path: string, roles: readonly string[], fields: F,
-    book: (change: StockChange, input: Bound<F>, id: number) => Json | void, options?: BookingOptions) => void;
+    book: (change: StockChange, input: Bound<F>, id: number, lang: string) => Json | void, options?: BookingOptions) => void;
 
 /** Adds booking routes to the app. */
 export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): BookingRoute =>
@@ -53,14 +56,14 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
             log('error', 'a booking without a readable user was not made', { path: c.req.path });
             return empty(c, 503);
         }
-        const t = texts.translator(language(c));
+        const lang = language(c), t = texts.translator(lang);
         // Hono keeps the bytes for the two reads below. Parsing holds up every other request, so a large body never gets there
         if ((await c.req.arrayBuffer()).byteLength > maxBytes) return jsonError(c, 413, t('The request is not valid.'));
         if (await isJsonNull(c)) return empty(c, 400);
         const input = await bindBody(c, { fields, onError: 'json' }, t);
         if (input instanceof Response) return input;
         try {
-            const answer = await bookStock(db!, whoOf(c), t, now, (change) => book(change, input, id), { request: bookingTime(c), batch });
+            const answer = await bookStock(db!, whoOf(c), t, now, (change) => book(change, input, id, lang), { request: bookingTime(c), batch });
             return answer === undefined ? empty(c, 200) : ok(c, answer);
         } catch (error) {
             if (error instanceof Question) return ok(c, {

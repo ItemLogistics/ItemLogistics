@@ -6,6 +6,7 @@ import type { PageTexts } from '../pages/texts.ts';
 import type { Message } from './adapters/mail/index.ts';
 import { cutText, oneLine, shownName } from './mail-lines.ts';
 import type { DatedItem, SummaryData } from './mail-summary.ts';
+import { softwareLines } from './software-lines.ts';
 
 /** At most this many lines in a mail about events, and rows in each part of the summary; the rest is counted. */
 export const MAX_LINES = 200;
@@ -71,6 +72,7 @@ export function summaryMail(p: MailTexts, data: SummaryData, footer: Footer | nu
         { heading: p.t('Maintenance due'), lines: dated(data.maintenance) },
         { heading: p.t('Expired'), lines: dated(data.expired) },
         { heading: p.t('Expires within 30 days'), lines: dated(data.expiring) },
+        { heading: p.t('Software and licences'), lines: softwareLines(p, data.software) },
     ].filter((part) => part.lines.length > 0).map((part) => ({ ...part, lines: cut(p, part.lines, MAX_ROWS) }));
     return parts.length === 0 ? null : mail(p, p.t('Inventory summary'), parts, footer);
 }

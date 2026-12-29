@@ -46,5 +46,6 @@ export const holder = ({ t }: Texts, row: { readonly checkedOutBy: string; reado
 export const more = ({ t }: Texts, list: { readonly count: number; readonly rows: readonly unknown[] }, state: string): Html | string => {
     if (list.count <= list.rows.length) return '';
     const rest = t('... and {0} more', list.count - list.rows.length);
-    return state === 'orders' ? html`<p class="il-rest"><a href="/Orders">${rest}</a></p>` : html`<p class="il-rest"><a href="/Inventory?state=${state}">${rest}</a></p>`;
+    if (state === 'orders') return html`<p class="il-rest"><a href="/Orders">${rest}</a></p>`;
+    return state === 'soft' ? html`<p class="il-rest"><a href="/Software?show=due">${rest}</a></p>` : html`<p class="il-rest"><a href="/Inventory?state=${state}">${rest}</a></p>`;
 };

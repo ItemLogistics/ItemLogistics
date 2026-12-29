@@ -16,6 +16,8 @@ interface SoftwareFull {
     readonly used: number;
     readonly endsOn: string | null;
     readonly state: SoftwareState;
+    /** No reminder for this end */
+    readonly isQuiet: boolean;
     /** null: 30 */
     readonly remindDays: number | null;
     readonly checkEvery: number | null;
@@ -74,6 +76,18 @@ interface SoftwareDevices {
     scan(code: string): boolean;
     /** Everything that was scanned is booked or refused. */
     settled(): Promise<void>;
+}
+
+/** What is done about the end and the check of an entry (software-due.js) */
+interface SoftwareDueParts {
+    /** Shows what can be done with it; null: nothing, while an entry is being read. */
+    show(entry: SoftwareFull | null): void;
+    /** What was sent has its answer. */
+    settled(): Promise<void>;
+    /** Whether this is the one field that takes a scan */
+    takes(place: EventTarget | null): boolean;
+    /** Says in the window for a new end that a scan was not taken. */
+    refuse(): void;
 }
 
 /** What a piece has (unit-software.js) */

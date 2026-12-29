@@ -57,7 +57,7 @@ ${g.table(['Feld', 'Hinweise'], [
     [g.w('Send to'), html`Neben jeder Rolle steht, wie viele ihrer Benutzer eine E-Mail-Adresse haben. Die Adresse wird unter ${g.path('Settings', 'Users')} eingetragen. Gesperrte Benutzer erhalten keine E-Mails.`],
     [g.w('More addresses'), 'Bis zu 20 Adressen, durch Kommas getrennt, zum Beispiel ein gemeinsames Postfach. Dorthin gehen alle eingeschalteten Ereignisse und die Zusammenfassung.'],
     [g.w('Events'), html`Die fünf Ereignisse aus der Tabelle oben, mit eigenen Schaltern. Am Anfang sind ${g.w('Item marked lost')} und ${g.w('Low stock alert (after consume)')} eingeschaltet.`],
-    [g.w('Summary'), html`${g.w('Daily at 07:00')} oder ${g.w('Mondays at 07:00')}, in der Zeitzone aus ${g.path('Settings', 'General')}. Darin stehen knappe Bestände, Wartungen, die überfällig oder innerhalb von 14 Tagen fällig sind, und Artikel, die abgelaufen sind oder innerhalb von 30 Tagen ablaufen. Gibt es nichts zu berichten, kommt keine E-Mail. ${g.w('Send summary now')} sendet sie sofort, mit den gespeicherten Einstellungen.`],
+    [g.w('Summary'), html`${g.w('Daily at 07:00')} oder ${g.w('Mondays at 07:00')}, in der Zeitzone aus ${g.path('Settings', 'General')}. Darin stehen knappe Bestände, Wartungen, die überfällig oder innerhalb von 14 Tagen fällig sind, und Artikel, die abgelaufen sind oder innerhalb von 30 Tagen ablaufen. Ist das Modul für ${g.see('software')} eingeschaltet, stehen auch die darin, deren Ende oder Kontrolle ansteht. Gibt es nichts zu berichten, kommt keine E-Mail. ${g.w('Send summary now')} sendet sie sofort, mit den gespeicherten Einstellungen.`],
 ])}
 <ul>
     <li>Was innerhalb von etwa einer Minute geschieht, kommt in einer E-Mail.</li>

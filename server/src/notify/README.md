@@ -24,8 +24,9 @@ again. A test mail has 12 s; one that got through, or a save, opens the target.
   recipient (`mail-lines.ts` makes the lines, `mail-text.ts` the mail), and the mark moves in the same transaction. 20
   checkouts in a minute are one mail of 20 lines, and a crash sends nothing twice.
 - **Summary:** due at 07:00, daily or on Mondays, in the zone of `general.timezone` (`mail-summary.ts`): low stock,
-  maintenance due within 14 days, items that expire within 30. Nothing to report, no mail. Switching it on does not send
-  the slot that has passed.
+  maintenance due within 14 days, items that expire within 30, and, while their module is on, software and licences with an
+  end that is near or past or a check whose day has come (`software-lines.ts`, #459). Nothing to report, no mail. Switching
+  it on does not send the slot that has passed.
 - **Recipients** (`mail-options.ts`, `mail-people.ts`): the active users of the ticked roles with an address, without
   those who switched the event off, and the extra addresses. Each address gets one mail.
 - **Text:** in the language of whoever saved the card last.

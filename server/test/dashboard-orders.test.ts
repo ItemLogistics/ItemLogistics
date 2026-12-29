@@ -19,7 +19,7 @@ const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
 const OUT: OutRow = { itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 31, isKit: false, checkedOutBy: 'alex', clientName: null, quantity: 1, jobNumber: null, notes: null, daysOut: 12, serial: null, service: null };
 const DUE: DueRow = { itemId: 5, itemName: 'Lift', itemLocation: null, sku: null, quantity: 3, date: '2026-12-28', isPast: false };
 const ORDER: OrderRow = { id: 4, forName: 'Miller', jobNumber: 'J-1', location: 'Table', reviewOn: '2026-12-18', state: 'ready', isOverdue: true, pieces: 3, endedAt: null };
-const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 5, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, overdue: NONE,
+const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 5, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, software: NONE, overdue: NONE,
     inCheck: NONE, expiring: NONE, maintenance: NONE, lowStock: NONE, otherOut: NONE, lost: NONE, items: { free: 0, out: 0, lost: 0 }, activity: [] };
 const LATE = { overdue: list(OUT) }, SERVICE = { maintenance: list(DUE) }, ORDERS = { orders: list(ORDER, { ...ORDER, id: 5, forName: '<b>&"', reviewOn: TODAY, pieces: 1, location: null, jobNumber: null }) };
 const ALL = { ...EMPTY, ...LATE, ...SERVICE, ...ORDERS, settledCount: 2, inCheck: list({ itemId: 8, itemName: 'Saw', itemLocation: null, recordId: 32, place: 'Returns', quantity: 2, notes: null, days: 0, serial: null }) };
@@ -32,7 +32,7 @@ const textOf = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/
 const todoOf = (page: string): string => page.slice(page.indexOf('id="todo-list"'), page.indexOf('</section>', page.indexOf('id="todo-list"')));
 const groups = (page: string): string[] => [...todoOf(page).matchAll(/<h2>([^<]*)<\/h2><span class="il-cnt" data-fresh="(\w+)">(\d+)</g)].map((m) => textOf(`${m[1]!} ${m[2]!} ${m[3]!}`));
 const chips = (page: string): string[] => [...page.matchAll(/<a class="il-chip" href="([^"]*)"( aria-current="page")?>([^<]*)</g)].map((m) => textOf(`${m[2] === undefined ? '' : '*'}${m[3]!} ${m[1]!}`));
-const EVERY = ['All /', 'Maintenance ?todo=maintenance', 'Checkout time overdue ?todo=checkouts', 'Overdue prepared orders ?todo=orders'];
+const EVERY = ['All /', 'Maintenance ?todo=maintenance', 'Checkout time overdue ?todo=checkouts', 'Overdue prepared orders ?todo=orders', 'Software ?todo=software'];
 const chosen = (at: number): string[] => EVERY.map((chip, i) => (i === at ? `*${chip}` : chip));
 const OFF = { modules: allOn('orders') };
 

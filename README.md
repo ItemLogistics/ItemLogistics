@@ -41,7 +41,7 @@ The pictures show made-up demo data.
 - Reusable items: check out and check in, tracked per person or client. An item can be switched to consumable and back.
 - Prepared orders: set items aside for a client by scanning, days before they are handed over, with a day to look at them again. Handing over makes normal checkouts.
 - Contracts: what is agreed with a client beside the hardware, such as maintenance or software updates, with a start and an end, under a name of your choice. The matching one can be chosen at a checkout, or later, and is shown there. The report and its CSV file say it too, and can be narrowed to one of them.
-- Software and licences: which ones are on which device, with version, end, seats used and free, and a check that comes back regularly. Licence keys are kept for Admins and Managers alone.
+- Software and licences: which ones are on which device, with version, end, seats used and free, and a check that comes back regularly. What ends soon or has a check due is on the overview and in the summary mail. Licence keys are kept for Admins and Managers alone.
 - Consumables: consume and restock. A minimum quantity marks an item as low on stock.
 - Conditions of your own for single pieces with a serial number, such as "Broken" or "Test device", kept under Settings > Conditions. Each can have a standard location, and a scan then offers to put the piece there.
 - Writing off a broken piece directly, without marking it as lost first: from the shelf or from a check place.

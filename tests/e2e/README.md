@@ -290,6 +290,9 @@ German on a phone, upright and sideways.
 `t-software-devices` covers what is on a device (#459): the tick of a category, without which nothing of it shows; the window of an entry, where a device is scanned, typed or chosen among several
 and taken off, one with 501 devices and one that was changed meanwhile; another version for some devices or all; the same at a piece in the scan window and in the item window, also when the answer
 is lost; the Terminal and a Viewer, who only read; and in German on a phone, with the camera.
+`t-software-due` covers what is done about an end or a check (#459): the group on the overview with its chip, and "Due" on the page; a check that is reported there or in the window, once, also when
+somebody else was faster or the answer is lost; a new end with a key that is scanned, refused while somebody else gave it another one, and once after a lost answer; no more reminder, for this end alone; a form
+that was open meanwhile and takes none of it back; Staff and a Viewer; and in German on a phone.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

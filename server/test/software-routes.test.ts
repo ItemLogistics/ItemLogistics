@@ -44,7 +44,7 @@ const BODY = { name: 'Adobe CC', version: '2026', seats: 10, key: 'AB-12', endsO
 test('add, change, read and delete: the answers, the same request twice, and unknown Ids', async (t) => {
     const s = fixture(t), { key: _key, ...shown } = BODY;
     const booked = async (action: string, body: Json): Promise<Json> => { const [status, type, text] = await s.post(action, body); assert.deepEqual([status, type], [200, JSON_TYPE], text); return JSON.parse(text) as Json; };
-    const added = await booked('add', { requestId: 'r1', kind: 'licence', ...BODY }), full = { id: 1, kind: 'licence', ...shown, used: 0, state: 'soon', checkedOn: null, checkedBy: null, hasKey: true };
+    const added = await booked('add', { requestId: 'r1', kind: 'licence', ...BODY }), full = { id: 1, kind: 'licence', ...shown, used: 0, state: 'soon', isQuiet: false, checkedOn: null, checkedBy: null, hasKey: true };
     assert.deepEqual(added, { ...full, updatedAt: added['updatedAt'] });
     assert.match(String(added['updatedAt']), /^2026-12-15T12:00:00/);
     assert.deepEqual(await booked('add', { requestId: 'r1', kind: 'licence', ...BODY }), added, 'the same request again');
@@ -61,7 +61,7 @@ test('add, change, read and delete: the answers, the same request twice, and unk
     assert.deepEqual(await booked('change', { ...asked, requestId: 'r4', updatedAt: changed['updatedAt'], removeKey: true }).then((e) => e['hasKey']), false);
 
     const system = await booked('add', { requestId: 'r5', kind: 'software', name: 'Debian', version: '13' });
-    assert.deepEqual(system, { id: 2, kind: 'software', name: 'Debian', seats: null, used: 0, state: 'current', updatedAt: system['updatedAt'], ...NONE, version: '13', notes: null, hasKey: false });
+    assert.deepEqual(system, { id: 2, kind: 'software', name: 'Debian', seats: null, used: 0, state: 'current', isQuiet: false, updatedAt: system['updatedAt'], ...NONE, version: '13', notes: null, hasKey: false });
     assert.deepEqual(await s.post('add', { requestId: 'r6', kind: 'software', name: 'debian 13' }, { culture: 'de' }), [400, 'text/plain', 'Einen Eintrag Debian 13 gibt es schon.']);
     for (const id of [99, 'x', '1.0']) assert.deepEqual(await s.read(id), [404, null], String(id));
     assert.deepEqual(await s.post('delete', { id: 2 }), [200, null, '']);
@@ -146,7 +146,7 @@ test('each role gets what it may do, and the window or the form the address asks
             for (const part of ['data-add="software"', 'data-add="licence"', 'id="softwareEditModal"', 'id="softwareDeleteModal"', 'id="software-edit"', 'id="software-key-show"', 'software-notes']) assert.equal(page.includes(part), books, `${role} ${part}`);
             assert.ok(page.includes('id="softwareViewModal"') && page.includes('id="software-on"'), role);
             for (const part of ['id="software-scan"', 'id="software-camera"', 'id="softwareVersionModal"']) assert.equal(page.includes(part), role !== 'Viewer', `${role} ${part}`);
-            assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: 'licence' } : {}) }, ['software', 'software-devices', ...(books ? ['software-form'] : [])]], role);
+            assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: 'licence' } : {}) }, ['software', 'software-devices', ...(role === 'Viewer' ? [] : ['software-due']), ...(books ? ['software-form'] : [])]], role);
             assert.match(page, /<a href="\/Software" class="topnav-link active" aria-current="page">/);
         }
         await s.add('software', software({ name: `Debian ${count}` }));

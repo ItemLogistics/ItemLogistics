@@ -36,6 +36,9 @@
 <option selected="selected" value="current">
 "Not expired or still on a device"
 </option>
+<option value="due">
+"Due"
+</option>
 <option value="free">
 "With free seats"
 </option>
@@ -78,6 +81,11 @@
 </div>
 </div>
 <div id="software-facts">
+</div>
+<div class="il-soft-do d-none" id="software-do">
+<button class="btn il-btn d-none" id="software-checked" type="button">
+"Mark as checked"
+</button>
 </div>
 <section aria-labelledby="software-on-title" class="d-none" id="software-on">
 <div class="il-bar">

@@ -17,6 +17,7 @@
   "Last email sent {0}.": "Letzte E-Mail gesendet: {0}.",
   "Leave the user name empty for a server without a login.": "Benutzername leer lassen, wenn der Server keine Anmeldung verlangt.",
   "Lists low stock, due maintenance and expiring items. Without anything to report no email is sent.": "Enthält knappe Bestände, fällige Wartungen und ablaufende Artikel. Ohne Inhalt wird keine E-Mail gesendet.",
+  "Lists low stock, due maintenance, expiring items, and software and licences. Without anything to report no email is sent.": "Enthält knappe Bestände, fällige Wartungen, ablaufende Artikel sowie Software und Lizenzen. Ohne Inhalt wird keine E-Mail gesendet.",
   "Mondays at 07:00": "Montags um 07:00",
   "More addresses": "Weitere Adressen",
   "No mail server can be reached at {0}, port {1}.": "Unter {0}, Port {1} ist kein Mailserver erreichbar.",

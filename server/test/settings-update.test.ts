@@ -175,7 +175,7 @@ test('the status keeps the names a page of the release before reads while it wai
 });
 
 const EMPTY = { count: 0, rows: [] };
-const SUMMARY = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: EMPTY, overdue: EMPTY, inCheck: EMPTY, expiring: EMPTY,
+const SUMMARY = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: EMPTY, software: EMPTY, overdue: EMPTY, inCheck: EMPTY, expiring: EMPTY,
     maintenance: EMPTY, lowStock: EMPTY, otherOut: EMPTY, lost: EMPTY, items: { free: 0, out: 0, lost: 0 }, activity: [] } as DashboardSummary;
 
 test('the overview says how the last update from the browser ended: for admins, seven days long', async (t) => {

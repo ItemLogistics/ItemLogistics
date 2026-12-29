@@ -127,8 +127,9 @@
             option.value = o[0]!;
         });
         summary.value = saved.summary;
-        field(form, 'summary', t('Summary'), summary,
-            t('Lists low stock, due maintenance and expiring items. Without anything to report no email is sent.'));
+        field(form, 'summary', t('Summary'), summary, window.modules?.software
+            ? t('Lists low stock, due maintenance, expiring items, and software and licences. Without anything to report no email is sent.')
+            : t('Lists low stock, due maintenance and expiring items. Without anything to report no email is sent.'));
 
         var buttons = form.appendChild(el('div', 'il-set-go'));
         var save = buttons.appendChild(el('button', 'btn il-btn il-btn-go', t('Save')));

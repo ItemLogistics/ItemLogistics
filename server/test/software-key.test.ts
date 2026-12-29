@@ -58,8 +58,8 @@ function fixture(t: TestContext) {
 }
 
 test('saved, replaced, shown and removed, each also with a write that fails: a key is in its column and in the answer of its route, and nowhere else', async (t) => {
-    const s = fixture(t), MARK = 'M4RK3R', NOTE = 'N0T3S', keys = ['one', 'two', 'three', 'four'].map((which) => `${MARK}-${which}\r\nline=2`), asked = { name: 'Adobe CC', seats: 5, endsOn: '2027-01-31', notes: `${NOTE}-1` };
-    const [one, two, three, four] = keys as [string, string, string, string], secrets = [MARK, NOTE, ...keys.flatMap((key) => [...['hex', 'base64', 'base64url'].map((as) => createHash('sha256').update(key).digest(as as 'hex')), Buffer.from(key).toString('base64')])];
+    const s = fixture(t), MARK = 'M4RK3R', NOTE = 'N0T3S', keys = ['one', 'two', 'three', 'four', 'five'].map((which) => `${MARK}-${which}\r\nline=2`), asked = { name: 'Adobe CC', seats: 5, endsOn: '2027-01-10', notes: `${NOTE}-1` };
+    const [one, two, three, four, five] = keys as [string, string, string, string, string], secrets = [MARK, NOTE, ...keys.flatMap((key) => [...['hex', 'base64', 'base64url'].map((as) => createHash('sha256').update(key).digest(as as 'hex')), Buffer.from(key).toString('base64')])];
     let id = 0; // PostgreSQL does not use the number of a failed write again
     /** In no table but its own, and in that only this one. */
     const kept = (key: string | null, where: string): void => {
@@ -67,10 +67,13 @@ test('saved, replaced, shown and removed, each also with a write that fails: a k
         for (const [table, content] of JSON.parse(whole(s.file)) as [string, unknown][]) if (table !== 'SoftwareEntries') for (const secret of secrets) assert.ok(!JSON.stringify(content).includes(secret), `${where}: ${table} holds ${secret}`);
     };
     const change = async (more: object): Promise<string> => s.twice('/api/software/change', { requestId: `change ${s.lines.length} ${s.answers.length}`, id, updatedAt: s.updatedAt(id), removeKey: false, ...asked, ...more });
-    const added = JSON.parse(await s.twice('/api/software/add', { requestId: 'add', kind: 'licence', ...asked, key: one })) as Record<string, unknown>;
+    const added = JSON.parse(await s.twice('/api/software/add', { requestId: 'add', kind: 'licence', ...asked, endsOn: '2026-12-20', key: one })) as Record<string, unknown>;
     id = Number(added['id']);
     assert.deepEqual([added['hasKey'], added['notes']], [true, `${NOTE}-1`]);
     kept(one, 'saved');
+    const renewed = JSON.parse(await s.twice('/api/software/renew', { requestId: 'renew', id, endsOnBefore: '2026-12-20', endsOn: '2027-01-10', key: five, seats: null })) as Record<string, unknown>;
+    assert.deepEqual([renewed['hasKey'], renewed['endsOn'], 'key' in renewed], [true, '2027-01-10', false]);
+    kept(five, 'renewed');
     await change({ key: two });
     kept(two, 'replaced');
     await change({ notes: `${NOTE}-2` });
@@ -94,6 +97,8 @@ test('saved, replaced, shown and removed, each also with a write that fails: a k
             const { status, text } = await s.ask('POST', path, { body: { requestId: `no ${path}`, ...rest, ...asked, ...more } });
             assert.deepEqual([status, text], [400, body], path);
         }
+        const renew = await s.ask('POST', '/api/software/renew', { body: { requestId: 'no renew', id, endsOnBefore: '2027-01-10', endsOn: '2027-01-01', seats: 5, ...more } });
+        assert.deepEqual([renew.status, renew.text], [400, 'name' in more ? 'The new end must be after Jan 10, 2027.' : body]);
     };
     await refused({ key: three.padEnd(4_001, 'x') }, 'The licence key can have at most 4000 characters.');
     await refused({ key: `${three}\u0000` }, 'The licence key contains characters that cannot be printed.');
@@ -108,7 +113,7 @@ test('saved, replaced, shown and removed, each also with a write that fails: a k
     await s.add('software', software({ notes: `${NOTE}-3` }));
     s.drill();
     const paths = [...ROUTES.filter((r) => r.method === 'GET' && !r.pattern.includes('{')).flatMap((r) => [r.pattern, ...(r.handlers ?? []).filter((h) => h !== 'DownloadBackup').map((h) => `${r.pattern}?handler=${h}`)]),
-        `/Software?open=${id}`, '/Software?add=licence', '/Software?show=all', '/Reports?tab=audit', '/Reports?tab=audit&print=true', '/Reports?tab=activity', '/api/inventory/item/1', '/api/inventory/item/1/audit', '/Settings?tab=modules', '/Settings?tab=categories',
+        `/Software?open=${id}`, '/Software?add=licence', '/Software?show=all', '/Software?show=due', '/?todo=software', '/Reports?tab=audit', '/Reports?tab=audit&print=true', '/Reports?tab=activity', '/api/inventory/item/1', '/api/inventory/item/1/audit', '/Settings?tab=modules', '/Settings?tab=categories',
         ...[id, id + 1, 99].map((one) => `/api/software/${one}`), ...['/api/inventory/search?q=', '/api/scan?code=', '/api/search/items?q='].map((at) => `${at}line%3D2`)];
     for (const role of [...ROLES, null]) for (const path of paths) await s.ask('GET', path, { role });
     assert.ok(s.answers.length > 200);

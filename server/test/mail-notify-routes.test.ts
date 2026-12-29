@@ -218,6 +218,24 @@ test('the summary now: maintenance due is in it only while the maintenance modul
     }
 });
 
+test('the summary now: software and licences are in it only while their module is on, and are enough for a mail', async (t) => {
+    const s = setUp(t);
+    await s.save({ roles: 'Manager' });
+    // NOW is 2026-12-15: 30 days ahead it is told, a day more it is not
+    sql(s.file, `INSERT INTO SoftwareEntries (Name, Seats, LicenceKey, EndsOn, CreatedAt, UpdatedAt) VALUES
+        ('Adobe CC', 5, 'KEY-secret', '2027-01-14', '2026-11-01 00:00:00', '2026-11-01 00:00:00'), ('Later', 5, NULL, '2027-01-15', '2026-11-01 00:00:00', '2026-11-01 00:00:00')`);
+    for (const on of [true, false]) {
+        setting(s.file, 'module.software.enabled', String(on));
+        const { status, json } = await s.call('POST', '/api/mail/summary');
+        assert.deepEqual([status, json], [200, { sent: on ? 1 : 0 }]);
+        s.time.add(60_000);
+    }
+    const mails = s.mails().map((d) => (JSON.parse(String(d['Body'])) as { text: string }).text);
+    assert.equal(mails.length, 1);
+    assert.ok(mails[0]!.includes('Software and licences') && mails[0]!.includes('Adobe CC expires on') && mails[0]!.includes('5 of 5 seats free') && !mails[0]!.includes('Later'), mails[0]);
+    assert.ok(!mails[0]!.includes('KEY-secret'));
+});
+
 test('without a mail server: not ready, and no summary', async (t) => {
     const s = setUp(t, { ready: false });
     assert.equal((await s.card())['ready'], false);

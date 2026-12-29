@@ -1,0 +1,980 @@
+<link href="/css/dashboard.css?v=<v>" rel="stylesheet">
+<div class="il-day">
+<div>
+<h1>
+"To do today"
+</h1>
+<p>
+<time datetime="<date>" id="day">
+"Tuesday, December 29"
+</time>
+</p>
+</div>
+<div class="il-sums" data-fresh="figures">
+<div>
+<b class="il-num">
+"311"
+</b>
+<span>
+"Items"
+</span>
+</div>
+<div>
+<b class="il-num">
+"3450"
+</b>
+<span>
+"Total Quantity"
+</span>
+</div>
+<a href="/Inventory?state=low">
+<b class="il-num">
+"10"
+</b>
+<span>
+"Low Stock"
+</span>
+</a>
+<a href="/Inventory?state=out">
+<b class="il-num">
+"43"
+</b>
+<span>
+"Checked Out"
+</span>
+<small>
+"In check: 4"
+</small>
+</a>
+</div>
+</div>
+<div class="il-cols il-over">
+<section aria-label="To do today" class="il-sheet il-todo" id="todo">
+<p class="visually-hidden" id="todo-said" role="status">
+</p>
+<div id="todo-list">
+<nav aria-label="Show" class="il-chips">
+<a class="il-chip" href="/">
+"All"
+</a>
+<a class="il-chip" href="?todo=maintenance">
+"Maintenance"
+</a>
+<a class="il-chip" href="?todo=checkouts">
+"Checkout time overdue"
+</a>
+<a class="il-chip" href="?todo=orders">
+"Overdue prepared orders"
+</a>
+<a aria-current="page" class="il-chip" href="?todo=software">
+"Software"
+</a>
+</nav>
+<div class="il-grp">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-pc-display">
+</i>
+</span>
+<h2>
+"Software and licences"
+</h2>
+<span class="il-cnt" data-fresh="soft">
+"2"
+</span>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much il-when il-date">
+<b class="il-num il-bad">
+"<date>"
+</b>
+<small>
+"Expired"
+</small>
+</div>
+<a class="il-open" href="/Software?open=66005">
+<b>
+"S late 9"
+</b>
+<small>
+<span>
+"Software"
+</span>
+"·"
+<span>
+"on 1 device"
+</span>
+</small>
+</a>
+<div class="il-act">
+<a aria-label="Open: S late 9" class="btn il-btn" href="/Software?open=66005">
+"Open"
+</a>
+</div>
+</li>
+<li class="il-job">
+<div class="il-much il-when il-date">
+<b class="il-num il-bad">
+"<date>"
+</b>
+<small>
+"Expired"
+</small>
+</div>
+<a class="il-open" href="/Software?open=66004">
+<b>
+"S system 9"
+</b>
+<small>
+<span>
+"Software"
+</span>
+"·"
+<span>
+"on 2 devices"
+</span>
+</small>
+</a>
+<div class="il-act">
+<a aria-label="Open: S system 9" class="btn il-btn" href="/Software?open=66004">
+"Open"
+</a>
+</div>
+</li>
+</ul>
+</div>
+</section>
+<div class="il-beside">
+<section data-can-book="" id="avail">
+<div class="il-bar">
+<h2>
+"Available to Checkout"
+</h2>
+<span class="il-all" data-fresh="free">
+<a href="/Inventory?type=reusable&state=free">
+"All 99"
+</a>
+</span>
+</div>
+<input aria-label="Filter by name, category or location…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Filter by name, category or location…" type="search">
+<p class="il-none" id="avail-loading">
+<span aria-hidden="true" class="spinner-border spinner-border-sm">
+</span>
+"Loading…"
+</p>
+<p class="il-none il-bad d-none" id="avail-error" role="alert">
+<i aria-hidden="true" class="bi bi-exclamation-circle">
+</i>
+"Could not load items."
+</p>
+<div class="il-none d-none" id="avail-empty">
+<span role="status">
+"No reusable items match the filter."
+</span>
+</div>
+<div class="d-none" id="avail-results">
+<ul id="avail-rows">
+</ul>
+<div class="il-turn">
+<span id="avail-range-label">
+</span>
+<select class="form-select" id="avail-page-size" onchange="changeAvailPageSize(this.value)">
+<option selected="" value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+</button>
+<button aria-label="Next page" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+</button>
+</div>
+</div>
+</section>
+<div class="il-beside" data-fresh="side">
+<section>
+<div class="il-bar">
+<h2>
+"Other checkouts"
+</h2>
+<span class="il-cnt">
+"16"
+</span>
+<span class="il-all">
+<a href="/Inventory?state=out">
+"All 40"
+</a>
+</span>
+</div>
+<ul id="co-rows">
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(7)" type="button">
+<b>
+"W Drill"
+</b>
+<small>
+<span>
+"With Ada Example"
+</span>
+"·"
+<span>
+"2 pieces"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(30)" type="button">
+<b>
+"W Service Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(20)" type="button">
+<b>
+"W Laser"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(87)" type="button">
+<b>
+"N Drill"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(91)" type="button">
+<b>
+"N Site Kit"
+</b>
+<small>
+<span>
+"Kit"
+</span>
+"·"
+<span>
+"With Bob Builder"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(96)" type="button">
+<b>
+"N Scan Saw"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"2 pieces"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(97)" type="button">
+<b>
+"N Scan Lamp"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(98)" type="button">
+<b>
+"N Scan Meter"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(99)" type="button">
+<b>
+"N Scan Single"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(100)" type="button">
+<b>
+"N Hook Drill"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(102)" type="button">
+<b>
+"N Hook Saw"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(103)" type="button">
+<b>
+"N Hook Lamp"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"2 pieces"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(104)" type="button">
+<b>
+"N Hook Meter"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(105)" type="button">
+<b>
+"N Hook Off"
+</b>
+<small>
+<span>
+"With Bob Builder"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(50001)" type="button">
+<b>
+"U checkout"
+</b>
+<small>
+<span>
+"S/N U-checkout"
+</span>
+"·"
+<span>
+"With Ada Example"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(50014)" type="button">
+<b>
+"U scanOut"
+</b>
+<small>
+<span>
+"S/N U-scanOut"
+</span>
+"·"
+<span>
+"With Ada Example"
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+</small>
+</button>
+<span class="il-when">
+"today"
+</span>
+</li>
+</ul>
+<div class="il-turn" id="co-pg-bar">
+<span id="co-pg-range">
+</span>
+<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="co-pg-prev" onclick="pgGo('co-pg',-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+</button>
+<button aria-label="Next page" class="btn il-btn il-btn-sq" id="co-pg-next" onclick="pgGo('co-pg',1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+</button>
+</div>
+</section>
+<section>
+<div class="il-bar">
+<h2>
+"Lost Items"
+</h2>
+<span class="il-all">
+<a href="/Inventory?state=lost">
+"All 11"
+</a>
+</span>
+</div>
+<ul id="lost-rows">
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(50006)" type="button">
+<b>
+"U lost"
+</b>
+<small>
+<span>
+"S/N U-lost"
+</span>
+"·"
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(89)" type="button">
+<b>
+"N Radio"
+</b>
+<small>
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(47)" type="button">
+<b>
+"W Site D Helmet"
+</b>
+<small>
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(9)" type="button">
+<b>
+"W Multimeter"
+</b>
+<small>
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(70)" type="button">
+<b>
+"P Found Lamp"
+</b>
+<small>
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(71)" type="button">
+<b>
+"P Write Off Meter"
+</b>
+<small>
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(50010)" type="button">
+<b>
+"U link"
+</b>
+<small>
+<span>
+"S/N U-link"
+</span>
+"·"
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"Shelf A"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(50013)" type="button">
+<b>
+"U read"
+</b>
+<small>
+<span>
+"S/N U-readLost"
+</span>
+"·"
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"U shelf"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+<li class="il-line">
+<button class="il-open" onclick="openItemModal(80003)" type="button">
+<b>
+"B books"
+</b>
+<small>
+<span>
+"S/N S-books-lost"
+</span>
+"·"
+<span>
+"Last With:"
+<span>
+"Bob Builder"
+</span>
+</span>
+"·"
+<span>
+"B shelf"
+</span>
+"·"
+<span>
+"Since"
+<time class="js-dt" data-fmt="date" datetime="<ts>">
+"<date>"
+</time>
+</span>
+</small>
+</button>
+<b class="il-bad">
+"1 piece"
+</b>
+</li>
+</ul>
+<div class="il-turn" id="lost-pg-bar">
+<span id="lost-pg-range">
+</span>
+</div>
+</section>
+</div>
+</div>
+<section class="il-log" data-fresh="activity">
+<div class="il-bar">
+<h2>
+"Recent Activity"
+</h2>
+</div>
+<ul>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 'Prepared order 66014' handed over"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 'Ada Example' checked out 1x 'S drill' (job S-J2)"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 1x 'S drill' handed over from 'Prepared order 66014'"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 'Ada Example' checked out 1x 'S drill' (job S-J2)"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 1x 'S drill' handed over from 'Prepared order 66014'"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 2x 'S drill' set aside in 'Prepared order 66014'"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 'Prepared order 66014' created"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 'Ada Example' checked out 1x kit 'S kit'"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 'Ada Example' checked out 2x 'S drill'"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"Dec 29, <time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": 'Ada Example' checked out 1x 'S drill'"
+</span>
+</li>
+</ul>
+</section>
+</div>

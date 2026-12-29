@@ -3,53 +3,56 @@
 "Software"
 </h1>
 </div>
-<section aria-label="Software und Lizenzen" class="il-sheet il-inv" id="software-list">
+<section aria-label="Software and licences" class="il-sheet il-inv" id="software-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name oder Version…" type="search">
-<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name or version…" type="search">
+<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
 </button>
 </div>
 <span class="il-inv-count">
 <span>
-"2 Einträge"
+"1 entry"
 </span>
 <a href="/Software">
-"Filter zurücksetzen"
+"Clear filters"
 </a>
 </span>
 <div class="il-inv-sort">
-<select aria-label="Art" autocomplete="off" class="form-select" name="kind" onchange="this.form.submit()">
+<select aria-label="Kind" autocomplete="off" class="form-select" name="kind" onchange="this.form.submit()">
 <option selected="selected" value="all">
-"Software und Lizenzen"
+"Software and licences"
 </option>
 <option value="licence">
-"Lizenzen"
+"Licences"
 </option>
 <option value="software">
 "Software"
 </option>
 </select>
-<select aria-label="Anzeigen" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
 <option value="current">
-"Nicht abgelaufen oder noch auf einem Gerät"
+"Not expired or still on a device"
+</option>
+<option value="due">
+"Due"
 </option>
 <option value="free">
-"Mit freien Plätzen"
+"With free seats"
 </option>
-<option value="noend">
-"Ohne Enddatum"
+<option selected="selected" value="noend">
+"Without an end date"
 </option>
-<option selected="selected" value="unused">
-"Auf keinem Gerät"
+<option value="unused">
+"On no device"
 </option>
 <option value="expired">
-"Abgelaufen"
+"Expired"
 </option>
 <option value="all">
-"Alles"
+"Everything"
 </option>
 </select>
 </div>
@@ -61,26 +64,26 @@
 "Name"
 </th>
 <th scope="col">
-"Art"
+"Kind"
 </th>
 <th scope="col">
-"Plätze"
+"Seats"
 </th>
 <th scope="col">
-"Ende"
+"End"
 </th>
 <th scope="col">
-"Nächste Kontrolle"
+"Next check"
 </th>
 </tr>
 </thead>
 <tbody>
-<tr class="il-line" data-software="66004">
+<tr class="il-line" data-software="66003">
 <td>
 <button class="il-cl-name" type="button">
 <span>
 <b>
-"S system 9"
+"S system 13"
 </b>
 </span>
 </button>
@@ -89,43 +92,13 @@
 "Software"
 </td>
 <td>
-"Auf keinem Gerät"
+"on 2 devices"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
-"Ende"
+"End:"
 </span>
-"<date>"
-<span class="il-st">
-<i aria-hidden="true" class="bi bi-x-circle">
-</i>
-"Abgelaufen"
-</span>
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66010">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S rename 1"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"Auf keinem Gerät"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"Ende:"
-</span>
-"Nicht eingetragen"
+"Not entered"
 </td>
 <td class="il-soft-check">
 </td>
@@ -140,7 +113,7 @@
 <h2 class="modal-title" id="software-title">
 "Software"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body">
@@ -155,7 +128,7 @@
 <section aria-labelledby="software-on-title" class="d-none" id="software-on">
 <div class="il-bar">
 <h3 class="mb-0" id="software-on-title">
-"Geräte"
+"Devices"
 </h3>
 </div>
 <div id="software-on-list">
@@ -164,7 +137,7 @@
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Schließen"
+"Close"
 </button>
 </div>
 </div>

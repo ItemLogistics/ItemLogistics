@@ -5,11 +5,13 @@
 // A row that is booked says so and stays where it is, so that nothing moves under the finger; then the page is read again for
 // every part with data-fresh. When a booking fails, the list itself is drawn anew as well: somebody else may have been faster, or
 // the answer got lost. What was typed and the cursor stay.
+//
+// A check of software or a licence (#459) is reported in the same way, but cannot be taken back.
 (function () {
     const todo = document.getElementById('todo');
     if (!todo) return;
     const BRAKE = 700;    // ms in which a second click belongs to the first one
-    const booking = new Set<string>(), failed = new Map<string, { name: string; message: unknown }>();    // the records on their way, and what went wrong with others
+    const booking = new Set<string>(), failed = new Map<string, { name: string; message: unknown }>();    // the records on their way, and what went wrong with others; that of software has an s before its Id
     const done = new Map<string, { offer: UndoOffer; row: Element }>();    // the records booked here: { offer, row: as it was before }
     let pressed: { row: Element | null; at: number } = { row: null, at: -Infinity };       // the booking pressed last; without a row: the list was drawn anew
     let reads = 0, whole = false;
@@ -17,23 +19,48 @@
     let lastKey = -Infinity;
     const keys = window.scanKeys && scanKeys.reader();
 
-    const buttonOf = (id: string) => todo.querySelector<HTMLButtonElement>(`[data-book="${id}"]`);
+    const BOOKS = '[data-book], [data-checked]', idOf = ({ dataset }: HTMLElement) => dataset.book ?? `s${dataset.checked!}`;
+    const buttonOf = (id: string) => todo.querySelector<HTMLButtonElement>(id.startsWith('s') ? `[data-checked="${id.slice(1)}"]` : `[data-book="${id}"]`);
     const noteOf = (id: string) => document.getElementById(`note-${id}`) as HTMLInputElement | null;
     const rowOf = (el: Element) => el.closest('.il-job')!;
     const names = () => [...todo.querySelectorAll<HTMLElement>('.il-open')];
     const free = () => document.activeElement === document.body;
 
     // ── Booking ──────────────────────────────────────────────────────────
+    function begin(button: HTMLButtonElement, id: string) {
+        booking.add(id);
+        failed.delete(id);
+        rowOf(button).querySelector('.il-wrong')?.remove();
+        pressed = { row: rowOf(button), at: performance.now() };
+    }
+    /** at: the place of its row in the list */
+    async function notBooked(id: string, name: string, message: unknown, at: number, byKey: boolean) {
+        booking.delete(id);
+        failed.set(id, { name, message });
+        await readAgain(true);
+        if (byKey && free()) (buttonOf(id) ?? names()[Math.min(at, names().length - 1)])?.focus();
+    }
+    /** The day it was due goes along: when somebody else reported that one already, nothing changes. */
+    async function markChecked(button: HTMLButtonElement, byKey: boolean) {
+        const id = idOf(button), way = rowOf(button).querySelector<HTMLElement>('.il-open')!, at = names().indexOf(way), name = way.querySelector('b')!.textContent!;
+        if (button.disabled || booking.has(id)) return;
+        begin(button, id);
+        button.disabled = true;
+        try { await apiSend('/api/software/checked', { id: Number(button.dataset.checked), dueOn: button.dataset.due }); } catch (message) {
+            await notBooked(id, name, message, at, byKey);
+            return;
+        }
+        booking.delete(id);
+        booked(id, name, undefined, byKey);
+        await readAgain(false);
+    }
     async function book(button: HTMLButtonElement, byKey: boolean) {
         const id = button.dataset.book!;
         if (button.disabled || booking.has(id)) return;
         const at = names().indexOf(rowOf(button).querySelector<HTMLElement>('.il-open')!), item = rowOf(button).querySelector('.il-open b')!.textContent!;
         const name = button.dataset.piece ?? item;    // with the serial number of a piece
         const note = noteOf(id), notes = note?.hidden ? '' : note?.value.trim();    // one that was put away is not sent
-        booking.add(id);
-        failed.delete(id);
-        rowOf(button).querySelector('.il-wrong')?.remove();
-        pressed = { row: rowOf(button), at: performance.now() };
+        begin(button, id);
         const row = rowOf(button).cloneNode(true) as Element, before = row.querySelector('.il-open i')?.textContent;
         button.disabled = true;
         let offer, other = false;
@@ -44,10 +71,7 @@
             other = Boolean(answer) && String(answer!.id) !== id;
             offer = undoOffer(answer, { name: item, check: 'check' in button.dataset, typed: notes, before });
         } catch (message) {
-            booking.delete(id);
-            failed.set(id, { name, message });
-            await readAgain(true);
-            if (byKey && free()) (buttonOf(id) ?? names()[Math.min(at, names().length - 1)])?.focus();
+            await notBooked(id, name, message, at, byKey);
             return;
         }
         booking.delete(id);
@@ -67,7 +91,7 @@
     function booked(id: string, name: string, notes: string | undefined, byKey: boolean) {
         const button = buttonOf(id);
         if (!button) return;
-        const row = rowOf(button), text = 'check' in button.dataset ? t('Back in stock.') : t('Checked in.');
+        const row = rowOf(button), text = 'checked' in button.dataset ? t('Marked as checked.') : 'check' in button.dataset ? t('Back in stock.') : t('Checked in.');
         row.classList.add('il-done');
         row.querySelector('.il-much')!.innerHTML = '<i class="bi bi-check-lg il-ok" aria-hidden="true"></i>';
         row.querySelector('.il-open b')!.textContent = name;    // with the serial number of a piece, which the line below had
@@ -154,9 +178,9 @@
     function drawList(now: HTMLElement) {
         const typed = [...todo!.querySelectorAll<HTMLInputElement>('.il-remark:not([hidden])')].map((field): [string, string] => [field.id, field.value]);
         const on = document.activeElement, was = todo!.contains(on) ? on as HTMLInputElement : null, at = was && rowOf(was) ? names().indexOf(rowOf(was).querySelector<HTMLElement>('.il-open')!) : -1;
-        const record = was && rowOf(was)?.querySelector<HTMLElement>('[data-book]')?.dataset.book, marks = was?.matches('.il-remark') ? [was.selectionStart, was.selectionEnd] as const : null;
+        const books = was && rowOf(was)?.querySelector<HTMLElement>(BOOKS), record = books && idOf(books), marks = was?.matches('.il-remark') ? [was.selectionStart, was.selectionEnd] as const : null;
         const chip = was?.matches('.il-chip') ? was.getAttribute('href') : null;
-        const which = was && ['.il-remark', '[data-note]', '[data-book]', '.il-open'].find(kind => was.matches(kind));
+        const which = was && ['.il-remark', '[data-note]', BOOKS, '.il-open'].find(kind => was.matches(kind));
         document.getElementById('todo-list')!.replaceWith(now);
         pressed = { row: null, at: performance.now() };
         chosenInSight();
@@ -209,6 +233,7 @@
         if (!button) return;
         const { book: record, undo, refill: low, service: due } = button.dataset;
         if (record) book(button, e.detail === 0);
+        else if ('checked' in button.dataset) markChecked(button, e.detail === 0);
         else if (undo) takeBack(button, e.detail === 0);
         else if (low) openAt(Number(low), refill);
         else if (due) openAt(Number(due), service);

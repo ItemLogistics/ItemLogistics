@@ -36,10 +36,13 @@
 <option value="current">
 "Not expired or still on a device"
 </option>
+<option selected="selected" value="due">
+"Due"
+</option>
 <option value="free">
 "With free seats"
 </option>
-<option selected="selected" value="noend">
+<option value="noend">
 "Without an end date"
 </option>
 <option value="unused">
@@ -75,12 +78,12 @@
 </tr>
 </thead>
 <tbody>
-<tr class="il-line" data-software="66003">
+<tr class="il-line" data-software="66005">
 <td>
 <button class="il-cl-name" type="button">
 <span>
 <b>
-"S system 13"
+"S late 9"
 </b>
 </span>
 </button>
@@ -89,13 +92,18 @@
 "Software"
 </td>
 <td>
-"on 2 devices"
+"on 1 device"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
-"End:"
+"End"
 </span>
-"Not entered"
+"<date>"
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Expired"
+</span>
 </td>
 <td class="il-soft-check">
 </td>

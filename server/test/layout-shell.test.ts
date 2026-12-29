@@ -39,7 +39,7 @@ for (const { area, cases: writes } of await loadWrites()) {
         if (c.path === '/Settings?handler=SaveGeneral' && saved[writeKey(c)]?.answer.location?.includes('&success=') === true) tz = c.form!['timeZoneId']!;
         STATES.set(`${writesArea(area)}.json|${writeKey(c)}`, {
             // There are prepared orders in that area, so its pages link to them, also while the module is off
-            ...(area === 'orders' ? { orders: c.setting?.['module.orders.enabled'] === 'true' } : {}),
+            ...(area === 'orders' || c.setting?.['module.orders.enabled'] === 'true' ? { orders: c.setting?.['module.orders.enabled'] === 'true' } : {}),
             off: c.moduleOff ?? null, tz, ...(c.setting?.['module.asset-number.enabled'] === 'true' ? { assetNumber: c.setting['module.asset-number.name'] ?? '' } : {}),
             ...(c.setting?.['module.services.enabled'] === 'true' ? { services: c.setting['module.services.name'] ?? '' } : {}),
             ...(c.setting?.['module.software.enabled'] === 'true' ? { software: true } : {}),

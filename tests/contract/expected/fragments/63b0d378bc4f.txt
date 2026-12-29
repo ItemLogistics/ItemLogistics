@@ -14,7 +14,7 @@
 </div>
 <span class="il-inv-count">
 <span>
-"7 Einträge"
+"2 Einträge"
 </span>
 <a href="/Software">
 "Filter zurücksetzen"
@@ -36,7 +36,10 @@
 <option value="current">
 "Nicht abgelaufen oder noch auf einem Gerät"
 </option>
-<option selected="selected" value="free">
+<option value="due">
+"Fällig"
+</option>
+<option value="free">
 "Mit freien Plätzen"
 </option>
 <option value="noend">
@@ -45,7 +48,7 @@
 <option value="unused">
 "Auf keinem Gerät"
 </option>
-<option value="expired">
+<option selected="selected" value="expired">
 "Abgelaufen"
 </option>
 <option value="all">
@@ -75,187 +78,62 @@
 </tr>
 </thead>
 <tbody>
-<tr class="il-line" data-software="66006">
+<tr class="il-line" data-software="66005">
 <td>
 <button class="il-cl-name" type="button">
 <span>
 <b>
-"S twice (Ende <date>)"
+"S late 9"
 </b>
 </span>
 </button>
 </td>
 <td>
-"Lizenz"
+"Software"
 </td>
 <td>
-<span class="il-soft-word">
-"Plätze:"
-</span>
-"2 von 2 frei"
+"auf 1 Gerät"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
 "Ende"
 </span>
 "<date>"
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Abgelaufen"
+</span>
 </td>
 <td class="il-soft-check">
 </td>
 </tr>
-<tr class="il-line" data-software="66001">
+<tr class="il-line" data-software="66004">
 <td>
 <button class="il-cl-name" type="button">
 <span>
 <b>
-"S <b>office</b> \"2026\"; x"
+"S system 9"
 </b>
 </span>
 </button>
 </td>
 <td>
-"Lizenz"
+"Software"
 </td>
 <td>
-<span class="il-soft-word">
-"Plätze:"
-</span>
-"9 von 10 frei"
+"Auf keinem Gerät"
 </td>
 <td class="il-soft-end">
 <span class="il-soft-word">
 "Ende"
 </span>
 "<date>"
-</td>
-<td class="il-soft-check">
-<span class="il-soft-word">
-"Nächste Kontrolle"
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Abgelaufen"
 </span>
-"<date>"
-</td>
-</tr>
-<tr class="il-line" data-software="66002">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"=S+1"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Lizenz"
-</td>
-<td>
-<span class="il-soft-word">
-"Plätze:"
-</span>
-"1 von 1 frei"
-</td>
-<td class="il-soft-end">
-"Unbefristet"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66008">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S change"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Lizenz"
-</td>
-<td>
-<span class="il-soft-word">
-"Plätze:"
-</span>
-"3 von 3 frei"
-</td>
-<td class="il-soft-end">
-"Unbefristet"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66011">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S remove"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Lizenz"
-</td>
-<td>
-<span class="il-soft-word">
-"Plätze:"
-</span>
-"1 von 1 frei"
-</td>
-<td class="il-soft-end">
-"Unbefristet"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66007">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S twice (Unbefristet)"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Lizenz"
-</td>
-<td>
-<span class="il-soft-word">
-"Plätze:"
-</span>
-"2 von 2 frei"
-</td>
-<td class="il-soft-end">
-"Unbefristet"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66009">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S unkey"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Lizenz"
-</td>
-<td>
-<span class="il-soft-word">
-"Plätze:"
-</span>
-"3 von 3 frei"
-</td>
-<td class="il-soft-end">
-"Unbefristet"
 </td>
 <td class="il-soft-check">
 </td>

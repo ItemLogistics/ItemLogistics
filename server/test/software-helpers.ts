@@ -4,7 +4,8 @@ import type { TestContext } from 'node:test';
 import type { StockChange } from '../src/stock/change.ts';
 import { apiDate } from '../src/lib/answers.ts';
 import { changeVersion, putSoftware, takeSoftware } from '../src/stock/device-software.ts';
-import { addSoftware, changeSoftware, deleteSoftware, type SoftwareInput, type SoftwareKind } from '../src/stock/software.ts';
+import { checkedSoftware, quietSoftware } from '../src/stock/software-due.ts';
+import { addSoftware, changeSoftware, deleteSoftware, renewSoftware, type SoftwareInput, type SoftwareKind, type SoftwareRenewal } from '../src/stock/software.ts';
 import { rows, setting, sql } from './step7-helpers.ts';
 import { pieces } from './unit-helpers.ts';
 
@@ -38,6 +39,13 @@ export function withSoftware(t: TestContext) {
             s.book((c: StockChange) => addSoftware(c, requestId, kind, input), options),
         change: (id: number, input: SoftwareInput, asked: Asked = {}, options: Options = {}): Promise<number> => s.book((c: StockChange) =>
             changeSoftware(c, asked.requestId === undefined ? `change ${++requests}` : asked.requestId, { id, updatedAt: asked.updatedAt === undefined ? updatedAt(id) : asked.updatedAt, removeKey: asked.removeKey ?? false, ...input }), options),
+        checked: (id: number, dueOn: string | null, options: Options = {}): Promise<void> => s.book((c: StockChange) => checkedSoftware(c, id, dueOn), options),
+        /** from and to: the end the window showed and the new one. */
+        renew: (id: number, from: string | null, to: string | null, more: Partial<SoftwareRenewal> & { readonly requestId?: string | null } = {}, options: Options = {}): Promise<number> => s.book((c: StockChange) => {
+            const { requestId = `renew ${++requests}`, ...input } = more;
+            return renewSoftware(c, requestId, { id, endsOnBefore: from, endsOn: to, key: null, seats: null, ...input }, 'en');
+        }, options),
+        quiet: (id: number, endsOn: string | null): Promise<void> => s.book((c: StockChange) => quietSoftware(c, id, endsOn)),
         remove: (id: number): Promise<void> => s.book((c: StockChange) => deleteSoftware(c, id)),
         /** An item whose pieces can have software, by its category "Computers". */
         computer: (name: string, quantity = 1): number => {

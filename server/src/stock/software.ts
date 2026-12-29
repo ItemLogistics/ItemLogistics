@@ -10,6 +10,7 @@ import { apiDate } from '../lib/answers.ts';
 import { isDay } from '../lib/date-input.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { today, zoneOfDb } from '../lib/zone.ts';
+import { shortDate } from '../pages/dates.ts';
 import { Refused, type StockChange } from './change.ts';
 import { DAYS, nextDueDate, YEARS } from './maintenance-due.ts';
 import { once } from './scan-requests.ts';
@@ -44,6 +45,18 @@ export interface SoftwareChange extends SoftwareInput {
     /** When the entry was changed last, as the window read it */
     readonly updatedAt: string | null;
     readonly removeKey: boolean;
+}
+
+export interface SoftwareRenewal {
+    readonly id: number;
+    /** The end as the window showed it */
+    readonly endsOnBefore: string | null;
+    /** yyyy-MM-dd */
+    readonly endsOn: string | null;
+    /** Only of a licence; null: it keeps the one it has */
+    readonly key: string | null;
+    /** Only of a licence; null: as many as before */
+    readonly seats: number | null;
 }
 
 const textOf = (entered: string | null): string | null => (isBlank(entered) ? null : trimNet(entered!));
@@ -88,6 +101,13 @@ function checkOf(change: StockChange, { checkEvery, checkUnit, nextCheckOn }: So
     return [every, int(checkUnit!), next ?? nextDueDate(today(zoneOfDb(change.db), change.now.getTime()), checkEvery!, checkUnit!)];
 }
 
+/** Refuses fewer seats than are in use. One with more in use than it has can be changed all the same, and get some of what is missing. */
+function enoughSeats({ t }: StockChange, seats: number, before: SoftwareEntry, label: string): void {
+    const { used } = before;
+    if (before.seats === null || seats >= before.seats || seats >= used) return;
+    throw new Refused(used === 1 ? t('{0} has {1} seat in use. Fewer are not possible.', label, used) : t('{0} has {1} seats in use. Fewer are not possible.', label, used));
+}
+
 type Stored = readonly [name: string, version: string | null, seats: bigint | null, endsOn: string | null, remindDays: bigint | null,
     checkEvery: bigint | null, checkUnit: bigint | null, nextCheckOn: string | null, notes: string | null];
 
@@ -100,11 +120,7 @@ function fieldsOf(change: StockChange, input: SoftwareInput, kind: SoftwareKind,
         if (other !== null) throw new Refused(t('There is already an entry {0}.', other.label));
     } else if (input.seats === null) throw new Refused(t('Enter a whole number from {0} to {1}.', 1, SEATS_MAX));
     const seats = numberOf(change, input.seats, 1, SEATS_MAX);
-    // One with more seats in use than it has can be changed all the same, and get some of what is missing
-    if (before !== null && before.seats !== null && input.seats! < before.seats && input.seats! < before.used) {
-        const { used } = before, label = labelOf(name, version);
-        throw new Refused(used === 1 ? t('{0} has {1} seat in use. Fewer are not possible.', label, used) : t('{0} has {1} seats in use. Fewer are not possible.', label, used));
-    }
+    if (before !== null && input.seats !== null) enoughSeats(change, input.seats, before, labelOf(name, version));
     if (notes !== null && notes.length > NOTES_MAX) throw new Refused(t('The notes can have at most {0} characters.', NOTES_MAX));
     return [name, version, seats, dayOf(change, input.endsOn), numberOf(change, input.remindDays, 0, REMIND_MAX), ...checkOf(change, input), notes];
 }
@@ -150,6 +166,25 @@ export function changeSoftware(change: StockChange, requestId: string | null, { 
             run(db, `UPDATE "SoftwareEntries" SET "Name" = ?, "Version" = ?, "Seats" = ?, "EndsOn" = ?, "RemindDays" = ?, "CheckEvery" = ?, "CheckUnit" = ?, "NextCheckOn" = ?, "Notes" = ?, "UpdatedAt" = ?
                 WHERE "Id" = ?`, ...fields, change.at, int(id));
         if (key !== null && key !== storedKey(db, id)?.key || removeKey && before.hasKey) run(db, 'UPDATE "SoftwareEntries" SET "LicenceKey" = ?, "UpdatedAt" = ? WHERE "Id" = ?', key, change.at, int(id));
+        return { id };
+    }).id;
+}
+
+/**
+ * Its Id. The same entry gets a later end and stays on its devices. As with a change, whether it still has the end the window showed is asked only
+ * the first time. lang: the language of change.t, for the day in a refusal.
+ */
+export function renewSoftware(change: StockChange, requestId: string | null, { id, endsOnBefore, endsOn, ...input }: SoftwareRenewal, lang: string): number {
+    const { db, t } = change;
+    return once(change, requestId, `software renew ${id}`, () => {
+        dropLeftSoftware(change);
+        const before = entryOr(change, id), end = dayOf(change, endsOn), key = keyOf(change, input.key), seats = numberOf(change, input.seats, 1, SEATS_MAX);
+        if (endsOnBefore === null || end === null || !isLicence(before) && (seats !== null || key !== null)) throw invalid(change);
+        if (before.endsOn !== endsOnBefore) throw new Refused(t('This entry was changed in the meantime. Open it again.'));
+        if (end <= before.endsOn) throw new Refused(t('The new end must be after {0}.', shortDate({ lang, t }, before.endsOn)));
+        if (input.seats !== null) enoughSeats(change, input.seats, before, labelOf(before.name, before.version));
+        run(db, 'UPDATE "SoftwareEntries" SET "EndsOn" = ?, "Seats" = ?, "UpdatedAt" = ? WHERE "Id" = ?', end, seats ?? (before.seats === null ? null : int(before.seats)), change.at, int(id));
+        if (key !== null && key !== storedKey(db, id)?.key) run(db, 'UPDATE "SoftwareEntries" SET "LicenceKey" = ? WHERE "Id" = ?', key, int(id));
         return { id };
     }).id;
 }

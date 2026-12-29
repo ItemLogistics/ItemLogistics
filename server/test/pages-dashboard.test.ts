@@ -30,7 +30,7 @@ function request(values: { lang?: string; roles?: string | null; shell?: string 
 }
 
 const NONE = { count: 0, rows: [] };
-const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, overdue: NONE, inCheck: NONE,
+const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, software: NONE, overdue: NONE, inCheck: NONE,
     expiring: NONE, maintenance: NONE, lowStock: NONE, otherOut: NONE, lost: NONE, items: { free: 0, out: 0, lost: 0 }, activity: [] };
 const TODAY = '2026-12-21';
 const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });

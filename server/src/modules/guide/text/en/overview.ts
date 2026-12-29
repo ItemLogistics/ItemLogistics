@@ -18,11 +18,12 @@ ${g.table(['Group', 'What it shows', 'What to do'], [
     [g.w('In check'), html`Pieces at a ${g.see('check-places', 'check place')}, without those that belong there because of their ${g.see('conditions', 'condition')}`, g.w('OK, back to stock')],
     [g.w('Expired or expiring soon'), 'Consumables in stock that have expired or expire within 30 days', 'Use them first, or take them off the shelf'],
     [g.w('Maintenance due'), 'Items with maintenance that is overdue or due within 14 days', html`${g.w('Send Out')} opens the maintenance of the item (Admins and Managers)`],
+    [g.w('Software and licences'), html`${g.see('software')} with an end that is near or past, or a regular check whose day has come, while the module is on`, html`${g.w('Mark as checked')} reports the check as done (everybody except Viewers). ${g.w('Open')} shows the entry, to renew it for example`],
     [g.w('Low Stock'), 'Items at or below their minimum quantity', html`${g.w('Refill')} opens a consumable to add stock (Admins and Managers)`],
 ])}
-<p>Click a name to open the item or the prepared order. After a return, the row stays and shows ${g.w('Undo')}. A return can be undone for 10 minutes.</p>
+<p>Click a name to open the item, the prepared order or the entry. After a return, the row stays and shows ${g.w('Undo')}. A return can be undone for 10 minutes.</p>
 <p>A group lists at most 100 rows. The link below it opens the complete list.</p>
-<p>While the module for ${g.see('prepared-orders', 'prepared orders')} is on, or one is overdue, there are buttons above the list. ${g.w('Maintenance')}, ${g.w('Checkout time overdue')} and ${g.w('Overdue prepared orders')} show only this group, ${g.w('All')} shows everything again. The group ${g.w('Overdue')} is then called ${g.w('Checkout time overdue')} too. The rest of the page always counts everything.</p>
+<p>While the module for ${g.see('prepared-orders', 'prepared orders')} is on, or one is overdue, there are buttons above the list. ${g.w('Maintenance')}, ${g.w('Checkout time overdue')} and ${g.w('Overdue prepared orders')} show only this group, and so does ${g.w('Software')} while its module is on. ${g.w('All')} shows everything again. The group ${g.w('Overdue')} is then called ${g.w('Checkout time overdue')} too. The rest of the page always counts everything.</p>
 
 ${g.part(null, 'The four figures')}
 <p>At the top are all items, all pieces, the items that are low, and the pieces that are checked out. ${g.w('Total Quantity')} also counts the pieces that are out at the moment. ${g.w('Low Stock')} and ${g.w('Checked Out')} open the list of these items. Small lines below ${g.w('Checked Out')} count what is neither available nor checked out: ${g.w('In check')}, ${g.w('Set aside: {0}', '…')} for ${g.see('prepared-orders', 'prepared orders')}, and installed pieces.</p>

@@ -80,7 +80,7 @@ test('the frame: an admin with all modules on, with each one off, with all off, 
 // ── The pages ────────────────────────────────────────────────────────────
 
 const NONE = { count: 0, rows: [] };
-const SUMMARY = { totalItems: 0, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, overdue: NONE, inCheck: NONE, expiring: NONE,
+const SUMMARY = { totalItems: 0, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, settledCount: 0, installedCount: 0, setAsideCount: 0, orders: NONE, software: NONE, overdue: NONE, inCheck: NONE, expiring: NONE,
     maintenance: NONE, lowStock: NONE, otherOut: NONE, lost: NONE, items: { free: 0, out: 0, lost: 0 }, activity: [] } as DashboardSummary;
 const NOTICE = { id: 'a'.repeat(32), tone: 'ok', text: 'done' } as unknown as NonNullable<Parameters<typeof dashboardPage>[3]>;
 const isWriter = (o: ContextOptions): boolean => o.roles === undefined || o.roles.some((role) => ['Admin', 'Manager'].includes(role));

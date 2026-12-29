@@ -8,6 +8,7 @@
 import type { Db } from '../db/db.ts';
 import { expiryDue, maintenanceDue, type DatedItem } from '../stock/due.ts';
 import { allItems, Availability, byNameThenId, isLowStock, kitMembers } from '../stock/items.ts';
+import { softwareDue, type SoftwareDue } from '../stock/software-due.ts';
 import type { SummaryMode } from './mail-options.ts';
 
 /** The hour of a slot. */
@@ -57,15 +58,16 @@ export interface SummaryData {
     readonly maintenance: readonly DatedItem[];
     readonly expired: readonly DatedItem[];
     readonly expiring: readonly DatedItem[];
+    readonly software: readonly SoftwareDue[];
 }
 
-/** What the summary reports on this date (the rules are in stock/due.ts), in the caller's read transaction: the items are read in pages. */
-export async function summaryData(db: Db, today: string, maintenanceOn: boolean): Promise<SummaryData> {
+/** What the summary reports on this date (the rules are in stock/due.ts and stock/software-due.ts), in the caller's read transaction: the items are read in pages. */
+export async function summaryData(db: Db, today: string, maintenanceOn: boolean, softwareOn: boolean): Promise<SummaryData> {
     const items = await allItems(db);
     const available = new Availability(items, kitMembers(db));
     const low = [...items.values()].sort(byNameThenId).map((item) => ({ item, count: available.of(item) }))
         .filter(({ item, count }) => isLowStock(item, count)).map(({ item, count }) => ({ name: item.name, available: count, minimum: item.minimum }));
     const maintenance = maintenanceOn ? maintenanceDue(db, today) : [];
     const expiry = expiryDue(db, today);
-    return { low, maintenance, expired: expiry.filter((i) => i.date < today), expiring: expiry.filter((i) => i.date >= today) };
+    return { low, maintenance, expired: expiry.filter((i) => i.date < today), expiring: expiry.filter((i) => i.date >= today), software: softwareDue(db, today, softwareOn) };
 }
