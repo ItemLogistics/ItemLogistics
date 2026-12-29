@@ -20,7 +20,7 @@ window.conditionHtml = function (unit) {
 // scanned while such a list has the cursor would choose in it. set(id): one was pressed, null for "No condition". The one the piece has only closes it.
 // kept: an element with the note which piece is open, so that a list that is drawn anew shows it again. waiting(): what was chosen last and is not stored yet,
 // undefined without such: that is what one more press is compared with, or the old condition could not be chosen again
-function conditionButton(unit: UnitName, conditions: PieceCondition[], look: { btn: string; choice: string; isIcon?: boolean }, after: () => Element, set: (id: number | null) => void, kept?: HTMLElement, waiting?: () => number | null | undefined): HTMLButtonElement {
+function conditionButton(unit: UnitName, conditions: ConditionChoice[], look: { btn: string; choice: string; isIcon?: boolean }, after: () => Element, set: (id: number | null) => void, kept?: HTMLElement, waiting?: () => number | null | undefined): HTMLButtonElement {
     var button = document.createElement('button'), box: HTMLElement | null = null, now = unit.condition ? unit.condition.id : null;
     var words = now === null ? t('Set condition') : t('Change condition');
     button.type = 'button';
@@ -60,7 +60,19 @@ function conditionButton(unit: UnitName, conditions: PieceCondition[], look: { b
 }
 
 // The rows of a list of pieces (item-units.js), each with data-piece: its button beside the others
-window.conditionRows = function (list, pieces, conditions, set, waiting) {
+// offer(unit): what is proposed for the row in which a condition was chosen last (putOffer). It stays while the list is drawn anew and goes for good once
+// that piece is somewhere else, is with somebody else or has another condition: nothing is proposed twice. list keeps which piece that is, what was chosen, and
+// where the piece was when it was proposed (is). It is forgotten when the item is opened anew (emptyView in inventory-detail.js)
+function isProposed(list: HTMLElement, unit: UnitRow): boolean {
+    var kept = list.getAttribute('data-condition-set'), chosen = kept ? JSON.parse(kept) as { id: number; to: number | null; is?: string } : null;
+    if (!chosen || chosen.id !== unit.id) return false;
+    var is = JSON.stringify([unit.state, unit.record && unit.record.id, unit.location]), isSet = (unit.condition ? unit.condition.id : null) === chosen.to;
+    if (chosen.is === undefined && !isSet) return false;    // read before it was stored: the next list has it
+    if (!isSet || chosen.is !== undefined && chosen.is !== is) { list.removeAttribute('data-condition-set'); return false; }
+    list.setAttribute('data-condition-set', JSON.stringify({ id: chosen.id, to: chosen.to, is: is }));
+    return true;
+}
+window.conditionRows = function (list, pieces, conditions, set, waiting, offer) {
     if (!conditions) return;
     pieces.forEach(function (unit) {
         var say = list.querySelector('[data-piece="' + unit.id + '"] .il-out-say'), box = say && say.querySelector('.il-out-do');
@@ -70,7 +82,11 @@ window.conditionRows = function (list, pieces, conditions, set, waiting) {
             box.className = 'il-out-do';
             say.append(box);
         }
-        box.prepend(conditionButton(unit, conditions, { btn: 'btn il-btn il-btn-sq', choice: 'btn il-btn', isIcon: true }, function () { return say!; }, function (id) { set(unit, id); }, list, waiting && function () { return waiting(unit); }));
+        box.prepend(conditionButton(unit, conditions, { btn: 'btn il-btn il-btn-sq', choice: 'btn il-btn', isIcon: true }, function () { return say!; }, function (id) {
+            set(unit, id, function () { list.setAttribute('data-condition-set', JSON.stringify({ id: unit.id, to: id })); });
+        }, list, waiting && function () { return waiting(unit); }));
+        var put = offer && isProposed(list, unit) ? offer(unit) : null;
+        if (put) say.after(put);
     });
 };
 
@@ -123,10 +139,10 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     };
     window.saidThere = function (box) { return box.querySelector('[data-there]:checked') ? 0 : null; };
 
-    // can: { book, manage }, what the role may do. look: { btn, risk, set, row }, the classes of the buttons; set: those for the condition.
+    // can: { book, manage }, what the role may do. look: { btn, risk, set, put, row }, the classes of the buttons; set: those for the condition.
     // on: what they do. With the record they are about: back(record, isLinked): it comes back; isLinked: the record does not name the piece
     // yet; found; link: this lost record is about the piece; lost: only where the card has that button. Without one: condition(id): the piece
-    // gets this condition, null for none; open(id, unit): a part in it was chosen.
+    // gets this condition, null for none; put(url, body, said) and scans: as for putOffer (location-card.js); open(id, unit): a part in it was chosen.
     window.unitCard = function (item, can, look, on) {
         var unit = item.unit!, record = unit.record, records: CheckoutRecord[] = [], box = document.createElement('div');
         function button(act: UnitCardAct, r: CheckoutRecord, text: string, icon?: string, risk?: boolean): string {
@@ -195,6 +211,8 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
         if (unit.conditions && can.book) {
             var its = box.querySelector('[data-condition-row]')!;
             its.append(conditionButton(unit, unit.conditions, { btn: look.set, choice: look.set }, function () { return its; }, on.condition));
+            var put = putOffer(item as ItemStatus, look.put, on);
+            if (put) its.after(put);
         }
         box.addEventListener('click', function (e) {
             var pressed = (e.target as Element).closest<HTMLElement>('[data-act]');

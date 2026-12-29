@@ -143,8 +143,9 @@ ${g.part(null, 'Making the list')}
 ${g.steps([
     html`Open ${g.path('Settings', 'Conditions')}.`,
     html`Click ${g.w('Add Condition')} and enter a name.`,
+    html`If the pieces with this condition have a place of their own, choose it under ${g.w('Standard location')}. It can stay empty.`,
 ])}
-<p>In the row of a condition, the pencil changes the name, also at every piece that has it. The bin deletes it. The app says before how many pieces have it, also removed and written-off ones. They have no condition then, and nothing else about them changes.</p>
+<p>In the row of a condition, the pencil changes the name, also at every piece that has it, and the standard location. The bin deletes it. The app says before how many pieces have it, also removed and written-off ones. They have no condition then, and nothing else about them changes.</p>
 
 ${g.part(null, 'Setting the condition of a piece')}
 <p>Admins, Managers and Staff do this in the scan window, on the ${g.see('terminal', g.w('Terminal'))} or in the opened item:</p>
@@ -154,6 +155,16 @@ ${g.steps([
     html`Choose the condition. ${g.w('No condition')} takes it away.`,
 ])}
 <p>It does not matter where the piece is: it can be on the shelf, checked out, in check, installed or lost. It keeps its condition when it is handed out, comes back, moves or is released from check. The activity log shows the old and the new condition.</p>
+
+${g.part(null, 'Putting the piece at its standard location')}
+<p>If the condition has a standard location and the piece is not there yet, its card in the scan window and on the Terminal has the button ${g.w('Put at {0}', 'Repair shelf')}. In the opened item it appears after a condition was chosen. The second line of the button says what happens:</p>
+<ul>
+    <li><strong>A ${g.see('check-places', 'check place')}</strong> takes the piece into check. If somebody has it, the loan ends.</li>
+    <li><strong>Any other location</strong> becomes the usual place of this piece. If somebody has it, it comes back.</li>
+</ul>
+<p>It is only an offer: scan another label to put the piece somewhere else. After a scan of the label of a shelf, ${g.w('Move to {0}', 'Repair shelf')} only changes the usual place. A piece that is checked out stays checked out then. If the app is not certain where the piece was, it asks first. There is no button for a piece that is installed or lost.</p>
+<p>A piece in check at the standard location of its condition is where it belongs. The overview does not list it under ${g.w('In check')} then. A line there says how many there are.</p>
+<p>A new name of the location changes nothing. If it is merged with another one, the condition takes that one. If it is deleted, the condition has no standard location.</p>
 
 ${g.part(null, 'Finding the pieces')}
 <p>Everybody who sees a serial number sees the condition beside it: on the card of the piece, in the opened item, at a location and in ${g.see('scan-several')}. The search does not find a piece by its condition. These lists do:</p>

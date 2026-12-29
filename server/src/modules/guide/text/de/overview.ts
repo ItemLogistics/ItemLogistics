@@ -14,7 +14,7 @@ ${g.part(null, 'Heute zu tun')}
 <p>Jede Zeile ist eine Aufgabe, die dringendste zuerst. Eine Gruppe ohne Zeilen erscheint nicht.</p>
 ${g.table(['Gruppe', 'Was sie zeigt', 'Was zu tun ist'], [
     [g.w('Overdue'), 'Was seit mehr als 7 Tagen ausgeliehen ist, mit dem Namen der Person', html`${g.w('Check In')} bucht die Rückgabe sofort. ${g.w('Notes')} fügt vorher eine Notiz hinzu. Bei einem Kit auf ${g.w('Open kit')} klicken`],
-    [g.w('In check'), html`Stücke an ${g.see('check-places', 'einem Prüfplatz')}`, g.w('OK, back to stock')],
+    [g.w('In check'), html`Stücke an ${g.see('check-places', 'einem Prüfplatz')}, ohne die, die wegen ${g.see('conditions', 'ihres Zustands')} dort hingehören`, g.w('OK, back to stock')],
     [g.w('Expired or expiring soon'), 'Verbrauchsartikel auf Lager, die abgelaufen sind oder in den nächsten 30 Tagen ablaufen', 'Zuerst verbrauchen oder aus dem Regal nehmen'],
     [g.w('Maintenance due'), 'Artikel, deren Wartung überfällig oder in den nächsten 14 Tagen fällig ist', html`${g.w('Send Out')} öffnet die Wartung des Artikels (Administratoren und Manager)`],
     [g.w('Low Stock'), 'Artikel, deren Mindestmenge erreicht oder unterschritten ist', html`${g.w('Refill')} öffnet einen Verbrauchsartikel zum Auffüllen (Administratoren und Manager)`],

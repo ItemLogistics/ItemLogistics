@@ -107,7 +107,7 @@ export class Element {
 /** Gives a page of load() (script-page.mjs) a body with this markup. */
 export function fill(page, markup) {
     page.body = new Element(page, 'body');
-    Object.assign(page.document, { body: page.body, activeElement: page.body, createElement: tag => new Element(page, tag),
+    Object.assign(page.document, { body: page.body, activeElement: page.body, createElement: tag => new Element(page, tag), createTextNode: text => String(text),
         getElementById: id => page.body.all.find(el => el.id === id) ?? null,
         querySelector: selector => page.body.querySelector(selector), querySelectorAll: selector => page.body.querySelectorAll(selector) });
     page.body.innerHTML = markup;

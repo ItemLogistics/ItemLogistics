@@ -63,9 +63,9 @@ window.doCheckout = () => {
     }), t('Check out failed.'));
 };
 
-// The buttons of the records and of the card of a piece (unit-card.js), also those for its condition, off until the answer is there
+// The buttons of the records and of the card of a piece (unit-card.js), also those for its condition and its place, off until the answer is there
 function switchOff(): () => void {
-    const buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions :is([data-act], [data-set], [data-set-condition])');
+    const buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions :is([data-act], [data-set], [data-set-condition], [data-put])');
     const allow = (isAllowed: boolean): void => buttons.forEach((button) => { button.disabled = !isAllowed; });
     allow(false);
     return () => allow(true);

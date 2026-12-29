@@ -1,149 +1,149 @@
 <link href="/css/reports.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head no-print">
 <h1 class="mb-0">
-"Reports"
+"Berichte"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=c%20read&numbered=&condition=68002">
+<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=c%20read&numbered=&condition=any">
 <i aria-hidden="true" class="bi bi-download">
 </i>
-"Export CSV"
+"CSV exportieren"
 </a>
 <button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
 <i aria-hidden="true" class="bi bi-printer">
 </i>
-"Print"
+"Drucken"
 </button>
 </div>
 </div>
 <div class="page-layout">
-<select aria-label="Reports" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Berichte" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Reports?tab=stock">
-"Stock Levels"
+"Bestände"
 </option>
 <option value="/Reports?tab=checkout">
-"Checked Out"
+"Ausgeliehen"
 </option>
 <option value="/Reports?tab=lost">
-"Lost Items"
+"Verlorene Artikel"
 </option>
 <option value="/Reports?tab=inventory">
-"Take Inventory"
+"Inventur"
 </option>
 <option selected="selected" value="/Reports?tab=pieces">
-"Serial numbers"
+"Seriennummern"
 </option>
 <option value="/Reports?tab=kits">
-"Incomplete Kits"
+"Unvollständige Kits"
 </option>
 <option value="/Reports?tab=reconcile">
-"Reconciliation"
+"Abgleich"
 </option>
 <option value="/Reports?tab=expiry">
-"Expiry"
+"Ablaufdatum"
 </option>
 <option value="/Reports?tab=barcodes">
-"Barcode Sheet"
+"Barcode-Bogen"
 </option>
 <option value="/Reports?tab=activity">
-"Activity Log"
+"Protokoll"
 </option>
 <option value="/Reports?tab=maintenance">
-"Maintenance Due"
+"Fällige Wartungen"
 </option>
 <option value="/Reports?tab=jobs">
-"Jobs"
+"Aufträge"
 </option>
 </select>
-<nav aria-label="Reports" class="page-sidenav il-side no-print">
+<nav aria-label="Berichte" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Reports?tab=stock">
 <i aria-hidden="true" class="bi bi-bar-chart">
 </i>
 <span>
-"Stock Levels"
+"Bestände"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=checkout">
 <i aria-hidden="true" class="bi bi-box-arrow-up-right">
 </i>
 <span>
-"Checked Out"
+"Ausgeliehen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=lost">
 <i aria-hidden="true" class="bi bi-x-circle">
 </i>
 <span>
-"Lost Items"
+"Verlorene Artikel"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=inventory">
 <i aria-hidden="true" class="bi bi-clipboard-check">
 </i>
 <span>
-"Take Inventory"
+"Inventur"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Reports?tab=pieces">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Serial numbers"
+"Seriennummern"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=kits">
 <i aria-hidden="true" class="bi bi-box-seam">
 </i>
 <span>
-"Incomplete Kits"
+"Unvollständige Kits"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=reconcile">
 <i aria-hidden="true" class="bi bi-clipboard-check">
 </i>
 <span>
-"Reconciliation"
+"Abgleich"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=expiry">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
 <span>
-"Expiry"
+"Ablaufdatum"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=barcodes">
 <i aria-hidden="true" class="bi bi-upc">
 </i>
 <span>
-"Barcode Sheet"
+"Barcode-Bogen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=activity">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
 <span>
-"Activity Log"
+"Protokoll"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=maintenance">
 <i aria-hidden="true" class="bi bi-tools">
 </i>
 <span>
-"Maintenance Due"
+"Fällige Wartungen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=jobs">
 <i aria-hidden="true" class="bi bi-hash">
 </i>
 <span>
-"Jobs"
+"Aufträge"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep">
 <div class="print-title">
-"Serial numbers -"
+"Seriennummern -"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -154,25 +154,25 @@
 <input name="tab" type="hidden" value="pieces">
 <div>
 <label for="pc-text">
-"Search"
+"Suche"
 </label>
 <input autocomplete="off" class="form-control" id="pc-text" name="q" type="search" value="c read">
 </div>
 <div>
 <label for="pc-condition">
-"Condition"
+"Zustand"
 </label>
 <select autocomplete="off" class="form-select" id="pc-condition" name="condition">
 <option value="">
-"All"
+"Alle"
 </option>
-<option value="any">
-"With a condition"
+<option selected="selected" value="any">
+"Mit Zustand"
 </option>
 <option value="none">
-"Without a condition"
+"Ohne Zustand"
 </option>
-<option selected="selected" value="68002">
+<option value="68002">
 "=C <b>demo</b>; \"x\""
 </option>
 <option value="68001">
@@ -184,6 +184,12 @@
 <option value="68004">
 "C editDe"
 </option>
+<option value="68007">
+"C kept"
+</option>
+<option value="68008">
+"C moved"
+</option>
 <option value="68005">
 "C remove"
 </option>
@@ -194,18 +200,18 @@
 </div>
 <div class="il-rep-go">
 <button class="btn il-btn il-btn-go" type="submit">
-"Apply"
+"Anwenden"
 </button>
 <a class="btn il-btn" href="/Reports?tab=pieces">
-"Clear"
+"Zurücksetzen"
 </a>
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Condition: =C <b>demo</b>; \"x\", Search: c read"
+"Filter: Zustand: Mit Zustand, Suche: c read"
 </p>
 <p class="text-muted">
-"1 piece"
+"3 Stück"
 </p>
 <div class="il-sheet">
 <div class="table-responsive">
@@ -213,29 +219,87 @@
 <thead class="table-light">
 <tr>
 <th>
-"Item"
+"Artikel"
 </th>
 <th class="d-none d-lg-table-cell">
 "SKU"
 </th>
 <th>
-"Serial number"
+"Seriennummer"
 </th>
 <th class="d-none d-md-table-cell">
-"Location"
+"Lagerort"
 </th>
 <th>
 "Status"
 </th>
 <th>
-"Condition"
+"Zustand"
 </th>
 <th>
-"With"
+"Bei"
 </th>
 </tr>
 </thead>
 <tbody id="rpc-tbody">
+<tr>
+<td class="fw-semibold">
+"C read"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"C-READ"
+</td>
+<td class="text-break">
+"C-check"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"C shelf"
+</td>
+<td class="small">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+"In Prüfung"
+</span>
+</td>
+<td data-condition="">
+<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+"C Broken"
+</span>
+</td>
+<td>
+"In Prüfung: C check"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold">
+"C read"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"C-READ"
+</td>
+<td class="text-break">
+"C-lost"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"C shelf"
+</td>
+<td class="small">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Verloren"
+</span>
+</td>
+<td data-condition="">
+<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
+"C Broken"
+</span>
+</td>
+<td>
+"Zuletzt bei: Cora Client"
+</td>
+</tr>
 <tr>
 <td class="fw-semibold">
 "C read"
@@ -253,7 +317,7 @@
 <span class="il-st">
 <i aria-hidden="true" class="bi bi-box-arrow-up-right">
 </i>
-"Checked out"
+"Ausgeliehen"
 </span>
 </td>
 <td data-condition="">
@@ -274,23 +338,23 @@
 <div>
 <select class="form-select" onchange="pgSz('rpc-pg',this.value)">
 <option value="5">
-"5 / page"
+"5 / Seite"
 </option>
 <option value="10">
-"10 / page"
+"10 / Seite"
 </option>
 <option selected="" value="50">
-"50 / page"
+"50 / Seite"
 </option>
 <option value="100">
-"100 / page"
+"100 / Seite"
 </option>
 </select>
 <button class="btn il-btn il-btn-sq" id="rpc-pg-prev" onclick="pgGo('rpc-pg',-1)" type="button">
 <i aria-hidden="true" class="bi bi-chevron-left">
 </i>
 <span class="visually-hidden">
-"Previous page"
+"Vorherige Seite"
 </span>
 </button>
 <span id="rpc-pg-lbl">
@@ -299,7 +363,7 @@
 <i aria-hidden="true" class="bi bi-chevron-right">
 </i>
 <span class="visually-hidden">
-"Next page"
+"Nächste Seite"
 </span>
 </button>
 </div>

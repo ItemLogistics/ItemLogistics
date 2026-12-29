@@ -2,7 +2,8 @@
 //   totals       the number of items (kits too), the sum of their Quantity, the number of low-stock items, the sum of the open
 //                checkouts' Quantity, of what is in check (#9) and of what is installed in a machine (#11), each exact however large it is
 //   to do        what is overdue, in check, expired or about to be, due for maintenance (stock/due.ts) and low (stock/items.ts). What
-//                is in check is never overdue, and an item that is out for maintenance already is not due
+//                is in check is never overdue, and an item that is out for maintenance already is not due. A piece in check at the
+//                standard location of its condition (#455) is where it belongs: it is only counted (settled)
 //   beside it    the other open checkouts, the lost ones and the newest 10 rows of the log (activity/log.ts)
 // What is installed is in none of the lists, only a lost part, with the machine it was in.
 // Checkouts come with the oldest first, lost ones with the newest first (by their return time, else their checkout time), what
@@ -16,7 +17,7 @@ import { moment } from '../../lib/ef-date.ts';
 import { today } from '../../lib/zone.ts';
 import { activityLog, type LogEntry } from '../../activity/log.ts';
 import { holderInEnglish, inCheckByItem, MARK_COLUMNS, markJoin, type Holder } from '../../stock/check-places.ts';
-import { intOrNull, linkOf, textOrNull, type MachineRef } from '../../stock/dto.ts';
+import { flag, intOrNull, linkOf, textOrNull, type MachineRef } from '../../stock/dto.ts';
 import { expiryDue, isOverdueAfter, kitsOut, maintenanceDue, type DatedItem } from '../../stock/due.ts';
 import { idsIn } from '../../stock/in-list.ts';
 import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
@@ -105,6 +106,8 @@ export interface DashboardSummary {
     readonly installedCount: number;
     readonly overdue: Some<OutRow>;
     readonly inCheck: Some<InCheckRow>;
+    /** The pieces left out there, as they are in check at the standard location of their condition */
+    readonly settledCount: number;
     readonly expiring: Some<DueRow>;
     readonly maintenance: Some<DueRow>;
     readonly lowStock: Some<LowStockRow>;
@@ -162,6 +165,8 @@ interface Checkout {
     readonly kitCheckoutId: number | null;
     readonly kitId: number | null;
     readonly check: { readonly place: string | null } | null;
+    /** The numbered piece is in check at the standard location of its condition */
+    readonly isSettled: boolean;
     /** The machine it is in, or was */
     readonly installedIn: MachineRef | null;
     /** The numbered piece it is about, and the shelf that has of its own */
@@ -175,23 +180,25 @@ function checkout(r: Row): Checkout {
         quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']), checkedInAt: textOrNull(r['CheckedInAt']),
         clientId: intOrNull(r['ClientId'], 'ClientId'), jobNumber: textOrNull(r['JobNumber']), notes: textOrNull(r['Notes']),
         kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'), kitId: intOrNull(r['KitItemId'], 'KitItemId'),
-        check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']) }, serial: textOrNull(r['SerialNumber']),
+        check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']) }, isSettled: flag(r['IsSettled']), serial: textOrNull(r['SerialNumber']),
         shelf: textOrNull(r['OwnShelf']), installedIn: linkOf(r),
     };
 }
 
 const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId",
         "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", "u"."SerialNumber", "s"."Name" AS "OwnShelf",
-        "c"."InstalledInUnitId", "c"."InstalledInClientMachineId", ${MARK_COLUMNS}
+        "c"."InstalledInUnitId", "c"."InstalledInClientMachineId", ${MARK_COLUMNS},
+        CASE WHEN "u"."RetiredAt" IS NULL AND "n"."LocationId" = "p"."Id" THEN 1 ELSE 0 END AS "IsSettled"
     FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"
-    LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "c"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId"`;
+    LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "c"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId"
+    LEFT JOIN "Conditions" AS "n" ON "n"."Id" = "u"."ConditionId"`;
 const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND "c"."IsLost" = 0';
 
 /** The kits that are out without a piece of theirs being out: a checkout of no pieces, of the kit itself. */
 const kitsAlone = (db: Db): Checkout[] => all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."CheckedOutAt", "k"."ClientId", "k"."JobNumber", "k"."Notes"
     FROM "KitCheckouts" AS "k" WHERE "k"."CheckedInAt" IS NULL AND "k"."IsLost" = 0
         AND NOT EXISTS (SELECT 1 FROM "CheckoutRecords" AS "c" ${OPEN} AND "c"."KitCheckoutId" = "k"."Id") ORDER BY "k"."Id"`)
-    .map((r) => checkout({ ...r, InventoryItemId: r['KitItemId'], KitCheckoutId: r['Id'], Quantity: 0, CheckedInAt: null, Marked: null } as Row));
+    .map((r) => checkout({ ...r, InventoryItemId: r['KitItemId'], KitCheckoutId: r['Id'], Quantity: 0, CheckedInAt: null, Marked: null, IsSettled: 0 } as Row));
 
 /** The names of the clients the open checkouts name (Client.DisplayName). */
 function clientNames(db: Db): Map<number, string> {
@@ -233,7 +240,8 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             if (r.kitCheckoutId !== null) kits.set(r.kitCheckoutId, row);
             out.push(row);
         }
-        const inCheck = held.map(({ r, at }) => ({
+        const [settled, waiting] = [held.filter(({ r }) => r.isSettled), held.filter(({ r }) => !r.isSettled)];
+        const inCheck = waiting.map(({ r, at }) => ({
             itemId: r.itemId, ...about(r.itemId, r.shelf), recordId: canReturn(r) ? r.id : null, place: r.check!.place, quantity: r.quantity, notes: r.notes,
             days: Math.max(0, Math.round((Date.parse(day) - Date.parse(today(zone, at.ms))) / DAY_MS)), serial: r.serial,
         }));
@@ -264,6 +272,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             installedCount: sumOf(installed.map(({ r }) => r.quantity)),
             overdue: some(out.filter((r) => isOverdueAfter(r.daysOut))),
             inCheck: some(inCheck),
+            settledCount: sumOf(settled.map(({ r }) => r.quantity)),
             expiring: some(expiring.map(dated)),
             maintenance: some(due.map(dated)),
             lowStock: some(low.map((item) => ({

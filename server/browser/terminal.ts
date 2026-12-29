@@ -351,9 +351,9 @@ window.termCheckout = () => {
     bookItem('term-checkout-btn', '/api/inventory/checkout', sent, says, { job: 'term-co-job', failed: t('Check out failed.') });
 };
 
-// The buttons of the card of a piece (unit-card.js), also those for its condition, are off until it is shown again
+// The buttons of the card of a piece (unit-card.js), also those for its condition and its place, are off until it is shown again
 function bookOne(url: string, body: object) {
-    var buttons = $('term-reusable').querySelectorAll<HTMLButtonElement>('[data-act], [data-set], [data-set-condition]');
+    var buttons = $('term-reusable').querySelectorAll<HTMLButtonElement>('[data-act], [data-set], [data-set-condition], [data-put]');
     buttons.forEach(function (b) { b.disabled = true; });
     return apiPost(url, body).catch(function (msg) { buttons.forEach(function (b) { b.disabled = false; }); throw msg; });
 }

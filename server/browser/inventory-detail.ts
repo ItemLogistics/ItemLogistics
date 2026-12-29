@@ -122,6 +122,7 @@ function emptyView(name: string) {
     }
     for (const id of ['co-job', 'adjust-job']) clearJobNumber(id);
     for (const id of ['modal-image-col', 'modal-info-col', 'btn-switch-edit', 'btn-delete-item', 'co-client-dd', 'co-client-err', 'modal-content']) document.getElementById(id)?.classList.add('d-none');
+    document.getElementById('serials-section')?.removeAttribute('data-condition-set');    // what was proposed for a piece (unit-card.js)
     _forClient?.release();
     showBars(true);
 }

@@ -143,8 +143,9 @@ ${g.part(null, 'Die Liste anlegen')}
 ${g.steps([
     html`${g.path('Settings', 'Conditions')} öffnen.`,
     html`Auf ${g.w('Add Condition')} klicken und einen Namen eintragen.`,
+    html`Haben die Stücke mit diesem Zustand einen eigenen Lagerort, ihn unter ${g.w('Standard location')} wählen. Das Feld kann leer bleiben.`,
 ])}
-<p>In der Zeile eines Zustands ändert der Stift den Namen, auch bei jedem Stück, das ihn hat. Der Papierkorb löscht ihn. Die App sagt vorher, wie viele Stücke ihn haben, auch entfernte und abgeschriebene. Diese Stücke haben danach keinen Zustand, und sonst ändert sich an ihnen nichts.</p>
+<p>In der Zeile eines Zustands ändert der Stift den Namen, auch bei jedem Stück, das ihn hat, und den Standard-Lagerort. Der Papierkorb löscht ihn. Die App sagt vorher, wie viele Stücke ihn haben, auch entfernte und abgeschriebene. Diese Stücke haben danach keinen Zustand, und sonst ändert sich an ihnen nichts.</p>
 
 ${g.part(null, 'Den Zustand eines Stücks setzen')}
 <p>Das machen Administratoren, Manager und Mitarbeiter im Scan-Fenster, am ${g.see('terminal', g.w('Terminal'))} oder im geöffneten Artikel:</p>
@@ -154,6 +155,16 @@ ${g.steps([
     html`Den Zustand wählen. ${g.w('No condition')} entfernt ihn.`,
 ])}
 <p>Dabei ist egal, wo das Stück ist: auf Lager, ausgeliehen, in Prüfung, eingebaut oder verloren. Es behält seinen Zustand, wenn es ausgeliehen, zurückgegeben, umgelagert oder aus der Prüfung freigegeben wird. Das Protokoll zeigt den alten und den neuen Zustand.</p>
+
+${g.part(null, 'Das Stück am Standard-Lagerort ablegen')}
+<p>Hat der Zustand einen Standard-Lagerort und ist das Stück noch nicht dort, hat seine Karte im Scan-Fenster und am Terminal die Schaltfläche ${g.w('Put at {0}', 'Reparaturregal')}. Im geöffneten Artikel erscheint sie, nachdem ein Zustand gewählt wurde. Die zweite Zeile der Schaltfläche sagt, was geschieht:</p>
+<ul>
+    <li><strong>${g.see('check-places', 'Ein Prüfplatz')}</strong> nimmt das Stück in Prüfung. Hat es jemand ausgeliehen, endet die Ausleihe.</li>
+    <li><strong>Jeder andere Lagerort</strong> wird der feste Platz dieses Stücks. Hat es jemand ausgeliehen, kommt es zurück.</li>
+</ul>
+<p>Es ist nur ein Angebot: Soll das Stück an einen anderen Ort, dessen Etikett scannen. Nach dem Scan eines Regal-Etiketts ändert ${g.w('Move to {0}', 'Reparaturregal')} nur den festen Platz. Ein ausgeliehenes Stück bleibt dann ausgeliehen. Ist nicht sicher, wo das Stück war, fragt die App zuerst. Für eingebaute und verlorene Stücke gibt es die Schaltfläche nicht.</p>
+<p>Ein Stück, das am Standard-Lagerort seines Zustands in Prüfung ist, ist dort, wo es hingehört. In der Übersicht steht es dann nicht unter ${g.w('In check')}. Eine Zeile dort sagt, wie viele es sind.</p>
+<p>Ein neuer Name des Lagerorts ändert daran nichts. Wird er mit einem anderen zusammengelegt, gilt dieser. Wird er gelöscht, hat der Zustand keinen Standard-Lagerort mehr.</p>
 
 ${g.part(null, 'Die Stücke finden')}
 <p>Wer eine Seriennummer sieht, sieht daneben auch den Zustand: auf der Karte des Stücks, im geöffneten Artikel, bei einem Lagerort und unter ${g.see('scan-several')}. Die Suche findet ein Stück nicht über seinen Zustand. Dafür gibt es diese Listen:</p>

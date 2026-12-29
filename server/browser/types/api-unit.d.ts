@@ -7,6 +7,12 @@ interface PieceCondition {
     name: string;
 }
 
+/** One a piece can get. */
+interface ConditionChoice extends PieceCondition {
+    /** Its standard location, only when it has one; check: a check place */
+    place?: { id: number; name: string; check?: true };
+}
+
 /** A piece with a serial number, as far as a list or a checkout names it. */
 interface UnitName {
     id: number;
@@ -44,7 +50,7 @@ interface ItemUnit extends UnitName {
     /** What goes into it is asked whether it comes back. */
     asks?: true;
     /** What it can get, only while there is a condition; not for a removed one */
-    conditions?: PieceCondition[];
+    conditions?: ConditionChoice[];
 }
 
 /** How many pieces have a serial number. */
@@ -76,7 +82,7 @@ interface UnitList {
     outWithout: number;
     pieces: UnitRow[];
     /** What they can get, only while there is a condition */
-    conditions?: PieceCondition[];
+    conditions?: ConditionChoice[];
 }
 
 /** A checkout without a number that a new number may belong to. */

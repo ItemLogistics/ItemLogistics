@@ -1,199 +1,199 @@
 <link href="/css/settings.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head">
 <h1 class="mb-0">
-"Settings"
+"Einstellungen"
 </h1>
 </div>
 <div class="page-layout">
-<select aria-label="Settings" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Einstellungen" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Change Password"
+"Passwort ändern"
 </option>
 <option value="/Settings?tab=general">
-"General"
+"Allgemein"
 </option>
 <option value="/Settings?tab=users">
-"Users"
+"Benutzer"
 </option>
 <option value="/Settings?tab=network">
-"Network"
+"Netzwerk"
 </option>
 <option value="/Settings?tab=certificates">
-"Certificates"
+"Zertifikate"
 </option>
 <option value="/Settings?tab=publicview">
-"Public View"
+"Öffentliche Ansicht"
 </option>
 <option value="/Settings?tab=database">
-"Database"
+"Datenbank"
 </option>
 <option value="/Settings?tab=notifications">
-"Notifications"
+"Benachrichtigungen"
 </option>
 <option value="/Settings?tab=modules">
-"Modules"
+"Module"
 </option>
 <option value="/Settings?tab=categories">
-"Categories"
+"Kategorien"
 </option>
 <option value="/Settings?tab=tags">
-"Tags"
+"Schlagwörter"
 </option>
 <option selected="selected" value="/Settings?tab=conditions">
-"Conditions"
+"Zustände"
 </option>
 <option value="/Settings?tab=locations">
-"Locations"
+"Lagerorte"
 </option>
 <option value="/Settings?tab=numbers">
-"Number Templates"
+"Nummernvorlagen"
 </option>
 <option value="/Settings?tab=vendors">
-"Vendors"
+"Dienstleister"
 </option>
 <option value="/Settings?tab=info">
-"App Info"
+"App-Info"
 </option>
 </select>
-<nav aria-label="Settings" class="page-sidenav il-side no-print">
+<nav aria-label="Einstellungen" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Settings?tab=account">
 <i aria-hidden="true" class="bi bi-person">
 </i>
 <span>
-"Change Password"
+"Passwort ändern"
 </span>
 </a>
 <div class="page-sidenav-section">
-"ADMIN"
+"Administration"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=general">
 <i aria-hidden="true" class="bi bi-sliders">
 </i>
 <span>
-"General"
+"Allgemein"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=users">
 <i aria-hidden="true" class="bi bi-people">
 </i>
 <span>
-"Users"
+"Benutzer"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=network">
 <i aria-hidden="true" class="bi bi-diagram-3">
 </i>
 <span>
-"Network"
+"Netzwerk"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=certificates">
 <i aria-hidden="true" class="bi bi-shield-lock">
 </i>
 <span>
-"Certificates"
+"Zertifikate"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=publicview">
 <i aria-hidden="true" class="bi bi-eye">
 </i>
 <span>
-"Public View"
+"Öffentliche Ansicht"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=database">
 <i aria-hidden="true" class="bi bi-database">
 </i>
 <span>
-"Database"
+"Datenbank"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=notifications">
 <i aria-hidden="true" class="bi bi-bell">
 </i>
 <span>
-"Notifications"
+"Benachrichtigungen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=modules">
 <i aria-hidden="true" class="bi bi-puzzle">
 </i>
 <span>
-"Modules"
+"Module"
 </span>
 </a>
 <div class="page-sidenav-section">
-"Inventory"
+"Inventar"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=categories">
 <i aria-hidden="true" class="bi bi-tags">
 </i>
 <span>
-"Categories"
+"Kategorien"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=tags">
 <i aria-hidden="true" class="bi bi-tag">
 </i>
 <span>
-"Tags"
+"Schlagwörter"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Settings?tab=conditions">
 <i aria-hidden="true" class="bi bi-bandaid">
 </i>
 <span>
-"Conditions"
+"Zustände"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=locations">
 <i aria-hidden="true" class="bi bi-geo-alt">
 </i>
 <span>
-"Locations"
+"Lagerorte"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=numbers">
 <i aria-hidden="true" class="bi bi-123">
 </i>
 <span>
-"Number Templates"
+"Nummernvorlagen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Settings?tab=vendors">
 <i aria-hidden="true" class="bi bi-truck">
 </i>
 <span>
-"Vendors"
+"Dienstleister"
 </span>
 </a>
 <div class="page-sidenav-section">
-"About"
+"Über"
 </div>
 <a class="nav-link il-line" href="/Settings?tab=info">
 <i aria-hidden="true" class="bi bi-info-circle">
 </i>
 <span>
-"App Info"
+"App-Info"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep il-set">
 <div class="il-set-head">
 <h2>
-"Conditions"
+"Zustände"
 </h2>
 <button class="btn il-btn il-btn-go" data-bs-target="#addConditionModal" data-bs-toggle="modal" type="button">
 <i aria-hidden="true" class="bi bi-plus-lg">
 </i>
-"Add Condition"
+"Zustand hinzufügen"
 </button>
 </div>
 <div class="il-sheet il-inv-none">
 <i aria-hidden="true" class="bi bi-bandaid">
 </i>
 <p>
-"No conditions yet. Add one, such as \"Broken\" or \"Test device\", and set it at a piece with a serial number."
+"Noch keine Zustände. Einen hinzufügen, zum Beispiel „Defekt“ oder „Testgerät“, und bei einem Stück mit Seriennummer setzen."
 </p>
 </div>
 <div aria-labelledby="add-condition-title" class="modal fade il-win" id="addConditionModal" tabindex="-1">
@@ -201,9 +201,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="add-condition-title">
-"Add Condition"
+"Zustand hinzufügen"
 </h2>
-<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=AddCondition" method="post">
@@ -218,17 +218,36 @@
 <div>
 <input class="form-control" id="add-condition-name" maxlength="100" name="name" required="">
 <div class="form-text">
-"Conditions are coloured automatically from their name."
+"Die Farbe ergibt sich automatisch aus dem Namen."
+</div>
+</div>
+<label for="add-condition-place">
+"Standard-Lagerort"
+</label>
+<div>
+<select autocomplete="off" class="form-select" id="add-condition-place" name="location">
+<option value="">
+"Kein Standard-Lagerort"
+</option>
+<option value="1">
+"Shelf A"
+</option>
+<option value="2">
+"Workbench"
+</option>
+</select>
+<div class="form-text">
+"Beim Scannen eines solchen Stücks wird angeboten, es dort abzulegen. Jeder andere Lagerort bleibt möglich."
 </div>
 </div>
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Cancel"
+"Abbrechen"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Create"
+"Anlegen"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -241,9 +260,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="edit-condition-title">
-"Rename Condition"
+"Zustand bearbeiten"
 </h2>
-<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <form action="/Settings?handler=EditCondition" method="post">
@@ -257,14 +276,33 @@
 </span>
 </label>
 <input class="form-control" id="editConditionName" maxlength="100" name="name" required="">
+<label for="editConditionPlace">
+"Standard-Lagerort"
+</label>
+<div>
+<select autocomplete="off" class="form-select" id="editConditionPlace" name="location">
+<option value="">
+"Kein Standard-Lagerort"
+</option>
+<option value="1">
+"Shelf A"
+</option>
+<option value="2">
+"Workbench"
+</option>
+</select>
+<div class="form-text">
+"Beim Scannen eines solchen Stücks wird angeboten, es dort abzulegen. Jeder andere Lagerort bleibt möglich."
+</div>
+</div>
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Cancel"
+"Abbrechen"
 </button>
 <button class="btn il-btn il-btn-go" type="submit">
-"Save"
+"Speichern"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">

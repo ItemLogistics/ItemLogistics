@@ -257,6 +257,10 @@ lists the pieces, filtered, printed and exported, and what was lost and written 
 the card, in the view and in the edit window, and by Staff on the Terminal, also when the piece is out; a scan while the choice is open
 presses nothing in it. "Scan several", a location, the inventory's filter, the report "Serial numbers" and the lost list show it, a Viewer sees
 it only, and renaming and deleting a condition changes nothing else about its pieces. Once in German on a phone, with the longest name.
+`t-condition-place` covers the standard location of a condition (#455), from the settings to the report: the button on the card of the scan window and
+of the Terminal and in the view of an item puts the piece there, from a shelf, from a person and out of check, pressed twice only once; another label
+still works, what is not certain is asked in the list, a piece that was handed out since is refused, and a Viewer has no button. The overview has one line for what is in check where it belongs, with the way to
+the report. The location is renamed, put together with another one and deleted. Once in German on a phone.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

@@ -9,7 +9,9 @@ import { adder } from './item-write-fixtures.mjs';
 const REUSABLE = 1, FIRST = 68001;
 
 // Which pieces have which: the first five are of the item the reads are about, and no write touches them
-const CONDITIONS = ['broken', 'demo', 'edit', 'editDe', 'remove', 'removeDe'];
+const CONDITIONS = ['broken', 'demo', 'edit', 'editDe', 'remove', 'removeDe', 'kept', 'moved'];
+// Their standard locations, by what is added to the Id of the first location: the check place, and two shelves that a write deletes and puts into the first one
+const AT = { broken: 1, kept: 2, moved: 3 }, PLACES = { 0: 'C shelf', 1: 'C check', 2: 'C kept', 3: 'C moved' };
 const PIECES = {
     shelf: {}, out: { is: 'demo' }, check: { is: 'broken' }, lost: { is: 'broken' }, off: { is: 'demo', RetiredAt: T2, LeftStock: 1 },
     set: {}, change: { is: 'broken' }, clear: { is: 'demo' }, same: { is: 'broken' }, away: {}, removed: { is: 'broken', RetiredAt: T2 },
@@ -30,9 +32,8 @@ export function setUpConditions({ dataDir }) {
     const file = dbFile(dataDir);
     inWrite(file, db => {
         const { add, item } = adder(db);
-        for (const name of CONDITIONS) add('Conditions', { Id: C.condition[name], Name: { broken: 'C Broken', demo: '=C <b>demo</b>; "x"' }[name] ?? `C ${name}` });
-        add('Locations', { Id: C.shelf, Name: 'C shelf' });
-        add('Locations', { Id: C.shelf + 1, Name: 'C check' });
+        for (const name of CONDITIONS) add('Conditions', { Id: C.condition[name], Name: { broken: 'C Broken', demo: '=C <b>demo</b>; "x"' }[name] ?? `C ${name}`, LocationId: name in AT ? C.shelf + AT[name] : null });
+        for (const [i, Name] of Object.entries(PLACES)) add('Locations', { Id: C.shelf + Number(i), Name });
         add('CheckPlaces', { LocationId: C.shelf + 1 });
         item(C.read, 'C read', REUSABLE, 4, { SKU: 'C-READ', Location: 'C shelf', CheckedOutCount: 2, LostCount: 1 });
         item(C.write, 'C write', REUSABLE, 8, { SKU: 'C-WRITE', Location: 'C shelf', CheckedOutCount: 1 });
@@ -54,7 +55,7 @@ export function setUpConditions({ dataDir }) {
         for (const table of ['CheckoutRecords', 'ItemUnits']) db.prepare(`DELETE FROM ${table} WHERE InventoryItemId IN (?, ?)`).run(C.read, C.write);
         db.prepare('DELETE FROM InventoryItems WHERE Id IN (?, ?)').run(C.read, C.write);
         db.prepare('DELETE FROM CheckPlaces WHERE LocationId = ?').run(C.shelf + 1);
-        db.prepare('DELETE FROM Locations WHERE Id IN (?, ?)').run(C.shelf, C.shelf + 1);
+        db.prepare('DELETE FROM Locations WHERE Id BETWEEN ? AND ?').run(C.shelf, C.shelf + 3);
         db.prepare('DELETE FROM Conditions').run();
     });
 }

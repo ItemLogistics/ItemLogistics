@@ -19,7 +19,7 @@ interface ItemUnitsEdit {
     item: EditedItem;
     pieces: UnitRow[];
     /** What a piece can get, only while there is a condition (#455) */
-    conditions?: PieceCondition[] | undefined;
+    conditions?: ConditionChoice[] | undefined;
     /** The pieces added here, the newest first */
     added: number[];
     /** By piece: the checkouts without a number that may be about it, and a message */

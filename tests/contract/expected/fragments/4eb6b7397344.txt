@@ -4,7 +4,7 @@
 "Reports"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=c%20read&numbered=&condition=any">
+<a class="btn il-btn" href="/Reports?handler=ExportPiecesCsv&q=c%20read&numbered=&condition=68002">
 <i aria-hidden="true" class="bi bi-download">
 </i>
 "Export CSV"
@@ -166,13 +166,13 @@
 <option value="">
 "All"
 </option>
-<option selected="selected" value="any">
+<option value="any">
 "With a condition"
 </option>
 <option value="none">
 "Without a condition"
 </option>
-<option value="68002">
+<option selected="selected" value="68002">
 "=C <b>demo</b>; \"x\""
 </option>
 <option value="68001">
@@ -183,6 +183,12 @@
 </option>
 <option value="68004">
 "C editDe"
+</option>
+<option value="68007">
+"C kept"
+</option>
+<option value="68008">
+"C moved"
 </option>
 <option value="68005">
 "C remove"
@@ -202,10 +208,10 @@
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Condition: With a condition, Search: c read"
+"Filter: Condition: =C <b>demo</b>; \"x\", Search: c read"
 </p>
 <p class="text-muted">
-"3 pieces"
+"1 piece"
 </p>
 <div class="il-sheet">
 <div class="table-responsive">
@@ -236,64 +242,6 @@
 </tr>
 </thead>
 <tbody id="rpc-tbody">
-<tr>
-<td class="fw-semibold">
-"C read"
-</td>
-<td class="text-muted small d-none d-lg-table-cell">
-"C-READ"
-</td>
-<td class="text-break">
-"C-check"
-</td>
-<td class="text-muted small d-none d-md-table-cell">
-"C shelf"
-</td>
-<td class="small">
-<span class="il-st il-st-info">
-<i aria-hidden="true" class="bi bi-clipboard-check">
-</i>
-"In check"
-</span>
-</td>
-<td data-condition="">
-<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
-"C Broken"
-</span>
-</td>
-<td>
-"In check: C check"
-</td>
-</tr>
-<tr>
-<td class="fw-semibold">
-"C read"
-</td>
-<td class="text-muted small d-none d-lg-table-cell">
-"C-READ"
-</td>
-<td class="text-break">
-"C-lost"
-</td>
-<td class="text-muted small d-none d-md-table-cell">
-"C shelf"
-</td>
-<td class="small">
-<span class="il-st il-st-bad">
-<i aria-hidden="true" class="bi bi-x-circle">
-</i>
-"Lost"
-</span>
-</td>
-<td data-condition="">
-<span class="badge rounded-pill text-dark" style="background:#0dcaf0">
-"C Broken"
-</span>
-</td>
-<td>
-"Last With: Cora Client"
-</td>
-</tr>
 <tr>
 <td class="fw-semibold">
 "C read"

@@ -21,6 +21,8 @@ interface Group<T> {
     readonly list: Some<T>;
     /** The query of a report about it */
     readonly report?: string;
+    /** A line below the rows, which is there without any row too */
+    readonly foot?: Html | string;
     readonly row: (row: T) => Html;
 }
 
@@ -82,14 +84,19 @@ function lowRow(ctx: PageContext, canWrite: boolean, r: LowStockRow): Html {
 }
 
 function group<T>(ctx: PageContext, g: Group<T>): Html | string {
-    const { t } = ctx.texts, { list } = g;
-    if (list.count === 0) return '';
+    const { t } = ctx.texts, { list, foot = '' } = g;
+    if (list.count === 0) return foot;
     return html`
         <div class="il-grp"><span class="il-st il-st-${g.tone}">${g.icon}</span><h2>${g.title}</h2><span class="il-cnt" data-fresh="${g.state}">${list.count}</span>${
         g.report !== undefined && reports(ctx) ? html`<a href="/Reports?tab=${g.report}">${t('View report')}</a>` : ''}</div>
         <ul>${join(list.rows.map(g.row))}
-        </ul>${more(ctx.texts, list, g.state)}`;
+        </ul>${more(ctx.texts, list, g.state)}${foot}`;
 }
+
+/** The pieces in check that need no work today, as their condition belongs there (#455): one quiet line, with the way to the report that lists them. */
+const settled = (ctx: PageContext, count: number): Html | string => (count === 0 ? '' : html`
+        <p class="il-rest text-muted" data-settled>${ctx.texts.tn(count, '{0} piece is in check at the standard location of its condition.', '{0} pieces are in check at the standard location of their condition.')}${
+        reports(ctx) ? html` <a href="/Reports?tab=pieces&amp;condition=any">${ctx.texts.t('View report')}</a>` : ''}</p>`);
 
 export function todo(ctx: PageContext, s: DashboardSummary, today: string): Html {
     const { texts } = ctx, { t } = texts, { canWrite, canBookList: canBook } = frameFlags(ctx);
@@ -97,7 +104,7 @@ export function todo(ctx: PageContext, s: DashboardSummary, today: string): Html
         group(ctx, { state: 'late', title: t('Overdue'), icon: html`<i class="bi bi-clock-history" aria-hidden="true"></i>`, tone: 'bad', list: s.overdue,
             report: 'checkout&overdue=true', row: (r) => overdueRow(ctx, canBook, r) }),
         group(ctx, { state: 'check', title: t('In check'), icon: html`<i class="bi bi-clipboard-check" aria-hidden="true"></i>`, tone: 'info', list: s.inCheck,
-            row: (r) => inCheckRow(ctx, canBook, r) }),
+            row: (r) => inCheckRow(ctx, canBook, r), foot: settled(ctx, s.settledCount) }),
         group(ctx, { state: 'exp', title: t('Expired or expiring soon'), icon: html`<i class="bi bi-calendar-x" aria-hidden="true"></i>`, tone: s.expiring.rows[0]?.isPast ? 'bad' : 'warn',
             list: s.expiring, row: (r) => expiringRow(ctx, today, r) }),
         group(ctx, { state: 'maint', title: t('Maintenance due'), icon: html`<i class="bi bi-tools" aria-hidden="true"></i>`, tone: s.maintenance.rows[0]?.isPast ? 'bad' : 'warn',
@@ -105,11 +112,12 @@ export function todo(ctx: PageContext, s: DashboardSummary, today: string): Html
         group(ctx, { state: 'low', title: t('Low Stock'), icon: html`<i class="bi bi-exclamation-triangle" aria-hidden="true"></i>`, tone: 'warn', list: s.lowStock,
             report: 'stock', row: (r) => lowRow(ctx, canWrite, r) }),
     ].filter((g) => g !== '');
+    const isIdle = [s.overdue, s.inCheck, s.expiring, s.maintenance, s.lowStock].every((list) => list.count === 0);
     return html`
 <section class="il-sheet il-todo" id="todo" aria-label="${t('To do today')}">
     <p class="visually-hidden" id="todo-said" role="status"></p>
-    <div id="todo-list">${groups.length === 0 ? html`
-        <p class="il-none"><i class="bi bi-check-circle" aria-hidden="true"></i>${t('Nothing to do today.')}</p>` : join(groups as Html[])}
+    <div id="todo-list">${isIdle ? html`
+        <p class="il-none"><i class="bi bi-check-circle" aria-hidden="true"></i>${t('Nothing to do today.')}</p>` : ''}${join(groups as Html[])}
     </div>
 </section>`;
 }

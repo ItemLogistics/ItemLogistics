@@ -33,6 +33,7 @@ export default [
     get('condition-search-name', '/api/inventory/search?q=c+broken'),
 
     ...page('condition-settings', '/Settings?tab=conditions', true, { identity: 'manager' }),
+    ...page('condition-settings-locations', '/Settings?tab=locations', true, { identity: 'manager' }),
     ...page('condition-pieces', `/Reports?tab=pieces&${PIECES}`, REPORT_FINGERPRINT),
     ...page('condition-pieces-any', `/Reports?tab=pieces&${PIECES}&condition=any`, REPORT_FINGERPRINT),
     ...page('condition-pieces-one', `/Reports?tab=pieces&${PIECES}&condition=${condition.demo}`, REPORT_FINGERPRINT),
@@ -60,6 +61,16 @@ export default [
     post('condition-edit-en', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en' }),
     post('condition-edit-de', 'EditCondition', { conditionId: String(condition.editDe), name: 'C edited de' }, de),
     ...both(post('condition-edit-taken', 'EditCondition', { conditionId: String(condition.edit), name: 'C broken' })),
+    // The standard location: any that is there, or none; a form without the field leaves it as it is (condition-edit)
+    post('condition-add-place', 'AddCondition', { name: 'C placed', location: String(C.shelf + 1) }),
+    ...both(post('condition-add-place-gone', 'AddCondition', { name: 'C nowhere', location: String(F.missing) })),
+    post('condition-edit-place', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', location: String(C.shelf) }),
+    post('condition-edit-place-none', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', location: '' }),
+    ...both(post('condition-edit-place-gone', 'EditCondition', { conditionId: String(condition.edit), name: 'C edited en', location: String(F.missing) })),
+    // A location that is the standard one: deleted only by a form that knows how many conditions have it, and put into another one
+    ...both(post('condition-place-delete-changed', 'DeleteLocation', { id: String(C.shelf + 2), items: '0' })),
+    post('condition-place-delete', 'DeleteLocation', { id: String(C.shelf + 2), items: '0', conditions: '1' }),
+    post('condition-place-merge', 'RenameLocation', { id: String(C.shelf + 3), name: 'C shelf', mergeInto: String(C.shelf) }),
     // Its piece stays, without a condition
     post('condition-delete-en', 'DeleteCondition', { conditionId: String(condition.remove) }),
     post('condition-delete-de', 'DeleteCondition', { conditionId: String(condition.removeDe) }, de),

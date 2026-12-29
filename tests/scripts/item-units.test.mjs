@@ -132,6 +132,62 @@ test('the condition of a piece in the view: its buttons open below the row, and 
     assert.deepEqual([row(41).querySelector('[data-condition]').said, button(41)], ['Broken', null]);
 });
 
+test('a condition with a standard location, chosen in the view: its row then offers to put the piece there, and no other row does (#455)', async () => {
+    const w = open(), said = [], section = w.byId('serials-section');
+    for (const name of ['scan-pieces.js', 'scan-machines.js', 'scan-list-core.js']) run(w.page, name);
+    w.page.tn = (n, one, many, ...values) => w.page.t(n === 1 ? one : many, n, ...values);
+    w.page.showAlert = (id, text, type) => said.push([text, type]);
+    const KEPT = [{ ...BROKEN, place: { id: 9, name: 'Returns', check: true } }, DEVICE], list = (...pieces) => ({ quantity: 5, withoutNumber: 0, outWithout: 0, conditions: KEPT, pieces });
+    const row = id => section.querySelector(`[data-piece="${id}"]`), puts = () => section.querySelectorAll('[data-put]').map(b => [b.closest('[data-piece]').dataset.piece, b.said]);
+    await w.view(drill);
+    await w.answer(list(piece(41, 'A', { condition: BROKEN }), piece(42, 'B', { condition: null })));
+    assert.deepEqual(puts(), [], 'not before somebody chose one here');
+    row(42).querySelector('[data-set-condition]').click();
+    const box = row(42).querySelector('.il-conditions');
+    box.tell('click', { target: box.querySelectorAll('[data-set]')[0] }); await turn();
+    assert.deepEqual((await w.answer({ id: 42, condition: BROKEN }))[2], { id: 42, conditionId: 1 });
+    await w.view(drill);
+    await w.answer(list(piece(41, 'A', { condition: BROKEN }), piece(42, 'B', { condition: BROKEN })));
+    assert.deepEqual(puts(), [['42', 'Put at ReturnsFrom the shelf into check']]);
+    section.querySelector('[data-put]').click(); await turn();
+    const [method, url, body] = await w.answer({});
+    assert.deepEqual([method, url, body.rows, body.locationId, body.check], ['POST', '/api/scan/move', [{ itemId: 7, quantity: 1, recordId: 0, moveAll: false, unitId: 42 }], 9, true]);
+    assert.deepEqual(said.at(-1), ['1 item is in check at Returns.', 'success']);
+});
+
+test('what is proposed after a condition was chosen in the view is proposed once: not again after a booking of the piece, not when the condition was refused, not when the item is opened anew (#455)', async () => {
+    const w = open(), section = w.byId('serials-section');
+    for (const name of ['scan-pieces.js', 'scan-machines.js', 'scan-list-core.js']) run(w.page, name);
+    let now = 5000;    // each press is one of its own, not the second of a double click
+    Object.assign(w.page, { showAlert() {}, performance: { now: () => now } });
+    const RETURNS = { id: 9, name: 'Returns', check: true }, conditions = [{ ...BROKEN, place: RETURNS }, { ...DEVICE, place: RETURNS }];
+    const show = async (more = {}) => { await w.view(drill); await w.answer({ quantity: 5, withoutNumber: 0, outWithout: 0, conditions, pieces: [piece(41, 'A', { condition: null, ...more })] }); return section.querySelectorAll('[data-put]').length; };
+    const choose = async (nth, response) => {
+        now += 5000;
+        section.querySelector('[data-set-condition]').click();
+        const box = section.querySelector('.il-conditions'); box.tell('click', { target: box.querySelectorAll('[data-set]')[nth] }); await turn();
+        w.asked().done(response ?? Response.json({})); await turn();
+    };
+    const record = (id, more) => ({ id, checkedOutBy: 'Anna', quantity: 1, checkedOutAt: '2026-12-01T08:00:00Z', checkedInAt: null, ...more });
+    for (const [what, away] of [['in check', { state: 'check', record: record(3, { check: RETURNS }) }], ['with somebody', { state: 'out', record: record(4) }], ['on another shelf', { location: 'Shelf C' }], ['with another condition', { condition: DEVICE }]]) {
+        assert.equal(await show(), 0, what);
+        await choose(0);
+        assert.deepEqual([await show(), await show({ condition: BROKEN }), await show({ condition: BROKEN })], [0, 1, 1], `${what}: once it is stored, also when the list is drawn anew`);
+        assert.equal(await show({ condition: BROKEN, ...away }), 0, what);
+        assert.equal(await show({ condition: BROKEN }), 0, `${what}, and back again`);
+    }
+    // Refused: also not when somebody else sets it later
+    await show();
+    await choose(0, new Response('This condition no longer exists.', { status: 400 }));
+    assert.deepEqual([await show(), await show({ condition: BROKEN })], [0, 0]);
+    // The item is closed and opened again
+    await show();
+    await choose(0);
+    assert.equal(await show({ condition: BROKEN }), 1);
+    w.the('setText = showBars = () => {}; emptyView("Drill")');    // its name and the bars are not on this page
+    assert.equal(await show({ condition: BROKEN }), 0);
+});
+
 test('the condition of a piece in the edit window: set in its row, kept open when the list is drawn anew, and there for the first number of an item (#455)', async () => {
     const w = open(), field = w.byId('edit-serial'), list = w.byId('edit-serials'), row = id => list.querySelector(`[data-piece="${id}"]`), button = id => row(id).querySelector('[data-set-condition]');
     const press = async (id, nth) => { const box = row(id).querySelector('.il-conditions'); box.tell('click', { target: box.querySelectorAll('[data-set]')[nth] }); await turn(); };

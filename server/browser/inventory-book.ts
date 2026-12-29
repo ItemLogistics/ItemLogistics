@@ -236,6 +236,17 @@ function takePart(record: CheckoutRecord) {
         }, { lock: `record ${record.id}`, once: true })
     });
 }
+// The button that puts a piece where its condition is kept (#455), for the row where one was just chosen; null: there is nothing to propose. Where the
+// piece was is not asked here: its card in the scan window does that
+function offerPlace(s: ItemDetails, u: UnitRow, conditions: ConditionChoice[]) {
+    return putOffer({ ...s, unit: { ...u, conditions } } as ItemFigures as ItemStatus, 'btn il-btn mt-2', {
+        put: (url, body, said) => forItem(`put ${u.id}`, async item => {
+            try { await sendBooking(url, body); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
+            await item.done(said);
+        }, { lock: `condition ${u.id}` }),
+        scans: null
+    });
+}
 function handleMarkLost(recordId: number) {
     if (!confirm(t('Mark this item as lost?'))) return;
     return bookRecord('lost', recordId, 'ci-notes-', t('Marked as lost.'), t('Action failed.'));
