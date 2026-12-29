@@ -4,7 +4,7 @@
 "Berichte"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=Out&client=1&q=&from=&to=&overdue=&service=66009">
+<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=All&client=&q=s%20drill&from=&to=&overdue=&service=66001">
 <i aria-hidden="true" class="bi bi-download">
 </i>
 "CSV exportieren"
@@ -133,7 +133,7 @@
 </nav>
 <div class="page-content il-rep">
 <div class="print-title">
-"Ausgeliehene Artikel -"
+"Ausleihen -"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -147,7 +147,7 @@
 "Anzeigen"
 </label>
 <select autocomplete="off" class="form-select" id="co-show" name="show">
-<option selected="selected" value="Out">
+<option value="Out">
 "Ausgeliehen"
 </option>
 <option value="People">
@@ -165,7 +165,7 @@
 <option value="WrittenOff">
 "Abgeschrieben"
 </option>
-<option value="All">
+<option selected="selected" value="All">
 "Alles"
 </option>
 </select>
@@ -178,7 +178,7 @@
 <option value="">
 "Alle Kunden"
 </option>
-<option selected="selected" value="1">
+<option value="1">
 "Ada Example"
 </option>
 <option value="66001">
@@ -212,14 +212,11 @@
 <option value="any">
 "Mit irgendeinem Eintrag"
 </option>
-<option value="66001">
-"Ada Example: S <b>updates</b>"
+<option selected="selected" value="66001">
+"S <b>updates</b> · Ada Example"
 </option>
 <option value="66007">
-"Ada Example: S record"
-</option>
-<option selected="selected" value="66009">
-"S Other: S other"
+"S record · Ada Example"
 </option>
 </select>
 </div>
@@ -227,13 +224,19 @@
 <label for="co-text">
 "Artikel oder Person"
 </label>
-<input autocomplete="off" class="form-control" id="co-text" name="q" type="search">
+<input autocomplete="off" class="form-control" id="co-text" name="q" type="search" value="s drill">
 </div>
-<div class="form-check">
-<input autocomplete="off" class="form-check-input" id="co-overdue" name="overdue" type="checkbox" value="true">
-<label class="form-check-label" for="co-overdue">
-"Nur überfällige (>7 Tage)"
+<div>
+<label for="co-from">
+"Beendet ab"
 </label>
+<input autocomplete="off" class="form-control" id="co-from" name="from" type="date">
+</div>
+<div>
+<label for="co-to">
+"Bis"
+</label>
+<input autocomplete="off" class="form-control" id="co-to" name="to" type="date">
 </div>
 <div class="il-rep-go">
 <button class="btn il-btn il-btn-go" type="submit">
@@ -245,10 +248,213 @@
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Kunde: Ada Example, Vertrag: S Other: S other"
+"Filter: Alles, Vertrag: S <b>updates</b> · Ada Example, Suche: s drill"
 </p>
 <p class="text-muted">
-"Nichts passt zum Filter."
+"3 Ausleihen, insgesamt <n> Stück"
 </p>
+<div class="il-sheet">
+<div class="table-responsive">
+<table class="table table-sm mb-0" id="checkout-table">
+<thead class="table-light">
+<tr>
+<th>
+"Artikel"
+</th>
+<th class="d-none d-lg-table-cell">
+"SKU"
+</th>
+<th>
+"Ausgeliehen von"
+</th>
+<th class="d-none d-md-table-cell">
+"Kunde"
+</th>
+<th class="text-end d-none d-sm-table-cell">
+"Menge"
+</th>
+<th class="d-none d-md-table-cell">
+"Ausgeliehen am"
+</th>
+<th>
+"Beendet"
+</th>
+<th>
+"Status"
+</th>
+</tr>
+</thead>
+<tbody id="rco-tbody">
+<tr class="il-paper-warn">
+<td class="fw-semibold">
+"S drill"
+<div class="text-muted small fw-normal">
+"Auftrag S-J1"
+</div>
+<div class="text-muted small fw-normal text-break">
+"Vertrag: S <b>updates</b>"
+</div>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"Ada Example"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Ada Example"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"2"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time>
+"-"
+</time>
+</td>
+<td class="small">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+"Ausgeliehen"
+</span>
+<div class="no-print">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+"Überfällig"
+</span>
+</div>
+</td>
+</tr>
+<tr class="il-paper-warn">
+<td class="fw-semibold">
+"S drill"
+<div class="text-muted small fw-normal text-break">
+"Vertrag: S <b>updates</b>"
+</div>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"Ada Example"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Ada Example"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"1"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time>
+"-"
+</time>
+</td>
+<td class="small">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+"Verloren"
+</span>
+</td>
+</tr>
+<tr class="il-paper-warn">
+<td class="fw-semibold">
+"S drill"
+<div class="text-muted small fw-normal">
+"Kit: S kit"
+</div>
+<div class="text-muted small fw-normal text-break">
+"Vertrag: S <b>updates</b>"
+</div>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"Ada Example"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Ada Example"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"1"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time>
+"-"
+</time>
+</td>
+<td class="small">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+"Ausgeliehen"
+</span>
+<div class="no-print">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+"Überfällig"
+</span>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="il-inv-pager no-print" id="rco-pg-bar">
+<span id="rco-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('rco-pg',this.value)">
+<option value="5">
+"5 / Seite"
+</option>
+<option value="10">
+"10 / Seite"
+</option>
+<option selected="" value="50">
+"50 / Seite"
+</option>
+<option value="100">
+"100 / Seite"
+</option>
+</select>
+<button class="btn il-btn il-btn-sq" id="rco-pg-prev" onclick="pgGo('rco-pg',-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+<span class="visually-hidden">
+"Vorherige Seite"
+</span>
+</button>
+<span id="rco-pg-lbl">
+</span>
+<button class="btn il-btn il-btn-sq" id="rco-pg-next" onclick="pgGo('rco-pg',1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+<span class="visually-hidden">
+"Nächste Seite"
+</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </div>

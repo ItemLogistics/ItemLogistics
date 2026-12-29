@@ -213,10 +213,10 @@
 "Mit irgendeinem Eintrag"
 </option>
 <option value="66001">
-"Ada Example: S <b>updates</b>"
+"S <b>updates</b> · Ada Example"
 </option>
 <option value="66007">
-"Ada Example: S record"
+"S record · Ada Example"
 </option>
 </select>
 </div>

@@ -3,6 +3,7 @@ declare var servicePick: {
     add(select: HTMLSelectElement, clientOf: () => number | null, on?: ServicePickHandlers): void;
     check(client?: ClientChosen | null): void;
     value(select: HTMLElement | null | undefined): number | null;
+    names(entries: readonly ServiceBrief[]): ServiceNamed[];
     hold(select: HTMLSelectElement, on?: ServicePickHandlers): void;
     set(select: HTMLElement, id: number | null): void;
     keeps(get: () => ClientChosen | null, key?: string | null): void;

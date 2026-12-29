@@ -4,7 +4,7 @@
 "Reports"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=All&client=&q=s%20drill&from=&to=&overdue=&service=any">
+<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=All&client=&q=s%20drill&from=&to=&overdue=">
 <i aria-hidden="true" class="bi bi-download">
 </i>
 "Export CSV"
@@ -206,17 +206,17 @@
 "Contract"
 </label>
 <select autocomplete="off" class="form-select" id="co-entry" name="service">
-<option value="">
+<option selected="selected" value="">
 "All"
 </option>
-<option selected="selected" value="any">
+<option value="any">
 "With any entry"
 </option>
 <option value="66001">
-"Ada Example: S <b>updates</b>"
+"S <b>updates</b> · Ada Example"
 </option>
 <option value="66007">
-"Ada Example: S record"
+"S record · Ada Example"
 </option>
 </select>
 </div>
@@ -248,10 +248,10 @@
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Everything, With any entry, Search: s drill"
+"Filter: Everything, Search: s drill"
 </p>
 <p class="text-muted">
-"4 checkouts with 5 pieces in total"
+"8 checkouts with 10 pieces in total"
 </p>
 <div class="il-sheet">
 <div class="table-responsive">
@@ -367,6 +367,170 @@
 </i>
 "Lost"
 </span>
+</td>
+</tr>
+<tr class="il-paper-warn">
+<td class="fw-semibold">
+"S drill"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"Ada Example"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Ada Example"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"1"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time>
+"-"
+</time>
+</td>
+<td class="small">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+"Checked out"
+</span>
+<div class="no-print">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+"Overdue"
+</span>
+</div>
+</td>
+</tr>
+<tr class="il-paper-warn">
+<td class="fw-semibold">
+"S drill"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"Ada Example"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Ada Example"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"2"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time>
+"-"
+</time>
+</td>
+<td class="small">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+"Checked out"
+</span>
+<div class="no-print">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+"Overdue"
+</span>
+</div>
+</td>
+</tr>
+<tr class="il-paper-warn">
+<td class="fw-semibold">
+"S drill"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"Paula Person"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"1"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time>
+"-"
+</time>
+</td>
+<td class="small">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+"Checked out"
+</span>
+<div class="no-print">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+"Overdue"
+</span>
+</div>
+</td>
+</tr>
+<tr class="il-paper-warn">
+<td class="fw-semibold">
+"S drill"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"S Other"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"S Other"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"1"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time>
+"-"
+</time>
+</td>
+<td class="small">
+<span class="il-st">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+"Checked out"
+</span>
+<div class="no-print">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+"Overdue"
+</span>
+</div>
 </td>
 </tr>
 <tr class="il-paper-warn">

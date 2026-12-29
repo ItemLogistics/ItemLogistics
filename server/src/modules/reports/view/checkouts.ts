@@ -4,6 +4,7 @@
 import type { ClientNames } from '../data/lookups.ts';
 import { isHeld, isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../data/checkout-list.ts';
 import type { PageContext } from '../../../pages/context.ts';
+import { shortDate } from '../../../pages/dates.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { FROM_LG, FROM_MD, FROM_SM, NUMBER, tableSheet, type Column } from '../../../pages/table.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
@@ -44,15 +45,19 @@ export interface CheckoutsData {
     readonly services: ServiceChoices | null;
 }
 
-/** An entry in the filter: two clients can have one of the same name. */
-const entryText = ({ texts: { t } }: PageContext, { client, name }: ClientService): string => t('{0}: {1}', client.name, name);
+/** An entry in the filter, its name first, as a closed select cuts off the end. A client can have two of the same name, as after a renewal: they say their number and end too. */
+function entryText({ texts }: PageContext, { id, client, name, number, endsOn }: ClientService, entries: readonly ClientService[]): string {
+    const { t } = texts, isTwice = entries.some((other) => other.id !== id && other.client.id === client.id && other.name === name);
+    const apart = [number, endsOn === null ? t('No end') : `${t('End')} ${shortDate(texts, endsOn)}`].filter((text) => text !== null);
+    return [isTwice ? `${name} (${apart.join(' · ')})` : name, client.name].join(' · ');
+}
 
 /** The filter by entry in words. */
 function serviceText(ctx: PageContext, { filter: { service }, services }: CheckoutsData): string | null {
     if (service === undefined || services === null) return null;
     if (service === 'any') return ctx.texts.t('With any entry');
     const entry = services.entries.find(({ id }) => id === service);
-    return ctx.texts.t('{0}: {1}', services.name, entry === undefined ? '-' : entryText(ctx, entry));
+    return ctx.texts.t('{0}: {1}', services.name, entry === undefined ? '-' : entryText(ctx, entry, services.entries));
 }
 
 /** The choices of the list: what is installed or set aside only while something is, what is expected back only while that is asked or something is; and each while it is shown. */
@@ -79,7 +84,8 @@ function activeFilter(ctx: PageContext, data: CheckoutsData): string[] {
 function serviceSelect(ctx: PageContext, { filter, services }: CheckoutsData): Html | string {
     if (services === null) return '';
     const { t } = ctx.texts, byName = cultureCompareIgnoreCase(ctx.lang);
-    const entries = sortBy(services.entries.map((entry) => [String(entry.id), entryText(ctx, entry)] as const), ([, a], [, b]) => byName(a, b));
+    // By name and client; of two that are the same in both, the one that ends first (listServices)
+    const entries = sortBy(services.entries, (a, b) => byName(a.name, b.name) || byName(a.client.name, b.client.name)).map((entry) => [String(entry.id), entryText(ctx, entry, services.entries)] as const);
     return html`
     <div>
         <label for="co-entry" class="text-break">${services.name}</label>

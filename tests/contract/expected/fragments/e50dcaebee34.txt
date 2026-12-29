@@ -4,7 +4,7 @@
 "Reports"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=All&client=&q=s%20drill&from=&to=&overdue=&service=66001">
+<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=All&client=&q=s%20drill&from=&to=&overdue=&service=any">
 <i aria-hidden="true" class="bi bi-download">
 </i>
 "Export CSV"
@@ -209,14 +209,14 @@
 <option value="">
 "All"
 </option>
-<option value="any">
+<option selected="selected" value="any">
 "With any entry"
 </option>
-<option selected="selected" value="66001">
-"Ada Example: S <b>updates</b>"
+<option value="66001">
+"S <b>updates</b> · Ada Example"
 </option>
 <option value="66007">
-"Ada Example: S record"
+"S record · Ada Example"
 </option>
 </select>
 </div>
@@ -248,10 +248,10 @@
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Everything, Contract: Ada Example: S <b>updates</b>, Search: s drill"
+"Filter: Everything, With any entry, Search: s drill"
 </p>
 <p class="text-muted">
-"3 checkouts with 4 pieces in total"
+"4 checkouts with 5 pieces in total"
 </p>
 <div class="il-sheet">
 <div class="table-responsive">
@@ -414,6 +414,43 @@
 "Overdue"
 </span>
 </div>
+</td>
+</tr>
+<tr class="">
+<td class="fw-semibold">
+"S drill"
+<div class="text-muted small fw-normal text-break">
+"Contract: S record"
+</div>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"S-DRILL"
+</td>
+<td>
+"Ada Example"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Ada Example"
+</td>
+<td class="text-end d-none d-sm-table-cell">
+"1"
+</td>
+<td class="small d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Returned"
+</span>
 </td>
 </tr>
 </tbody>

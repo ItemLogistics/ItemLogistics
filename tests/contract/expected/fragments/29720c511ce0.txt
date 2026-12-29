@@ -4,7 +4,7 @@
 "Reports"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=Out&client=&q=&from=&to=&overdue=&service=66003">
+<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=Out&client=1&q=&from=&to=&overdue=&service=66009">
 <i aria-hidden="true" class="bi bi-download">
 </i>
 "Export CSV"
@@ -44,15 +44,6 @@
 </option>
 <option value="/Reports?tab=activity">
 "Activity Log"
-</option>
-<option value="/Reports?tab=audit">
-"Audit history"
-</option>
-<option value="/Reports?tab=valuation">
-"Valuation"
-</option>
-<option value="/Reports?tab=forecast">
-"Forecast"
 </option>
 <option value="/Reports?tab=maintenance">
 "Maintenance Due"
@@ -125,27 +116,6 @@
 "Activity Log"
 </span>
 </a>
-<a class="nav-link il-line" href="/Reports?tab=audit">
-<i aria-hidden="true" class="bi bi-shield-check">
-</i>
-<span>
-"Audit history"
-</span>
-</a>
-<a class="nav-link il-line" href="/Reports?tab=valuation">
-<i aria-hidden="true" class="bi bi-cash-coin">
-</i>
-<span>
-"Valuation"
-</span>
-</a>
-<a class="nav-link il-line" href="/Reports?tab=forecast">
-<i aria-hidden="true" class="bi bi-graph-down-arrow">
-</i>
-<span>
-"Forecast"
-</span>
-</a>
 <a class="nav-link il-line" href="/Reports?tab=maintenance">
 <i aria-hidden="true" class="bi bi-tools">
 </i>
@@ -208,7 +178,7 @@
 <option value="">
 "All clients"
 </option>
-<option value="1">
+<option selected="selected" value="1">
 "Ada Example"
 </option>
 <option value="66001">
@@ -243,13 +213,13 @@
 "With any entry"
 </option>
 <option value="66001">
-"Ada Example: S <b>updates</b>"
+"S <b>updates</b> · Ada Example"
 </option>
-<option selected="selected" value="66003">
-"Ada Example: S later"
+<option selected="selected" value="66009">
+"S other · S Other"
 </option>
 <option value="66007">
-"Ada Example: S record"
+"S record · Ada Example"
 </option>
 </select>
 </div>
@@ -275,7 +245,7 @@
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Contract: Ada Example: S later"
+"Filter: Client: Ada Example, Contract: S other · S Other"
 </p>
 <p class="text-muted">
 "Nothing matches the filter."

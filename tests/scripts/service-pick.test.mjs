@@ -54,3 +54,12 @@ test('typed by hand a letter chooses, also with Shift, and Enter after it hands 
         assert.deepEqual([field.value, codes, field.hasCursor], ['Onsite', [], true], letters.join());
     }
 });
+
+test('two entries of the same name, as after a renewal, say their number and end in a select, and only they', () => {
+    const page = load([]);
+    Object.assign(page, { APP_LOCALE: 'en-US' });
+    run(page, 'service-pick.js');
+    const entry = (id, name, number, endsOn) => ({ id, name, number, startsOn: null, endsOn, state: 'active' });
+    const shown = page.servicePick.names([entry(1, 'Updates', 'V-1', '2026-12-31'), entry(2, 'Updates', null, null), entry(3, 'Care', 'V-3', '2027-01-31')]);
+    assert.deepEqual(shown.map(({ id, name }) => [id, name]), [[1, 'Updates (V-1 · End Dec 31, 2026)'], [2, 'Updates (No end)'], [3, 'Care']]);
+});

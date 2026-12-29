@@ -43,12 +43,12 @@ await openEntry(updates); await link().click(); await page.waitForURL('**/Report
 ok(rows.length === 3 && ['Rep-Laptop', 'Rep-Ram', 'Rep-Drill'].every(name => rows.some(row => row.startsWith(name) && row.includes('Contract: Updates'))), 'an entry with a machine that is out: the machine, the parts in it and what came back', rows.join(' | '));
 
 // ── Chosen by hand ──
-await go('/Reports?tab=checkout'); ok(JSON.stringify((await filter.locator('option').allTextContents()).map(flat)) === JSON.stringify(['All', 'With any entry', 'Rena Miller: Long over', 'Rena Miller: Updates', 'Rena Roth: Care']), 'the filter offers what has a checkout', (await filter.locator('option').allTextContents()).join(' | '));
+await go('/Reports?tab=checkout'); ok(JSON.stringify((await filter.locator('option').allTextContents()).map(flat)) === JSON.stringify(['All', 'With any entry', 'Care · Rena Roth', 'Long over · Rena Miller', 'Updates · Rena Miller']), 'the filter offers what has a checkout', (await filter.locator('option').allTextContents()).join(' | '));
 const apply = async () => { await page.getByRole('button', { name: 'Apply', exact: true }).click(); await page.waitForURL(/service=[^&]/); await settled(page); };
 await filter.selectOption(String(updates)); await apply(); rows = await list();
 ok(rows.length === 1 && rows[0].includes('RL-1') && await filter.inputValue() === String(updates), 'one is chosen: what is out under it', rows.join(' | '));
 const more = page.locator('.il-rep-more a'); ok(await more.innerText() === 'Installed: 8', 'and how many parts are in its machine', await more.innerText());
-await page.emulateMedia({ media: 'print' }); ok(await page.getByText('Filter: Contract: Rena Miller: Updates', { exact: true }).isVisible() && !await filter.isVisible(), 'on paper the filter stands above the list'); await page.emulateMedia({ media: 'screen' });
+await page.emulateMedia({ media: 'print' }); ok(await page.getByText('Filter: Contract: Updates · Rena Miller', { exact: true }).isVisible() && !await filter.isVisible(), 'on paper the filter stands above the list'); await page.emulateMedia({ media: 'screen' });
 await more.click(); await page.waitForURL('**show=Installed**'); await settled(page); rows = await list(); ok(rows.length === 1 && rows[0].startsWith('Rep-Ram') && rows[0].includes('Contract: Updates') && await filter.inputValue() === String(updates), 'the way to the parts keeps the filter', rows.join(' | '));
 const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Export CSV' }).click()]), csv = readFileSync(await file.path(), 'utf8').trimEnd().split('\n');
 ok(csv.length === 2 && csv[0].endsWith(',CheckPlace,Contract') && csv[1].includes('Rep-Ram') && csv[1].endsWith(',Updates'), 'the file has the same, with the entry in the last column', csv.join(' | '));

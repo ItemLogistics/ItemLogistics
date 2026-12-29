@@ -1,139 +1,169 @@
 <link href="/css/reports.css?v=<v>" rel="stylesheet">
 <div class="il-inv-head no-print">
 <h1 class="mb-0">
-"Reports"
+"Berichte"
 </h1>
 <div>
-<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=Out&client=1&q=&from=&to=&overdue=&service=66009">
+<a class="btn il-btn" href="/Reports?handler=ExportCheckoutsCsv&show=Out&client=&q=&from=&to=&overdue=&service=66003">
 <i aria-hidden="true" class="bi bi-download">
 </i>
-"Export CSV"
+"CSV exportieren"
 </a>
 <button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
 <i aria-hidden="true" class="bi bi-printer">
 </i>
-"Print"
+"Drucken"
 </button>
 </div>
 </div>
 <div class="page-layout">
-<select aria-label="Reports" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<select aria-label="Berichte" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
 <option value="/Reports?tab=stock">
-"Stock Levels"
+"Bestände"
 </option>
 <option selected="selected" value="/Reports?tab=checkout">
-"Checked Out"
+"Ausgeliehen"
 </option>
 <option value="/Reports?tab=lost">
-"Lost Items"
+"Verlorene Artikel"
 </option>
 <option value="/Reports?tab=inventory">
-"Take Inventory"
+"Inventur"
 </option>
 <option value="/Reports?tab=kits">
-"Incomplete Kits"
+"Unvollständige Kits"
 </option>
 <option value="/Reports?tab=reconcile">
-"Reconciliation"
+"Abgleich"
 </option>
 <option value="/Reports?tab=expiry">
-"Expiry"
+"Ablaufdatum"
 </option>
 <option value="/Reports?tab=barcodes">
-"Barcode Sheet"
+"Barcode-Bogen"
 </option>
 <option value="/Reports?tab=activity">
-"Activity Log"
+"Protokoll"
+</option>
+<option value="/Reports?tab=audit">
+"Änderungsnachweis"
+</option>
+<option value="/Reports?tab=valuation">
+"Bewertung"
+</option>
+<option value="/Reports?tab=forecast">
+"Prognose"
 </option>
 <option value="/Reports?tab=maintenance">
-"Maintenance Due"
+"Fällige Wartungen"
 </option>
 <option value="/Reports?tab=jobs">
-"Jobs"
+"Aufträge"
 </option>
 </select>
-<nav aria-label="Reports" class="page-sidenav il-side no-print">
+<nav aria-label="Berichte" class="page-sidenav il-side no-print">
 <a class="nav-link il-line" href="/Reports?tab=stock">
 <i aria-hidden="true" class="bi bi-bar-chart">
 </i>
 <span>
-"Stock Levels"
+"Bestände"
 </span>
 </a>
 <a aria-current="page" class="nav-link il-line active" href="/Reports?tab=checkout">
 <i aria-hidden="true" class="bi bi-box-arrow-up-right">
 </i>
 <span>
-"Checked Out"
+"Ausgeliehen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=lost">
 <i aria-hidden="true" class="bi bi-x-circle">
 </i>
 <span>
-"Lost Items"
+"Verlorene Artikel"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=inventory">
 <i aria-hidden="true" class="bi bi-clipboard-check">
 </i>
 <span>
-"Take Inventory"
+"Inventur"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=kits">
 <i aria-hidden="true" class="bi bi-box-seam">
 </i>
 <span>
-"Incomplete Kits"
+"Unvollständige Kits"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=reconcile">
 <i aria-hidden="true" class="bi bi-clipboard-check">
 </i>
 <span>
-"Reconciliation"
+"Abgleich"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=expiry">
 <i aria-hidden="true" class="bi bi-calendar-x">
 </i>
 <span>
-"Expiry"
+"Ablaufdatum"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=barcodes">
 <i aria-hidden="true" class="bi bi-upc">
 </i>
 <span>
-"Barcode Sheet"
+"Barcode-Bogen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=activity">
 <i aria-hidden="true" class="bi bi-clock-history">
 </i>
 <span>
-"Activity Log"
+"Protokoll"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=audit">
+<i aria-hidden="true" class="bi bi-shield-check">
+</i>
+<span>
+"Änderungsnachweis"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=valuation">
+<i aria-hidden="true" class="bi bi-cash-coin">
+</i>
+<span>
+"Bewertung"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=forecast">
+<i aria-hidden="true" class="bi bi-graph-down-arrow">
+</i>
+<span>
+"Prognose"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=maintenance">
 <i aria-hidden="true" class="bi bi-tools">
 </i>
 <span>
-"Maintenance Due"
+"Fällige Wartungen"
 </span>
 </a>
 <a class="nav-link il-line" href="/Reports?tab=jobs">
 <i aria-hidden="true" class="bi bi-hash">
 </i>
 <span>
-"Jobs"
+"Aufträge"
 </span>
 </a>
 </nav>
 <div class="page-content il-rep">
 <div class="print-title">
-"Checked Out Items -"
+"Ausgeliehene Artikel -"
 <time class="js-dt" data-fmt="date" datetime="<time>">
 "<time>"
 </time>
@@ -144,41 +174,41 @@
 <input name="tab" type="hidden" value="checkout">
 <div>
 <label for="co-show">
-"Show"
+"Anzeigen"
 </label>
 <select autocomplete="off" class="form-select" id="co-show" name="show">
 <option selected="selected" value="Out">
-"Checked out"
+"Ausgeliehen"
 </option>
 <option value="People">
-"With people"
+"Bei Personen"
 </option>
 <option value="InCheck">
-"In check"
+"In Prüfung"
 </option>
 <option value="Returned">
-"Returned"
+"Zurückgegeben"
 </option>
 <option value="Lost">
-"Lost"
+"Verloren"
 </option>
 <option value="WrittenOff">
-"Written off"
+"Abgeschrieben"
 </option>
 <option value="All">
-"Everything"
+"Alles"
 </option>
 </select>
 </div>
 <div>
 <label for="co-client">
-"Client"
+"Kunde"
 </label>
 <select autocomplete="off" class="form-select" id="co-client" name="client">
 <option value="">
-"All clients"
+"Alle Kunden"
 </option>
-<option selected="selected" value="1">
+<option value="1">
 "Ada Example"
 </option>
 <option value="66001">
@@ -203,52 +233,52 @@
 </div>
 <div>
 <label class="text-break" for="co-entry">
-"Contract"
+"Vertrag"
 </label>
 <select autocomplete="off" class="form-select" id="co-entry" name="service">
 <option value="">
-"All"
+"Alle"
 </option>
 <option value="any">
-"With any entry"
+"Mit irgendeinem Eintrag"
 </option>
 <option value="66001">
-"Ada Example: S <b>updates</b>"
+"S <b>updates</b> · Ada Example"
+</option>
+<option selected="selected" value="66003">
+"S later · Ada Example"
 </option>
 <option value="66007">
-"Ada Example: S record"
-</option>
-<option selected="selected" value="66009">
-"S Other: S other"
+"S record · Ada Example"
 </option>
 </select>
 </div>
 <div>
 <label for="co-text">
-"Item or person"
+"Artikel oder Person"
 </label>
 <input autocomplete="off" class="form-control" id="co-text" name="q" type="search">
 </div>
 <div class="form-check">
 <input autocomplete="off" class="form-check-input" id="co-overdue" name="overdue" type="checkbox" value="true">
 <label class="form-check-label" for="co-overdue">
-"Overdue Only (>7 days)"
+"Nur überfällige (>7 Tage)"
 </label>
 </div>
 <div class="il-rep-go">
 <button class="btn il-btn il-btn-go" type="submit">
-"Apply"
+"Anwenden"
 </button>
 <a class="btn il-btn" href="/Reports?tab=checkout">
-"Clear"
+"Zurücksetzen"
 </a>
 </div>
 </form>
 <p class="d-none d-print-block small mb-2">
-"Filter: Client: Ada Example, Contract: S Other: S other"
+"Filter: Vertrag: S later · Ada Example"
 </p>
 <p class="text-muted">
-"Nothing matches the filter."
+"Nichts passt zum Filter."
 </p>
 </div>
 </div>

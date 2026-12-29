@@ -119,23 +119,28 @@ test('parts follow the machine: the number below the list, what is installed, ex
 });
 
 test('the filter is kept: in the select, the export link, the print and "Clear"; it offers the entries with a checkout and the one chosen now', async (t) => {
-    const s = fixture(t), ALL = ['', 'All'], ANY = ['any', 'With any entry'], ada = [String(MANAGED), 'Ada Miller: Managed updates'], sla = [String(SLA), 'Ada Miller: SLA'], bea = [String(BEAS), 'Bea: Managed updates'];
+    const s = fixture(t), ALL = ['', 'All'], ANY = ['any', 'With any entry'], ada = [String(MANAGED), 'Managed updates · Ada Miller'], sla = [String(SLA), 'SLA · Ada Miller'], bea = [String(BEAS), 'Managed updates · Bea'];
     const chosen = ([value, words]: string[]): string[] => [value!, '*', words!], clear = (page: string): boolean => page.includes('<a href="/Reports?tab=checkout" class="btn il-btn">Clear</a>');
     const plain = await s.page();
-    assert.deepEqual([options(plain), clear(plain), printed(plain), linkOf(plain)], [[chosen(ALL), ANY, ada, sla, bea], false, null, '/Reports?handler=ExportCheckoutsCsv&show=Out&client=&q=&from=&to=&overdue=']);
+    assert.deepEqual([options(plain), clear(plain), printed(plain), linkOf(plain)], [[chosen(ALL), ANY, ada, bea, sla], false, null, '/Reports?handler=ExportCheckoutsCsv&show=Out&client=&q=&from=&to=&overdue=']);
     assert.ok(plain.includes('<label for="co-entry" class="text-break">Contract</label>'));
     for (const [query, marked, words] of [
-        ['service=any', [ALL, chosen(ANY), ada, sla, bea], 'With any entry'], [`service=${SLA}`, [ALL, ANY, ada, chosen(sla), bea], 'Contract: Ada Miller: SLA'],
-        [`service=${UNUSED}`, [ALL, ANY, ada, sla, chosen([String(UNUSED), 'Ada Miller: Unused']), bea], 'Contract: Ada Miller: Unused'], [`service=${GONE}`, [ALL, ANY, ada, sla, bea], 'Contract: -'],
-        [`client=${ADA}&service=${BEAS}`, [ALL, ANY, ada, sla, chosen(bea)], 'Client: Ada Miller, Contract: Bea: Managed updates'],
+        ['service=any', [ALL, chosen(ANY), ada, bea, sla], 'With any entry'], [`service=${SLA}`, [ALL, ANY, ada, bea, chosen(sla)], 'Contract: SLA · Ada Miller'],
+        [`service=${UNUSED}`, [ALL, ANY, ada, bea, sla, chosen([String(UNUSED), 'Unused · Ada Miller'])], 'Contract: Unused · Ada Miller'], [`service=${GONE}`, [ALL, ANY, ada, bea, sla], 'Contract: -'],
+        [`client=${ADA}&service=${BEAS}`, [ALL, ANY, ada, chosen(bea), sla], 'Client: Ada Miller, Contract: Managed updates · Bea'],
     ] as const) {
         const page = await s.page(`&${query}`);
         assert.deepEqual([options(page), clear(page), printed(page)], [marked, true, words], query);
         assert.ok(linkOf(page).endsWith(`&overdue=&${query.split('&').at(-1)!}`), linkOf(page));
         assert.ok(!page.includes('All clear'));
     }
+    // Two of the same name for one client, as after a renewal, say what tells them apart; one of another client does not
+    s.run(`UPDATE "ClientServices" SET "Name" = 'Managed updates', "Number" = 'V-2', "EndsOn" = '2027-12-31' WHERE "Id" = ${SLA}`);
+    const twice = await s.page(`&service=${SLA}`);
+    assert.deepEqual([options(twice).slice(2), printed(twice)], [[chosen([String(SLA), 'Managed updates (V-2 · End Dec 31, 2027) · Ada Miller']), [String(MANAGED), 'Managed updates (No end) · Ada Miller'], bea], 'Contract: Managed updates (V-2 · End Dec 31, 2027) · Ada Miller']);
+    s.run(`UPDATE "ClientServices" SET "Name" = 'SLA', "Number" = NULL, "EndsOn" = NULL WHERE "Id" = ${SLA}`);
     const german = await s.page(`&show=All&from=&service=${MANAGED}`, 'de');
-    assert.equal(printed(german), 'Alles, Vertrag: Ada Miller: Managed updates');
+    assert.equal(printed(german), 'Alles, Vertrag: Managed updates · Ada Miller');
     assert.deepEqual(options(german).slice(0, 2), [['', 'Alle'], ['any', 'Mit irgendeinem Eintrag']]);
     assert.ok(rowsOf(german).some((row) => row.startsWith('Drill Auftrag J-7 Vertrag: Managed updates ')), rowsOf(german).join('\n'));
 });
@@ -147,9 +152,9 @@ test('a name that is a formula, has a separator or is markup is text on the page
         s.run(`UPDATE "ClientServices" SET "Name" = '${name}' WHERE "Id" = ${MANAGED}`);
         for (const [lang, separator, cell] of [['en', ',', en], ['de', ';', de]] as const) {
             const page = await s.page(`&service=${MANAGED}`, lang);
-            assert.ok(page.includes(`<label for="co-entry" class="text-break">${shown}</label>`) && options(page).some((option) => option.at(-1) === `Ada Miller: ${shown}`) && !page.includes('<b>'), `${lang} ${name}`);
+            assert.ok(page.includes(`<label for="co-entry" class="text-break">${shown}</label>`) && options(page).some((option) => option.at(-1) === `${shown} · Ada Miller`) && !page.includes('<b>'), `${lang} ${name}`);
             assert.ok(rowsOf(page).every((row) => row.includes(`${shown}: ${shown}`)), name);
-            assert.equal(printed(page), `${shown}: Ada Miller: ${shown}`);
+            assert.equal(printed(page), `${shown}: ${shown} · Ada Miller`);
             const file = await s.lines(linkOf(page), lang);
             assert.deepEqual([file.length, file.every((line) => line.endsWith(`${separator}${separator}${cell}`) || line === file[0]), file[0]], [3, true, `${REPORT},${en}`.replaceAll(',', separator)], `${lang} ${name}`);
         }
