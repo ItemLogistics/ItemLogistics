@@ -21,7 +21,7 @@
 </div>
 <span class="il-inv-count">
 <span>
-"8 entries"
+"9 entries"
 </span>
 <a href="/Services">
 "Clear filters"
@@ -30,7 +30,7 @@
 <div class="il-inv-sort">
 <select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
 <option value="current">
-"Not ended"
+"Not ended or still out"
 </option>
 <option value="ended">
 "Ended"
@@ -61,6 +61,9 @@
 </th>
 <th class="il-srv-state" scope="col">
 "Status"
+</th>
+<th class="il-srv-out" scope="col">
+"Checkouts"
 </th>
 </tr>
 </thead>
@@ -94,6 +97,8 @@
 </i>
 "Ended"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66001">
@@ -131,6 +136,15 @@
 "Active"
 </span>
 </td>
+<td class="il-srv-out">
+<span class="il-srv-word">
+"Checkouts"
+</span>
+"2"
+<span class="il-bad">
+"1 lost"
+</span>
+</td>
 </tr>
 <tr class="il-line" data-service="66002">
 <td>
@@ -158,6 +172,8 @@
 </i>
 "Active"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66005">
@@ -188,6 +204,8 @@
 "Active"
 </span>
 </td>
+<td class="il-srv-out">
+</td>
 </tr>
 <tr class="il-line" data-service="66008">
 <td>
@@ -215,6 +233,8 @@
 </i>
 "Active"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66003">
@@ -248,6 +268,8 @@
 "Not started yet"
 </span>
 </td>
+<td class="il-srv-out">
+</td>
 </tr>
 <tr class="il-line" data-service="66007">
 <td>
@@ -275,6 +297,8 @@
 </i>
 "Active"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66006">
@@ -304,6 +328,38 @@
 "Active"
 </span>
 </td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66009">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S other"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"S Other"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"No end"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Active"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
 </tr>
 </tbody>
 </table>
@@ -326,6 +382,8 @@
 </div>
 </div>
 <div id="service-facts">
+</div>
+<div id="service-out">
 </div>
 </div>
 <div class="modal-footer">
@@ -421,6 +479,8 @@
 <option value="S later">
 </option>
 <option value="S old">
+</option>
+<option value="S other">
 </option>
 <option value="S record">
 </option>

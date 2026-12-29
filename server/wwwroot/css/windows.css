@@ -125,18 +125,25 @@ h3 + .il-ord-item { border-top: 0; }
 .il-srv-whose { min-width: 0; max-width: 100%; gap: 8px; }
 .il-srv-whose > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media screen {
-    .il-srv tr { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) 110px 110px 170px; align-items: center; }
+    .il-srv tr { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) 110px 110px 130px 110px; align-items: center; }
     .il-srv-word { display: none; }
 }
 @media screen and (max-width: 899.98px) {
     .il-srv thead { display: none; }
     .il-srv tbody tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 4px 8px 10px; }
-    .il-srv td:is(:first-child, .il-srv-client, .il-srv-state) { flex: 1 0 100%; }
+    .il-srv td:is(:first-child, .il-srv-client, .il-srv-state, .il-srv-out) { flex: 1 0 100%; }
     .il-srv td:empty { display: none; }
     .il-srv-word { display: inline; }
 }
 .il-srv-win :is(.modal-title, dd, p) { overflow-wrap: anywhere; }
 .il-srv-win dd:last-child { white-space: pre-line; }
+#service-out:not(:empty) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--il-line); }
+#service-out h3 { font-size: 16px; }
+#service-out .il-ord-row { padding: 6px 0; }
+#service-out .il-ord-row small { display: block; }
+#service-out .il-ord-row .btn-link { padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.il-srv-assign { margin-top: 12px; }
+.il-srv-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .il-win.il-srv-win .modal-footer { display: flex; }
 
 /* ── The item window ─── */

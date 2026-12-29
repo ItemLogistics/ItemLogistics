@@ -50,7 +50,9 @@ function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: Fram
     <script src="${a.asset('/js/tag-input.js')}"></script>
     ${flags.numbersOn ? html`<script src="${a.asset('/js/own-number.js')}"></script>` : ''}
     <script src="${a.asset('/js/client-pick.js')}"></script>
-    <script src="${a.asset('/js/kept-client.js')}"></script>
+    <script src="${a.asset('/js/kept-client.js')}"></script>${ctx.services !== null && flags.canBookList ? html`
+    <script src="${a.asset('/js/service-pick.js')}"></script>
+    <script src="${a.asset('/js/service-link.js')}"></script>` : ''}
     <script src="${a.asset('/js/item-level.js')}"></script>
     <script src="${a.asset('/js/check-in-undo.js')}"></script>
     <script src="${a.asset('/js/inventory-book.js')}"></script>

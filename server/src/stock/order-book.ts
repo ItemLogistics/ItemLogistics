@@ -18,6 +18,7 @@ import { groupsIn, lineKey, setAsideIn, type OrderLine } from './order-lines.ts'
 import { log, openOrder, ORDER_LOG, type Outcome, type PreparedOrder } from './orders.ts';
 import { atLeastOne, closeRecords, itemOr, itemPayload, lend } from './records.ts';
 import { once } from './scan-requests.ts';
+import { serviceFor } from './services.ts';
 import { itemText } from './units.ts';
 
 /** One line of an order, or a part of it. */
@@ -106,15 +107,17 @@ export interface HandOver {
     readonly clientId: number | null;
     readonly forName: string | null;
     readonly jobNumber: string | null;
+    /** What was agreed with the client that the checkouts of this hand over belong to (#461). The order knows nothing of it, and one that does not fit counts as none. */
+    readonly serviceId?: number | null;
 }
 
 /** Lines of an order, or parts of them, go to who it is for. With nothing left in it the order ends. */
-export function handOver(change: StockChange, orderId: number, { requestId, lines, clientId, forName, jobNumber }: HandOver): Booked {
+export function handOver(change: StockChange, orderId: number, { requestId, lines, clientId, forName, jobNumber, serviceId: wanted }: HandOver): Booked {
     return once(change, requestId, `hand over ${orderId}`, () => {
         const { db, t } = change, order = openOrder(change, orderId), { client, goneClient, forName: name, jobNumber: job } = order;
         if (lines.length === 0) throw new Refused(t('Nothing is chosen to hand over.'));
         if (clientId !== (client?.id ?? null) || forName !== name || (jobNumber ?? '') !== (job ?? '')) throw changed(change);
-        const contents = contentsOf(change, order), all = named(change, setAsideIn(db, order.id), lines);
+        const contents = contentsOf(change, order), all = named(change, setAsideIn(db, order.id), lines), serviceId = serviceFor(change, client?.id ?? null, wanted);
         if (order.handedOverAt === null) run(db, 'UPDATE "PreparedOrders" SET "HandedOverAt" = ? WHERE "Id" = ?', change.at, int(order.id));
         // The movement keeps the Id of a deleted client, as those from before the deletion do
         const user = client !== null ? { id: client.id, displayName: client.name } : goneClient !== null ? { id: goneClient, displayName: null } : null;
@@ -130,7 +133,7 @@ export function handOver(change: StockChange, orderId: number, { requestId, line
             const { records, unit, what } = leave(change, contents, line, quantity);
             for (const { id } of records) run(db, 'UPDATE "PreparedRecords" SET "HandedOverAt" = ? WHERE "CheckoutRecordId" = ?', change.at, int(id));
             logHanded(change, order, line.itemId, quantity, what);
-            lend(change, itemOr(change, line.itemId), { quantity, unit, notes: null, clientId: client?.id ?? null, name, job });
+            lend(change, itemOr(change, line.itemId), { quantity, unit, notes: null, clientId: client?.id ?? null, name, job, serviceId });
         }
         return setAsideIn(db, order.id).length === 0 ? end(change, order, false) : { id: order.id, outcome: null };
     });

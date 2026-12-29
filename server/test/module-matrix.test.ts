@@ -208,6 +208,18 @@ test('the Barcode Sheet and the links to it are there only while labels and repo
     }
 });
 
+/** Every answer for every role, without the token that each has of its own; the search index is made anew before, as its first answer says that it is not there. */
+async function answersOf(file: Parameters<typeof accessTo>[0], ask: Awaited<ReturnType<typeof matrix>>['ask'], asked: readonly Asked[]): Promise<Map<string, string>> {
+    await accessTo(file).write(SERVER, () => undefined);
+    const all = new Map<string, string>();
+    for (const role of [...ROLES, null]) for (const one of asked.filter((a) => asks(a, role))) {
+        const res = await ask(one, role);
+        all.set(`${role ?? 'signed out'} ${one.target}`, `${res.status} ${(await res.text()).replace(/(?<= value=")[\w-]{60,}(?=")/g, '')}`);
+    }
+    return all;
+}
+const differ = (a: Map<string, string>, b: Map<string, string>): string[] => [...a].filter(([at, text]) => b.get(at) !== text).map(([at]) => at);
+
 test('the additional number of a piece is shown where its serial number is, and while its module is off every answer is as without one', async (t) => {
     const { file, turn, ask } = await matrix(t), NUMBER = 'ASSET-4711', PLACE = `UPDATE ItemUnits SET AssetNumber = '${NUMBER}', AssetKey = '${NUMBER}'`;
     sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) SELECT Id, 'SN-1', 'SN-1', '2026-01-01 00:00:00', 0 FROM InventoryItems WHERE SKU = 'DRILL'");
@@ -217,19 +229,7 @@ test('the additional number of a piece is shown where its serial number is, and 
         item('/api/inventory/units/2', '/api/inventory/units/{id:int}'),
         item('/api/inventory/item/2/audit', '/api/inventory/item/{id:int}/audit'), item('/api/scan?code=SN-1', '/api/scan'), item(`/api/scan?code=${NUMBER}`, '/api/scan'),
         item(`/api/inventory/search?q=${NUMBER}`, '/api/inventory/search'), item(`/api/search/items?q=${NUMBER}`, '/api/search/items')];
-    // Each answer has one of its own
-    const TOKEN = /(?<= value=")[\w-]{60,}(?=")/g;
-    /** Every answer for every role; the search index is made anew before, as its first answer says that it is not there. */
-    const answers = async (): Promise<Map<string, string>> => {
-        await accessTo(file).write(SERVER, () => undefined);
-        const all = new Map<string, string>();
-        for (const role of [...ROLES, null]) for (const one of asked.filter((a) => asks(a, role))) {
-            const res = await ask(one, role);
-            all.set(`${role ?? 'signed out'} ${one.target}`, `${res.status} ${(await res.text()).replace(TOKEN, '')}`);
-        }
-        return all;
-    };
-    const differ = (a: Map<string, string>, b: Map<string, string>): string[] => [...a].filter(([at, text]) => b.get(at) !== text).map(([at]) => at);
+    const answers = (): Promise<Map<string, string>> => answersOf(file, ask, asked);
     // Without the history, too: it grows by the files that are asked for here
     turn(state('all but it', (key) => key !== 'asset-number' && key !== 'audit'));
     await answers();    // the first use of the key is written down
@@ -244,7 +244,31 @@ test('the additional number of a piece is shown where its serial number is, and 
     // These have the serial number alone: the lists of checkouts, their files and that of the inventory, and the labels
     assert.deepEqual([...new Set(having('SN-1').filter((at) => !having(NUMBER).includes(at)).map((at) => at.replace(/^\w+ /, '')))].sort(), ['/', '/Reports?handler=ExportCheckoutsCsv',
         '/Reports?handler=ExportCsv', '/Reports?handler=ExportJobsCsv', '/Reports?tab=barcodes&show=serials', '/Reports?tab=checkout', '/Reports?tab=jobs', '/api/clients/1/history',
-        '/api/clients/1/history.csv', '/api/inventory/item/2']);
+        '/api/clients/1/history.csv', '/api/inventory/item/2', '/api/services/1']);
+});
+
+test('what a checkout belongs to (#461) shows nowhere while its module is off, and while there is no entry nothing but the way to the module is new', async (t) => {
+    const { file, turn, ask } = await matrix(t), item = (target: string, pattern: string): Asked => ({ entry: GET.find((r) => r.pattern === pattern)!, target });
+    const asked = [...ASKED.filter(({ handler, entry }) => handler !== 'DownloadBackup' && !/services/i.test(entry.pattern)), item('/api/inventory/status/2', '/api/inventory/status/{id:int}'), item('/api/inventory/status/5', '/api/inventory/status/{id:int}')];
+    const link = (id: string): void => { for (const table of ['CheckoutRecords', 'KitCheckouts']) sql(file, `UPDATE ${table} SET ServiceId = ${id}`); };
+    const answers = (on: boolean): Promise<Map<string, string>> => { turn(state('', (key) => key !== 'audit' && (on || key !== 'services'))); return answersOf(file, ask, asked); };
+    link('NULL');
+    await answers(false);
+    const before = await answers(false);
+    link('1');
+    assert.deepEqual(differ(before, await answers(false)), [], 'the module is off');
+    const named = differ(before, await answers(true)).filter((at) => /^Admin \/(api|$)/.test(at));
+    assert.ok(named.includes('Admin /api/inventory/status/2') && named.includes('Admin /'), `with the module on it is there: ${named.join(' ')}`);
+    sql(file, 'DELETE FROM ClientServices');
+    const gone = await answers(true);
+    link('NULL');
+    const none = await answers(true);
+    assert.deepEqual(differ(gone, none), [], 'an Id that leads nowhere counts as none');
+    /** Without the link in the menu, what the scripts are told of the name, the scripts themselves, and the hidden selects. */
+    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/Services"[\s\S]*?<\/a>/g, '').replace(/,?"services":\{[^}]*\}/g, '').replace(/\s*<script src="\/js\/service-[^>]*><\/script>/g, '').replace(/\s*<div class="[^"]*" data-service-pick>[\s\S]*?<\/div>/g, '')
+        .replace(/"services":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    const other = [...none].filter(([at, text]) => bare(text) !== bare(before.get(at)!)).map(([at]) => at.replace(/^\w+ (\/\w*).*/, '$1'));
+    assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide'], 'the guide and the list of the modules');
 });
 
 test('the reader of a page finds a dead link, form, handler, tab, section and script', () => {

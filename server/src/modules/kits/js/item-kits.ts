@@ -6,6 +6,9 @@ itemParts.push({ module: 'kits', view: setupViewKit, edit: editKit, beforeSave: 
 
 const kitField = (name: string) => document.getElementById(`kit-${name}`) as HTMLInputElement;
 
+/** The choice of what is agreed with the client (#461), which is there while that module is on */
+const kitService = () => document.getElementById('kit-co-service') as HTMLSelectElement | null;
+
 function kitLostButton(k: KitCheckout): string {
     return `<button type="button" class="btn btn-link il-link-risk" onclick="handleKitLost(${k.id})">${t('Mark Lost')}</button>`;
 }
@@ -18,6 +21,7 @@ function kitCheckOutPanel(): string {
             <div class="il-f il-full"><label for="kit-co-by">${t('Borrower')}</label>
                 <div class="position-relative"><input type="text" id="kit-co-by" class="form-control" placeholder="${esc(t('Search by name…'))}" autocomplete="off">
                 <input type="hidden" id="kit-co-client-id"><div id="kit-co-dd" class="client-list d-none"></div></div></div>
+            ${window.servicePick?.html('kit-co-service', { box: 'il-f il-full', label: '', select: 'form-select' }) ?? ''}
             <div class="il-f${hasJobs ? '' : ' il-full'}"><label for="kit-co-qty">${t('Kits')}</label>
                 <div class="il-step"><button type="button" data-step="-1" tabindex="-1" aria-hidden="true"><i class="bi bi-dash-lg"></i></button>
                     <input type="number" id="kit-co-qty" value="1" min="1" inputmode="numeric">
@@ -34,6 +38,8 @@ function setupViewKit(s: ItemDetails): void {
     if (s.itemType !== 'Kit' || !_canBook) return;
     clientField(kitField('co-by'), kitField('co-client-id'), document.getElementById('kit-co-dd')!,
         { failed: message => showAlert('modal-alert', message, 'danger') });
+    window.servicePick?.add(kitService()!, () => parseInt(kitField('co-client-id')?.value) || null, { scan: code => deskTake(code) });
+    window.servicePick?.check();
     bookForm(document.getElementById('kit-co-form') as HTMLFormElement, handleKitCheckout);
 }
 
@@ -75,7 +81,7 @@ function runKitAction(path: string, body: () => KitOut | null, successMsg: strin
             if (isKept && !keptClient.get()) { if (keptClient.late(since)) handleKitCheckout(); else sayReleased(); return; }
             runKitAction(path, () => ({ ...data, allowPartialFallback: true }), successMsg, item.booking);
         };
-    }, { fields: { 'kit-co-by': '', 'kit-co-client-id': '', 'kit-co-job': '', 'kit-co-qty': '1' }, after });
+    }, { fields: { 'kit-co-by': '', 'kit-co-client-id': '', 'kit-co-job': '', 'kit-co-qty': '1', 'kit-co-service': '' }, after });
 }
 
 /** What the form says; without a borrower it asks for one, or for the number of kits, and there is nothing to send. */
@@ -89,7 +95,7 @@ function kitFromForm(): KitOut | null {
     const quantity = piecesFrom(kitField('co-qty').value);
     if (quantity === null) { showAlert('modal-alert', noQuantity(), 'danger'); return null; }
     kitField('shortage').classList.add('d-none');    // of the try before
-    return { quantity, checkedOutBy, clientId: parseInt(kitField('co-client-id').value) || null, jobNumber: jobNumberFrom('kit-co-job') };
+    return { quantity, checkedOutBy, clientId: parseInt(kitField('co-client-id').value) || null, jobNumber: jobNumberFrom('kit-co-job'), serviceId: window.servicePick?.value(kitService()) || undefined };
 }
 window.handleKitCheckout = () => keptClient.lapsed(kitField('co-by')) ? sayReleased() : runKitAction('checkout', kitFromForm, t('Kit checked out.'));
 

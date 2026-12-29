@@ -26,6 +26,9 @@ export const opener = (itemId: number | null, name: string, below: Html): Html =
 /** The serial number of the piece a row is about (#10), the first word of the line below the name. */
 export const serialPart = (serial: string | null): string | null => (serial === null ? null : `S/N ${serial}`);
 
+/** The contract with the client a checkout belongs to (#461), after what such an entry is called. */
+export const servicePart = ({ services, texts: { t } }: PageContext, name: string | null): string | null => (name === null || services === null ? null : t('{0}: {1}', services.one, name));
+
 /** The name a button gives the item it is about: Drill (S/N FXC). */
 export const namedPiece = (name: string, serial: string | null): string => itemText({ name }, { unit: serial === null ? null : { serialNumber: serial } });
 

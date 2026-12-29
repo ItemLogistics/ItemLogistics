@@ -52,6 +52,7 @@ window.doCheckout = () => {
     const sent = {
         itemId: item.id, checkedOutBy: name, clientId: client ? client.id : parseInt(scanField('checkout-client-id').value) || null,
         quantity, notes: scanNotes('action-notes'), jobNumber: jobNumberFrom('action-job'),
+        serviceId: window.servicePick?.value(document.getElementById('checkout-service')) || undefined,
         // A piece with a serial number, and whether it was on the shelf if that was asked
         ...(item.unit ? { unitId: item.unit.id, recordId: saidThere(scanPart('reusable-actions')) } : {})
     };
@@ -61,6 +62,7 @@ window.doCheckout = () => {
             for (const id of ['checkout-client-input', 'checkout-client-id']) scanField(id).value = '';
             showScanPart('checkout-client-dd', false);
             clearJobNumber('action-job');
+            window.servicePick?.check();
         }
         sayBooked(client ? t('Checked out to {0}.', name) : t('Checked out successfully.'), no);
     }), t('Check out failed.'));

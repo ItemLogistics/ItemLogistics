@@ -157,11 +157,11 @@
 </i>
 "Clients"
 </a>
-<a class="topnav-link" href="/Services" title="Contracts">
+<a class="topnav-link" href="/Services" title="S <i>Sub Services</i>">
 <i class="bi bi-file-earmark-text">
 </i>
 <span class="nav-name">
-"Contracts"
+"S <i>Sub Services</i>"
 </span>
 </a>
 <a class="topnav-link" href="/Reports">
@@ -217,7 +217,7 @@
 <div class="position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index:1200">
 </div>
 <script id="app-config" type="application/json">
-"{\"tz\":\"Europe/Berlin\",\"canManage\":true,\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"orders\":false,\"services\":true,\"numbers\":true,\"asset-number\":false,\"maintenance\":true,\"machines\":true,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true,\"audit\":true},\"currency\":\"$\",\"services\":{\"all\":\"Contracts\",\"one\":\"Contract\"}}"
+"{\"tz\":\"Europe/Berlin\",\"canManage\":true,\"modules\":{\"sds\":true,\"cost\":true,\"forecast\":true,\"webhooks\":true,\"api\":true,\"kits\":true,\"jobs\":true,\"orders\":false,\"services\":true,\"numbers\":true,\"asset-number\":false,\"maintenance\":true,\"machines\":true,\"email\":true,\"lookup\":true,\"reports\":true,\"labels\":true,\"search\":true,\"audit\":true},\"currency\":\"$\",\"services\":{\"all\":\"S \\u003Ci\\u003ESub Services\\u003C/i\\u003E\",\"one\":\"S \\u003Ci\\u003ESub Services\\u003C/i\\u003E\"}}"
 </script>
 <script src="/lib/bootstrap/js/bootstrap.bundle.min.js">
 </script>
@@ -239,11 +239,11 @@
 </button>
 </div>
 <div class="modal-body">
-<a class="menu-item" href="/Services" title="Contracts">
+<a class="menu-item" href="/Services" title="S <i>Sub Services</i>">
 <i class="bi bi-file-earmark-text">
 </i>
 <span class="nav-name">
-"Contracts"
+"S <i>Sub Services</i>"
 </span>
 </a>
 <a class="menu-item" href="/Reports">
@@ -627,6 +627,16 @@
 "Please enter a name."
 </div>
 </div>
+<div class="il-f il-full d-none" data-service-pick="">
+<label class="" for="co-service">
+"S <i>Sub Services</i>"
+</label>
+<select autocomplete="off" class="form-select" id="co-service">
+<option selected="" value="">
+"No entry"
+</option>
+</select>
+</div>
 <div class="il-f">
 <label for="co-qty">
 "Qty"
@@ -838,6 +848,11 @@
 <button class="btn il-btn d-none" id="audit-show-more" onclick="showMoreAudit()" type="button">
 "Show more"
 </button>
+<a class="btn il-btn" href="/Reports?tab=audit" id="audit-report">
+<i aria-hidden="true" class="bi bi-shield-check">
+</i>
+"Show in the report"
+</a>
 </div>
 </div>
 </div>
@@ -853,6 +868,10 @@
 <script src="/js/client-pick.js?v=<v>">
 </script>
 <script src="/js/kept-client.js?v=<v>">
+</script>
+<script src="/js/service-pick.js?v=<v>">
+</script>
+<script src="/js/service-link.js?v=<v>">
 </script>
 <script src="/js/item-level.js?v=<v>">
 </script>
@@ -1452,6 +1471,16 @@
 <div class="il-err d-none" id="checkout-client-err" role="alert">
 "Please enter a name."
 </div>
+</div>
+<div class="il-f il-full d-none" data-service-pick="">
+<label class="" for="checkout-service">
+"S <i>Sub Services</i>"
+</label>
+<select autocomplete="off" class="form-select" id="checkout-service">
+<option selected="" value="">
+"No entry"
+</option>
+</select>
 </div>
 <div class="il-f">
 <label for="action-qty">

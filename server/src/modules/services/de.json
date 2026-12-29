@@ -1,14 +1,17 @@
 {
   "Add entry": "Eintrag hinzufügen",
+  "Assign checkouts": "Ausleihen zuordnen",
+  "Assign entry": "Eintrag zuordnen",
   "Contracts": "Verträge",
   "Edit entry": "Eintrag bearbeiten",
   "Ends soon": "Endet bald",
   "It is shown under this name in every language. If the field is empty, it is called \"Contracts\".": "Unter diesem Namen steht es in jeder Sprache. Ist das Feld leer, heißt es „Verträge“.",
-  "Keep what is agreed with a client, such as maintenance, software updates or response times.": "Festhalten, was mit einem Kunden vereinbart ist, etwa Wartung, Softwareupdates oder Reaktionszeiten.",
+  "Keep what is agreed with a client, such as maintenance, software updates or response times. The matching entry can be chosen at a checkout.": "Festhalten, was mit einem Kunden vereinbart ist, etwa Wartung, Softwareupdates oder Reaktionszeiten. Bei einer Ausleihe lässt sich der passende Eintrag auswählen.",
   "Name of the module in the menu": "Name des Moduls im Menü",
   "Name, number or client…": "Name, Nummer oder Kunde…",
   "No end": "Unbefristet",
-  "Not ended": "Nicht beendet",
+  "Not ended or still out": "Nicht beendet oder noch ausgeliehen",
   "Not started yet": "Noch nicht begonnen",
-  "{0}: {1}": "{0}: {1}"
+  "Nothing is out under it.": "Dazu ist nichts ausgeliehen.",
+  "Out under it": "Dazu ausgeliehen"
 }

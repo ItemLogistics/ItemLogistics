@@ -279,6 +279,9 @@ line "Set aside", the orders of a client, a Viewer, and in German on a phone, li
 customer number and its days, changed by two people at once, one whose answer is lost, "Save" while a scanned number is looked up, one deleted and one that a checkout names, the
 window of a client and the question before it is deleted, the list with its search and filter, a Manager, a Viewer and Staff, a name of 40 characters in the menu at 900 px, also
 beside a kept client, and in German on a phone, upright and sideways.
+`t-service-checkout` covers what a checkout belongs to of what is agreed with its client (#461): the choice in the item window, at a kit, in the scan window, "Scan several", on the Terminal
+and at the hand over of a prepared order; it is gone with another client, stays for the one that is kept until that one is released by hand or after 10 minutes, and swallows no scan; a
+list that goes out again after its entry has ended; "Assign entry", "Assign checkouts" and "Out under it"; Viewer, Staff and Manager; and in German on a phone, upright and sideways.
 `t-parts` covers parts in machines (#11), put in through the route while the module is off otherwise, so what is inside stays seen: the view of the part names its machine and that of the machine
 its parts, also the part in a part; Staff take some out in the view, the scan window and the Terminal, each row its own record; a
 piece in a machine is not handed out; the number of a client's machine opens its card, from the desk field too; a part and then a shelf

@@ -39,11 +39,11 @@ const scripts = (page: string): string[] => [...page.matchAll(/<script src="\/js
 const BODY = { name: 'SLA', number: 'V-1', startsOn: '2026-01-01', endsOn: '2027-01-14', notes: 'by phone' };
 
 test('add, change, read and delete: the answers, what has ended last, and unknown Ids', async (t) => {
-    const s = fixture(t), full = { id: 1, ...BODY, state: 'soon', client: { id: 4, name: 'Ada Miller' } };
+    const s = fixture(t), full = { id: 1, ...BODY, state: 'soon', client: { id: 4, name: 'Ada Miller' } }, nothing = { out: [], lost: [], others: [] };
     const booked = async (action: string, body: Json): Promise<Json> => { const [status, type, text] = await s.post(action, body); assert.deepEqual([status, type], [200, JSON_TYPE], text); return JSON.parse(text) as Json; };
     assert.deepEqual(await booked('add', { requestId: 'r1', clientId: 4, ...BODY }), full);
     assert.deepEqual(await booked('add', { requestId: 'r1', clientId: 4, ...BODY }), full, 'the same request again');
-    assert.deepEqual(await s.read('/api/services/1'), [200, full]);
+    assert.deepEqual(await s.read('/api/services/1'), [200, { ...full, ...nothing }]);
     // Another client in the body of a change is not read
     assert.deepEqual(await booked('change', { id: 1, clientId: 5, ...BODY, name: 'Updates', endsOn: '2026-12-15' }), { ...full, name: 'Updates', endsOn: '2026-12-15', state: 'ended' });
     await booked('add', { clientId: 4, name: 'Maintenance' });
@@ -110,6 +110,22 @@ test('the page: what has not ended, the earliest end first; the search, the clie
     assert.ok(textOf(await fixture(t).page()).includes('Nothing here.'));
 });
 
+test('one that has ended stands at the top of the list while something is out under it, with how much; what was lost alone does not keep it there', async (t) => {
+    const s = fixture(t), drill = s.drill('Drill', 9), { id } = await s.entry({ name: 'Old', endsOn: '2026-12-15' });
+    await s.entry();
+    await s.entry({ name: 'Soon', endsOn: '2026-12-20' });
+    const [one, two, lost] = [await s.out(drill, null, { quantity: 3 }), await s.out(drill), await s.out(drill)];
+    for (const record of [one, two, lost]) s.link('CheckoutRecords', record, id);
+    await s.lose(lost);
+    const soon = 'Soon Ada Miller End Dec 20, 2026 Ends soon', none = 'Maintenance Ada Miller No end Active';
+    assert.deepEqual(rowsOf(await s.page()), ['Old Ada Miller End Dec 15, 2026 Ended Checkouts 2 1 lost', soon, none]);
+    assert.equal(rowsOf(await s.page('/Services', { lang: 'de' }))[0], 'Old Ada Miller Ende 15. Dez. 2026 Beendet Ausleihen 2 1 verloren');
+    assert.match(await s.page(), /<option value="current" selected="selected">Not ended or still out<\/option>/);
+    for (const record of [one, two]) await s.back(record);
+    assert.deepEqual(rowsOf(await s.page()), [soon, none]);
+    assert.deepEqual(rowsOf(await s.page('/Services?show=ended')), ['Old Ada Miller End Dec 15, 2026 Ended Checkouts 0 1 lost']);
+});
+
 test('each role gets what it may do, and the window or the form the address asks for', async (t) => {
     const s = fixture(t);
     await s.entry();
@@ -117,11 +133,12 @@ test('each role gets what it may do, and the window or the form the address asks
         const page = await s.page('/Services?client=4&add=1', { role }), books = role === 'Admin' || role === 'Manager';
         for (const part of ['id="service-add"', 'id="serviceEditModal"', 'id="serviceDeleteModal"', 'id="service-edit"', 'id="service-names"']) assert.equal(page.includes(part), books, `${role} ${part}`);
         assert.ok(page.includes('id="serviceViewModal"'), role);
-        assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: true } : {}), client: { id: 4, name: 'Ada Miller' } }, ['service-words', 'services']], role);
+        assert.deepEqual([block(page), scripts(page)], [{ open: null, ...(books ? { add: true } : {}), ...(role === 'Viewer' ? {} : { canAssign: true }), client: { id: 4, name: 'Ada Miller' } },
+            [...(role === 'Viewer' ? [] : ['service-pick', 'service-link']), 'service-words', 'service-out', 'services']], role);
         assert.match(page, /<a href="\/Services" class="topnav-link active" aria-current="page" title="Contracts">/);
     }
-    assert.deepEqual(block(await s.page('/Services?open=1')), { open: 1 });
-    assert.deepEqual(block(await s.page('/Services?client=99&open=x')), { open: null });
+    assert.deepEqual(block(await s.page('/Services?open=1')), { open: 1, canAssign: true });
+    assert.deepEqual(block(await s.page('/Services?client=99&open=x')), { open: null, canAssign: true });
 });
 
 test('a chosen name stands in the menu, on the page and for the scripts, in every language; markup is text everywhere', async (t) => {
@@ -154,9 +171,11 @@ test('the scripts of the Terminal, which has a block of its own, get the name to
 test('the Clients page reads the entries of a client only while the module is on and there is any', async (t) => {
     const s = fixture(t), has = async (role = 'Manager'): Promise<string[]> => scripts(await s.page('/Clients', { role }));
     const bare = async () => (await s.page('/Clients')).replace(/((?:RequestVerificationToken" type="hidden"|id="af-token") value=)"[^"]*"/g, '$1'), plain = await bare();
-    assert.deepEqual(await has(), []);
-    const { id } = await s.entry(), both = ['service-words', 'client-services'];
-    assert.deepEqual([await has(), await has('Viewer')], [both, both]);
+    // What a checkout needs is there as soon as the module is on: a page stays open, and the first entry can come meanwhile
+    const book = ['service-pick', 'service-link'], both = ['service-words', 'client-services'];
+    assert.deepEqual([await has(), await has('Viewer')], [book, []]);
+    const { id } = await s.entry();
+    assert.deepEqual([await has(), await has('Viewer')], [[...book, ...both], both]);
     // One that an older release left behind counts as none
     sql(s.file, 'UPDATE ClientServices SET ClientId = 77 WHERE Id = ?', id);
     assert.deepEqual((await bare()).split('\n'), plain.split('\n'));

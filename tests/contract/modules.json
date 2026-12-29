@@ -210,7 +210,8 @@
       "GET /api/clients/{id:int}/services",
       "POST /api/services/add",
       "POST /api/services/change",
-      "POST /api/services/delete"
+      "POST /api/services/delete",
+      "POST /api/services/assign"
     ],
     "pages": [
       "pages/services",

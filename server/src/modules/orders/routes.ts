@@ -10,7 +10,7 @@
 //   POST /api/orders/{id:int}/add           {requestId, itemId, unitId, quantity, recordId}                          {id, line, wasInCheckAt}
 //        409 {error, ask: "where", choices} when it is not certain where the piece was; recordId of the same request answers it, 0: on the shelf
 //   POST /api/orders/{id:int}/putback       {requestId, lines}                                                       {id}
-//   POST /api/orders/{id:int}/handover      {requestId, lines, clientId, forName, jobNumber}                         {id, ended}
+//   POST /api/orders/{id:int}/handover      {requestId, lines, clientId, forName, jobNumber, serviceId}              {id, ended}
 //   POST /api/orders/{id:int}/cancel        {requestId, lines, locationId}, lines: all of it                         {id, outcome}
 // A line is {itemId, unitId, quantity}. Only the two that begin something belong to the module: an open order must be finished, also while it is off.
 import type { Hono } from 'hono';
@@ -44,7 +44,7 @@ const READY = { ready: { type: 'bool', required: true } } as const;
 const ADD = { requestId: 'string?', itemId: 'int', unitId: 'int?', quantity: { type: 'int', default: 1 }, recordId: 'int?' } as const;
 const LINES = { type: 'list', of: { itemId: 'int', unitId: 'int?', quantity: 'int' } } as const;
 const PUT_BACK = { requestId: 'string?', lines: LINES } as const;
-const HAND_OVER = { requestId: 'string?', lines: LINES, clientId: 'int?', forName: 'string?', jobNumber: 'string?' } as const;
+const HAND_OVER = { requestId: 'string?', lines: LINES, clientId: 'int?', forName: 'string?', jobNumber: 'string?', serviceId: 'int?' } as const;
 const CANCEL = { requestId: 'string?', lines: LINES, locationId: 'int?' } as const;
 
 /**

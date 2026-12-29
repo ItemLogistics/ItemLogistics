@@ -11,7 +11,7 @@ import { addUnit } from './stock-read-helpers.ts';
 
 const OUT: RecordRow = {
     id: 12, itemId: 7, checkedOutBy: 'Ada Example', quantity: 2, checkedOutAt: '2026-12-22 08:05:09.1239876', checkedInAt: null, isLost: false,
-    notes: 'Süd "B"', clientId: 1, jobNumber: 'J-320', writtenOffAt: null, writtenOffBy: null, kitCheckoutId: 4, unit: null, installedIn: null, comesBack: null, installedFor: null,
+    notes: 'Süd "B"', clientId: 1, jobNumber: 'J-320', writtenOffAt: null, writtenOffBy: null, kitCheckoutId: 4, unit: null, installedIn: null, comesBack: null, installedFor: null, serviceId: null,
 };
 
 test('recordJson: every member in its order, null written out, the kit checkout left out', () => {
@@ -42,7 +42,7 @@ test('recordRow: a row with every column, and one with only the required ones', 
     });
     assert.deepEqual(read(13), {
         id: 13, itemId: 7, checkedOutBy: '', quantity: 1, checkedOutAt: '2026-12-22 08:05:09', checkedInAt: null, isLost: false, notes: null,
-        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn: null, comesBack: null, installedFor: null,
+        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn: null, comesBack: null, installedFor: null, serviceId: null,
     });
 });
 

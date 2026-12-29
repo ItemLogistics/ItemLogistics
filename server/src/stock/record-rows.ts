@@ -9,18 +9,19 @@ export function insertRecord(change: StockChange, record: Omit<RecordRow, 'id'>)
     const machine = (kind: MachineRef['kind']): bigint | null => (record.installedIn?.kind === kind ? int(record.installedIn.id) : null);
     const id = insert(db, `INSERT INTO "CheckoutRecords" ("InventoryItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
         "IsLost", "Notes", "ClientId", "JobNumber", "WrittenOffAt", "WrittenOffBy", "KitCheckoutId", "UnitId", "InstalledInUnitId", "InstalledInClientMachineId", "ComesBack",
-        "InstalledForClientId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        "InstalledForClientId", "ServiceId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         int(record.itemId), record.checkedOutBy, int(record.quantity), record.checkedOutAt, record.checkedInAt, int(record.isLost ? 1 : 0),
             record.notes, record.clientId === null ? null : int(record.clientId), record.jobNumber, record.writtenOffAt, record.writtenOffBy,
             record.kitCheckoutId === null ? null : int(record.kitCheckoutId),
             record.unit === null ? null : int(record.unit.id), machine('own'), machine('client'),
-            record.comesBack === null ? null : int(record.comesBack ? 1 : 0), record.installedFor === null ? null : int(record.installedFor));
+            record.comesBack === null ? null : int(record.comesBack ? 1 : 0), record.installedFor === null ? null : int(record.installedFor),
+            record.serviceId === null ? null : int(record.serviceId));
     return { id, ...record };
 }
 
 /**
- * Splits pieces off an open record into a record of their own, a copy with every other column (the kit it belongs to
- * and the machine it is in too, whether it is in check, and the prepared order it is set aside in), so that a part can be booked alone. The sum stays, so no counter changes. A record of a
+ * Splits pieces off an open record into a record of their own, a copy with every other column (the kit and
+ * the contract it belongs to and the machine it is in too, whether it is in check, and the prepared order it is set aside in), so that a part can be booked alone. The sum stays, so no counter changes. A record of a
  * numbered piece has one piece, so it is never split.
  */
 export function splitOff(change: StockChange, record: RecordRow, quantity: number): RecordRow {

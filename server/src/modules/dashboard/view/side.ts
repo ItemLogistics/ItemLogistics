@@ -8,7 +8,7 @@ import { frameFlags } from '../../../pages/layout/flags.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { lastInstalledText } from '../../../stock/where-text.ts';
 import type { DashboardSummary } from '../summary.ts';
-import { holder, line, more, opener, pieces, reports, serialPart } from './parts.ts';
+import { holder, line, more, opener, pieces, reports, serialPart, servicePart } from './parts.ts';
 
 type Texts = PageContext['texts'];
 
@@ -52,7 +52,7 @@ function otherOut(ctx: PageContext, s: DashboardSummary): Html | string {
     <section>
         <div class="il-bar"><h2>${t('Other checkouts')}</h2><span class="il-cnt">${list.count}</span><span class="il-all">${all(texts, s.items.out, html`state=out`)}</span></div>
         <ul id="co-rows">${join(list.rows.map((r) => html`
-            <li class="il-line">${opener(r.itemId, r.itemName, line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), ctx.place(r.itemLocation)))}<span class="il-when">${
+            <li class="il-line">${opener(r.itemId, r.itemName, line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), ctx.place(r.itemLocation), servicePart(ctx, r.service)))}<span class="il-when">${
         r.daysOut <= 0 ? t('today') : tn(r.daysOut, '{0} day ago', '{0} days ago')}</span></li>`))}
         </ul>
         <div class="il-turn" id="co-pg-bar"><span id="co-pg-range"></span>${list.rows.length <= 10 ? '' : html`

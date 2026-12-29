@@ -45,6 +45,8 @@ export interface CheckoutRecord {
     readonly asset: string | null;
     /** The condition of that piece (#455), null without one */
     readonly condition: Condition | null;
+    /** What was agreed with the client that it belongs to (#461), by Id; it can lead nowhere. */
+    readonly serviceId: number | null;
 }
 
 /** Where a checkout stands, the untranslated text. */
@@ -63,6 +65,7 @@ function record(r: Row): CheckoutRecord {
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
         check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']), ...(order === null ? {} : { order }) }, installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : Boolean(r['ComesBack']), installedFor: idColumn(r['InstalledForClientId'], 'InstalledForClientId'), inMachine: Boolean(r['InMachine']),
         serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']), unitId: idColumn(r['UnitId'], 'UnitId'), asset: textColumn(r['AssetNumber']), condition: conditionOf(r),
+        serviceId: idColumn(r['ServiceId'], 'ServiceId'),
     };
 }
 

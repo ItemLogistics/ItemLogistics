@@ -6,6 +6,8 @@ declare function deskScan(): Promise<boolean> | null;
 declare function deskOpen(hit: DeskHit, code?: string): Promise<void> | void;
 /** What "Add Item" does for a text that finds nothing; null: not for this visitor or this text. */
 declare function deskAdd(text: string, scanned?: boolean): (() => void) | null;
+/** A scan that was typed into a choice in the view of an item. */
+declare function deskTake(code: string): void;
 /** "Scan several" of the desk field */
 declare function scanSeveralNow(): void;
 /** Opens the scan window from the view of an item, then runs this. */
@@ -24,6 +26,8 @@ interface DeskOwnKeys {
     place?: HTMLInputElement | null;
     before?: string;
     client?: string;
+    /** What was chosen of what is agreed with that client (#461) */
+    service?: number | null;
 }
 /** A code was scanned in the view of an item; borrower: the field it was typed into, if it is one */
 interface DeskFrom {

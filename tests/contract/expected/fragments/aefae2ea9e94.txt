@@ -1,7 +1,9 @@
 <script id="services-page" type="application/json">
-"{\"open\":null}"
+"{\"open\":null,\"add\":true,\"canAssign\":true,\"client\":{\"id\":1,\"name\":\"Ada Example\"}}"
 </script>
 <script src="/js/service-words.js?v=<v>">
+</script>
+<script src="/js/service-out.js?v=<v>">
 </script>
 <script src="/js/services.js?v=<v>">
 </script>

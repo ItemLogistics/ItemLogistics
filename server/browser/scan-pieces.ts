@@ -25,7 +25,7 @@ window.scanPieces = (function () {
         return !(unit.history || []).some(function (r) { return Date.parse(r.checkedInAt!) >= since; });
     }
     function choice(group: ScanGroup): ScanGroup {
-        return { id: group.id, ids: group.ids, check: group.check, installed: group.installed, checkedOutBy: group.checkedOutBy, checkedOutAt: group.checkedOutAt, jobNumber: group.jobNumber, quantity: 1,
+        return { id: group.id, ids: group.ids, check: group.check, installed: group.installed, checkedOutBy: group.checkedOutBy, checkedOutAt: group.checkedOutAt, jobNumber: group.jobNumber, service: group.service, quantity: 1,
             label: inOrder(group) ? t('This is the one from {0}', t('Prepared order {0}', group.check!.order!.id)) : group.check ? t('It was in check at {0}', checkPlace(group) || '-') : t('This is the one from {0}', group.installed ? machineChoice(group.installed) : group.checkedOutBy) };
     }
     // Parts that stay with a client in a machine (#11): they are out for years, so a row means them only when they are chosen. And what is set aside, which is refused then

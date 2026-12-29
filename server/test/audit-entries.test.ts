@@ -395,7 +395,7 @@ const into = (itemId: number, installedIn: MachineRef, checkedOutBy: string, qua
     c.log('CheckOut', itemId, 'in');
     return insertRecord(c, {
         itemId, checkedOutBy, quantity, checkedOutAt: c.at, checkedInAt: null, isLost: false, notes: null, clientId: null, jobNumber: null,
-        writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn, comesBack: installedIn.kind === 'client' ? true : null, installedFor: installedIn.kind === 'client' ? 3 : null,
+        writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit: null, installedIn, comesBack: installedIn.kind === 'client' ? true : null, installedFor: installedIn.kind === 'client' ? 3 : null, serviceId: null,
     });
 };
 const MACHINE = "INSERT INTO ClientMachines (Id, ClientId, Name, Number, NumberKey, CreatedAt) VALUES (5, 3, 'PC of Geheim', 'p-1', 'P-1', 'x')";

@@ -51,6 +51,7 @@ ${g.table(['Was', 'Admin', 'Manager', 'Mitarbeiter', 'Betrachter'], [
     ['Artikel in Bereitstellungen bereitlegen und übergeben', g.yes, g.yes, g.yes, g.no],
     ['Verträge ansehen', g.yes, g.yes, g.yes, g.yes],
     ['Verträge anlegen, ändern und löschen', g.yes, g.yes, g.no, g.no],
+    ['Ausleihen einem Vertrag zuordnen', g.yes, g.yes, g.yes, g.no],
     ['Artikel in Wartung geben und zurücknehmen', g.yes, g.yes, g.no, g.no],
     ['Artikel und Kisten durch Scannen umlagern, Prüfplätze benutzen', g.yes, g.yes, g.yes, g.no],
     ['Am Terminal arbeiten', g.yes, g.yes, g.yes, g.no],

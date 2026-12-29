@@ -26,6 +26,7 @@ import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
 import { machineText, PART_LOG } from './machines.ts';
 import { insertRecord } from './record-rows.ts';
+import { serviceFor, serviceOfFound } from './services.ts';
 import { FreePlaces, type Possible } from './unit-places.ts';
 import { linkNamed, pieceOf, refuseSetAside, refuseUnlessOnShelf, refuseUnlessTakeable } from './unit-write.ts';
 import { itemText, pieceCounts } from './units.ts';
@@ -49,6 +50,8 @@ export interface CheckOut {
     readonly unitId?: number | null;
     /** Where that piece was, when others are out without a number: 0: on the shelf; else on this open record, and is refused. null: nobody said it. */
     readonly recordId?: number | null;
+    /** What was agreed with the client that it belongs to (#461); one that does not fit counts as none. */
+    readonly serviceId?: number | null;
 }
 
 /** The item part of a webhook payload; quantity as it is after the change. */
@@ -131,7 +134,7 @@ export function checkOut(change: StockChange, input: CheckOut, can?: Possible): 
     const unit = pieceToTake(change, item, input, can);
 
     const { clientId, name } = findBorrower(change.db, input.clientId ?? null, input.checkedOutBy);
-    return lend(change, item, { quantity: input.quantity, unit, notes: input.notes, clientId, name, job: jobNumber(input.jobNumber) });
+    return lend(change, item, { quantity: input.quantity, unit, notes: input.notes, clientId, name, job: jobNumber(input.jobNumber), serviceId: serviceFor(change, clientId, input.serviceId) });
 }
 
 /** What goes to whom. */
@@ -142,13 +145,15 @@ export interface Loan {
     readonly clientId: number | null;
     readonly name: string;
     readonly job: string | null;
+    /** As serviceFor (services.ts) found it */
+    readonly serviceId: number | null;
 }
 
 /** The booking of a checkout, once it is certain that the pieces are there: on the shelf (checkOut), or in the prepared order they are handed over from (order-book.ts). */
-export function lend(change: StockChange, item: StockItem, { quantity, unit, notes, clientId, name, job }: Loan): Booked {
+export function lend(change: StockChange, item: StockItem, { quantity, unit, notes, clientId, name, job, serviceId }: Loan): Booked {
     const record = insertRecord(change, {
         itemId: item.id, checkedOutBy: name, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false,
-        notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null,
+        notes, clientId, jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null, serviceId,
     }), what = itemText(item, record);
     setCheckedOut(change, item, item.checkedOut + quantity);
     change.log('CheckOut', item.id, `'${name}' checked out ${quantity}x '${what}'${jobSuffix(job)}`);
@@ -269,8 +274,9 @@ export function markFound(change: StockChange, recordId: number, notes: string |
 }
 
 function findOne(change: StockChange, item: StockItem, old: RecordRow, notes: string | null): RecordRow {
-    const record = { ...old, isLost: false, checkedInAt: null, notes: notes ?? old.notes };
-    run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 0, "CheckedInAt" = NULL, "Notes" = ? WHERE "Id" = ?', record.notes, int(record.id));
+    const record = { ...old, isLost: false, checkedInAt: null, notes: notes ?? old.notes, serviceId: serviceOfFound(change, old) };
+    run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 0, "CheckedInAt" = NULL, "Notes" = ?, "ServiceId" = ? WHERE "Id" = ?',
+        record.notes, record.serviceId === null ? null : int(record.serviceId), int(record.id));
     setCounters(change, item, item.checkedOut + record.quantity, item.lost - record.quantity);
     change.log('Found', item.id, `${record.quantity}x '${itemText(item, record)}' marked as found (was checked out by '${record.checkedOutBy}')`);
     recordEvent(change, 'item.found', item, record);

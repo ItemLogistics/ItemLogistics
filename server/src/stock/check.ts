@@ -80,7 +80,7 @@ function startCheck(change: StockChange, itemId: number, quantity: number, place
     const item = itemOr(change, itemId);
     const { id } = insertRecord(change, {
         itemId, checkedOutBy: storedHolder(place.name), quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null,
-        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null,
+        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null, serviceId: null,
     });
     run(change.db, 'INSERT INTO "CheckRecords" ("CheckoutRecordId", "LocationId") VALUES (?, ?)', int(id), int(place.id));
     setCheckedOut(change, item, item.checkedOut + quantity);

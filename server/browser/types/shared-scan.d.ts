@@ -40,6 +40,8 @@ interface ScanGroup {
     /** When the newest of them went out */
     newest?: string;
     jobNumber?: string | null;
+    /** What it belongs to of what is agreed with its client (#461) */
+    service?: ServiceNamed;
     /** What it is called, when that is not who has it */
     label?: string;
     unit?: UnitName;
@@ -93,6 +95,8 @@ interface ScanRequest {
     to: string | null;
     clientId: number | null;
     jobNumber: string | null;
+    /** What it belongs to of what is agreed with the client (#461), only when that was chosen */
+    serviceId?: number;
     /** The machine the list goes into: an own one, or one of a client. The server skips a name it does not know. */
     intoUnitId?: number;
     intoClientMachineId?: number;
@@ -152,6 +156,17 @@ interface ScanLook {
     close: string;
 }
 
+interface ScanRequests {
+    signedOut(): string;
+    otherAccount(): string;
+    /** Whether this failure says that the booking was not reached */
+    savedNothing(message: string): boolean;
+    /** Books the list. Refused: { error, row, discarded, asks }; else a text */
+    send(body: ScanRequest): Promise<ScanMoved>;
+    /** Asks whether it was booked; if not, it never will be. */
+    discard(requestId: string): Promise<ScanBooking | null>;
+}
+
 interface ScanListCore {
     /** The most rows the server takes at once, the days it knows a booked list, and the beginning of the keys on this device */
     MAX: number;
@@ -162,7 +177,9 @@ interface ScanListCore {
     count(rows: ScanRow[], target: ScanTarget | null): number;
     buttonText(rows: ScanRow[], target: ScanTarget | null): string;
     doneText(n: number, target: ScanTarget | null): string;
-    request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null): ScanRequest;
+    request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null): ScanRequest;
+    /** The requests about a list, in the name of the account the page is for */
+    requests(account: string, accountName: string): ScanRequests;
     /** What the page says about the bookings that are open; null: nothing. */
     openText(open: Pick<ScanOpen, 'more' | 'old'>): ScanOpenText | null;
     /** An element with its attributes and children; text stays text. */

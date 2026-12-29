@@ -7,6 +7,9 @@ interface OutRow {
     quantity: number;
     when: string;
     jobNumber?: string | null;
+    /** What it belongs to of what is agreed with its client (#461), and the button to change that, as markup */
+    service?: string;
+    assign?: string;
     notes?: string | null;
     serial?: string;
     /** The id of the checkout */

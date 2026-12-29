@@ -25,6 +25,7 @@ import { orderRows, type OrderRow } from '../../stock/order-list.ts';
 import { idsIn } from '../../stock/in-list.ts';
 import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
 import { installedByItem, machinesLater } from '../../stock/machines.ts';
+import { serviceJson } from '../../stock/service-read.ts';
 import type { MachineNames } from '../../stock/where-text.ts';
 
 /** The rows of a list that are shown, and how many there are. */
@@ -58,6 +59,8 @@ export interface OutRow extends Omit<ItemRow, 'itemId'> {
     readonly daysOut: number;
     /** The serial number of the piece (#10); null: none is known, or a kit */
     readonly serial: string | null;
+    /** The name of the contract with the client it belongs to (#461); null: none */
+    readonly service: string | null;
 }
 
 export interface InCheckRow extends ItemRow {
@@ -180,6 +183,8 @@ interface Checkout {
     /** The numbered piece it is about, and the shelf that has of its own */
     readonly serial: string | null;
     readonly shelf: string | null;
+    /** The contract it belongs to, of a member of a kit that is out that of the kit */
+    readonly serviceId: number | null;
 }
 
 function checkout(r: Row): Checkout {
@@ -190,12 +195,13 @@ function checkout(r: Row): Checkout {
         kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'), kitId: intOrNull(r['KitItemId'], 'KitItemId'),
         check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']), order: orderIn(r) }, isSettled: flag(r['IsSettled']), serial: textOrNull(r['SerialNumber']),
         shelf: textOrNull(r['OwnShelf']), installedIn: linkOf(r),
+        serviceId: intOrNull(r['ServiceId'], 'ServiceId'),
     };
 }
 
 const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId",
         "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", "u"."SerialNumber", "s"."Name" AS "OwnShelf",
-        "c"."InstalledInUnitId", "c"."InstalledInClientMachineId", ${MARK_COLUMNS},
+        "c"."InstalledInUnitId", "c"."InstalledInClientMachineId", ${MARK_COLUMNS}, CASE WHEN "kc"."CheckedInAt" IS NULL AND "kc"."IsLost" = 0 THEN "kc"."ServiceId" ELSE "c"."ServiceId" END AS "ServiceId",
         CASE WHEN "u"."RetiredAt" IS NULL AND "n"."LocationId" = "p"."Id" THEN 1 ELSE 0 END AS "IsSettled"
     FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "c"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId"
@@ -203,7 +209,7 @@ const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c
 const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND "c"."IsLost" = 0';
 
 /** The kits that are out without a piece of theirs being out: a checkout of no pieces, of the kit itself. */
-const kitsAlone = (db: Db): Checkout[] => all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."CheckedOutAt", "k"."ClientId", "k"."JobNumber", "k"."Notes"
+const kitsAlone = (db: Db): Checkout[] => all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."CheckedOutAt", "k"."ClientId", "k"."JobNumber", "k"."Notes", "k"."ServiceId"
     FROM "KitCheckouts" AS "k" WHERE "k"."CheckedInAt" IS NULL AND "k"."IsLost" = 0
         AND NOT EXISTS (SELECT 1 FROM "CheckoutRecords" AS "c" ${OPEN} AND "c"."KitCheckoutId" = "k"."Id") ORDER BY "k"."Id"`)
     .map((r) => checkout({ ...r, InventoryItemId: r['KitItemId'], KitCheckoutId: r['Id'], Quantity: 0, CheckedInAt: null, Marked: null, IsSettled: 0 } as Row));
@@ -225,7 +231,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
         const activity = await activityLog(db, { range: null, limit: RECENT, hosted });
         const items = await allItems(db);
         const stock = [...items.values()], available = new Availability(items, kitMembers(db));
-        const day = today(zone, now), clients = clientNames(db);
+        const day = today(zone, now), clients = clientNames(db), serviceOf = serviceJson(db);
         const about = (id: number, shelf: string | null = null): Omit<ItemRow, 'itemId'> =>
             ({ itemName: items.get(id)?.name ?? unknown, itemLocation: shelf ?? items.get(id)?.location ?? null });
         const canReturn = (r: Checkout): boolean => items.get(r.itemId)?.type === REUSABLE;
@@ -243,7 +249,7 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
                 ...about(kit ?? r.itemId, isKit ? null : r.shelf), itemId: kit ?? (isKit || !items.has(r.itemId) ? null : r.itemId), isKit,
                 recordId: !isKit && canReturn(r) ? r.id : null, checkedOutBy: r.checkedOutBy,
                 clientName: r.clientId === null ? null : clients.get(r.clientId) ?? null, quantity: r.quantity, jobNumber: r.jobNumber, notes: r.notes,
-                daysOut: Math.trunc((now - at.ms) / DAY_MS), serial: isKit ? null : r.serial,
+                daysOut: Math.trunc((now - at.ms) / DAY_MS), serial: isKit ? null : r.serial, service: serviceOf(r).service?.name ?? null,
             };
             if (r.kitCheckoutId !== null) kits.set(r.kitCheckoutId, row);
             out.push(row);

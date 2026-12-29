@@ -13,6 +13,7 @@ import { int32, REUSABLE } from './items.ts';
 import { insideJson, installedJson, pieceAsksJson } from './machine-status.ts';
 import { machinesLater, partCounts, partsIn, type Where } from './machines.ts';
 import { locationIn, placesAbove, type Above } from './place-tree.ts';
+import { serviceJson, type ServiceOf } from './service-read.ts';
 import { FreePlaces } from './unit-places.ts';
 import { CONDITION, conditionOf, openRecordOf, pieceCounts, unitById, unitsOf, WITH_CONDITION, type Unit } from './units.ts';
 
@@ -22,13 +23,13 @@ const HISTORY = 20;
 /**
  * A record as the status answers it: one in check says where. Only while it is in check that place has locationIn, the places
  * it is in (#23): a lost or ended record says where the piece was last. One in a machine, also a lost one, has installed; an
- * ended one has only the text, as its machine can be anywhere by now.
+ * ended one has only the text, as its machine can be anywhere by now. service: the contract it belongs to (#461), only with one.
  */
-export function markedJson(record: RecordRow, item: StockItem, marks: ReadonlyMap<number, Mark>, above: Above, where: Where): Json {
+export function markedJson(record: RecordRow, item: StockItem, marks: ReadonlyMap<number, Mark>, above: Above, where: Where, service: ServiceOf): Json {
     const mark = marks.get(record.id), now = record.checkedInAt === null && !record.isLost;
     return {
         ...(recordJson(record, item.name) as object), ...(mark === undefined ? {} : { check: { ...mark, ...(now ? locationIn(above, mark.name) : {}) } }),
-        ...(now || record.isLost ? installedJson(record, where, above) : {}),
+        ...(now || record.isLost ? installedJson(record, where, above) : {}), ...service(record),
     };
 }
 
@@ -60,7 +61,7 @@ function canBe(places: FreePlaces, piece: Unit): Json | undefined {
  * One piece of an item, also a removed one, whose history stays; null when the item has no piece with this Id. inside: what is
  * installed in it, only when there is something. conditions: what it can get (#455), while there is one. asks: parts that go into it now need the answer whether they come back. canBe: only of a free piece that may be somewhere else than on the shelf.
  */
-export function unitJson(db: Db, item: StockItem, unitId: number, above: Above = placesAbove(db), where: Where = machinesLater(db)): Json {
+export function unitJson(db: Db, item: StockItem, unitId: number, above: Above = placesAbove(db), where: Where = machinesLater(db), service: ServiceOf = serviceJson(db)): Json {
     const piece = unitById(db, unitId);
     if (piece === null || piece.itemId !== item.id || item.type !== REUSABLE) return null;
     const marks = marksOf(db, item.id), record = openRecordOf(db, piece.id);
@@ -71,7 +72,7 @@ export function unitJson(db: Db, item: StockItem, unitId: number, above: Above =
     return {
         id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks),
         location, ownLocation: piece.locationId !== null, maybeOut: can !== undefined,
-        record: record === null ? null : markedJson(record, item, marks, above, where), history: history.map((r) => markedJson(r, item, marks, above, where)),
+        record: record === null ? null : markedJson(record, item, marks, above, where, service), history: history.map((r) => markedJson(r, item, marks, above, where, service)),
         ...(can === undefined ? {} : { canBe: can }), ...locationIn(above, location), ...(inside.length === 0 ? {} : { inside: insideJson(inside) }),
         ...(piece.retired ? {} : pieceAsksJson(db, where)(record, record !== null && marks.has(record.id))), ...assetJson(db)(piece),
         ...conditionJson(db)(piece), ...(piece.retired ? {} : choicesJson(db)),
@@ -89,7 +90,7 @@ export function itemUnits(db: Db, itemId: number): Json {
     // No piece has a number, so everything is counted as ever
     if (counts === null) return { quantity: item.quantity, withoutNumber: availableOf(item), outWithout: item.checkedOut, pieces: [] };
     const marks = marksOf(db, item.id), names = locationNames(db, item.id), above = placesAbove(db);
-    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where), asset = assetJson(db), condition = conditionJson(db);
+    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where), asset = assetJson(db), condition = conditionJson(db), service = serviceJson(db);
     const records = new Map(all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
         WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) -- any order`, int(item.id))
         .map(recordRow).filter((r) => r.unit !== null).map((r) => [r.unit!.id, r]));
@@ -97,7 +98,7 @@ export function itemUnits(db: Db, itemId: number): Json {
         const record = records.get(piece.id) ?? null, location = shelfOf(piece, item, names), parts = filled.get(piece.id), can = record === null ? canBe(places, piece) : undefined;
         return {
             id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks), location,
-            own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks, above, where), ...locationIn(above, location),
+            own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks, above, where, service), ...locationIn(above, location),
             ...(can === undefined ? {} : { canBe: can }), ...(parts === undefined ? {} : { parts }), ...asks(record, record !== null && marks.has(record.id)), ...asset(piece), ...condition(piece),
         };
     });

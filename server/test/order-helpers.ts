@@ -20,7 +20,7 @@ export const namesOf = (lines: readonly OrderLine[]): Named[] => lines.map(({ it
 let requests = 0;
 export const requestId = (): string => `order-${++requests}`;
 
-export function withOrdersOf(s: Pieces) {
+export function withOrdersOf<P extends Omit<Pieces, 'link'>>(s: P) {
     const lines = (order: number) => s.read((db) => setAsideIn(db, order)), order = (id: number): PreparedOrder => s.read((db) => orderById(db, id))!;
     return {
         ...s, lines, order,
@@ -31,7 +31,7 @@ export function withOrdersOf(s: Pieces) {
             s.book((c) => setAside(c, id, { requestId: requestId(), itemId, unitId, quantity, recordId: null, ...more })),
         putBack: (id: number, named: Named | readonly Named[], request = requestId()): Promise<Booked> => s.book((c) => putBack(c, id, request, 'itemId' in named ? [named] : named)),
         /** Hands over these lines, or all; as: what the page showed when it is not what the order has. */
-        hand: (id: number, named: readonly Named[] | null = null, as: { clientId?: number | null; forName?: string; jobNumber?: string | null; requestId?: string } = {}): Promise<Booked> => {
+        hand: (id: number, named: readonly Named[] | null = null, as: { clientId?: number | null; forName?: string; jobNumber?: string | null; requestId?: string; serviceId?: number | null } = {}): Promise<Booked> => {
             const { client, forName, jobNumber } = order(id);
             return s.book((c) => handOver(c, id, { requestId: requestId(), lines: named ?? namesOf(lines(id)), clientId: client?.id ?? null, forName, jobNumber, ...as }), { batch: true });
         },
@@ -64,7 +64,7 @@ export function withOrdersOf(s: Pieces) {
 }
 const said = ({ name, serialNumber, quantity }: OrderLine): string => (serialNumber === null ? `${quantity}x ${name}` : `${name} ${serialNumber}`);
 
-export type Orders = ReturnType<typeof withOrdersOf>;
+export type Orders = ReturnType<typeof withOrdersOf<Pieces>>;
 
 export const withOrders = (name: string, body: (s: Orders) => Promise<void>): Promise<void> => books(name, async (pieces) => {
     const s = withOrdersOf(pieces);

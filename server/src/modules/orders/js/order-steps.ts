@@ -25,6 +25,7 @@
     function leave() {
         step = null;
         draw();
+        window.servicePick?.check();
     }
     orderWindow.onShow(leave);
 
@@ -54,6 +55,9 @@
                     sayWhere();
                 }
             }
+            const service = document.getElementById('order-service') as HTMLSelectElement | null, forClient = order.client?.id ?? null;
+            if (service) window.servicePick?.add(service, () => (service.isConnected ? forClient : null));
+            window.servicePick?.check();
             const go = button('order-do');
             go.textContent = kind === 'hand' ? t('Hand over') : nameOf(order);
             go.classList.toggle('il-btn-go', kind === 'hand' || !!order.handedOverAt);
@@ -74,7 +78,8 @@
     const para = (text: string) => `<p>${escHtml(text)}</p>`;
     function handHtml(order: OrderFull) {
         const job = window.modules?.jobs && order.jobNumber ? `<p class="fw-semibold">${escHtml(t('Job {0}', order.jobNumber))}</p>` : '';
-        return head(t('Hand over')) + para(t('Goes to {0}. What is not ticked stays in the prepared order.', order.forName)) + job +
+        const service = order.client ? window.servicePick?.html('order-service', { box: 'il-f mb-3', label: '', select: 'form-select' }) ?? '' : '';
+        return head(t('Hand over')) + para(t('Goes to {0}. What is not ticked stays in the prepared order.', order.forName)) + job + service +
             list(order.lines, (line, i) => `<span class="il-ord-end">${line.quantity > 1 ? `<input type="number" inputmode="numeric" min="1" max="${line.quantity}" value="${line.quantity}" class="form-control" aria-label="${escHtml(t('Quantity'))}">` : ''}` +
                 `<input type="checkbox" class="form-check-input" checked id="order-tick-${i}" aria-label="${escHtml(line.serialNumber === null ? line.name : `${line.name}, S/N ${line.serialNumber}`)}"></span>`);
     }
@@ -113,7 +118,8 @@
     function handBody(order: OrderFull) {
         const lines = ticked(order);
         if (lines?.length === 0) say(t('Nothing is chosen to hand over.'));
-        return lines?.length ? { lines, clientId: order.client ? order.client.id : null, forName: order.forName, jobNumber: order.jobNumber } : null;
+        return lines?.length ? { lines, clientId: order.client ? order.client.id : null, forName: order.forName, jobNumber: order.jobNumber,
+            serviceId: window.servicePick?.value(document.getElementById('order-service')) || undefined } : null;
     }
     function cancelBody(order: OrderFull, place?: OrderPlaceField) {
         const to = place ? place.chosen() : null;
@@ -132,6 +138,9 @@
             if (place && !await place.settled() || orderWindow.id() !== id || step?.order !== order) return;
             const body = kind === 'hand' ? handBody(order) : cancelBody(order, place);
             if (!body) return;
+            // As sent: without an answer it may have been booked with this choice, so it stays until the order was read again
+            const service = document.getElementById('order-service') as HTMLSelectElement | null;
+            if (service) service.disabled = true;
             const { answer, error } = await orderSend<{ id: number; ended?: boolean; outcome?: OrderFull['state'] }>(`/${id}/${kind === 'hand' ? 'handover' : 'cancel'}`, body);
             const done = error ?? (kind === 'hand' ? t('Handed over.') : answer.outcome === 'cancelled' ? t('The prepared order is cancelled.') : t('The prepared order is finished.'));
             if (orderWindow.id() !== id) { showToast(done, error === undefined ? 'success' : 'danger'); return; }

@@ -214,6 +214,7 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/services/add', roles: 'Admin,Manager', module: 'services' },
     { method: 'POST', pattern: '/api/services/change', roles: 'Admin,Manager', module: 'services' },
     { method: 'POST', pattern: '/api/services/delete', roles: 'Admin,Manager', module: 'services' },
+    { method: 'POST', pattern: '/api/services/assign', roles: 'Admin,Manager,Staff', module: 'services' },
     { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
     // Kits and maintenance (step 10e)
     { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN, module: 'kits' },

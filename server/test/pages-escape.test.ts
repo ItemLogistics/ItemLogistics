@@ -121,7 +121,7 @@ const reportItem = (v: string): ReportItem => ({
 });
 const checkoutRow = (v: string): CheckoutRow => ({
     id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, checkPlace: null, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
-    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: null, expectedBack: false, machine: null,
+    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21, serial: v, installed: null, expectedBack: false, machine: null, service: null,
 });
 const lostRow = (v: string): LostRow => ({
     itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,

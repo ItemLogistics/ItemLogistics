@@ -47,6 +47,7 @@ interface ClientCheckout {
     endedAt: string | null;
     isOverdue: boolean;
     serialNumber?: string;
+    service?: ServiceNamed;
 }
 
 /** A machine that belongs to a client. */

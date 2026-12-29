@@ -54,6 +54,8 @@ export const READ_BY_HAND = {
     'server/src/audit/check.ts :: strayValues': 'one row, the lowest number; side is < or >',
     'server/src/modules/audit/read.ts :: walkSql': 'fixed columns and conditions, in the order of At and Id with a LIMIT; INDEXED BY is for SQLite',
     'server/src/modules/search/find.ts :: inBoxes': 'fixed columns and conditions with numbered parameters, one condition for each group of words; put in order in the code',
+    'server/src/stock/service-read.ts :: openLines': 'fixed columns; the condition is one of three in that file, on the entry or the client of the checkout, with a parameter',
+    'server/src/stock/service-read.ts :: outUnder': 'fixed columns and one of two conditions on the entry of the checkout, with a parameter',
     'server/src/modules/cost/routes.ts :: saveCost': 'an UPDATE of one row by its Id, with fixed column names',
 };
 

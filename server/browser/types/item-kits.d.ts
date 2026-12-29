@@ -15,6 +15,7 @@ interface KitOut {
     checkedOutBy: string;
     clientId: number | null;
     jobNumber: string;
+    serviceId?: number;
     /** It may go out with what is there. */
     allowPartialFallback?: true;
 }

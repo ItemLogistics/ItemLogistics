@@ -1,32 +1,32 @@
 <div class="il-inv-head il-srv-head">
 <h1 class="mb-0">
-"Contracts"
+"Verträge"
 </h1>
 </div>
-<section aria-label="Contracts" class="il-sheet il-inv" id="services-list">
+<section aria-label="Verträge" class="il-sheet il-inv" id="services-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name, number or client…" type="search">
-<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
+<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Nummer oder Kunde…" type="search">
+<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
 </button>
 </div>
 <span class="il-inv-count">
 <span>
-"7 entries"
+"8 Einträge"
 </span>
 </span>
 <div class="il-inv-sort">
-<select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<select aria-label="Anzeigen" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
 <option selected="selected" value="current">
-"Not ended"
+"Nicht beendet oder noch ausgeliehen"
 </option>
 <option value="ended">
-"Ended"
+"Beendet"
 </option>
 <option value="all">
-"Everything"
+"Alles"
 </option>
 </select>
 </div>
@@ -38,19 +38,22 @@
 "Name"
 </th>
 <th scope="col">
-"Client"
+"Kunde"
 </th>
 <th scope="col">
-"Number"
+"Nummer"
 </th>
 <th scope="col">
-"Start"
+"Beginn"
 </th>
 <th scope="col">
-"End"
+"Ende"
 </th>
 <th class="il-srv-state" scope="col">
 "Status"
+</th>
+<th class="il-srv-out" scope="col">
+"Ausleihen"
 </th>
 </tr>
 </thead>
@@ -73,13 +76,13 @@
 </td>
 <td>
 <span class="il-srv-word">
-"Start"
+"Beginn"
 </span>
 "<date>"
 </td>
 <td>
 <span class="il-srv-word">
-"End"
+"Ende"
 </span>
 "<date>"
 </td>
@@ -87,7 +90,16 @@
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Active"
+"Aktiv"
+</span>
+</td>
+<td class="il-srv-out">
+<span class="il-srv-word">
+"Ausleihen"
+</span>
+"2"
+<span class="il-bad">
+"1 verloren"
 </span>
 </td>
 </tr>
@@ -109,14 +121,16 @@
 <td>
 </td>
 <td>
-"No end"
+"Unbefristet"
 </td>
 <td class="il-srv-state">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Active"
+"Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66005">
@@ -138,14 +152,16 @@
 <td>
 </td>
 <td>
-"No end"
+"Unbefristet"
 </td>
 <td class="il-srv-state">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Active"
+"Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66008">
@@ -166,14 +182,16 @@
 <td>
 </td>
 <td>
-"No end"
+"Unbefristet"
 </td>
 <td class="il-srv-state">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Active"
+"Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66003">
@@ -193,19 +211,21 @@
 </td>
 <td>
 <span class="il-srv-word">
-"Start"
+"Beginn"
 </span>
 "<date>"
 </td>
 <td>
-"No end"
+"Unbefristet"
 </td>
 <td class="il-srv-state">
 <span class="il-st il-st-info">
 <i aria-hidden="true" class="bi bi-calendar-event">
 </i>
-"Not started yet"
+"Noch nicht begonnen"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66007">
@@ -226,14 +246,16 @@
 <td>
 </td>
 <td>
-"No end"
+"Unbefristet"
 </td>
 <td class="il-srv-state">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Active"
+"Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 <tr class="il-line" data-service="66006">
@@ -254,14 +276,46 @@
 <td>
 </td>
 <td>
-"No end"
+"Unbefristet"
 </td>
 <td class="il-srv-state">
 <span class="il-st il-st-ok">
 <i aria-hidden="true" class="bi bi-check-circle">
 </i>
-"Active"
+"Aktiv"
 </span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66009">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S other"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"S Other"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"Unbefristet"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Aktiv"
+</span>
+</td>
+<td class="il-srv-out">
 </td>
 </tr>
 </tbody>
@@ -272,9 +326,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="service-title">
-"Contract"
+"Vertrag"
 </h2>
-<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body">
@@ -286,10 +340,12 @@
 </div>
 <div id="service-facts">
 </div>
+<div id="service-out">
+</div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Close"
+"Schließen"
 </button>
 </div>
 </div>

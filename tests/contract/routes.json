@@ -173,6 +173,7 @@
 {"method":"GET","path":"/api/search/items","kind":"minimal","handler":"modules/search/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/search/past","kind":"minimal","handler":"modules/search/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/services/add","kind":"minimal","handler":"modules/services/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
+{"method":"POST","path":"/api/services/assign","kind":"minimal","handler":"modules/services/routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/services/change","kind":"minimal","handler":"modules/services/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/services/delete","kind":"minimal","handler":"modules/services/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/services/{id:int}","kind":"minimal","handler":"modules/services/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},

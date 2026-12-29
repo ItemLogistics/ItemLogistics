@@ -10,6 +10,8 @@ interface ScanListHandlers {
     /** Booked: the list is empty again. */
     done(message: string, kitsBack: ScanMoved['kitsBack']): void;
     failed(message: string): void;
+    /** The search field of the page, for the cursor */
+    field?: HTMLInputElement;
     /** A kit was scanned. */
     kit(item: ItemStatus): void;
     /** False stops the booking. */

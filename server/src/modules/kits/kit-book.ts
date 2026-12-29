@@ -16,6 +16,7 @@ import { CONSUMABLE, KIT, REUSABLE } from '../../stock/items.ts';
 import { count, kitLabel, kitOutOr, setsKitsAside, uncounted, type KitOut, type Usage } from './kit-count.ts';
 import { insertRecord } from '../../stock/record-rows.ts';
 import { atLeastOne, setCheckedOut, setCounters } from '../../stock/records.ts';
+import { serviceFor } from '../../stock/services.ts';
 
 // ---- the members of a kit ----
 
@@ -77,6 +78,8 @@ export interface CheckOutKit {
     /** Go on with what is there when a member is short; only a kit that allows it. */
     readonly allowPartialFallback: boolean;
     readonly jobNumber: string | null;
+    /** What was agreed with the client that the kit belongs to (#461), with every reusable member; one that does not fit counts as none. */
+    readonly serviceId?: number | null;
 }
 
 /** The members of which less is there than so many kits take, as the API writes them. */
@@ -92,6 +95,7 @@ interface Taking extends Borrower {
     readonly kitCheckoutId: number;
     readonly job: string | null;
     readonly notes: string | null;
+    readonly serviceId: number | null;
 }
 
 /** A consumable member is used up when the kit goes out; what went out is noted for the count. */
@@ -105,10 +109,10 @@ function takeConsumable(change: StockChange, item: StockItem, quantity: number, 
         VALUES (?, ?, ?, ?, NULL)`, int(kitCheckoutId), int(item.id), int(quantity), int(quantity));
 }
 
-function takeReusable(change: StockChange, item: StockItem, quantity: number, { kitCheckoutId, clientId, name, job, notes }: Taking): void {
+function takeReusable(change: StockChange, item: StockItem, quantity: number, { kitCheckoutId, clientId, name, job, notes, serviceId }: Taking): void {
     insertRecord(change, {
         itemId: item.id, checkedOutBy: name, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes, clientId, jobNumber: job,
-        writtenOffAt: null, writtenOffBy: null, kitCheckoutId, unit: null, installedIn: null, comesBack: null, installedFor: null,
+        writtenOffAt: null, writtenOffBy: null, kitCheckoutId, unit: null, installedIn: null, comesBack: null, installedFor: null, serviceId,
     });
     setCheckedOut(change, item, item.checkedOut + quantity);
 }
@@ -123,11 +127,11 @@ export function checkOutKit(change: StockChange, input: CheckOutKit): Json {
         return { completed: false, needsConfirmation: true, allowPartial: kit.allowPartial, shortages: short };
 
     const borrower = findBorrower(change.db, input.clientId, input.checkedOutBy), { clientId, name } = borrower;
-    const job = jobNumber(input.jobNumber);
+    const job = jobNumber(input.jobNumber), serviceId = serviceFor(change, clientId, input.serviceId);
     const kitCheckoutId = insert(change.db, `INSERT INTO "KitCheckouts" ("KitItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
-        "IsLost", "Notes", "ClientId", "JobNumber", "NeedsReconciliation", "ReconciledAt") VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, 0, NULL)`,
-        int(kit.id), name, int(input.quantity), change.at, input.notes, clientId === null ? null : int(clientId), job);
-    const taking: Taking = { ...borrower, kit, kitCheckoutId, job, notes: input.notes };
+        "IsLost", "Notes", "ClientId", "JobNumber", "NeedsReconciliation", "ReconciledAt", "ServiceId") VALUES (?, ?, ?, ?, NULL, 0, ?, ?, ?, 0, NULL, ?)`,
+        int(kit.id), name, int(input.quantity), change.at, input.notes, clientId === null ? null : int(clientId), job, serviceId === null ? null : int(serviceId));
+    const taking: Taking = { ...borrower, kit, kitCheckoutId, job, notes: input.notes, serviceId };
     for (const member of kit.members) {
         const item = itemById(change.db, member.item.id)!;
         const quantity = Math.min(member.perKit * input.quantity, availableOf(item));

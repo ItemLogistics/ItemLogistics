@@ -339,7 +339,7 @@ test('a kit that is out: check-in with and without the kits part, the rest only 
     const kit = { itemType: 'Kit', components: [], activeKitCheckouts: [{ id: 5, checkedOutBy: 'Kim <b>', quantity: 1, checkedOutAt: '2026-01-02T10:00:00Z' }] };
     const show = (part, canWrite, canBook = canWrite) => {
         const actions = { dataset: { canWrite, canBook }, innerHTML: '', querySelectorAll: () => [] };
-        const page = load(['site.js', 'scan-keys.js', ...ITEM_WINDOW, ...part], {}, { 'actions-kit': actions });
+        const page = load(['site.js', 'scan-keys.js', ...ITEM_WINDOW, 'location-card.js', 'parts-card.js', 'unit-card.js', ...part], {}, { 'actions-kit': actions });
         page.fmtUtc = () => 'today';
         page.populateKitView(kit);
         // The parts do their work on the fields that were made, and on no other: a Viewer has none

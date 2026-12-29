@@ -78,6 +78,8 @@ h3 + .il-out, h3 + div > .il-out:first-child { padding-top: 2px; border-top: 0; 
 .il-out-say > .il-out-do { flex: none; }
 .il-out-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .il-out-do .form-control { flex: 1 1 120px; width: 0; min-height: 36px; padding-block: 4px; font-size: 14px; }
+.il-assign select { flex: 1 1 200px; width: 0; min-height: 36px; padding-block: 4px; font-size: 14px; }
+.il-out-say .il-out-assign { padding: 0; font-size: inherit; line-height: inherit; }
 /* While the app asks which piece is written off, that question is the only one */
 .il-out.is-asked > [data-link] { display: none; }
 
@@ -108,7 +110,7 @@ h3 + .il-out, h3 + div > .il-out:first-child { padding-top: 2px; border-top: 0; 
     #modal-alert { top: 60px; }
 }
 @media (max-width: 899.98px), (pointer: coarse) {
-    .il-f .form-control, .il-out-do .form-control { min-height: 44px; font-size: 16px; }
+    .il-f :is(.form-control, .form-select), .il-assign select, .il-out-do .form-control { min-height: 44px; font-size: 16px; }
     .il-item .btn-link { min-height: 44px; }
     .il-item .client-row { display: flex; align-items: center; min-height: 44px; font-size: 16px; }
 }

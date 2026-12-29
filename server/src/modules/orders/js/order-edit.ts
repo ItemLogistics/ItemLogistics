@@ -13,9 +13,10 @@
     // ── Shared with the scan field and the steps ─────────────────────────
     // A booking that got no answer may have been carried out. Sent again it has the same number, so that it is booked once, until the order was read
     // again and shows something new: whoever books then has seen what became of it and means another booking, also when it says the same.
+    // What the checkouts belong to (#461) does not make it another one: the pieces would be handed over twice.
     const unanswered = new Map<string, OrderSent>();
     window.orderSend = async <Answer>(path: string, body: object) => {
-        const key = JSON.stringify([path, body]), order = orderWindow.order();
+        const key = JSON.stringify([path, { ...body, serviceId: undefined }]), order = orderWindow.order();
         const sent = unanswered.get(key) ?? { requestId: scanListCore.newId(), order: order && order.id, shown: JSON.stringify(order), isOut: true };
         unanswered.set(key, sent);
         sent.isOut = true;

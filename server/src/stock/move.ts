@@ -22,6 +22,7 @@ import { endAnswers, install, machineTarget, type MachineTarget } from './move-i
 import { beforeList, bookingOrder, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
 import { checkId, savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
+import { serviceFor } from './services.ts';
 import { whereWas } from './unit-write.ts';
 import { pieceCounts, unitById } from './units.ts';
 
@@ -56,6 +57,8 @@ export interface ScanList {
     readonly intoClientMachineId: number | null;
     /** Whether the parts are expected back from the client who has that machine; null: nobody said it. Without the question it counts for nothing. */
     readonly comesBack: boolean | null;
+    /** What was agreed with the client that the checkouts belong to (#461). Only for a person, and one that does not fit counts as none. */
+    readonly serviceId?: number | null;
 }
 
 /** A row of a list that was refused. Nothing of the list was saved. */
@@ -76,10 +79,11 @@ interface Target {
     readonly check: boolean;
     readonly person: string | null;
     readonly clientId: number | null;
+    readonly serviceId: number | null;
     /** Then all others are null. */
     readonly into: MachineTarget | null;
 }
-const NOWHERE: Target = { shelf: null, check: false, person: null, clientId: null, into: null };
+const NOWHERE: Target = { shelf: null, check: false, person: null, clientId: null, serviceId: null, into: null };
 
 function problemOf(t: Translate, row: ScanRow | null): string | null {
     if (row === null) return t('This row is empty.');
@@ -175,11 +179,11 @@ function targetOf(change: StockChange, list: ScanList, items: readonly number[],
     if (list.clientId !== null) {
         const client = clientById(change.db, list.clientId);
         if (client === null) throw new Refused(change.t('Client not found.'));
-        return { ...NOWHERE, person: client.displayName, clientId: client.id };
+        return { ...NOWHERE, person: client.displayName, clientId: client.id, serviceId: serviceFor(change, client.id, list.serviceId) };
     }
     if (isBlank(list.to)) return NOWHERE;
     const { clientId, name } = findBorrower(change.db, null, trimNet(list.to!));
-    return { ...NOWHERE, person: name, clientId };
+    return { ...NOWHERE, person: name, clientId, serviceId: serviceFor(change, clientId, list.serviceId) };
 }
 
 function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, job: string | null, kitCheckouts: Set<number>, before: Before | null): void {
@@ -193,9 +197,9 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, at: Where, j
     if (item.type === KIT) throw new Refused(t('{0} is a kit. Open the kit to check it out or return it.', item.name));
 
     if (target.person !== null) {
-        const { person, clientId } = target;
-        if (unitId !== null) takeUnit(change, item, { ...row, unitId }, { person, clientId, jobNumber: job }, before);
-        else if (item.type === REUSABLE) checkOut(change, { itemId: item.id, checkedOutBy: person, quantity, notes: null, clientId, jobNumber: job });
+        const { person, clientId, serviceId } = target;
+        if (unitId !== null) takeUnit(change, item, { ...row, unitId }, { person, clientId, jobNumber: job, serviceId }, before);
+        else if (item.type === REUSABLE) checkOut(change, { itemId: item.id, checkedOutBy: person, quantity, notes: null, clientId, jobNumber: job, serviceId });
         else consume(change, { itemId: item.id, quantity, notes: t('Taken by {0}', person), jobNumber: job, clientId, usedBy: person });
         return;
     }

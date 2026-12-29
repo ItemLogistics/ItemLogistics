@@ -1,0 +1,481 @@
+<div class="il-inv-head il-srv-head">
+<h1 class="mb-0">
+"Contracts"
+</h1>
+<div>
+<button class="btn il-btn il-btn-go" id="service-add" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add entry"
+</button>
+</div>
+</div>
+<section aria-label="Contracts" class="il-sheet il-inv" id="services-list">
+<form class="il-inv-order" method="get">
+<div class="il-inv-search">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name, number or client…" type="search">
+<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
+<i aria-hidden="true" class="bi bi-search">
+</i>
+</button>
+</div>
+<input name="client" type="hidden" value="1">
+<a aria-label="Remove: Client: Ada Example" class="il-chip il-srv-whose" href="/Services">
+<span>
+"Client: Ada Example"
+</span>
+<i aria-hidden="true" class="bi bi-x-lg">
+</i>
+</a>
+<span class="il-inv-count">
+<span>
+"7 entries"
+</span>
+<a href="/Services">
+"Clear filters"
+</a>
+</span>
+<div class="il-inv-sort">
+<select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<option selected="selected" value="current">
+"Not ended or still out"
+</option>
+<option value="ended">
+"Ended"
+</option>
+<option value="all">
+"Everything"
+</option>
+</select>
+</div>
+</form>
+<table class="il-cl il-srv">
+<thead>
+<tr>
+<th scope="col">
+"Name"
+</th>
+<th scope="col">
+"Client"
+</th>
+<th scope="col">
+"Number"
+</th>
+<th scope="col">
+"Start"
+</th>
+<th scope="col">
+"End"
+</th>
+<th class="il-srv-state" scope="col">
+"Status"
+</th>
+<th class="il-srv-out" scope="col">
+"Checkouts"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="il-line" data-service="66001">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S <b>updates</b>"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+"S-1; \"x\""
+</td>
+<td>
+<span class="il-srv-word">
+"Start"
+</span>
+"<date>"
+</td>
+<td>
+<span class="il-srv-word">
+"End"
+</span>
+"<date>"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Active"
+</span>
+</td>
+<td class="il-srv-out">
+<span class="il-srv-word">
+"Checkouts"
+</span>
+"2"
+<span class="il-bad">
+"1 lost"
+</span>
+</td>
+</tr>
+<tr class="il-line" data-service="66002">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"=S+1"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"No end"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Active"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66005">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S change"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+"S-2"
+</td>
+<td>
+</td>
+<td>
+"No end"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Active"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66008">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S kit"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"No end"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Active"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66003">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S later"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+<span class="il-srv-word">
+"Start"
+</span>
+"<date>"
+</td>
+<td>
+"No end"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-info">
+<i aria-hidden="true" class="bi bi-calendar-event">
+</i>
+"Not started yet"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66007">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S record"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"No end"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Active"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
+<tr class="il-line" data-service="66006">
+<td>
+<button class="il-cl-name" type="button">
+<span>
+<b>
+"S remove"
+</b>
+</span>
+</button>
+</td>
+<td class="il-srv-client">
+"Ada Example"
+</td>
+<td>
+</td>
+<td>
+</td>
+<td>
+"No end"
+</td>
+<td class="il-srv-state">
+<span class="il-st il-st-ok">
+<i aria-hidden="true" class="bi bi-check-circle">
+</i>
+"Active"
+</span>
+</td>
+<td class="il-srv-out">
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+<div aria-labelledby="service-title" class="modal fade il-win il-srv-win" id="serviceViewModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-title">
+"Contract"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-alert" role="alert">
+</div>
+<div class="text-center py-4 d-none" id="service-wait">
+<div class="spinner-border text-primary" role="status">
+</div>
+</div>
+<div id="service-facts">
+</div>
+<div id="service-out">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn il-btn-risk" id="service-delete" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Delete"
+</button>
+<button class="btn il-btn" id="service-edit" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+"Edit"
+</button>
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Close"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="service-edit-title" class="modal fade il-win il-srv-win" id="serviceEditModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-scrollable">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-edit-title">
+"Add entry"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-edit-alert" role="alert">
+</div>
+<div class="il-form il-fields">
+<div class="il-f il-full" id="service-for-line">
+<label for="service-for">
+"Client"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<div class="position-relative">
+<input autocomplete="off" class="form-control" id="service-for" placeholder="Name or customer number…" type="text">
+<input id="service-client" type="hidden">
+<div class="client-list d-none" id="service-clients">
+</div>
+</div>
+</div>
+<div class="il-f il-full">
+<label for="service-name">
+"Name"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="off" class="form-control" id="service-name" list="service-names" maxlength="100" type="text">
+</div>
+<div class="il-f il-full">
+<label for="service-number">
+"Number"
+</label>
+<input autocomplete="off" class="form-control" id="service-number" maxlength="50" placeholder="Type or scan…" type="text">
+</div>
+<div class="il-f il-half">
+<label for="service-start">
+"Start"
+</label>
+<input class="form-control" id="service-start" type="date">
+</div>
+<div class="il-f il-half">
+<label for="service-end">
+"End"
+</label>
+<input class="form-control" id="service-end" type="date">
+</div>
+<div class="il-f il-full">
+<label for="service-notes">
+"Notes"
+</label>
+<textarea class="form-control" id="service-notes" rows="3">
+</textarea>
+</div>
+</div>
+<datalist id="service-names">
+<option value="=S+1">
+</option>
+<option value="S <b>updates</b>">
+</option>
+<option value="S change">
+</option>
+<option value="S kit">
+</option>
+<option value="S later">
+</option>
+<option value="S old">
+</option>
+<option value="S other">
+</option>
+<option value="S record">
+</option>
+<option value="S remove">
+</option>
+</datalist>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-go" id="service-save" type="button">
+<i aria-hidden="true" class="bi bi-floppy">
+</i>
+"Save"
+</button>
+</div>
+</div>
+</div>
+</div>
+<div aria-labelledby="service-delete-title" class="modal fade il-win il-srv-win" id="serviceDeleteModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h2 class="modal-title" id="service-delete-title">
+"Delete"
+</h2>
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<div class="alert d-none mb-3" id="service-delete-alert" role="alert">
+</div>
+<p class="mb-0">
+"Delete"
+<strong id="service-delete-name">
+</strong>
+"? This cannot be undone."
+</p>
+</div>
+<div class="modal-footer">
+<button class="btn il-btn" data-bs-dismiss="modal" type="button">
+"Cancel"
+</button>
+<button class="btn il-btn il-btn-risk" id="service-delete-go" type="button">
+<i aria-hidden="true" class="bi bi-trash">
+</i>
+"Delete"
+</button>
+</div>
+</div>
+</div>
+</div>

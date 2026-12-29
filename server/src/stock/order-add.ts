@@ -50,7 +50,7 @@ function hold(change: StockChange, order: PreparedOrder, itemId: number, quantit
     const item = itemOr(change, itemId), holder = storedOrder(order.id);
     const { id } = insertRecord(change, {
         itemId, checkedOutBy: holder, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null,
-        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null,
+        clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null, serviceId: null,
     });
     run(change.db, 'INSERT INTO "CheckRecords" ("CheckoutRecordId", "LocationId") VALUES (?, NULL)', int(id));
     run(change.db, 'INSERT INTO "PreparedRecords" ("CheckoutRecordId", "OrderId") VALUES (?, ?)', int(id), int(order.id));

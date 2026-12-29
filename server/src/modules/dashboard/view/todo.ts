@@ -9,7 +9,7 @@ import { frameFlags } from '../../../pages/layout/flags.ts';
 import type { OrderRow } from '../../../stock/order-list.ts';
 import type { DashboardSummary, DueRow, InCheckRow, LowStockRow, OutRow, Some } from '../summary.ts';
 import { chips, shownOf, type Kind } from './chips.ts';
-import { holder, line, more, namedPiece, notes, opener, pieceAttr, pieces, reports, serialPart } from './parts.ts';
+import { holder, line, more, namedPiece, notes, opener, pieceAttr, pieces, reports, serialPart, servicePart } from './parts.ts';
 
 type Texts = PageContext['texts'];
 type Tone = 'bad' | 'warn' | 'info';
@@ -49,7 +49,7 @@ const row = (number: Html, name: Html, act: Html | string = '', below: Html | st
 
 function overdueRow(ctx: PageContext, canBook: boolean, r: OutRow): Html {
     const { texts } = ctx, { t } = texts, name = namedPiece(r.itemName, r.serial);
-    const below = line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), ctx.place(r.itemLocation), r.jobNumber === null ? null : t('Job {0}', r.jobNumber)), said = html`${below}${notes(r.notes)}`;
+    const below = line(r.isKit ? t('Kit') : null, serialPart(r.serial), holder(texts, r), pieces(texts, r.quantity), ctx.place(r.itemLocation), r.jobNumber === null ? null : t('Job {0}', r.jobNumber), servicePart(ctx, r.service)), said = html`${below}${notes(r.notes)}`;
     let act: Html | string = '', note: Html | string = '';
     if (canBook && r.isKit && r.itemId !== null)
         act = html`<button type="button" class="btn il-btn" onclick="openItemModal(${num(r.itemId)})" aria-label="${t('Open kit')}: ${name}">${t('Open kit')}</button>`;

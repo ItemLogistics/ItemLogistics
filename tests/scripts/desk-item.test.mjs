@@ -57,6 +57,26 @@ test('a scan into a field of the view: the field gets back what it had, its Ente
     }
 });
 
+test('a scan typed into a choice in the view, which gave it back: dealt with as in a field there, and a second Enter of the scanner does nothing', async () => {
+    for (const view of ['window', 'panel']) {
+        const page = desk({ BBBB: [20, item(2)], XXXX: [20, {}], 'K-1': [20, { client: { id: 5, displayName: 'Ada' } }] }, { view });
+        page.openItemModal(1); await page.wait(1000); page.form = true;
+        for (const code of ['K-1', 'XXXX', 'BBBB']) { page.deskTake(code); await page.key('Enter'); await page.wait(1000); }
+        assert.deepEqual(page.log, ['item 1', 'for Ada', 'view: XXXX: No item found.', 'item 2'], view);
+    }
+});
+
+test('a scan typed into the field of a borrower gives back the client with what was chosen for that client (#461), read before its first key', async () => {
+    const page = desk({ BBBB: [20, item(2)] }, { view: 'panel' }), select = {}, set = [];
+    page.openItemModal(1); await page.wait(1000);
+    const borrower = inView(page, 'co-by', 'Ada', { borrower: true });
+    borrower.hidden.value = '9';
+    borrower.form = { querySelector: s => (s === '[data-service-pick] select' ? select : null) };
+    page.servicePick = { value: of => (of === select && borrower.value === 'Ada' ? 3 : null), set: (of, id) => set.push([of === select, id, borrower.value, borrower.hidden.value]) };
+    await page.scan('BBBB'); await page.wait(1000);
+    assert.deepEqual([set, page.log], [[[true, 3, 'Ada', '9']], ['item 1', 'item 2']]);
+});
+
 test('a client chosen among the hits while an item is open is one chosen by hand, a scanned one is not', async () => {
     const page = desk({}, { view: 'panel' }), hit = { client: { id: 5, displayName: 'Ada' }, since: 0 }; page.openItemModal(1); await page.wait(1000); page.form = true;
     await page.deskOpen(hit); await page.deskOpen(hit, 'K-1'); assert.deepEqual(page.log, ['item 1', 'for Ada by hand', 'for Ada']);

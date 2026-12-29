@@ -124,7 +124,7 @@ function putIn(change: StockChange, itemId: number, quantity: number, unit: Reco
     const record = insertRecord(change, {
         itemId, checkedOutBy: machine.text, quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null, clientId: null,
         jobNumber: job, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: machine.ref, comesBack,
-        installedFor: comesBack === true ? clientId : null,
+        installedFor: comesBack === true ? clientId : null, serviceId: null,
     });
     setCheckedOut(change, item, item.checkedOut + quantity);
     change.log(PART_LOG.in, itemId, `${quantity}x '${itemText(item, record)}' installed in '${machine.text}'${jobSuffix(job)}`);

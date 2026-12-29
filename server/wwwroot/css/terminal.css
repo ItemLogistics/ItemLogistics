@@ -9,6 +9,8 @@ body { overflow: hidden auto; }
 .term-btn, .term-stat { border-radius: 14px; }
 .term-stat { padding: .75rem .5rem; }
 .term-input { height: auto; padding: .75rem 1rem; font-size: 1.4rem; }
+/* The arrow of a choice stands beside its text */
+.term-input.form-select { padding-right: 2.75rem; }
 .term-btn {
     display: inline-flex; justify-content: center; align-items: center; gap: .4rem; min-height: 64px; padding: .5rem 1rem;
     font-size: 1.2rem; font-weight: 600;

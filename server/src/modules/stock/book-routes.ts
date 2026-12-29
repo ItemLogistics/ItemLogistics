@@ -1,6 +1,6 @@
 // The bookings of one item (#65 step 10a), answered as the .NET handlers answered them (Program.cs before 10a; recorded in
 // tests/contract/expected), and the two that only the item window's page handlers had:
-//   POST /api/inventory/checkout    Admin, Manager, Staff   {itemId, checkedOutBy, quantity, notes, clientId, jobNumber, unitId, recordId}
+//   POST /api/inventory/checkout    Admin, Manager, Staff   {itemId, checkedOutBy, quantity, notes, clientId, jobNumber, unitId, recordId, serviceId}
 //   POST /api/inventory/checkin     Admin, Manager, Staff   {recordId, notes, unitId}
 //   POST /api/inventory/checkin/undo   Admin, Manager, Staff   {recordId, checkedInAt, notes, unlink}: a return of the last minutes is taken
 //                                   back (#199, stock/reopen.ts); checkedInAt as its answer had it, notes from before it; unlink: the
@@ -43,11 +43,12 @@ import { bookedInstalled } from '../../stock/machine-status.ts';
 import { moveUnit } from '../../stock/move-unit.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, type Booked } from '../../stock/records.ts';
 import { reopen } from '../../stock/reopen.ts';
+import { serviceJson } from '../../stock/service-read.ts';
 import { writeOff, writeOffFromShelf, writeOffInCheck } from '../../stock/write-off.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
 
-const CHECKOUT = { itemId: 'int', checkedOutBy: 'string?', quantity: 'int', notes: 'string?', clientId: 'int?', jobNumber: 'string?', unitId: 'int?', recordId: 'int?' } as const;
+const CHECKOUT = { itemId: 'int', checkedOutBy: 'string?', quantity: 'int', notes: 'string?', clientId: 'int?', jobNumber: 'string?', unitId: 'int?', recordId: 'int?', serviceId: 'int?' } as const;
 const CHECKIN = { recordId: 'int', notes: 'string?', unitId: 'int?' } as const;
 const REOPEN = { recordId: 'int', checkedInAt: 'string?', notes: 'string?', unlink: 'bool?' } as const;
 const RECORD = { recordId: 'int', notes: 'string?' } as const;
@@ -60,14 +61,14 @@ const MOVE = { itemId: 'int', locationId: 'int', unitId: 'int?' } as const;
 const PUT = { id: 'int', parentId: 'int' } as const;
 const LINK = { id: 'int', recordId: 'int' } as const;
 
-/** Only a record of a part in a machine (#11), or of one that came out of it, has installed, at the end. */
-const recordOf = ({ db }: StockChange, { record, item }: Booked): Json => ({ ...(recordJson(record, item.name) as object), ...bookedInstalled(db, record) });
+/** Only a record of a part in a machine (#11), or of one that came out of it, has installed, at the end, and only one of a checkout that belongs to a contract (#461) has service. */
+const recordOf = ({ db }: StockChange, { record, item }: Booked): Json => ({ ...(recordJson(record, item.name) as object), ...bookedInstalled(db, record), ...serviceJson(db)(record) });
 /**
  * Only the return of a piece that belongs to a kit has kitCheckoutId. That one and the return of a part from a machine (installed)
  * cannot be undone, so the page does not offer it.
  */
 const returnOf = ({ db }: StockChange, { record, item, notesBefore }: Booked): Json => ({
-    ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }), ...bookedInstalled(db, record),
+    ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }), ...bookedInstalled(db, record), ...serviceJson(db)(record),
     ...(notesBefore === undefined ? {} : { notesBefore }),
 });
 

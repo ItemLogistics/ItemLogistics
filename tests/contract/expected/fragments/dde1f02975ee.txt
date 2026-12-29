@@ -1,42 +1,42 @@
 <div class="il-inv-head il-srv-head">
 <h1 class="mb-0">
-"Verträge"
+"Contracts"
 </h1>
 </div>
-<section aria-label="Verträge" class="il-sheet il-inv" id="services-list">
+<section aria-label="Contracts" class="il-sheet il-inv" id="services-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name, Nummer oder Kunde…" type="search" value="nothing">
-<button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
+<input aria-label="Search" autocomplete="off" class="form-control" name="q" placeholder="Name, number or client…" type="search" value="nothing">
+<button aria-label="Search" class="btn il-btn il-btn-sq" title="Search" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
 </button>
 </div>
 <span class="il-inv-count">
 <span>
-"0 Einträge"
+"0 entries"
 </span>
 <a href="/Services">
-"Filter zurücksetzen"
+"Clear filters"
 </a>
 </span>
 <div class="il-inv-sort">
-<select aria-label="Anzeigen" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
+<select aria-label="Show" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
 <option selected="selected" value="current">
-"Nicht beendet"
+"Not ended or still out"
 </option>
 <option value="ended">
-"Beendet"
+"Ended"
 </option>
 <option value="all">
-"Alles"
+"Everything"
 </option>
 </select>
 </div>
 </form>
 <div class="il-inv-none">
 <p>
-"Nichts passt zum Filter."
+"Nothing matches the filter."
 </p>
 </div>
 </section>
@@ -45,9 +45,9 @@
 <div class="modal-content">
 <div class="modal-header">
 <h2 class="modal-title" id="service-title">
-"Vertrag"
+"Contract"
 </h2>
-<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+<button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
 </div>
 <div class="modal-body">
@@ -59,10 +59,12 @@
 </div>
 <div id="service-facts">
 </div>
+<div id="service-out">
+</div>
 </div>
 <div class="modal-footer">
 <button class="btn il-btn" data-bs-dismiss="modal" type="button">
-"Schließen"
+"Close"
 </button>
 </div>
 </div>

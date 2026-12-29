@@ -22,6 +22,9 @@ function kitOutRow(out: KitCheckout): string {
         </div>`;
 }
 
+/** The choice of what is agreed with the client (#461), as the page has it for an item (modules/terminal/view.ts) */
+const SERVICE_LOOK: ServicePickLook = { box: 'mb-2', label: 'form-label fs-6 fw-semibold mb-1', select: 'form-select term-input' };
+
 /** The members, and the form that hands the kit out: to whom, for which job and how many. */
 function kitForm(kit: ItemStatus): string {
     const job = esc(t('Job number')), members = (kit.components || []).map(memberRow).join('');
@@ -33,6 +36,7 @@ function kitForm(kit: ItemStatus): string {
                 <input type="text" id="term-kit-by" class="form-control term-input" placeholder="${esc(t('Search name…'))}" autocomplete="off">
                 <input type="hidden" id="term-kit-client-id"><div id="term-kit-dd" class="client-list d-none"></div>
             </div></div>
+        ${window.servicePick?.html('term-kit-service', SERVICE_LOOK) ?? ''}
         ${window.modules && window.modules.jobs ? `<input type="text" id="term-kit-job" class="form-control term-input mb-2" maxlength="50" placeholder="${esc(t('Job number (optional)'))}" aria-label="${job}" autocomplete="off">` : ''}
         <label class="form-label fs-6 fw-semibold mb-1" for="term-kit-co-qty">${t('Number of kits')}</label>
         <div class="d-flex align-items-center gap-2 mb-2"><div class="input-group" style="max-width:280px">
@@ -48,6 +52,7 @@ function renderKitTerminal(kit: ItemStatus) {
         out.length ? `<div class="mt-3"><div class="fw-semibold fs-6 mb-1">${t('Kits out')}</div>${out.map(kitOutRow).join('')}</div>` : ''}`;
     if (hasForm) clientField(inputOf('term-kit-by'), inputOf('term-kit-client-id'), $('term-kit-dd'), { scan: scanIntoField, failed: (message) => kitAlert(kit, message) });
     showPicked();
+    addServices('term-kit-service', 'term-kit-client-id');
 }
 
 function isShown(kit: ItemStatus) { return !!currentItem && currentItem.id === kit.id; }
@@ -74,10 +79,10 @@ function shortParts(answer: KitCheckoutAnswer): string[] {
  * Hands out the kit on the card. When parts are missing nothing is booked: then it says which, and offers to take what is there
  * if this kit may go out so. The offer is for the client of before, so it does nothing once another one is picked.
  */
-async function handOutKit(order: { kitId: number; quantity: number; checkedOutBy: string; clientId: number | null; jobNumber: string; allowPartialFallback?: true }) {
+async function handOutKit(order: { kitId: number; quantity: number; checkedOutBy: string; clientId: number | null; jobNumber: string; serviceId?: number; allowPartialFallback?: true }) {
     const kit = currentItem!, client = picked.get(), before = unbooked, no = lookupNo;
     const send = (button: HTMLButtonElement | null) => apiPost('/api/inventory/kit/checkout', order, button);
-    const isOut = () => { showAlert(t('Kit checked out to {0}.', order.checkedOutBy), 'success'); refresh(no); };
+    const isOut = () => { window.servicePick?.check(); showAlert(t('Kit checked out to {0}.', order.checkedOutBy), 'success'); refresh(no); };
     const failed = (message: unknown) => kitAlert(kit, message || t('Action failed.'));
     try {
         const answer = await (await send($('term-kit').querySelector<HTMLButtonElement>('.term-btn-lg'))).json() as KitCheckoutAnswer;
@@ -113,7 +118,7 @@ window.termKitCheckout = () => {
         return;
     }
     if (quantity === null) { kitAlert(currentItem, noQuantity()); return; }
-    handOutKit({ kitId: currentItem.id, quantity, checkedOutBy: to.name, clientId: to.id, jobNumber: jobNumberFrom('term-kit-job') });
+    handOutKit({ kitId: currentItem.id, quantity, checkedOutBy: to.name, clientId: to.id, jobNumber: jobNumberFrom('term-kit-job'), serviceId: window.servicePick?.value($id('term-kit-service')) || undefined });
 };
 
 /** usage: what was used of its consumables, null when that was not counted */
