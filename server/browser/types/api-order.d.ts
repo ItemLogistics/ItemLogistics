@@ -21,12 +21,8 @@ interface OrderLine extends OrderLineName {
 }
 
 /** GET /api/orders: one that waits, or with ?show=ended one that has ended */
-interface OrderBrief extends Pick<OrderFull, 'id' | 'forName' | 'jobNumber' | 'reviewOn' | 'isOverdue' | 'state' | 'endedAt'> {
+interface OrderBrief extends Pick<OrderFull, 'id' | 'forName' | 'jobNumber' | 'reviewOn' | 'isOverdue' | 'isDueToday' | 'locationIn' | 'state' | 'endedAt'> {
     location: string | null;
-    /** The places it is in, the nearest first; only when there are some */
-    locationIn?: string[];
-    /** It is overdue since today; only then */
-    isDueToday?: true;
     pieces: number;
 }
 
@@ -39,9 +35,13 @@ interface OrderFull {
     wanted: string | null;
     jobNumber: string | null;
     location: { id: number; name: string } | null;
+    /** The places it is in, the nearest first; only when there are some */
+    locationIn?: string[];
     /** yyyy-MM-dd */
     reviewOn: string;
     isOverdue: boolean;
+    /** It is overdue since today; only then */
+    isDueToday?: true;
     state: 'preparation' | 'ready' | 'handedOver' | 'cancelled';
     readyAt: string | null;
     readyBy: string | null;

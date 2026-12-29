@@ -62,7 +62,7 @@
         const by = (text: string, name: string | null) => `<span class="text-muted">${escHtml(name ? `${text}, ${name}` : text)}</span>`;
         if (o.state === 'handedOver') return sign('ok', 'bi-check-circle', t('Handed over')) + by(t('Handed over on {0}', fmtUtc(o.endedAt, 'date')), o.endedBy);
         if (o.state === 'cancelled') return sign('', 'bi-x-circle', t('Cancelled')) + by(t('Cancelled on {0}', fmtUtc(o.endedAt, 'date')), o.endedBy);
-        const due = !o.isOverdue ? '' : o.reviewOn >= today() ? sign('warn', 'bi-calendar-event', t('Review today')) : sign('bad', 'bi-exclamation-triangle', t('Overdue'));
+        const due = !o.isOverdue ? '' : o.isDueToday ? sign('warn', 'bi-calendar-event', t('Review today')) : sign('bad', 'bi-exclamation-triangle', t('Overdue'));
         return due + (!o.lines.length ? sign('', 'bi-bag', t('Nothing set aside yet')) : o.state === 'ready' ? sign('ok', 'bi-bag-check', t('Ready to hand over')) : sign('info', 'bi-hourglass-split', t('In preparation'))) +
             by(`${t('Created')}: ${fmtUtc(o.createdAt, 'date')}`, o.createdBy);
     }
@@ -70,7 +70,7 @@
     function factsHtml(o: OrderFull) {
         const fact = (name: string, value: string | null) => (value ? `<dt>${escHtml(name)}</dt><dd>${escHtml(value)}</dd>` : '');
         return `<dl class="il-kv">${fact(t('For'), o.forName)}${fact(t('Wanted'), o.wanted)}${window.modules?.jobs ? fact(t('Job number'), o.jobNumber) : ''}` +
-            `${fact(t('Location'), o.location && o.location.name)}${fact(t('Review on'), day(o.reviewOn))}</dl>`;
+            `${fact(t('Location'), o.location && placeText({ location: o.location.name, locationIn: o.locationIn }))}${fact(t('Review on'), day(o.reviewOn))}</dl>`;
     }
     const PUT_BACK = (line: OrderLine) => `<span class="il-ord-end">${line.quantity > 1 ? `<input type="number" inputmode="numeric" min="1" max="${line.quantity}" value="${line.quantity}" class="form-control" aria-label="${escHtml(t('Quantity'))}">` : ''}` +
         `<button type="button" class="btn il-btn" data-back aria-label="${escHtml(`${t('Put back')}: ${line.name}${line.serialNumber === null ? '' : ` S/N ${line.serialNumber}`}`)}">${escHtml(t('Put back'))}</button></span>`;

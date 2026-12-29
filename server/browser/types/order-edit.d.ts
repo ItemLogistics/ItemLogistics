@@ -7,6 +7,8 @@ interface OrderEdit {
     save(): Promise<boolean>;
     /** A scan was taken, and the field it was typed into has its text back: "For" gets its client back too. */
     taken(): void;
+    /** A code scanned into "For" before the order is saved: the client with this number is chosen; any other code is refused. */
+    scanned(code: string): void;
     /** Says that a scan was not taken: save first, or scan it again. */
     refuse(): void;
 }
