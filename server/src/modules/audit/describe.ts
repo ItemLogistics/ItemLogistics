@@ -312,6 +312,7 @@ export class Describer {
                 case 'People': return t('With people');
                 case 'ExpectedBack': return t('Expected back');
                 case 'InCheck': return t('In check');
+                case 'Prepared': return t('Prepared');
                 case 'Installed': return t('Installed');
                 case 'Returned': case 'Lost': case 'Used': case 'Reusable': return t(String(value));
             }

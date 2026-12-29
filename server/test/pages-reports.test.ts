@@ -232,10 +232,11 @@ test('each request is one read transaction and reads only the tables of its tab'
     }
     assert.deepEqual(await tables('?tab=barcodes'), ['Categories', 'InventoryItems', 'ItemUnits', 'KitComponents']);
     assert.deepEqual(await tables('?tab=reconcile'), ['InventoryItems', 'KitCheckouts', 'KitConsumableAllocations']);
-    for (const tab of ['kits', 'expiry'])
-        assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'InventoryItems', 'KitComponents'], tab);
-    const counted = ['Categories', 'CheckRecords', 'CheckoutRecords', 'InventoryItems', 'KitComponents'];
-    assert.deepEqual([await tables('?tab=stock'), await tables('?tab=inventory')], [counted, [...counted, 'ItemUnits', 'Locations'].sort()]);
+    assert.deepEqual(await tables('?tab=kits'), ['Categories', 'InventoryItems', 'KitComponents']);
+    // What is set aside in prepared orders (#454) is a line below the number
+    const counted = ['Categories', 'CheckRecords', 'CheckoutRecords', 'InventoryItems', 'KitComponents', 'Locations', 'PreparedConsumables', 'PreparedOrders', 'PreparedRecords'];
+    for (const tab of ['expiry', 'stock']) assert.deepEqual(await tables(`?tab=${tab}`), counted, tab);
+    assert.deepEqual(await tables('?tab=inventory'), [...counted, 'ItemUnits'].sort());
     assert.deepEqual(await tables('?handler=ExportCsv'), ['Categories', 'InventoryItemTags', 'InventoryItems', 'ItemUnits', 'KitComponents', 'Tags']);
 });
 

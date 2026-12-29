@@ -1,11 +1,11 @@
 // The checkout records for the reports (#65 step 9, read only), in the orders CheckoutRepository read them in, and what
-// a record stands for: out, in check (#9, check-places.ts), installed in a machine (#11, machines.ts), returned, lost or written off. Records of the same time keep the order of their Ids; no
+// a record stands for: out, in check (#9, check-places.ts), set aside in a prepared order (#454), installed in a machine (#11, machines.ts), returned, lost or written off. Records of the same time keep the order of their Ids; no
 // tie-break is added. Every read but a single client's goes in pages by Id, with the event loop free between them.
 import { all, int, type Db, type Row } from '../db/db.ts';
 import { descending } from '../lib/collate.ts';
 import { sortInTurns } from '../lib/event-loop.ts';
 import { efBound, efTicks, type DayRange } from '../lib/zone.ts';
-import { MARK_COLUMNS, markJoin } from './check-places.ts';
+import { MARK_COLUMNS, markJoin, orderIn, type OrderRef } from './check-places.ts';
 import { linkOf, type MachineRef } from './dto.ts';
 import { int32, pagedRows } from './items.ts';
 import { conditionOf, PART_LOG, type Condition } from './units.ts';
@@ -25,8 +25,8 @@ export interface CheckoutRecord {
     readonly writtenOffAt: string | null;
     readonly writtenOffBy: string | null;
     readonly kitCheckoutId: number | null;
-    /** In check, or it was: place is the name of the check place, null when that is gone. */
-    readonly check: { readonly place: string | null } | null;
+    /** In check, or it was: place is the name of the check place, null when that is gone. order: only while it is set aside in one (#454), without a place. */
+    readonly check: { readonly place: string | null; readonly order?: OrderRef } | null;
     /** The machine its pieces are in (#11), or were when the record ended. */
     readonly installedIn: MachineRef | null;
     /** What was said about it when it went in; whether it counts now says comesBack in machines.ts. */
@@ -48,19 +48,20 @@ export interface CheckoutRecord {
 }
 
 /** Where a checkout stands, the untranslated text. */
-export type Standing = 'Checked out' | 'In check' | 'Installed' | 'Returned' | 'Lost' | 'Written off' | 'Used';
+export type Standing = 'Checked out' | 'In check' | 'Prepared' | 'Installed' | 'Returned' | 'Lost' | 'Written off' | 'Used';
 
 export const textColumn = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 export const idColumn = (value: unknown, what: string): number | null => (value === null || value === undefined ? null : int32(value, what));
 
 function record(r: Row): CheckoutRecord {
+    const order = r['Marked'] === null ? null : orderIn(r);
     return {
         id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), checkedOutBy: String(r['CheckedOutBy']),
         quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']), checkedInAt: textColumn(r['CheckedInAt']),
         lost: Boolean(r['IsLost']), notes: textColumn(r['Notes']), clientId: idColumn(r['ClientId'], 'ClientId'),
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
-        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) }, installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : Boolean(r['ComesBack']), installedFor: idColumn(r['InstalledForClientId'], 'InstalledForClientId'), inMachine: Boolean(r['InMachine']),
+        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']), ...(order === null ? {} : { order }) }, installedIn: linkOf(r), comesBack: r['ComesBack'] === null ? null : Boolean(r['ComesBack']), installedFor: idColumn(r['InstalledForClientId'], 'InstalledForClientId'), inMachine: Boolean(r['InMachine']),
         serial: textColumn(r['SerialNumber']), shelf: textColumn(r['OwnShelf']), unitId: idColumn(r['UnitId'], 'UnitId'), asset: textColumn(r['AssetNumber']), condition: conditionOf(r),
     };
 }
@@ -106,7 +107,7 @@ export const writtenOffCheckouts = async (db: Db, { start, end }: DayRange): Pro
         (a, b) => descending(a.writtenOffAt!, b.writtenOffAt!));
 
 export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt' | 'check' | 'installedIn'>): Standing =>
-    r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : r.check !== null ? 'In check'
+    r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : r.check !== null ? (r.check.order === undefined ? 'In check' : 'Prepared')
         : r.installedIn !== null ? 'Installed' : 'Checked out';
 
 /** Of a record with a machine: whether its pieces are still in there; the lost ones too, as they are listed in there. */

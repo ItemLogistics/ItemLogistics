@@ -31,6 +31,7 @@ import { anyCondition, conditions } from '../../stock/conditions.ts';
 import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
 import { installedByItem } from '../../stock/machines.ts';
+import { asideByItem } from '../../stock/order-lines.ts';
 import { placesAbove } from '../../stock/place-tree.ts';
 import { anyPiece, ownShelves, serialNumbers } from '../../stock/units.ts';
 import { language, roles, user } from '../../visitor.ts';
@@ -81,7 +82,7 @@ interface Moment {
 const lost = (db: Db, { lost: view }: ReportQuery, zone: string, texts: { readonly unknown: string; readonly holder: Holder }) =>
     (view.writtenOff ? writtenOffReport(db, view, zone, texts) : lostReport(db, texts));
 
-const heldPieces = (db: Db): Held => ({ inCheck: inCheckByItem(db), installed: installedByItem(db) });
+const heldPieces = (db: Db): Held => ({ inCheck: inCheckByItem(db), installed: installedByItem(db), aside: asideByItem(db) });
 
 /** Reads what the tab shows; its markup is made when it is asked for, after the read. */
 async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone, today: day, viewer }: Moment, signal: AbortSignal): Promise<Iterable<Html>> {
@@ -94,17 +95,17 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         case 'checkout': {
             const machines = inMachines(db), rows = await checkoutList(db, query.checkouts, { zone, now, unknown, holder, machines });
             const installed = await installedPieces(db, query.checkouts.clientId, machines);
-            return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed, expected: await offersExpected(db, installed.all, machines) });
+            return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db), installed, expected: await offersExpected(db, installed.all, machines), prepared: asideByItem(db).pieces.size > 0 });
         }
         case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }), assetName());
-        case 'pieces': return piecesTab(ctx, { filter: query.pieces, rows: await pieceList(db, query.pieces, lang), name: assetName(), conditions: conditions(db) });
+        case 'pieces': return piecesTab(ctx, { filter: query.pieces, rows: await pieceList(db, query.pieces, lang, holder), name: assetName(), conditions: conditions(db) });
         case 'inventory': {
             const above = placesAbove(db);
             return inventoryTab(ctx, await takeInventory(await reportItems(db), lang, above), heldPieces(db), await ownShelves(db), above);
         }
         case 'kits': return kitsTab(ctx, incompleteKits(await reportItems(db), lang));
         case 'reconcile': return reconcileTab(ctx, pendingReconciliations(db));
-        case 'expiry': return expiryTab(ctx, expiryReport(await reportItems(db), day));
+        case 'expiry': return expiryTab(ctx, expiryReport(await reportItems(db), day), asideByItem(db));
         case 'barcodes': {
             const { show, pick } = query.labels;
             const shared = sheetSizes(db, lang, ctx.roles.some((r) => r === 'Admin' || r === 'Manager'));
@@ -236,7 +237,7 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
         case 'ExportPiecesCsv': {
             const found = await read(async (db, { pieces: filter }) => {
                 const columns = columnsOf(db);
-                return columns.asset === null && !columns.conditions ? null : { columns, filter, rows: await pieceList(db, filter, lang) };
+                return columns.asset === null && !columns.conditions ? null : { columns, filter, rows: await pieceList(db, filter, lang, holder) };
             });
             if (found === null) return empty(c, 404);
             const { columns, rows, filter: { text, onlyNumbered, condition } } = found;

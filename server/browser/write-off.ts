@@ -8,7 +8,7 @@
 
     // How many pieces are in check with this record, as nobody can tell those of one place apart. The server refuses when it is another number by then
     function inCheckWith(item: ItemFigures, record: CheckoutRecord): number {
-        return isNumbered(record) ? record.quantity : (item.activeCheckouts || []).filter(function (r) { return !!r.check && !isNumbered(r) && r.check.id === record.check!.id; })
+        return isNumbered(record) ? record.quantity : (item.activeCheckouts || []).filter(function (r) { return !!r.check && !r.check.order && !isNumbered(r) && r.check.id === record.check!.id; })
             .reduce(function (sum, r) { return sum + r.quantity; }, 0);
     }
 
@@ -149,6 +149,7 @@
     // For the card of a piece (unit-card.js): the button, or for a piece that is out or in a machine what has to happen first; null where there is nothing to say
     window.writeOffRow = function (item, look, on) {
         var unit = item.unit!, row = element('div', 'mt-2');
+        if (unit.record && unit.record.check && unit.record.check.order) return null;    // its prepared order has to let it go first, and the card has a way there
         if (unit.state === 'out' || unit.state === 'installed') {
             row.className += ' small text-muted';
             row.textContent = unit.state === 'out' ? t('It has to come back before it can be written off.') : t('It has to be taken out before it can be written off.');

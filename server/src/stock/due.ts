@@ -1,6 +1,6 @@
 // What is due, by the rules the summary mail, the Inventory page and the overview share (#199), so that they cannot differ:
 //   maintenance  the next date of a schedule is over or at most MAINTENANCE_DAYS away; away: the item is out for it already
-//   expiry       a consumable in stock has expired or does so within EXPIRY_DAYS
+//   expiry       a consumable has expired or does so within EXPIRY_DAYS, while it is in stock or set aside in a prepared order (#454)
 //   overdue      a checkout, also that of a kit, is open for more than OVERDUE_DAYS whole days; what is in check (#9) never is, nor what
 //                is installed in a machine (#11): it is in place there, however long
 // Days are yyyy-MM-dd in the site's zone. Call them in the caller's read transaction.
@@ -42,10 +42,11 @@ export function maintenanceDue(db: Db, today: string): MaintenanceDue[] {
         }).sort(byDate);
 }
 
-/** The consumables in stock that have expired or expire soon, the earliest first. */
+/** The consumables that have expired or expire soon, the earliest first: what is in stock, and what an open order holds. */
 export const expiryDue = (db: Db, today: string): DatedItem[] =>
     all(db, `SELECT Id, Name, substr(ExpiryDate, 1, 10) AS "Expiry" FROM InventoryItems
-        WHERE ItemType = 0 AND Quantity > 0 AND ExpiryDate IS NOT NULL AND substr(ExpiryDate, 1, 10) <= ? -- any order`, addDays(today, EXPIRY_DAYS))
+        WHERE ItemType = 0 AND (Quantity > 0 OR Id IN (SELECT "c"."InventoryItemId" FROM "PreparedConsumables" AS "c" INNER JOIN "PreparedOrders" AS "o" ON "o"."Id" = "c"."OrderId"
+            WHERE "c"."Quantity" > 0 AND "o"."EndedAt" IS NULL)) AND ExpiryDate IS NOT NULL AND substr(ExpiryDate, 1, 10) <= ? -- any order`, addDays(today, EXPIRY_DAYS))
         .map((r) => ({ id: Number(r['Id']), name: String(r['Name']), date: String(r['Expiry']) }))
         .filter((i) => isDate(i.date)).sort(byDate);
 

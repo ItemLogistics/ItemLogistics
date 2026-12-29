@@ -19,6 +19,7 @@ import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE
 import { labelledId, locationLabel } from './location-label.ts';
 import { installedPieces, scannedMachines } from './machine-status.ts';
 import { clientMachinesByNumber, machinesLater } from './machines.ts';
+import { ordersAt } from './order-lines.ts';
 import { boxesIn, itemsWithin, locationIn, namesInside, placesAbove, type Above } from './place-tree.ts';
 import { ranked } from './search-rank.ts';
 import { assetJson, checkedAt, shelvedAt } from './unit-status.ts';
@@ -195,7 +196,7 @@ const withPieces = (
  * (code-forms.ts), but only if the code as it was scanned stands for none, and for no client or location. The contents of a location are the
  * items that have their place there, and those with single pieces that do. A check place (#9) has check, and its contents are the items in check there, each with how many pieces.
  * A location in another one (#23) has inside, the places it is in, the nearest first. One with others directly in it has boxes,
- * each with the number of its items at any depth, and itemsWithin, that number for itself.
+ * each with the number of its items at any depth, and itemsWithin, that number for itself. One where open prepared orders (#454) stand has orders.
  * Only when machines of clients (#11) have this number there is machines, each with its client and the number of its parts. They
  * are looked up beside the items, in either form too, so that none of the two hides the other. A
  * piece with its own shelf that is in a machine now is still listed at that shelf, and has installed.
@@ -226,13 +227,14 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
         return isOne ? [...found, ...pieceRows(db, [asset], above)] : found;
     };
     const location = (at: number, name: string): Json => {
-        const its = { id: at, name, code: locationLabel(at) }, inside = above.get(name), boxes = boxesIn(db, at);
+        const its = { id: at, name, code: locationLabel(at) }, inside = above.get(name), boxes = boxesIn(db, at), orders = ordersAt(db, at);
         const nested = {
             ...(inside === undefined ? {} : { inside: inside.map((p) => ({ ...p })) }),
             ...(boxes.length === 0 ? {} : {
                 boxes: boxes.map((p) => ({ ...p, code: locationLabel(p.id), items: itemsWithin(db, p.id), ...(isCheckPlace(db, p.id) ? { check: true } : {}) })),
                 itemsWithin: itemsWithin(db, at),
             }),
+            ...(orders.length === 0 ? {} : { orders }),
         };
         if (!isCheckPlace(db, at)) {
             const own = shelvedAt(db, at), items = listed(db, `"i"."Location" = ? OR "i"."Id" ${IN_IDS}`, name, JSON.stringify([...own.keys()]));

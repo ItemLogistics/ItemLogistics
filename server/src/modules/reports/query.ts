@@ -20,10 +20,10 @@ export const CHECKOUT_STATES = ['Out', 'Returned', 'Lost', 'WrittenOff', 'Used',
 export type CheckoutState = (typeof CHECKOUT_STATES)[number];
 /**
  * The other lists of what is open, by name only: what people have, what is installed in machines (#11), what of that is
- * expected back from a client, and what is in check (#9).
+ * expected back from a client, what is in check (#9), and what is set aside in prepared orders (#454).
  * They are no states: the numbers count in CHECKOUT_STATES, and the file of a client (clients/history.ts) knows no others.
  */
-export const REPORT_VIEWS = ['People', 'Installed', 'ExpectedBack', 'InCheck'] as const;
+export const REPORT_VIEWS = ['People', 'Installed', 'ExpectedBack', 'InCheck', 'Prepared'] as const;
 /** What the report Checked Out can show. */
 export type CheckoutShow = CheckoutState | (typeof REPORT_VIEWS)[number];
 /** Whether it is a list of what is open: it has no period, as nothing in it ended. */

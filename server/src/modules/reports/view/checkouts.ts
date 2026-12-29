@@ -2,7 +2,7 @@
 // print and the file share, the total, and a row for each checkout: what is out with its place and days, any other
 // list with when it ended and how. What is installed in machines (#11) has a table of its own, with the machine and who has it.
 import type { ClientNames } from '../data/lookups.ts';
-import { isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../data/checkout-list.ts';
+import { isHeld, isOverdue, standingOf, type CheckoutFilter, type CheckoutRow } from '../data/checkout-list.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { FROM_LG, FROM_MD, FROM_SM, NUMBER, tableSheet, type Column } from '../../../pages/table.ts';
@@ -30,12 +30,15 @@ export interface CheckoutsData {
     readonly installed: { readonly all: number; readonly here: number };
     /** Whether the list of what is expected back is offered */
     readonly expected: boolean;
+    /** Whether anything is set aside in a prepared order (#454) */
+    readonly prepared: boolean;
 }
 
-/** The choices of the list: what is installed only while something is, what is expected back only while that is asked or something is; and each while it is shown. */
-const choices = ({ filter, installed, expected }: CheckoutsData): CheckoutShow[] => {
+/** The choices of the list: what is installed or set aside only while something is, what is expected back only while that is asked or something is; and each while it is shown. */
+const choices = ({ filter, installed, expected, prepared }: CheckoutsData): CheckoutShow[] => {
     const [out, ...ended] = CHECKOUT_STATES.filter((state) => state !== 'Used');
-    return [out!, ...REPORT_VIEWS.filter((view) => view === filter.show || (view === 'Installed' ? installed.all > 0 : view !== 'ExpectedBack' || expected)), ...ended];
+    const isThere: Partial<Record<CheckoutShow, boolean>> = { Installed: installed.all > 0, ExpectedBack: expected, Prepared: prepared };
+    return [out!, ...REPORT_VIEWS.filter((view) => view === filter.show || (isThere[view] ?? true)), ...ended];
 };
 
 /** The filter in words, for the print. */
@@ -104,15 +107,16 @@ function installedLink(ctx: PageContext, { filter, installed }: CheckoutsData): 
 
 function total(ctx: PageContext, show: CheckoutShow, rows: readonly CheckoutRow[], plainOut: boolean): Html {
     const { t, tn, THtml } = ctx.texts;
-    const { check = [], installed = [], out = [] } = Object.groupBy(rows, ({ standing: is }) => (is === 'In check' ? 'check' : is === 'Installed' ? 'installed' : 'out'));
+    const { check = [], prepared = [], installed = [], out = [] } = Object.groupBy(rows, ({ standing: is }) => (is === 'In check' ? 'check' : is === 'Prepared' ? 'prepared' : is === 'Installed' ? 'installed' : 'out'));
     const count = (of: readonly CheckoutRow[]): number => sumOf(of.map((r) => r.quantity));
     if (isInstalled(show) && rows.length > 0) return html`
 <p class="text-muted">${tn(count(rows), '{0} part installed in machines.', '{0} parts installed in machines.')}</p>`;
     const pieces = count(out);
-    const held = html`${check.length === 0 ? '' : html`
+    const held = html`${prepared.length === 0 ? '' : html`
+<p class="text-muted">${t('Set aside: {0}', count(prepared))}</p>`}${check.length === 0 ? '' : html`
 <p class="text-muted">${t('In check: {0}', count(check))}</p>`}${installed.length === 0 ? '' : html`
 <p class="text-muted">${t('Installed: {0}', count(installed))}</p>`}`;
-    if (show === 'InCheck' && rows.length > 0) return held;
+    if ((show === 'InCheck' || show === 'Prepared') && rows.length > 0) return held;
     if (!plainOut) return html`
 <p class="text-muted">
     ${rows.length === 0 ? t('Nothing matches the filter.')
@@ -141,11 +145,11 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
                         </td>${onlyOut ? html`
                         <td class="text-muted small d-none d-md-table-cell">${placeCell(ctx, row.itemLocation)}</td>` : ''}
                         <td class="text-muted small d-none d-lg-table-cell">${row.sku ?? '-'}</td>
-                        <td>${row.checkPlace === null ? row.checkedOutBy : holderIn(t)(ctx.place(row.checkPlace))}</td>
+                        <td>${row.checkPlace === null ? row.checkedOutBy : holderIn(t)(ctx.place(row.checkPlace), row.storedBy)}</td>
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
                         <td class="text-end d-none d-sm-table-cell">${row.quantity}</td>
                         <td class="small d-none d-md-table-cell">${utcTime(row.checkedOutAt, 'date')}</td>${onlyOut ? html`
-                        <td class="${overdue ? 'text-end fw-bold il-warn il-paper-warn' : 'text-end'}">${overdue ? mark('warn', 'clock-history', t('Overdue'), 'il-late no-print') : ''}${row.standing === 'In check' ? '-' : row.daysOut}</td>` : html`
+                        <td class="${overdue ? 'text-end fw-bold il-warn il-paper-warn' : 'text-end'}">${overdue ? mark('warn', 'clock-history', t('Overdue'), 'il-late no-print') : ''}${isHeld(row.standing) ? '-' : row.daysOut}</td>` : html`
                         <td class="small">${utcTime(endedAt(row), 'date', { empty: '-' })}</td>
                         <td class="small">${standing(ctx, row.standing)}${overdue && row.standing === 'Checked out' ? html`
                             <div class="no-print">${mark('warn', 'clock-history', t('Overdue'), '')}</div>` : ''}${row.expectedBack ? expectedBack(ctx) : ''}</td>`}

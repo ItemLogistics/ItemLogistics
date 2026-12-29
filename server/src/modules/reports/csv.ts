@@ -85,11 +85,11 @@ export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSi
             r.direct ? '' : csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes, r.serial, r.wasIn?.machine ?? null, ...(asset === null ? [] : [r.asset]), ...(conditions ? [r.condition?.name ?? null] : [])], separator)), signal);
 }
 
-/** The pieces with a serial number. What is in check, or was lost there, has its place in a column of its own and nobody in that of a person. */
+/** The pieces with a serial number. What is in check, or was lost there, has its place in a column of its own and nobody in that of a person; a prepared order (#454) is in that. */
 export function piecesCsv(rows: readonly PieceRow[], lang: string, { asset, conditions }: PieceColumns, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
     return parts(csvLine(['Item', 'SKU', 'SerialNumber', ...(asset === null ? [] : [headedAssetNumberName(asset)]), 'Location', 'Status', 'Person', 'Client', 'Machine', 'CheckPlace', ...(conditions ? ['Condition'] : [])], separator),
-        rows.values().map((r) => csvLine([r.itemName, r.sku, r.serial, ...(asset === null ? [] : [r.asset]), r.location, stateOf({ expectedBack: r.expectedBack, standing: r.state }), r.person, r.clientName,
+        rows.values().map((r) => csvLine([r.itemName, r.sku, r.serial, ...(asset === null ? [] : [r.asset]), r.location, stateOf({ expectedBack: r.expectedBack, standing: r.state }), r.state === 'Prepared' ? r.storedBy : r.person, r.clientName,
             r.machine, r.check?.place ?? null, ...(conditions ? [r.condition?.name ?? null] : [])], separator)), signal);
 }
 

@@ -67,7 +67,7 @@ async function report(db: Db, records: readonly CheckoutRecord[], { unknown, hol
         const [machine = r.checkedOutBy, ...around] = r.installedIn === null ? [] : where(r.installedIn).chain.map((m) => m.text);
         const row: LostRow = {
             itemId: r.itemId, itemName: item?.name ?? unknown, itemLocation: r.shelf ?? item?.location ?? null, sku: item?.sku ?? null,
-            lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, clientName: clientId === null ? null : clients.get(clientId)?.name ?? null,
+            lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place, r.checkedOutBy), storedBy: r.checkedOutBy, clientName: clientId === null ? null : clients.get(clientId)?.name ?? null,
             quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt, jobNumber: r.jobNumber, notes: r.notes,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, direct: isDirect(r), serial: r.serial, asset: r.asset, condition: r.condition,
             wasIn: !r.inMachine ? null : { machine, in: r.lost ? around : [] },

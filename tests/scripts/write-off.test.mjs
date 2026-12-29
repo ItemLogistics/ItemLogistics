@@ -96,6 +96,11 @@ test('pieces in check: how many, one at first and never more than the record has
     w.the('-go').click();
     // 3 + 2 of the same place without a number, and one whose number was removed
     assert.deepEqual([w.sent[0].url, w.sent[0].body], ['/api/inventory/writeoff/check', { recordId: 1, quantity: 2, notes: null, unitId: null, placeId: 9, inCheck: 6 }]);
+    // Nor what is set aside in a prepared order (#454), whose record has no place either, as one whose place is gone
+    const gone = { check: { id: null, name: null } }, lone = out(1, gone), aside = out(2, { quantity: 2, check: { ...gone.check, order: { id: 12, name: 'Miller', location: null } } }), v = open();
+    v.button(drill({ activeCheckouts: [lone, aside, out(3, { ...gone, quantity: 3 })] }), { record: lone });
+    v.the('-go').click();
+    assert.deepEqual([v.sent[0].body.placeId, v.sent[0].body.inCheck], [null, 4]);
     // The server asks which: a name is shown as it is written, and with it one piece leaves
     await w.answer({ error: 'What is written off may have a serial number.', ask: 'which', pieces: [{ id: 5, serialNumber: '<b>"x"' }] });
     const which = w.the('-which');

@@ -7,12 +7,13 @@ import { cultureCompareIgnoreCase, sortBy } from '../lib/collate.ts';
 import { colorOrNone } from '../lib/color.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { flag, intOrNull, textOrNull } from './dto.ts';
-import { inCheckOf } from './check-places.ts';
+import { inCheckOf, setAsideOf } from './check-places.ts';
 import { availableOf, itemById } from './item-row.ts';
 import { int32, isLowStock, KIT } from './items.ts';
 import { installedOf } from './machines.ts';
+import { consumableIn } from './order-lines.ts';
 import { locationIn, placesAbove } from './place-tree.ts';
-import { kitLines, typeJson } from './status.ts';
+import { asideJson, kitLines, typeJson } from './status.ts';
 import { pieceCounts } from './units.ts';
 
 export interface FormCategory {
@@ -32,13 +33,14 @@ export const formCategories = (db: Db): FormCategory[] =>
 
 /**
  * InventoryItemDto; null without the item. Only while something of it is in check (#9) there is inCheck, the number of those pieces,
- * only while something is installed (#11) installed, only with numbered pieces (#10) serials, and only when its place is inside another
+ * only while something is set aside in a prepared order (#454) prepared or setAside, only while something is installed (#11) installed, only with numbered pieces (#10) serials, and only when its place is inside another
  * one (#23) locationIn, as in its status.
  */
 function itemJson(db: Db, id: number): Json | null {
     const item = itemById(db, id);
     if (item === null) return null;
     const row = get(db, 'SELECT "i"."Description", "i"."CategoryId", "i"."IsPublic", "i"."CreatedAt", "i"."UpdatedAt" FROM "InventoryItems" AS "i" WHERE "i"."Id" = ?', int(id))!;
+    const prepared = setAsideOf(db, id).reduce((sum, { quantity }) => sum + quantity, 0);
     const available = availableOf(item), kit = item.type === KIT, inCheck = inCheckOf(db, id), installed = installedOf(db, id), serials = pieceCounts(db, item);
     return {
         id: item.id, name: item.name, quantity: item.quantity, availableQuantity: available, description: textOrNull(row['Description']),
@@ -50,7 +52,7 @@ function itemJson(db: Db, id: number): Json | null {
         metadataImageUrl: item.product?.imageUrl ?? null, metadataBrand: item.product?.brand ?? null,
         metadataCategory: item.product?.category ?? null, metadataDescription: item.product?.description ?? null,
         allowPartial: item.allowPartial, buildableQuantity: kit ? available : 0, components: kit ? kitLines(item, 'name') : null,
-        locationRequired: item.locationRequired, ...(inCheck === 0 ? {} : { inCheck }), ...(installed === 0 ? {} : { installed }),
+        locationRequired: item.locationRequired, ...(inCheck === 0 ? {} : { inCheck }), ...asideJson(prepared, consumableIn(db, id)), ...(installed === 0 ? {} : { installed }),
         ...(serials === null ? {} : { serials: { ...serials } }), ...locationIn(placesAbove(db), item.location),
     };
 }

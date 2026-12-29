@@ -23,6 +23,7 @@ import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { bindBody } from '../../lib/json-body.ts';
 import { read } from '../manifest.ts';
 import type { Texts } from '../texts/catalog.ts';
+import { asideByItem } from '../../stock/order-lines.ts';
 import { language } from '../../visitor.ts';
 import { cost as module } from './module.ts';
 import { costOf, Valuation, type Cost } from './valuation.ts';
@@ -112,12 +113,14 @@ export function registerCostRoutes(app: Hono, db: DbAccess | null, texts: Texts,
             const costs = new Map<number, Cost>();
             await paged(d, 'SELECT "Id", "InventoryItemId", "PurchaseDate", "UnitCost", "UsefulLifeMonths" FROM "ItemCosts" WHERE "Id" > ? ORDER BY "Id" LIMIT ?',
                 (r) => void costs.set(Number(r['InventoryItemId']), costOf(r)));
+            // What is set aside of a consumable still belongs to the team until it is handed over (#454)
+            const { consumables } = asideByItem(d);
             await paged(d, `SELECT "i"."Id", "i"."Name", "i"."Quantity", "i"."ItemType", "c"."Name" AS "Category"
                 FROM "InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id" WHERE "i"."Id" > ? ORDER BY "i"."Id" LIMIT ?`,
             (r) => {
                 const cost = costs.get(Number(r['Id']));
                 if (cost === undefined) return;
-                v.add({ id: Number(r['Id']), name: String(r['Name']), quantity: Number(r['Quantity']), itemType: Number(r['ItemType']),
+                v.add({ id: Number(r['Id']), name: String(r['Name']), quantity: Number(r['Quantity']) + (consumables.get(Number(r['Id'])) ?? 0), itemType: Number(r['ItemType']),
                     category: r['Category'] === null ? null : String(r['Category']) }, cost);
             });
             return v;

@@ -2,7 +2,8 @@
 // filter for both: what is out the longest first; in every other list what is still out first, then
 // from the last that ended to the first. withUsed adds the consumables used for the client, one row for each kit
 // checkout and item or single movement, less what came back unused. What is in check (#9) is listed with what is out, but nobody
-// has it, so it is never overdue; once it is released it is no checkout that ended: the return before it is in the list.
+// has it, so it is never overdue; once it is released it is no checkout that ended: the return before it is in the list. The same goes for
+// what is set aside in a prepared order (#454).
 //
 // A part in a machine (#11) is never overdue either, and in a list of its own, by machine; the list of what is out leaves it out.
 // Its row says where the machine is now, and has the client who has that. withInstalled: with a client, the parts in the machines
@@ -86,10 +87,12 @@ export interface ListOptions {
     readonly machines?: InMachines;
 }
 
-export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && row.installed === null && isOverdueAfter(row.daysOut);
+/** Nobody has it: it is in check, or set aside. */
+export const isHeld = (state: Standing): boolean => state === 'In check' || state === 'Prepared';
+export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && !isHeld(row.standing) && row.installed === null && isOverdueAfter(row.daysOut);
 
 const STANDINGS: Readonly<Record<Exclude<CheckoutShow, 'All'>, Standing>> = {
-    Out: 'Checked out', People: 'Checked out', InCheck: 'In check', Installed: 'Installed', ExpectedBack: 'Installed', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
+    Out: 'Checked out', People: 'Checked out', InCheck: 'In check', Prepared: 'Prepared', Installed: 'Installed', ExpectedBack: 'Installed', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
 };
 /** The standing of a state, the untranslated text. */
 export const standingOf = (state: Exclude<CheckoutShow, 'All'>): Standing => STANDINGS[state];
@@ -173,14 +176,14 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     await inTurns(records, (r) => {
         const state = standing(r);
         if (r.check !== null && state === 'Returned') return;
-        if (show !== 'All' && state !== standingOf(show) && !(show === 'Out' && state === 'In check')) return;
+        if (show !== 'All' && state !== standingOf(show) && !(show === 'Out' && isHeld(state))) return;
         const at = r.installedIn === null ? null : where(r.installedIn);
         const expectedBack = at !== null && state === 'Installed' && comesBack(r, at);
         if (show === 'ExpectedBack' && !expectedBack) return;
         const installed = at === null ? null : machineAt(r.installedIn!, r.checkedOutBy, at, above);
         add({
             id: r.id, ...about({ ...r, clientId: clientIdOf(r, where) }, r.shelf),
-            checkedOutBy: installed !== null ? installed.machine : r.check === null ? r.checkedOutBy : holder(r.check.place), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
+            checkedOutBy: installed !== null ? installed.machine : r.check === null ? r.checkedOutBy : holder(r.check.place, r.checkedOutBy), checkPlace: state === 'In check' ? r.check?.place ?? null : null, storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
             standing: state, daysOut: daysOut(r, nowTicks), serial: r.serial, installed, expectedBack, machine: installed?.machine ?? (r.inMachine ? r.checkedOutBy : null),
         });

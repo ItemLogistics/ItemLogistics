@@ -54,13 +54,14 @@ function form(ctx: PageContext, { filter, name, conditions }: PiecesData, plain:
 </form>`;
 }
 
-function stateCell(ctx: PageContext, { state, expectedBack: isExpected }: PieceRow): Html {
+function stateCell(ctx: PageContext, { state, check, expectedBack: isExpected }: PieceRow): Html {
     const { t } = ctx.texts;
     switch (state) {
         case 'On the shelf': return mark('ok', 'check-circle', t('On the shelf'), '');
         case 'Maybe on the shelf': return mark('warn', 'question-circle', t('Maybe on the shelf'), '');
         case 'Not on the shelf': return mark('warn', 'question-circle', t('Not on the shelf'), '');
         case 'In maintenance': return mark('info', 'tools', t('In maintenance'), '');
+        case 'Prepared': return mark('info', 'bag-check', t('In prepared order {0}', check!.order!.id), '');
         default: return html`${standing(ctx, state)}${isExpected ? expectedBack(ctx) : ''}`;
     }
 }
@@ -68,14 +69,15 @@ function stateCell(ctx: PageContext, { state, expectedBack: isExpected }: PieceR
 const small = (text: string): Html | string => (text === '' ? '' : html`
                             <div class="text-muted small">${text}</div>`);
 
-/** Who has the piece, its check place, or its machine and who has that; of a lost one who had it, or where it was. */
-function holderCell(ctx: PageContext, { state, person, clientName, check, installed, machine }: PieceRow): Html {
+/** Who has the piece, its check place, where its prepared order stands, or its machine and who has that; of a lost one who had it, or where it was. */
+function holderCell(ctx: PageContext, { state, person, clientName, check, storedBy, installed, machine }: PieceRow): Html {
     const { t } = ctx.texts, isLost = state === 'Lost';
     if (machine !== null) {
         const at = installed ?? { machine, in: [] };
         return isLost ? html`${lastInstalledText(t, at)}` : html`${namesText(t, at)}${small(installed === null ? '' : withText(t, installed))}`;
     }
-    const place = check === null ? null : check.place, who = check === null ? person : holderIn(t)(place === null || isLost ? place : ctx.place(place));
+    if (check?.order !== undefined) return html`${placeCell(ctx, check.order.location)}`;
+    const place = check === null ? null : check.place, who = check === null ? person : holderIn(t)(place === null || isLost ? place : ctx.place(place), storedBy ?? '');
     if (who === null) return html`-`;
     return html`${isLost ? `${t('Last With')}: ` : ''}${who}${small(clientName === null || clientName === person ? '' : clientName)}`;
 }

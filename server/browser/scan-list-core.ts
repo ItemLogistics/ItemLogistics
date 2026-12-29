@@ -80,7 +80,7 @@
 
     // What of an item is out, as the server groups it (server/src/stock/check.ts): each checkout of a person alone, and all pieces in
     // check at one place (#9) as one, with the id and the date of the oldest and the ids of them all, and so all in one machine (#11), but
-    // those that stay with a client apart from those that come back. The status has the newest first.
+    // those that stay with a client apart from those that come back, and so all in one prepared order (#454), which no row books. The status has the newest first.
     // A checkout of a piece with a serial number (#10) is left out: only a row about that piece books it (scan-pieces.js). One
     // whose number was removed since is like one without.
     function older(a: ScanGroup, b: ScanGroup): boolean { return (Date.parse(a.checkedOutAt!) - Date.parse(b.checkedOutAt!) || a.id - b.id) < 0; }
@@ -88,7 +88,7 @@
         var groups: ScanGroup[] = [];
         (item.activeCheckouts || []).forEach(function (r) {
             if (r.unit && !r.unit.removed) return;
-            var place = r.check ? 'check ' + r.check.id : r.installed ? scanMachines.key(r.installed) + ' ' + r.installed.stays : null;
+            var place = r.check ? (r.check.order ? 'order ' + r.check.order.id : 'check ' + r.check.id) : r.installed ? scanMachines.key(r.installed) + ' ' + r.installed.stays : null;
             var held = place && groups.find(function (g) { return g.place === place; });
             if (held) {
                 held.ids!.push(r.id);
@@ -134,9 +134,10 @@
     function intoCheck(row: ScanRow, place: NonNullable<ScanTarget['place']>): ScanMeaning {
         var item = row.item;
         if (item.itemType !== 1) return { kind: 'refused', problem: t('{0} is a consumable. Only reusable items can go into check.', item.name) };
-        var all = groupsOf(item), others = all.filter(function (g) { return !g.check || g.check.id !== place.id; });
+        var open = groupsOf(item), all = open.filter(notAside), others = all.filter(function (g) { return !g.check || g.check.id !== place.id; });
         var shelf: ScanGroup | null = free(item) > 0 ? { id: 0, checkedOutBy: t('From the shelf into check'), quantity: free(item), checkedOutAt: null, jobNumber: null } : null;
         var ask = shelf ? others.concat([shelf]) : others;
+        if (!ask.length && !all.length && open.length) return scanPieces.aside(item, open[0]!);
         if (!ask.length && !all.length && item.availableQuantity > 0) return fromShelf({ kind: 'check', record: null, ask: null }, row);
         var record = named(ask, row.recordId), back = others.filter(comes);
         // Not chosen: the only one, or the only person or machine, whose pieces come back also when others are on the shelf
@@ -154,6 +155,8 @@
         return m;
     }
 
+    // What is set aside in a prepared order (#454) is no answer to whose pieces a row by SKU means: it only says why nothing else is left
+    function notAside(group: ScanGroup): boolean { return !scanPieces.inOrder(group); }
     // Its pieces come back without being chosen: not those that stay with a client in a machine, which are out for years
     function comes(group: ScanGroup): boolean { return !scanPieces.stays(group); }
 
@@ -185,9 +188,10 @@
         var open = item.itemType === 1 ? groupsOf(item) : [], back = open.filter(comes);
         var rest: ScanGroup | null = place && item.installed && item.availableQuantity > 0
             ? { id: 0, checkedOutBy: t('The pieces on the shelf'), quantity: item.availableQuantity, checkedOutAt: null, jobNumber: null } : null;
-        var ask: ScanGroup[] | null = rest ? open.concat([rest]) : open;
+        var others = open.filter(notAside), ask: ScanGroup[] | null = rest ? others.concat([rest]) : others;
         var record = named(ask, row.recordId) || (back.length === 1 ? back[0]! : !back.length && open.length && free(item) > 0 ? rest : null);
         if (record ? record !== rest : back.length || open.length && free(item) < 1) {
+            if (!record && !others.length) return scanPieces.aside(item, open[0]!);
             var m: ScanMeaning = { kind: 'return', record: record, ask: scanPieces.offered(ask) };
             if (!record) return whose(m);
             if (tooMany(row, record)) m.problem = tooMany(row, record);
@@ -404,5 +408,5 @@
 
     window.scanListCore = { MAX: MAX, DAYS: DAYS, PREFIX: PREFIX, keeping: keeping, meaning: meaning, count: count, buttonText: buttonText, doneText: doneText,
         request: request, openText: openText, h: h, icon: icon, isCounted: isCounted, rowNode: rowNode, choices: choices, flash: flash, newId: newId, setQuantity: setQuantity, settle: settle,
-        groupsOf: groupsOf, named: named, whose: whose, free: free, fromShelf: fromShelf, tooMany: tooMany, takesShelf: takesShelf };
+        groupsOf: groupsOf, named: named, notAside: notAside, whose: whose, free: free, fromShelf: fromShelf, tooMany: tooMany, takesShelf: takesShelf };
 }());

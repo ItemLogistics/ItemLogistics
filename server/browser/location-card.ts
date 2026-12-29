@@ -7,15 +7,35 @@ window.placeText = function (at) {
 };
 // The check place a record is at, with the places that is in; '' when it is gone
 window.checkPlace = function (record) { return placeText({ location: record.check!.name, locationIn: record.check!.locationIn }); };
-// Who has the pieces of a checkout, and what the button beside it says.
+// Who has the pieces of a checkout, and what the button beside it says. What was set aside in a prepared order (#454) keeps only its number once it left that
 window.holderText = function (record) {
-    return record.installed ? whereText(record) : !record.check ? record.checkedOutBy : record.check.name ? t('In check: {0}', checkPlace(record)) : t('In check');
+    if (record.installed) return whereText(record);
+    if (!record.check) return record.checkedOutBy;
+    if (record.check.order) return orderText(record.check.order);
+    var past = record.check.name ? null : /^Prepared order (\d{1,10})$/.exec(record.checkedOutBy);
+    return past ? t('Prepared order {0}', past[1]!) : record.check.name ? t('In check: {0}', checkPlace(record)) : t('In check');
 };
 window.returnText = function (record) { return record.installed ? t('Take Out') : record.check ? t('OK, back to stock') : t('Check In'); };
-// What is with people, without the pieces in check and in machines (#11), and the lines under the numbers that name those.
-window.outCount = function (item) { return item.checkedOutCount - (item.inCheck || 0) - (item.installed || 0); };
+// ── Prepared orders (#454) ── What is set aside in one is booked only there: every card says in which one it is and has a way to it instead of its buttons
+window.orderText = function (order) {
+    return order.location ? t('In prepared order {0} for {1}, {2}', order.id, order.name, order.location) : t('In prepared order {0} for {1}', order.id, order.name);
+};
+window.orderLink = function (order, look) {
+    return '<a class="' + look + '" href="/Orders?open=' + order.id + '" data-order="' + order.id + '"><i class="bi bi-bag-check me-1" aria-hidden="true"></i>' + t('Open prepared order') + '</a>';
+};
+// How much of an item is set aside in all of them, and the lines of a consumable, one for each: it has no checkouts that could name them
+window.asideCount = function (item) { return (item.prepared || 0) + (item.setAside || []).reduce(function (sum, held) { return sum + held.quantity; }, 0); };
+window.asideLines = function (item, look) {
+    return (item.setAside || []).map(function (held) {
+        return '<div class="col-12 w-100 d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 text-break" data-aside="' + held.order.id + '"><span>' +
+            escHtml(t('Set aside: {0} in prepared order {1} for {2}', held.quantity, held.order.id, held.order.name)) + '</span>' + orderLink(held.order, look) + '</div>';
+    }).join('');
+};
+// What is with people, without the pieces in check, in machines (#11) and in prepared orders, and the lines under the numbers that name those.
+window.outCount = function (item) { return item.checkedOutCount - (item.inCheck || 0) - (item.installed || 0) - (item.prepared || 0); };
 window.checkLine = function (item) {
     return (item.inCheck ? '<div class="col-12 w-100 text-muted small" data-in-check>' + t('In check: {0}', item.inCheck) + '</div>' : '') +
+        (item.prepared ? '<div class="col-12 w-100 text-muted small" data-prepared>' + t('Set aside: {0}', item.prepared) + '</div>' : '') +
         (item.installed ? '<div class="col-12 w-100 text-muted small" data-installed>' + t('Installed: {0}', item.installed) + '</div>' : '');
 };
 
@@ -28,12 +48,12 @@ window.checkLine = function (item) {
 window.showLocationCard = function (box, location, item, look, on) {
     var unit = item && item.unit, place = unit ? unit.location : item && item.location, isPart = !!unit && unit.state === 'installed', isOpen = !!unit && !!unit.canBe;
     var isHere = item && !isPart && !isOpen && !location.check && place === location.name, isOut = unit ? unit.state === 'out' : item && outCount(item) > 0;
-    var isIn = unit ? isPart : item && item.installed! > 0;
+    var isIn = unit ? isPart : item && item.installed! > 0, isAside = !!unit && !!unit.record && !!unit.record.check && !!unit.record.check.order;
     var name = item && escHtml(unit ? item.name + ' (' + serialText(item) + ')' : item.name);
     var offer = '';
     if (isHere) {
         offer = '<div class="alert alert-info py-2 px-3 mb-3">' + t('{0} is already here.', name) + '</div>';
-    } else if (item && location.canMove && !location.check && !isOpen && !(unit && unit.state === 'removed') && !(isPart && place === location.name)) {
+    } else if (item && location.canMove && !location.check && !isOpen && !isAside && !(unit && unit.state === 'removed') && !(isPart && place === location.name)) {
         offer = '<div class="alert alert-primary py-2 px-3 mb-3">' +
             '<div><span class="fw-semibold">' + name + '</span> ' +
             '<span class="small">(' + (isPart ? t('now: {0}', escHtml(whereText(unit!.record!))) : place ? t('now: {0}', escHtml(placeText(unit || item))) : t('no location yet')) + ')</span></div>' +
@@ -55,9 +75,13 @@ window.showLocationCard = function (box, location, item, look, on) {
             '<span class="fw-semibold">' + escHtml(r.name) + '</span>' + (r.pieces ? '<span class="ms-2">' + r.pieces.map(function (piece) { return escHtml(serialText({ unit: piece }) + (piece.installed ? ' (' + whereText(piece) + ')' : '')) + conditionHtml(piece); }).join(', ') + '</span>' : '') + (location.check ? '<span class="badge bg-info text-dark ms-2">×' + r.inCheck + '</span></button>' :
             '<span class="badge bg-' + (r.availableQuantity > 0 ? 'success' : 'secondary') + ' ms-2">' + t('{0} avail', r.availableQuantity) + '</span></button>');
     }).join('');
-    var n = home.length;
-    var heading = location.check ? (n ? tn(n, '{0} item is in check here:', '{0} items are in check here:') : t('Nothing is in check here.'))
-        : n ? tn(n, '{0} item has its place here:', '{0} items have their place here:') : pieces.length || location.boxes ? '' : t('Nothing has its place here.');
+    var n = home.length, orders = location.orders || [];
+    var orderRows = orders.map(function (order) {
+        return '<a class="' + look.row + ' d-flex flex-wrap justify-content-start align-items-center column-gap-3 row-gap-0 py-2 text-wrap text-break" href="/Orders?open=' + order.id + '" data-order="' + order.id + '"><span class="fw-semibold">' + t('Prepared order {0}', order.id) + '</span><span>' + escHtml(order.name) + '</span>' +
+            '<span>' + tn(order.pieces, '{0} piece', '{0} pieces') + '</span><span class="text-muted">' + t('Review on') + ' ' + new Date(order.reviewOn + 'T00:00:00').toLocaleDateString(APP_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }) + '</span></a>';
+    }).join('');
+    var heading = location.check ? (n ? tn(n, '{0} item is in check here:', '{0} items are in check here:') : orders.length ? '' : t('Nothing is in check here.'))
+        : n ? tn(n, '{0} item has its place here:', '{0} items have their place here:') : pieces.length || location.boxes || orders.length ? '' : t('Nothing has its place here.');
     var inside = location.inside && placeText({ location: location.inside[0]!.name, locationIn: location.inside.slice(1).map(function (place) { return place.name; }) });
 
     box.classList.add('text-break');
@@ -67,7 +91,8 @@ window.showLocationCard = function (box, location, item, look, on) {
         offer +
         '<div class="text-muted small mb-1' + (heading ? '' : ' d-none') + '" data-heading>' + heading + '</div>' +
         '<div class="d-grid gap-1">' + rows + '</div>' +
-        (pieces.length ? '<div class="text-muted small mb-1' + (n ? ' mt-3' : '') + '">' + t('Single pieces here:') + '</div><div class="d-grid gap-1" data-pieces>' + pieceRows + '</div>' : '');
+        (pieces.length ? '<div class="text-muted small mb-1' + (n ? ' mt-3' : '') + '">' + t('Single pieces here:') + '</div><div class="d-grid gap-1" data-pieces>' + pieceRows + '</div>' : '') +
+        (orders.length ? '<div class="text-muted small mb-1' + (n || pieces.length ? ' mt-3' : '') + '">' + t('Prepared orders here:') + '</div><div class="d-grid gap-1" data-orders>' + orderRows + '</div>' : '');
 
     box.querySelectorAll<HTMLElement>('[data-item]').forEach(function (button) {
         var held = location.contents.find(function (r) { return r.id === +button.dataset.item!; })!;
@@ -150,10 +175,10 @@ function chooseInList(location: Promise<FoundLocation | null>, name: string, ite
 // check, and whoever has it gives it back, also onto any other location, which becomes its shelf. The second line of the button says so, and nothing
 // that it does not say is booked: when the piece was handed out since, "From the shelf into check" is refused and a new shelf leaves the loan as it is.
 // Only a proposal: every other label can be scanned as ever. null: there is nothing to propose, as the condition has no such location, the piece is there, is lost or in
-// a machine, or cannot be booked. look: the classes of the button.
+// a machine or set aside in a prepared order, or cannot be booked. look: the classes of the button.
 window.putOffer = function (item, look, on) {
     var unit = item.unit!, has = unit.condition && (unit.conditions || []).find(function (c) { return c.id === unit.condition!.id; }), place = has && has.place;
-    if (!place || ['free', 'out', 'check'].indexOf(unit.state) < 0) return null;
+    if (!place || ['free', 'out', 'check'].indexOf(unit.state) < 0 || unit.record && unit.record.check && unit.record.check.order) return null;
     // There already. One that may be out without a number is not, whatever its shelf is
     if (unit.state === 'check' ? !!unit.record!.check && unit.record!.check.id === place.id : unit.state === 'free' && !unit.canBe && !place.check && unit.location === place.name) return null;
     var core = scanListCore!, h = core.h, row = { item: item, quantity: 1, recordId: null, moveAll: false };

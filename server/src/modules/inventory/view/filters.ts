@@ -12,7 +12,7 @@ import { SORT_KEYS, sortOf, sortText, type SortKey } from '../sort.ts';
 export const KIND_ICON = { reusable: 'arrow-repeat', consumable: 'box', kit: 'box-seam' } as const satisfies Record<Kind, string>;
 
 const stateWords = ({ t }: PageTexts): readonly (readonly [State | null, string])[] => [
-    [null, t('All')], ['low', t('Low Stock')], ['exp', t('Expired or expiring soon')], ['lost', t('Lost')], ['check', t('In check')], ['inst', t('Installed')], ['cond', t('With a condition')], ['out', t('Checked Out')],
+    [null, t('All')], ['low', t('Low Stock')], ['exp', t('Expired or expiring soon')], ['lost', t('Lost')], ['check', t('In check')], ['aside', t('Prepared')], ['inst', t('Installed')], ['cond', t('With a condition')], ['out', t('Checked Out')],
     ['free', t('Available')], ['late', t('Overdue')], ['maint', t('Maintenance due')],
 ];
 /** These three have a chip only while they are chosen: the overview leads to them. */
@@ -22,10 +22,10 @@ const chip = (address: string, words: string, count: number, chosen: boolean, ic
         <a class="il-chip" href="/Inventory${address}" data-keep-search${attrs({ 'aria-current': chosen ? 'true' : null })}>${icon === null ? '' : html`<i class="bi bi-${icon}" aria-hidden="true"></i>`}${words} ${count}</a>`;
 
 /** A chosen chip leads to the list without it. */
-export function chips({ texts, modules }: PageContext, query: InventoryQuery, { states, kinds, hasKits, hasInstalled, hasCondition }: InventoryList): Html {
+export function chips({ texts, modules }: PageContext, query: InventoryQuery, { states, kinds, hasKits, hasInstalled, hasCondition, hasAside }: InventoryList): Html {
     const { t } = texts;
-    // A site without machines has no chip for them, and one where no piece has a condition none for that
-    const hidden: readonly (State | null)[] = [...ONLY_CHOSEN, ...(hasInstalled ? [] : ['inst'] as const), ...(hasCondition ? [] : ['cond'] as const)];
+    // A site without machines has no chip for them, one where no piece has a condition none for that, and one with nothing set aside none for that
+    const hidden: readonly (State | null)[] = [...ONLY_CHOSEN, ...(hasInstalled ? [] : ['inst'] as const), ...(hasCondition ? [] : ['cond'] as const), ...(hasAside ? [] : ['aside'] as const)];
     const kind = (key: Kind, words: string): Html =>
         chip(listQuery(query, { type: query.type === key ? null : key }), words, kinds.get(key) ?? 0, query.type === key, KIND_ICON[key]);
     return html`

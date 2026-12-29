@@ -29,6 +29,9 @@ export const sameMark = (a: Mark, b: Mark): boolean => a.id === b.id && a.order?
 
 /** Who has what is set aside in an order, as CheckoutRecords holds it: English, as every stored text. */
 export const storedOrder = (order: number): string => `Prepared order ${order}`;
+const IN_ORDER = /^Prepared order (\d{1,10})$/;
+/** The number of the order in such a text; null: it is another one. */
+export const orderNumber = (stored: string): string | null => IN_ORDER.exec(stored)?.[1] ?? null;
 
 /** The order "o" of a checkout record (its alias) with the mark "m", and "op", where it stands: only for what is set aside in it now. */
 const BELONGS = (record: string): string => `LEFT JOIN "PreparedRecords" AS "pr" ON "pr"."CheckoutRecordId" = "m"."CheckoutRecordId" AND "pr"."HandedOverAt" IS NULL
@@ -83,16 +86,18 @@ export const setAsideOf = (db: Db, item: number): { readonly order: OrderRef; re
     WHERE "r"."InventoryItemId" = ? AND "o"."Id" IS NOT NULL GROUP BY "o"."Id", "o"."ForName", "op"."Name" -- any order`, int(item))
     .map((r) => ({ order: orderIn(r)!, quantity: int32(r['Pieces'], 'Quantity') })).sort((a, b) => a.order.id - b.order.id);
 
-/** How many pieces of an item are in check, at all places and in prepared orders. */
-export const inCheckOf = (db: Db, item: number): number => int32(get(db, `SELECT coalesce(sum("r"."Quantity"), 0) AS "Pieces"
-    FROM "CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id"
-    WHERE "r"."InventoryItemId" = ? AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0`, int(item))!['Pieces'], 'Quantity');
+/** The open records that are in check at a place, or were when it was deleted: "r". What is set aside in a prepared order is none of them. */
+const IN_CHECK = `"CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id" ${BELONGS('r')}
+    WHERE "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 AND "o"."Id" IS NULL`;
+
+/** How many pieces of an item are in check at all places. */
+export const inCheckOf = (db: Db, item: number): number =>
+    int32(get(db, `SELECT coalesce(sum("r"."Quantity"), 0) AS "Pieces" FROM ${IN_CHECK} AND "r"."InventoryItemId" = ?`, int(item))!['Pieces'], 'Quantity');
 
 /** How many pieces are in check at all places, by the Id of the item; an item without any is not in it. */
-export const inCheckByItem = (db: Db): Map<number, number> => new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces"
-    FROM "CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id"
-    WHERE "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 GROUP BY "r"."InventoryItemId" -- any order`)
-    .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
+export const inCheckByItem = (db: Db): Map<number, number> =>
+    new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces" FROM ${IN_CHECK} GROUP BY "r"."InventoryItemId" -- any order`)
+        .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
 
 /** Joins a checkout record ("i" is its alias) to its mark: "Marked" is not NULL when it is in check, "CheckName" the location, and orderIn the prepared order. */
 export const MARK_COLUMNS = `"m"."CheckoutRecordId" AS "Marked", "p"."Name" AS "CheckName", ${ORDER_COLUMNS}`;
@@ -102,7 +107,15 @@ export const markJoin = (record: string): string =>
 /** Who has a record in check, as CheckoutRecords holds it: English, as every stored text. Pages show heldText instead. */
 export const storedHolder = (place: string): string => `In check: ${place}`;
 
-/** Who has pieces in check, from the name of the check place (null: it is gone): as a page shows it, or in English. */
-export type Holder = (place: string | null) => string;
-export const holderIn = (t: Translate): Holder => (place) => (place === null ? t('In check') : t('In check: {0}', place));
-export const holderInEnglish: Holder = (place) => (place === null ? 'In check' : storedHolder(place));
+/**
+ * Who has pieces in check, or had them, as a page shows it or in English: from the name of the check place (null: it is gone) and from the text
+ * the record holds, which without a place can name a prepared order.
+ */
+export type Holder = (place: string | null, stored: string) => string;
+export function holderIn(t: Translate): Holder {
+    return (place, stored) => {
+        const order = place === null ? orderNumber(stored) : null;
+        return order !== null ? t('Prepared order {0}', order) : place === null ? t('In check') : t('In check: {0}', place);
+    };
+}
+export const holderInEnglish: Holder = (place, stored) => (place !== null ? storedHolder(place) : orderNumber(stored) === null ? 'In check' : stored);

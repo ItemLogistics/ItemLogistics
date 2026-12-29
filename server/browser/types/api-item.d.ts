@@ -28,6 +28,8 @@ interface InstalledIn {
     machine: string;
     /** The machines that one is in, the nearest first */
     in: string[];
+    /** The prepared order the last of them is set aside in; its state is check then */
+    order?: OrderRef;
     /** Of the last of them all */
     state: 'free' | 'out' | 'check' | 'maintenance' | 'lost';
     holder?: string;
@@ -39,10 +41,24 @@ interface InstalledIn {
     comesBack?: true;
 }
 
-/** The check place a checkout is at; both are null when that is gone. */
+/** A prepared order something is set aside in; name: who it is for. */
+interface OrderRef {
+    id: number;
+    name: string;
+    location: string | null;
+}
+/** What of a consumable is set aside in one order */
+interface SetAside {
+    order: OrderRef;
+    quantity: number;
+}
+
+/** The check place a checkout is at; both are null when that is gone, and for what is set aside in a prepared order. */
 interface CheckMark {
     id: number | null;
     name: string | null;
+    /** Only while it is set aside in one */
+    order?: OrderRef;
     locationIn?: string[];
 }
 
@@ -171,8 +187,9 @@ interface StockNumbers {
     outForMaintenanceCount: number;
     lostCount: number;
     minimumQuantity: number;
-    /** Only when there are any */
+    /** Only when there are any. prepared: set aside in prepared orders, which inCheck does not count */
     inCheck?: number;
+    prepared?: number;
     installed?: number;
 }
 
@@ -189,6 +206,8 @@ interface ItemFigures extends StockNumbers {
     description: string | null;
     activeCheckouts: CheckoutRecord[];
     lostCheckouts: CheckoutRecord[];
+    /** Only of a consumable, and only while something of it is set aside */
+    setAside?: SetAside[];
     expiryDate: string | null;
     categoryName: string | null;
     categoryColor: string | null;
@@ -291,6 +310,8 @@ interface EditedItem {
     components: KitLine[] | null;
     locationRequired: boolean;
     inCheck?: number;
+    prepared?: number;
+    setAside?: SetAside[];
     installed?: number;
     serials?: ItemSerials;
 }

@@ -9,6 +9,7 @@ import { html, type Html } from '../../../pages/html.ts';
 import type { PageTexts } from '../../../pages/texts.ts';
 import type { Standing } from '../../../stock/checkouts.ts';
 import { KIT, type ReportItem } from '../../../stock/items.ts';
+import { asideOf, type AsideByItem } from '../../../stock/order-lines.ts';
 import type { TypeName } from '../data/stock.ts';
 import type { Days } from '../query.ts';
 
@@ -49,16 +50,23 @@ export const PAGERS = {
         next: html`<button type="button" class="btn il-btn il-btn-sq" id="rpc-pg-next" onclick="pgGo('rpc-pg',1)">` },
 } as const satisfies Record<string, PagerTags>;
 
-/** By the Id of the item, the pieces that are neither available nor with anybody: those in check (#9) and those installed in machines (#11). */
+/** By the Id of the item, the pieces that are neither available nor with anybody: those set aside in prepared orders (#454), in check (#9) and installed in machines (#11). */
 export interface Held {
     readonly inCheck: ReadonlyMap<number, number>;
     readonly installed: ReadonlyMap<number, number>;
+    readonly aside: AsideByItem;
+}
+const line = (pieces: number, text: string): Html | string => (pieces === 0 ? '' : html`<div class="text-muted small fw-normal text-nowrap">${text}</div>`);
+/** What is set aside of an item, below its number; nothing without any. */
+export function asideLine({ t }: PageTexts, { id }: ReportItem, aside: AsideByItem): Html | string {
+    const pieces = asideOf(aside, id);
+    return line(pieces, t('Set aside: {0}', pieces));
 }
 /** The pieces of an item that are out, and the lines about those held, below its available ones. */
-export function outAndHeld({ t }: PageTexts, { id, checkedOut }: ReportItem, held: Held): { readonly out: number; readonly lines: Html } {
+export function outAndHeld(texts: PageTexts, item: ReportItem, held: Held): { readonly out: number; readonly lines: Html } {
+    const { t } = texts, { id, checkedOut } = item;
     const inCheck = held.inCheck.get(id) ?? 0, installed = held.installed.get(id) ?? 0;
-    const line = (pieces: number, text: string): Html | string => (pieces === 0 ? '' : html`<div class="text-muted small fw-normal text-nowrap">${text}</div>`);
-    return { out: checkedOut - inCheck - installed, lines: html`${line(inCheck, t('In check: {0}', inCheck))}${line(installed, t('Installed: {0}', installed))}` };
+    return { out: checkedOut - inCheck - installed - (held.aside.pieces.get(id) ?? 0), lines: html`${asideLine(texts, item, held.aside)}${line(inCheck, t('In check: {0}', inCheck))}${line(installed, t('Installed: {0}', installed))}` };
 }
 
 /** The rows shown, the page sizes with 50 selected, and the buttons. */
@@ -115,6 +123,7 @@ export function standingText({ t }: PageTexts, standing: Standing): string {
     switch (standing) {
         case 'Checked out': return t('Checked out');
         case 'In check': return t('In check');
+        case 'Prepared': return t('Prepared');
         case 'Installed': return t('Installed');
         case 'Returned': return t('Returned');
         case 'Lost': return t('Lost');

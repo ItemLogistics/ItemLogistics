@@ -7,9 +7,17 @@ declare function holderText(record: CheckoutRecord): string;
 /** The words of the button that brings them back. */
 declare function returnText(record: CheckoutRecord): string;
 /** How many are with people. */
-declare function outCount(item: Pick<StockNumbers, 'checkedOutCount' | 'inCheck' | 'installed'>): number;
-/** HTML with the lines about pieces in check and in machines; '' without any */
+declare function outCount(item: Pick<StockNumbers, 'checkedOutCount' | 'inCheck' | 'prepared' | 'installed'>): number;
+/** HTML with the lines about pieces in check, set aside and in machines; '' without any */
 declare function checkLine(item: StockNumbers): string;
+/** In prepared order 12 for Miller, Shelf A */
+declare function orderText(order: OrderRef): string;
+/** The link that opens it, as HTML. look: its classes */
+declare function orderLink(order: OrderRef, look: string): string;
+/** How much of an item is set aside in all prepared orders */
+declare function asideCount(item: { prepared?: number; setAside?: SetAside[] }): number;
+/** HTML with a line for each prepared order that holds some of a consumable, and its link; '' without any */
+declare function asideLines(item: { setAside?: SetAside[] }, look: string): string;
 /** Draws what was found for the label of a location, with what can be done there with the item scanned before. */
 declare function showLocationCard(box: HTMLElement, location: LocationFound, item: ItemStatus | null, look: LocationLook, on: LocationHandlers): void;
 /** The button that puts the piece of this item where its condition is kept (#455); null: there is nothing to propose. look: its classes. */

@@ -18,7 +18,7 @@ export function machineAt(ref: MachineRef, stored: string, at: Whereabouts, abov
         ...(machine === undefined || machine.itemId === null ? {} : { itemId: machine.itemId }),
         machine: machine?.text ?? stored, in: around.map((m) => m.text), state: at.state,
         ...(at.holder === null ? {} : { holder: at.holder }), ...(at.client === null ? {} : { client: { ...at.client } }),
-        ...(at.location === null ? {} : { location: at.location, ...locationIn(above, at.location) }),
+        ...(at.location === null ? {} : { location: at.location, ...locationIn(above, at.location) }), ...(at.order === undefined ? {} : { order: { ...at.order } }),
     };
 }
 
