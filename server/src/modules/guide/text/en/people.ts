@@ -56,6 +56,7 @@ ${g.table(['What', 'Admin', 'Manager', 'Staff', 'Viewer'], [
     ['Add, change, renew and delete software and licences, see licence keys', g.yes, g.yes, g.no, g.no],
     ['Put software and licences on a device, take them off, change the version', g.yes, g.yes, g.yes, g.no],
     ['Mark software and licences as checked', g.yes, g.yes, g.yes, g.no],
+    ['Seal cases, check and open seals', g.yes, g.yes, g.yes, g.no],
     ['Send items out for service and take them back', g.yes, g.yes, g.no, g.no],
     ['Move items and boxes by scanning, use check places', g.yes, g.yes, g.yes, g.no],
     ['Work on the Terminal', g.yes, g.yes, g.yes, g.no],

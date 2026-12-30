@@ -114,6 +114,7 @@ test('the pages: an admin with all modules on loads the list of the page, everyb
     same(PAGES['terminal']!({ modules: allOn('services') }).toString(), 'terminal-no-services');
     same(PAGES['terminal']!({ modules: allOn('software') }).toString(), 'terminal-no-software');
     same(PAGES['terminal']!({ modules: allOn('scan-views') }).toString(), 'terminal-no-scan-views');
+    same(PAGES['terminal']!({ modules: allOn('seals') }).toString(), 'terminal-no-seals');
 });
 
 test('the pages without a sign-in: the public view, the login and the first setup; the others load a part of the login', () => {

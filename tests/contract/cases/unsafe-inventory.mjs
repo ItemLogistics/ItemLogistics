@@ -64,6 +64,8 @@ export default [...withoutCsrf([
     ...['add', 'change', 'delete'].map(action => post(`software-${action}-off`, `/api/software/${action}`, { id: missing, kind: 'software', name: 'Debian' }, { module: 'software' })),
     ...['find', 'put', 'take', 'version'].map(action => post(`software-${action}-off`, `/api/software/${action}`, { softwareId: missing, unitId: missing, text: 'x' }, { module: 'software' })),
     ...['checked', 'renew', 'quiet'].map(action => post(`software-${action}-off`, `/api/software/${action}`, { id: missing }, { module: 'software' })),
+    // The seals (#460): off in the seed as well
+    ...['put', 'look', 'open', 'after-all', 'wrong-number'].map(action => post(`seals-${action}-off`, `/api/seals/${action}`, { unitId: missing, sealId: missing, number: 'FX-SEAL' }, { module: 'seals' })),
     post('software-key-off', `/api/software/${missing}/key`, {}, { module: 'software', route: '/api/software/{id:int}/key' }),
     // Without gone: 400 with a JSON error
     post('units-remove-empty', '/api/inventory/units/remove', {}),

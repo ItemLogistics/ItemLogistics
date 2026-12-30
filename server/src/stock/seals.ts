@@ -8,7 +8,7 @@
 import { all, get, insert, int, run, type Db } from '../db/db.ts';
 import { moment } from '../lib/ef-date.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
-import { Refused, type StockChange } from './change.ts';
+import { Question, Refused, type StockChange } from './change.ts';
 import { intoCheck } from './check.ts';
 import { checkPlaces, isMarked, orderOf } from './check-places.ts';
 import { codeForms } from './code-forms.ts';
@@ -25,7 +25,7 @@ import { whereFrom } from './order-add.ts';
 import { itemOr } from './records.ts';
 import { UNDO_MS } from './reopen.ts';
 import { changedInside, changedSince, currentSeal, isUsed, lastSeal, lostInside, sealById, sealOf, type Seal, type SealNow } from './seal-read.ts';
-import { answerSeal, endSeal, noCheckPlace, sealChanged, sealPlace } from './seal-rules.ts';
+import { answerSeal, askedAbout, endSeal, noCheckPlace, sealChanged, sealPlace } from './seal-rules.ts';
 import { refuseUnlessReusable, SERIAL_MAX, UNPRINTABLE } from './unit-edit.ts';
 import { notOnShelf, pieceOf, refuseUnlessFree, refuseUnlessOnShelf } from './unit-write.ts';
 import { freeAndAvailable, itemText, openRecordOf, serialKey, unitById, type Unit } from './units.ts';
@@ -123,7 +123,8 @@ export function putSeal(change: StockChange, { unitId, number: entered, recordId
 
 export interface LookAt {
     readonly sealId: number;
-    readonly isIntact: boolean;
+    /** null: not said, so it is asked */
+    readonly isIntact: boolean | null;
     /** The check place for a piece on the shelf whose seal is not intact; null: the only one there is. */
     readonly placeId: number | null;
     /** As for putSeal */
@@ -137,11 +138,15 @@ function refuseAway(change: StockChange, piece: Unit): void {
     refuseUnlessFree(change, (outermost?.ref.kind === 'own' ? unitById(change.db, outermost.ref.id) : null) ?? piece);
 }
 
-/** Somebody looks at the seal of a piece that is at home. When it is broken, a piece from the shelf goes into check. inCheck: where it is then. */
+/** Somebody looks at the seal of a piece that is at home. When it is broken, a piece from the shelf goes into check. inCheck: where it is then. The question has the places only when it can go there. */
 export function lookAt(change: StockChange, { sealId, isIntact, placeId, recordId }: LookAt): { readonly seal: SealNow; readonly inCheck?: Place } {
     const { db, t } = change, sealed = onNow(change, sealId), { item, piece, seal, what } = sealed;
     refuseAway(change, piece);
     const record = openRecordOf(db, piece.id) ?? placeOfFree(change, sealed, recordId, () => notOnShelf(change, item, piece));
+    if (isIntact === null) {
+        const { places, ...asked } = askedAbout(change, seal);
+        throw new Question(t('{0} is sealed. Is the seal intact? Reload this page to answer.', what), 'seal', undefined, undefined, undefined, record === null ? { ...asked, places: places! } : asked);
+    }
     if (record !== null && !isIntact) {
         if (orderOf(db, record.id) !== null) throw new Refused(t('Take it out of the prepared order first.'));
         if (!isMarked(db, record.id)) refuseUnlessFree(change, piece);

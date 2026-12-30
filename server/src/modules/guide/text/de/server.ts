@@ -145,6 +145,7 @@ ${g.steps([
     <li>Die Datei darf bis zu 4096 MB groß sein.</li>
 </ul>
 <p>Der Server behält auch die vorherigen Daten bis zur nächsten Wiederherstellung, als <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>.</p>
+<p>Die Nummern von ${g.see('seals', 'Siegeln')}, die seit der Sicherung verwendet wurden, kennt die App dann nicht mehr. Die versiegelten Koffer danach ansehen.</p>
 
 ${g.part(null, 'Mit PostgreSQL')}
 <p>Normalerweise liegen die Daten mit SQLite in einer Datei auf dem Server. Dafür ist nichts einzurichten, und das passt fast immer. Die Daten können auch in PostgreSQL liegen, einem eigenen Datenbankserver. Das lohnt sich, wo schon einer läuft und gesichert wird. Schneller wird die App dadurch nicht.</p>

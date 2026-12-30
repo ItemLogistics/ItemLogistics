@@ -2,8 +2,8 @@
 
 Part of [README.md](README.md): what the run sends while a module is off, and how `modules.json` and the tags stay complete.
 
-Each of the twenty-one modules (`server/src/modules/registry.ts`: sds, cost, forecast, webhooks, api, kits, jobs, orders, services, software, numbers, asset-number, maintenance,
-machines, scan-views, email, lookup, reports, labels, search, audit) is switched off once, after the cases ran with every module on but asset-number, orders, services, software and scan-views, which are off in the seed as in a new installation. While it is off, the run sends the
+Each of the twenty-two modules (`server/src/modules/registry.ts`: sds, cost, forecast, webhooks, api, kits, jobs, orders, services, software, numbers, asset-number, maintenance,
+machines, seals, scan-views, email, lookup, reports, labels, search, audit) is switched off once, after the cases ran with every module on but asset-number, orders, services, software, seals and scan-views, which are off in the seed as in a new installation. While it is off, the run sends the
 cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and language they name) and the pages listed
 for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
 on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared

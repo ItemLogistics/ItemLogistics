@@ -74,9 +74,9 @@ export function guardInside(change: StockChange, machine: MachineRef): void {
     }
 }
 
-/** Where a piece goes whose seal is not intact: the check place that was chosen, else the only one there is. seal: its last one. */
-export function sealPlace(change: StockChange, what: string, seal: Seal, placeId: number | null): { readonly id: number; readonly name: string } {
-    const asked = askedAbout(change, seal), places = asked.places!, [only, ...more] = places, chosen = places.find(({ id }) => id === placeId);
+/** Where a piece goes whose seal is not intact: the check place that was chosen, else the only one there is. seal: its last one; hasEnded: nobody has to say whether it is intact. */
+export function sealPlace(change: StockChange, what: string, seal: Seal, placeId: number | null, hasEnded = false): { readonly id: number; readonly name: string } {
+    const asked: SealAsked = { ...askedAbout(change, seal), ...(hasEnded ? { mustCheck: true } : {}) }, places = asked.places!, [only, ...more] = places, chosen = places.find(({ id }) => id === placeId);
     if (only === undefined) throw noCheckPlace(change, what);
     if (chosen === undefined && more.length > 0) throw new Question(change.t('Choose a check place for {0}.', what), 'seal', undefined, undefined, undefined, asked);
     const { id, name } = chosen ?? only;

@@ -20,10 +20,10 @@
     const keep = (value: { offer: UndoOffer; page: string; until: number } | null) => { try { if (value) sessionStorage.setItem(KEPT, JSON.stringify(value)); else sessionStorage.removeItem(KEPT); } catch { /* no storage */ } };
 
     // answer: that of the return; typed: the note that was sent with it; before: the note the page showed until then, unless the note
-    // went on another record of the check place: then the answer says it (notesBefore). null: it cannot be undone, as a piece of a kit
-    // or a part taken out of a machine
-    window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId || answer.installed ? null
-        : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: typed ? ('notesBefore' in answer ? answer.notesBefore : before) || null : answer.notes, name: answer.unit ? `${name} (S/N ${answer.unit.serialNumber})` : name, check: !!check });
+    // went on another record of the check place, or was typed at the question about a seal: then the answer says it (notesBefore). null: it cannot be undone, as a piece of a kit,
+    // a part taken out of a machine, or one that went into check as its seal was broken (inCheck)
+    window.undoOffer = (answer, { name, check, typed, before }) => (!answer?.checkedInAt || answer.kitCheckoutId || answer.installed || answer.inCheck ? null
+        : { recordId: answer.id, itemId: answer.inventoryItemId, checkedInAt: answer.checkedInAt, notes: 'notesBefore' in answer ? answer.notesBefore || null : typed ? before || null : answer.notes, name: answer.unit ? `${name} (S/N ${answer.unit.serialNumber})` : name, check: !!check });
 
     // The return of a piece with a serial number, on the cards of the scan window and the Terminal, which have said it already.
     // isLinked: it was "This is the one from ..."

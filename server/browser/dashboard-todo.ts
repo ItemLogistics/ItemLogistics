@@ -63,11 +63,13 @@
         begin(button, id);
         const row = rowOf(button).cloneNode(true) as Element, before = row.querySelector('.il-open i')?.textContent;
         button.disabled = true;
-        let offer, other = false;
+        let offer, other = false, said: string | null = null;
         try {
             // Without a note none is sent, so that the record keeps the one it has
-            const sent = await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
+            const sent = await sendSealed('/api/inventory/checkin', notes || window.sealAsk ? { recordId: Number(id), notes: notes || null } : { recordId: Number(id) }, button.parentElement, name);
+            if (sent === null) { booking.delete(id); button.disabled = false; return; }    // the question about its seal was cancelled (#460)
             const answer = await sent.json().catch(() => null) as CheckedInRecord | null;
+            said = window.sealAsk?.said(sent) ?? null;
             other = Boolean(answer) && String(answer!.id) !== id;
             offer = undoOffer(answer, { name: item, check: 'check' in button.dataset, typed: notes, before });
         } catch (message) {
@@ -83,15 +85,16 @@
             return;
         }
         if (offer) done.set(id, { offer, row });
-        booked(id, name, notes, byKey);
+        booked(id, name, notes, byKey, said);
         if (offer) offerUndo(offer, true);
         await readAgain(false);
     }
 
-    function booked(id: string, name: string, notes: string | undefined, byKey: boolean) {
+    /** said: what came of the question about its seal; it names the piece itself */
+    function booked(id: string, name: string, notes: string | undefined, byKey: boolean, said: string | null = null) {
         const button = buttonOf(id);
         if (!button) return;
-        const row = rowOf(button), text = 'checked' in button.dataset ? t('Marked as checked.') : 'check' in button.dataset ? t('Back in stock.') : t('Checked in.');
+        const row = rowOf(button), text = said !== null ? said.replace(`${name}: `, '') : 'checked' in button.dataset ? t('Marked as checked.') : 'check' in button.dataset ? t('Back in stock.') : t('Checked in.');
         row.classList.add('il-done');
         row.querySelector('.il-much')!.innerHTML = '<i class="bi bi-check-lg il-ok" aria-hidden="true"></i>';
         row.querySelector('.il-open b')!.textContent = name;    // with the serial number of a piece, which the line below had

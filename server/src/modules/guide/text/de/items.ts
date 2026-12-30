@@ -339,4 +339,60 @@ ${g.part(null, 'Der Lizenzschlüssel')}
 <p>Beim Hinzufügen, Ändern und Verlängern einer Lizenz lässt sich der Schlüssel auch in sein Feld scannen. Die anderen Felder dort und die Suche dieser Seite übernehmen keinen Scan.</p>
 ${g.note(html`Der Schlüssel steht als lesbarer Text in der Datenbank. Er ist deshalb auch in jeder Sicherung, siehe ${g.see('database')}. In älteren ist er auch noch, nachdem er entfernt wurde, und er zieht mit um, wenn die Daten zu PostgreSQL wechseln. Server und Sicherungen entsprechend sorgfältig behandeln.`)}`,
     },
+    seals: {
+        title: 'Siegel an Koffern und Servern',
+        body: (g) => html`
+<p>Ein vollständig gepackter Koffer kann ein Siegel mit einer Nummer bekommen. Solange das Siegel heil ist, muss niemand hineinsehen, um zu wissen, dass alles da ist. Die App merkt sich die Nummer und fragt bei jeder Rückgabe, ob das Siegel heil ist. Ein Administrator schaltet das Modul unter ${g.path('Settings', 'Modules', 'Seals')} ein. Administratoren, Manager und Mitarbeiter versiegeln, prüfen Siegel und öffnen sie. Alle anderen können sie sehen.</p>
+
+${g.part(null, 'Welche Koffer ein Siegel haben können')}
+<p>Ein Siegel gehört zu einem Stück eines Mehrwegartikels mit ${g.see('serial-numbers', 'einer Seriennummer')}, etwa einem Koffer oder einem Server. Ein Koffer, der immer wieder vorbereitet wird, sollte so ein Artikel sein und sein Inhalt aus ${g.see('installed-parts', 'eingebauten Teilen')} bestehen. Dann weiß die App, was in welchem Koffer ist.</p>
+<p>${g.see('kits', 'Ein Kit')} kann kein Siegel haben. Es ist nur eine Liste, was zusammengehört, und sagt nicht, welcher Koffer gemeint ist.</p>
+
+${g.part(null, 'Versiegeln')}
+${g.steps([
+    'Den Koffer füllen und das Siegel anbringen.',
+    html`Die Seriennummer des Koffers scannen, oder den Artikel öffnen und den Koffer unter ${g.w('Serial numbers')} suchen.`,
+    html`Auf ${g.w('Seal')} klicken und die Nummer des Siegels scannen oder eintippen. Jedes Siegel braucht eine Nummer, die noch nie verwendet wurde.`,
+])}
+<p>Das geht, solange der Koffer am Lagerort, in Prüfung oder für einen Kunden bereitgelegt ist. War die Nummer falsch, nimmt ${g.w('Wrong number')} sie 10 Minuten lang zurück, solange mit dem Koffer sonst nichts geschehen ist.</p>
+${g.note('Verbrauchsartikel darin werden nicht gezählt, denn mit dem Einbau sind sie aus dem Bestand. Vor dem Versiegeln prüfen.')}
+
+${g.part(null, 'Wenn ein Koffer zurückkommt')}
+<p>Die App fragt: ${g.w('Is seal {0} on it and intact?', 'A-1042')} Die Nummer am Koffer mit der in der Frage vergleichen. Eine andere Nummer zählt als gebrochen.</p>
+<ul>
+    <li>${g.w('Yes, intact: into stock')}: Der Koffer ist sofort wieder verfügbar.</li>
+    <li>${g.w('No, broken')}: Das Siegel ist beendet, und der Koffer kommt an ${g.see('check-places', 'einem Prüfplatz')} in Prüfung. Niemand kann ihn ausleihen, bis jemand hineingesehen hat. ${g.w('Add a note')} hält fest, was fehlt.</li>
+</ul>
+<p>Das Etikett des Siegels lässt sich scannen, während die Frage offen ist. Die App sagt dann, ob es die richtige Nummer ist, beantwortet wird die Frage aber mit einer Schaltfläche. Solange etwas versiegelt ist, muss es mindestens einen Prüfplatz geben.</p>
+<p>In einer Liste, zum Beispiel bei ${g.see('scan-several')}, lässt sich ein versiegelter Koffer nicht zurückgeben. Ihn einzeln zurückgeben.</p>
+
+${g.part(null, 'Nach einem gebrochenen Siegel')}
+${g.steps([
+    html`Den Koffer öffnen. Er steht auf der Seite ${g.see('dashboard', g.w('Dashboard'))} unter ${g.w('In check')}, mit dem Hinweis ${g.w('Seal broken')}.`,
+    'Hineinsehen, auffüllen oder reparieren und neue Teile durch Scannen einbauen.',
+    html`Ein neues Siegel anbringen, auf ${g.w('Seal')} klicken und dessen Nummer scannen.`,
+    html`Auf ${g.w('OK, back to stock')} klicken.`,
+])}
+<p>Muss erst etwas bestellt werden, bleibt der Koffer einfach mit einer Notiz in Prüfung. War ${g.w('No, broken')} ein Versehen, nimmt ${g.w('Seal is intact after all')} das 10 Minuten lang zurück, solange am Inhalt nichts geändert wurde. Der Koffer bleibt dann in Prüfung, bis jemand auf ${g.w('OK, back to stock')} klickt.</p>
+
+${g.part(null, 'Ein Siegel öffnen')}
+<p>Solange ein Koffer versiegelt ist, lässt sich kein Teil darin einbauen, ausbauen oder als verloren melden. Die App sagt das und bietet an derselben Stelle ${g.w('Open seal')} an. Die Nummer lässt sich nicht noch einmal verwenden. Wird ein Siegel geöffnet, während jemand den Koffer hat, kommt er bei der Rückgabe in Prüfung. Ein geöffneter Koffer am Lagerort lässt sich weiter ausleihen. In der Liste und nach einem Scan steht dann ${g.w('Seal opened')}.</p>
+
+${g.part(null, 'Was die App zu einem Siegel sagt')}
+${g.table(['Hinweis', 'Bedeutung'], [
+    [g.w('Sealed'), 'Das Siegel ist dran, und nach der letzten Rückgabe hat jemand es angesehen.'],
+    [g.w('Seal not checked'), 'Der Koffer kam zurück oder etwas an ihm hat sich geändert, ohne dass nach dem Siegel gefragt wurde. Das geschieht, während das Modul ausgeschaltet ist, mit einem Kit oder wenn das Gerät zurückkommt, in dem er eingebaut ist.'],
+    [g.w('Seal broken'), 'Es war gebrochen. Der Koffer hat noch kein neues Siegel.'],
+    [g.w('Seal opened'), 'Jemand hat es mit Absicht geöffnet. Der Koffer hat noch kein neues Siegel.'],
+])}
+<p>${g.w('Check seal')} hält fest, dass jemand das Siegel angesehen hat, auch ohne Rückgabe. ${g.w('Earlier seals')} zeigt alle Siegel, die der Koffer je hatte. Ein Scan der Siegelnummer findet den Koffer. Bei einer alten Nummer steht dabei: ${g.w('This seal number is no longer valid.')}</p>
+
+${g.part(null, 'Was ein Siegel nicht zeigt')}
+<ul>
+    <li><strong>Das Etikett selbst:</strong> Ein Etikett aus gewöhnlichem Papier lässt sich ohne Spuren ablösen. Ein richtiges Siegel braucht Material, das bricht.</li>
+    <li><strong>Ein Kit nach Menge:</strong> Mit einem Kit wird kein versiegelter Koffer ausgeliehen. Ist das geschehen, während das Modul ausgeschaltet war, weiß die App nicht, welcher Koffer es war.</li>
+    <li><strong>Änderungen, die die App nicht sieht:</strong> Wurde der Artikel eines Teils gelöscht oder ein Verbrauchsartikel eingebaut, während das Modul ausgeschaltet war, erscheint ${g.w('Seal not checked')} nicht.</li>
+    <li><strong>Nach einer wiederhergestellten Sicherung:</strong> Die App kennt die Nummern nicht, die seit dieser Sicherung verwendet wurden. Die versiegelten Koffer ansehen und die, bei denen die App etwas anderes zeigt, mit neuen Nummern versiegeln.</li>
+</ul>`,
+    },
 };

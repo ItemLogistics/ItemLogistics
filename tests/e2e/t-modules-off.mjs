@@ -10,7 +10,7 @@
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
 // when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
 // the rest of the kit; both are done at the end.
-// A module missing from the settings is off or on as its default, so all twenty-one are written, and put back at the end.
+// A module missing from the settings is off or on as its default, so all twenty-two are written, and put back at the end.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
 import { openDb } from './db.mjs';
 
@@ -19,7 +19,7 @@ const db = (sql, ...args) => {
   const d = openDb(dbFile(port));
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
-const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'services', 'software', 'numbers', 'asset-number', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit', 'machines', 'scan-views'];
+const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'orders', 'services', 'software', 'numbers', 'asset-number', 'maintenance', 'email', 'lookup', 'reports', 'labels', 'search', 'audit', 'machines', 'seals', 'scan-views'];
 const KEYS = [...MODULES.map(m => `module.${m}.enabled`), 'module.kits.reconcile'];
 const before = KEYS.map(k => [k, db('select Value from AppSettings where Key=?', k)[0]]);
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
@@ -117,7 +117,7 @@ async function tour(on) {
   for (const path of [...TABS, '/Account', '/Public']) await go(path);
 }
 
-const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|orders|services|software|clients\/\d+\/services|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata|search\/(?:items|past)|scan\/views)\b/;
+const OWN = /^\/(?:api\/)?(Reports|label-sizes|sds|cost|forecast|webhooks|apikeys|inventory\/kit|jobs|orders|services|software|seals|clients\/\d+\/services|number-templates|vendors|inventory\/maintenance|mail|barcode-lookup|metadata|search\/(?:items|past)|scan\/views)\b/;
 const run = async on => {
   for (const m of MODULES) set(`module.${m}.enabled`, String(on));
   asked = []; errors = []; controls = new Map();
@@ -161,7 +161,7 @@ try {
   const own = off.asked.filter(r => OWN.test(r.path)), bad = off.asked.filter(r => r.status >= 400);
   ok(own.length === 0, 'all off: no script asks for an address of a module', list(own).join(' | '));
   ok(bad.length === 0, 'all off: every address asked for is there', list(bad).join(' | '));
-  for (const name of ['install', 'machine-form', 'order-scan', 'services', 'client-services', 'software', 'software-form', 'scan-switch']) { const has = run => run.asked.filter(r => r.path.startsWith(`/js/${name}.js`)).length;
+  for (const name of ['install', 'machine-form', 'order-scan', 'services', 'client-services', 'software', 'software-form', 'unit-seal', 'seal-ask', 'scan-switch']) { const has = run => run.asked.filter(r => r.path.startsWith(`/js/${name}.js`)).length;
     ok(has(on) > 0 && has(off) === 0, `the script of a module is there with all on, and not with all off: ${name}`, `${has(on)}, ${has(off)}`); }
   if (own.length || bad.length) console.log(list([...own, ...bad]).map(l => '     ' + l).join('\n'));
   const gone = [...on.controls].filter(([name]) => !off.controls.has(name));

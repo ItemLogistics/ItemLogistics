@@ -70,6 +70,8 @@ export interface SealAsked {
     /** The piece it is on, or was */
     readonly unitId: number;
     readonly places?: readonly PlaceInCheck[];
+    /** It ended already, so that only the check place is asked for */
+    readonly mustCheck?: true;
 }
 
 /** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts, write-off.ts, seal-rules.ts). */

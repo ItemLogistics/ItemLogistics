@@ -33,7 +33,10 @@ interface PartsTaking {
     at: Element;
     notes?: string | null;
     look: { go: string; btn: string };
-    book(url: string, body: object): Promise<unknown>;
+    /** Where it was pressed: a seal is asked about there (#460) */
+    buttons?: Element | null;
+    /** at: as buttons, or the box that asks how many */
+    book(url: string, body: object, at?: Element | null): Promise<unknown>;
     /** Nothing was sent, and why */
     failed(message: string): void;
 }

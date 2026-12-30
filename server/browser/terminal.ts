@@ -65,7 +65,7 @@ let cameraScan = { no: -1, code: '' };    // the last lookup of a code the camer
 window.termSearch = () => {
     const entered = searchInput.value.trim();
     clearTimeout(liveTimer);
-    if (entered) lookUp(findItems(entered, codeInField !== entered), entered);
+    if (entered && !window.sealAsk?.holds(entered)) lookUp(findItems(entered, codeInField !== entered), entered);
 };
 
 // Read by the camera, or typed by a scanner where no code belongs
@@ -91,7 +91,7 @@ searchInput.addEventListener('input', () => {
     const typed = searchInput.value.trim();
     clearTimeout(liveTimer);
     if (typed.length > 1) liveTimer = setTimeout(() => showMatches(typed), 250);
-    else { scans.views?.scanned(); hideAllCards(); }
+    else if (!window.sealAsk?.isBusy()) { scans.views?.scanned(); hideAllCards(); }    // its question or field is on the card
 });
 
 async function showMatches(typed: string) {
@@ -175,7 +175,8 @@ function showPicker(results: FoundChoices, before: Promise<ItemStatus | null> | 
         const there = Math.max(r.availableQuantity, 0), pills = (r.tags || []).map((tag) => tagPillHtml(typeof tag === 'string' ? tag : tag.name));
         return [
             bold(r.name),
-            r.unit ? `<span>${esc([serialText(r), assetText(r.unit)].filter(Boolean).join(' · '))}</span>` : '',
+            r.unit ? `<span>${esc([serialText(r), assetText(r.unit)].filter(Boolean).join(' · '))}</span>${window.unitSeal?.badge(r.unit) ?? ''}` : '',
+            r.unit && window.sealAsk?.hint(r.unit) ? muted(sealAsk!.hint(r.unit)) : '',
             `<span class="badge bg-${there ? 'success' : 'secondary'}">${t('{0} avail', there)}</span>`,
             r.location ? muted(placeText(r)) : '',
             pills.length ? `<div class="d-flex flex-wrap gap-1 mt-1">${pills.join('')}</div>` : ''
@@ -300,7 +301,7 @@ window.termStep = (id, by) => { inputOf(id).value = String(Math.max((parseInt(in
 
 // ── The card, beside what is booked on it (terminal-book.ts) ──────
 // Undone, or too late for it: the card says who has the piece now. By then it can be that of the next item, with something typed
-['checkin-undone', 'checkin-not-undone'].forEach(function (name) {
+['checkin-undone', 'checkin-not-undone', 'seal-opened'].forEach(function (name) {
     document.addEventListener(name, function (e) { e.preventDefault(); hideDone(); refreshKeepingTyped(lookupNo); });
 });
 
@@ -357,7 +358,7 @@ window.termStartScan = function (ignored) {
         // In the list the camera stays on: one label after the other, each counted once while it is in the picture
         continuous: scans.on, ignore: ignored,
         onResult: function (text, picture, near, format, counted) {
-            if (scans.on()) { scans.camera(text, picture, near, format, counted); return; }
+            if (scans.on()) { if (!window.sealAsk?.holds(text)) scans.camera(text, picture, near, format, counted); return; }
             termStopScan();
             codeRead(text);
             cameraScan = { no: lookupNo, code: text };

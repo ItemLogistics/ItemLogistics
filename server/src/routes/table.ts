@@ -230,6 +230,13 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/software/checked', roles: 'Admin,Manager,Staff', module: 'software' },
     { method: 'POST', pattern: '/api/software/renew', roles: WRITERS, module: 'software' },
     { method: 'POST', pattern: '/api/software/quiet', roles: WRITERS, module: 'software' },
+    // The seals on cases and servers (#460)
+    { method: 'GET', pattern: '/api/seals/{id:int}', roles: SIGNED_IN, module: 'seals' },
+    { method: 'POST', pattern: '/api/seals/put', roles: 'Admin,Manager,Staff', module: 'seals' },
+    { method: 'POST', pattern: '/api/seals/look', roles: 'Admin,Manager,Staff', module: 'seals' },
+    { method: 'POST', pattern: '/api/seals/open', roles: 'Admin,Manager,Staff', module: 'seals' },
+    { method: 'POST', pattern: '/api/seals/after-all', roles: 'Admin,Manager,Staff', module: 'seals' },
+    { method: 'POST', pattern: '/api/seals/wrong-number', roles: 'Admin,Manager,Staff', module: 'seals' },
     // The scan views (#462)
     { method: 'GET', pattern: '/api/scan/views', roles: 'Admin,Manager,Staff', module: 'scan-views' },
     { method: 'GET', pattern: '/api/scan/waiting', roles: 'Admin,Manager,Staff', module: 'scan-views' },

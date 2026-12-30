@@ -196,6 +196,30 @@ h3 + .il-ord-item { border-top: 0; }
 .il-usw-form .il-picks { margin-top: 6px; }
 .il-f .il-soft-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .il-soft-remind .form-control { width: 84px; }
+/* The seal of such a piece, and the questions about it (unit-seal.js, seal-ask.js) */
+.il-seal > .il-seal-do { margin: 6px 0; }
+.il-seal-line { overflow-wrap: anywhere; }
+.il-seal-hint { margin: 2px 0 0; color: var(--il-mute); font-size: 13px; }
+.il-usw-form > .il-seal-hint { margin: 6px 0 10px; }
+.il-seal-past { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--il-line); font-size: 14px; }
+.il-seal-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.il-seal-ask { flex: 1 1 100%; margin-top: 10px; overflow-wrap: anywhere; }
+.il-seal-ask, .il-seal-ask > div { min-width: 0; }
+.il-seal-ask .btn { white-space: normal; }
+[data-seal-state] { white-space: nowrap; }
+.il-seal-ask [data-note]:not(:empty) { margin-top: 6px; }
+#term-app .il-seal-ask { font-size: 16px; }
+:is(.il-out-say, .term-co-item):has(> .il-seal-ask) { flex-wrap: wrap; }
+.il-job > .il-seal-ask { grid-column: 1 / -1; position: relative; z-index: 1; margin: 0 8px 10px; }
+.il-seal-ask p { margin: 0 0 8px; }
+.il-seal-ask .il-seal-say { margin: 8px 0 0; font-weight: 550; }
+.il-seal-ask .il-seal-say:empty { display: none; }
+@media (max-width: 639.98px) {
+    .il-seal-ask .il-seal-do { flex-direction: column; }
+    .il-out:has(> [data-seal]) > .il-out-say { flex-wrap: wrap; }
+    .il-out:has(> [data-seal]) > .il-out-say > p { flex: 1 1 150px; }
+    .il-seal-do .btn:not(.term-btn), .il-seal-ask .btn-link { min-height: 44px; }
+}
 
 /* ── The scan views (#462): modules/scan-views, in the scan window and on the Terminal ─── */
 

@@ -2,7 +2,8 @@
 //   POST /api/scan/move              {requestId, rows: [{itemId, quantity, recordId, moveAll, unitId, toStock, sealId, sealIntact}], locationId, check, to,
 //                                    clientId, jobNumber, intoUnitId, intoClientMachineId, comesBack, serviceId, view, sealPlaceId}
 //                                   view and toStock (#462): what the list is for, and which rows need no check (src/stock/scan-view.ts)
-//                                   sealId, sealIntact and sealPlaceId (#460): as for the return of one item (book-routes.ts, src/stock/seal-return.ts)
+//                                   sealId, sealIntact and sealPlaceId (#460): as for the return of one item (book-routes.ts, src/stock/seal-return.ts);
+//                                   the answer has inCheck: [{item, place}] for pieces that went to a check place and not where the list went
 //   GET  /api/scan/move/{requestId}  whether that list was booked; if not, it is discarded and its id books nothing any more
 // The front checks the sign-in and the token (front/token.ts), but lets every role through, because the order here is:
 //   1. the database, who books (visitor.ts): without a readable user 503, nothing is booked

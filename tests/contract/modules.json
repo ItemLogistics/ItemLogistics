@@ -393,6 +393,26 @@
     ]
   },
   {
+    "module": "seals",
+    "node": [
+      "modules/terminal/view.ts",
+      "pages/layout/tail.ts",
+      "routes/table.ts",
+      "stock/seal-read.ts"
+    ],
+    "routes": [
+      "GET /api/seals/{id:int}",
+      "POST /api/seals/put",
+      "POST /api/seals/look",
+      "POST /api/seals/open",
+      "POST /api/seals/after-all",
+      "POST /api/seals/wrong-number"
+    ],
+    "pages": [
+      "settings/settings-modules"
+    ]
+  },
+  {
     "module": "scan-views",
     "node": [
       "modules/scan-views/view.ts",

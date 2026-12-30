@@ -415,11 +415,13 @@
 
     // Not a row that is in the list by serial number altogether: one line says so
     function isCounted(row: ScanRow): boolean { return row.quantity > 0; }
-    // The condition of a piece (#455), a hint for whoever hands it out or puts it back
+    // The condition of a piece (#455) and its seal (#460), hints for whoever hands it out or puts it back
     function conditionNode(unit: ItemUnit | undefined): HTMLElement | null {
-        if (!unit || !unit.condition) return null;
-        var node = h('div', { class: 'small mt-1' }, t('Condition') + ':');
-        node.insertAdjacentHTML('beforeend', conditionHtml(unit));
+        var seal = window.unitSeal ? unitSeal!.badge(unit) : '', old = unit && window.sealAsk ? sealAsk!.hint(unit, true) : '';
+        if (!unit || !unit.condition && !seal && !old) return null;
+        var node = h('div', { class: 'small mt-1' }, unit.condition ? t('Condition') + ':' : '');
+        node.insertAdjacentHTML('beforeend', (unit.condition ? conditionHtml(unit) + ' ' : '') + seal);
+        if (old) node.append(h('div', { class: 'il-seal-hint' }, old));
         return node;
     }
     // One row, as it is drawn: what it is about, what it will do, and its buttons. locked: the list cannot be changed now

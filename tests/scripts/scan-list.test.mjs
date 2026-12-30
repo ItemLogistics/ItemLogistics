@@ -322,7 +322,7 @@ function cardPage() {
         document: { documentElement: { lang: 'en' }, createElement: element, createTextNode: text => ({ text, children: [], attributes: {} }) } };
     page.window = page;
     vm.createContext(page);
-    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js'])
+    for (const name of ['i18n.js', 'location-card.js', 'parts-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'write-off.js'])
         vm.runInContext(webText(`js/${name}`), page);
     return page;
 }

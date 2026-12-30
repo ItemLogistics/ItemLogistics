@@ -1,6 +1,7 @@
 {
   "A kit cannot contain another kit.": "Ein Kit kann kein anderes Kit enthalten.",
   "A kit cannot contain itself.": "Ein Kit kann sich nicht selbst enthalten.",
+  "A seal belongs to one case with a serial number, not to a kit.": "Ein Siegel gehört zu einem Koffer mit Seriennummer, nicht zu einem Kit.",
   "At check-in, count items that were…": "Bei der Rückgabe wird gezählt:",
   "Cannot mark a returned kit as lost.": "Ein zurückgegebenes Kit kann nicht als verloren gemeldet werden.",
   "Component item not found.": "Der Artikel für das Kit wurde nicht gefunden.",

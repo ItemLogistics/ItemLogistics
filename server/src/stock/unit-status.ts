@@ -13,6 +13,7 @@ import { int32, REUSABLE } from './items.ts';
 import { insideJson, installedJson, pieceAsksJson } from './machine-status.ts';
 import { machinesLater, partCounts, partsIn, type Where } from './machines.ts';
 import { locationIn, placesAbove, type Above } from './place-tree.ts';
+import { sealJson, sealsJsonOf } from './seal-json.ts';
 import { serviceJson, type ServiceOf } from './service-read.ts';
 import { softwareJson, type Asking } from './software-read.ts';
 import { FreePlaces } from './unit-places.ts';
@@ -60,7 +61,7 @@ function canBe(places: FreePlaces, piece: Unit): Json | undefined {
 
 /**
  * One piece of an item, also a removed one, whose history stays; null when the item has no piece with this Id. inside: what is
- * installed in it, only when there is something. conditions: what it can get (#455), while there is one. software: what is on it, and maySoftware, that more can be (#459), only with asking. asks: parts that go into it now need the answer whether they come back. canBe: only of a free piece that may be somewhere else than on the shelf.
+ * installed in it, only when there is something. conditions: what it can get (#455), while there is one. software: what is on it, and maySoftware, that more can be (#459), only with asking. seal: its last one (#460), while it has one. asks: parts that go into it now need the answer whether they come back. canBe: only of a free piece that may be somewhere else than on the shelf.
  */
 export function unitJson(db: Db, item: StockItem, unitId: number, above: Above = placesAbove(db), where: Where = machinesLater(db), service: ServiceOf = serviceJson(db), asking?: Asking): Json {
     const piece = unitById(db, unitId);
@@ -77,12 +78,13 @@ export function unitJson(db: Db, item: StockItem, unitId: number, above: Above =
         ...(can === undefined ? {} : { canBe: can }), ...locationIn(above, location), ...(inside.length === 0 ? {} : { inside: insideJson(inside) }),
         ...(piece.retired ? {} : pieceAsksJson(db, where)(record, record !== null && marks.has(record.id))), ...assetJson(db)(piece),
         ...conditionJson(db)(piece), ...(piece.retired ? {} : choicesJson(db)), ...(piece.retired ? {} : softwareJson(db, item.id, asking, piece.id)(piece.id)),
+        ...(piece.retired ? {} : sealJson(db, piece.id, record, record !== null && marks.has(record.id), asking?.now)),
     };
 }
 
 /**
  * Every piece of an item that is not removed, by serial number, with the counts of those that have none; null without the item.
- * parts: how many pieces are directly in a filled one; canBe, conditions and software as in unitJson.
+ * parts: how many pieces are directly in a filled one; canBe, conditions, software and seal as in unitJson.
  */
 export function itemUnits(db: Db, itemId: number, asking?: Asking): Json {
     const item = itemById(db, itemId);
@@ -91,16 +93,16 @@ export function itemUnits(db: Db, itemId: number, asking?: Asking): Json {
     // No piece has a number, so everything is counted as ever
     if (counts === null) return { quantity: item.quantity, withoutNumber: availableOf(item), outWithout: item.checkedOut, pieces: [] };
     const marks = marksOf(db, item.id), names = locationNames(db, item.id), above = placesAbove(db);
-    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where), asset = assetJson(db), condition = conditionJson(db), service = serviceJson(db), software = softwareJson(db, item.id, asking);
+    const where = machinesLater(db), filled = partCounts(db, item.id), places = new FreePlaces(db, item), asks = pieceAsksJson(db, where), asset = assetJson(db), condition = conditionJson(db), service = serviceJson(db), software = softwareJson(db, item.id, asking), seal = sealsJsonOf(db, item.id, asking?.now);
     const records = new Map(all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
         WHERE "r"."InventoryItemId" = ? AND "r"."UnitId" IS NOT NULL AND ("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0) -- any order`, int(item.id))
         .map(recordRow).filter((r) => r.unit !== null).map((r) => [r.unit!.id, r]));
     const pieces = unitsOf(db, item.id).filter((piece) => !piece.retired).map((piece) => {
-        const record = records.get(piece.id) ?? null, location = shelfOf(piece, item, names), parts = filled.get(piece.id), can = record === null ? canBe(places, piece) : undefined;
+        const record = records.get(piece.id) ?? null, isMarked = record !== null && marks.has(record.id), location = shelfOf(piece, item, names), parts = filled.get(piece.id), can = record === null ? canBe(places, piece) : undefined;
         return {
             id: piece.id, serialNumber: piece.serialNumber, state: stateOf(piece, record, marks), location,
             own: piece.locationId !== null, record: record === null ? null : markedJson(record, item, marks, above, where, service), ...locationIn(above, location),
-            ...(can === undefined ? {} : { canBe: can }), ...(parts === undefined ? {} : { parts }), ...asks(record, record !== null && marks.has(record.id)), ...asset(piece), ...condition(piece), ...software(piece.id),
+            ...(can === undefined ? {} : { canBe: can }), ...(parts === undefined ? {} : { parts }), ...asks(record, isMarked), ...asset(piece), ...condition(piece), ...software(piece.id), ...seal(piece.id, record, isMarked),
         };
     });
     return { quantity: item.quantity, withoutNumber: counts.withoutNumber, outWithout: counts.outWithout, pieces, ...choicesJson(db) };

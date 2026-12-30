@@ -101,7 +101,11 @@
             unkeep(booking, 'booked');
             // Like the card of one item: the next list is for someone or somewhere new, unless the page sets it again
             list.booked(false);
-            on.done((before || '') + core.doneText(booking.n, booking.target, booking.body), result && result.kitsBack || []);
+            // What had to go into check instead, as its seal was opened while it was away (#460), is named and not counted
+            var inCheck = result && result.inCheck || [], left = booking.n - inCheck.length;
+            var says = inCheck.map(function (piece) { return piece.item + ': ' + t('In check: {0}', piece.place) + '.'; });
+            if (left || !says.length) says.unshift(core.doneText(left, booking.target, booking.body));
+            on.done((before || '') + says.join(' '), result && result.kitsBack || []);
         }
 
         function keep(booking: ScanListBooking) {

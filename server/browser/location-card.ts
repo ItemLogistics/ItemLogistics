@@ -15,7 +15,7 @@ window.holderText = function (record) {
     var past = record.check.name ? null : /^Prepared order (\d{1,10})$/.exec(record.checkedOutBy);
     return past ? t('Prepared order {0}', past[1]!) : record.check.name ? t('In check: {0}', checkPlace(record)) : t('In check');
 };
-window.returnText = function (record) { return record.installed ? t('Take Out') : record.check ? t('OK, back to stock') : t('Check In'); };
+window.returnText = function (record) { return record.mustCheck ? t('Return, into check') : record.installed ? t('Take Out') : record.check ? t('OK, back to stock') : t('Check In'); };
 // ── Prepared orders (#454) ── What is set aside in one is booked only there: every card says in which one it is and has a way to it instead of its buttons
 window.orderText = function (order) {
     return order.location ? t('In prepared order {0} for {1}, {2}', order.id, order.name, order.location) : t('In prepared order {0} for {1}', order.id, order.name);
@@ -140,19 +140,17 @@ function checkOffer(location: LocationFound, item: ItemStatus, look: LocationLoo
                 requestId = core.newId();
             });
         }
-        var send = h('button', { type: 'button', class: look.move + ' mt-2', 'data-check': true }, h('i', { class: 'bi bi-clipboard-check me-1' }), m.text);
+        var send = h('button', { type: 'button', class: look.move + ' mt-2', 'data-check': true }, h('i', { class: 'bi bi-clipboard-check me-1' }), shelfText(item, location, m.text));
         offer.appendChild(send);
         send.addEventListener('click', function () {
             if (field && piecesFrom(field.value) === null) { on.failed(noQuantity()); return; }
             send.disabled = true;
             if (field) field.disabled = true;
-            apiSend('/api/scan/move', core.request(requestId, [row], target, null)).then(function () {
-                on.moved(location.check ? core.doneText(row.quantity, target) : t('Back in stock.'));
-            }, function (message) {
-                send.disabled = false;
-                if (field) field.disabled = false;
-                on.failed(message);
-            });
+            function again() { send.disabled = false; if (field) field.disabled = false; }
+            var body = core.request(requestId, [row], target, null);
+            sendSealed('/api/scan/move', body, send, scanPieces!.title(item)).then(function (answer) {
+                if (answer !== null) on.moved(window.sealAsk?.said(answer) || (location.check ? core.doneText(row.quantity, target) : t('Back in stock.'))); else again();
+            }, function (message) { again(); on.failed(message); });
         });
     }
     if (m.ask && on.scans) {
@@ -180,6 +178,12 @@ function chooseInList(location: Promise<FoundLocation | null>, name: string, ite
     scans.take(location, name, { chosen: true });
 }
 
+// What a button to a shelf says that it does. A piece whose seal was opened while it was away (#460) goes into check from there
+function shelfText(item: ItemStatus, place: { check?: unknown }, text: string | undefined): string | undefined {
+    var unit = item.unit;
+    return !place.check && unit && unit.record && unit.seal && unit.seal.mustCheck ? returnText(Object.assign({}, unit.record, { mustCheck: true })) : text;
+}
+
 // The button that puts a piece where its condition is kept (#455), for its card (unit-card.js) and its row in the view of an item. A piece on the shelf
 // gets another one as with "Move to" on the label of that location. All else is booked as a row of "Scan several" is: a check place takes the piece into
 // check, and whoever has it gives it back, also onto any other location, which becomes its shelf. The second line of the button says so, and nothing
@@ -202,10 +206,10 @@ window.putOffer = function (item, look, on) {
     var why = !isKnown && on.scans!.views ? on.scans!.views.barred() : '';    // rows of a scan view wait (#462)
     var button = h('button', { type: 'button', class: look, 'data-put': isKnown ? 'book' : 'ask', disabled: !!why }, h('span', { class: 'il-put' },
         h('span', { class: 'fw-semibold' }, core.icon('bi-geo-alt me-1'), t('Put at {0}', name)),
-        h('span', { class: 'small' }, !isKnown ? why || t('Choose in the list') : isMove ? t('Usual place: {0}', name) : m.text)));
+        h('span', { class: 'small' }, !isKnown ? why || t('Choose in the list') : isMove ? t('Usual place: {0}', name) : shelfText(item, place, m.text))));
     button.addEventListener('click', function () {
-        if (isMove) on.put('/api/inventory/move', { itemId: item.id, locationId: place!.id, unitId: unit.id }, scanPieces!.title(item) + ': ' + t('Usual place: {0}', name));
-        else if (body) on.put('/api/scan/move', body, core.doneText(1, target));
+        if (isMove) on.put('/api/inventory/move', { itemId: item.id, locationId: place!.id, unitId: unit.id }, scanPieces!.title(item) + ': ' + t('Usual place: {0}', name), button);
+        else if (body) on.put('/api/scan/move', body, core.doneText(1, target), button);
         else chooseInList(findLocation(code), name, item, on.scans!);
     });
     return button;

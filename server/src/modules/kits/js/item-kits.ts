@@ -33,9 +33,12 @@ function kitCheckOutPanel(): string {
         </form></section>`;
 }
 
-// The form of the panel, which is made anew each time the kit is shown. A Viewer has no panel.
+// The form of the panel, which is made anew each time the kit is shown. A Viewer has no panel. While the module of the seals is on, a line below the contents says that a kit has none (#460)
 function setupViewKit(s: ItemDetails): void {
-    if (s.itemType !== 'Kit' || !_canBook) return;
+    if (s.itemType !== 'Kit') return;
+    if (window.unitSeal) document.querySelector('#actions-kit .il-work-in')!.insertAdjacentHTML('beforeend',
+        `<p class="il-seal-hint" data-seal-hint>${t('A seal belongs to one case with a serial number, not to a kit.')} <a href="/UserGuide#seals">${t('User Guide')}</a></p>`);
+    if (!_canBook) return;
     clientField(kitField('co-by'), kitField('co-client-id'), document.getElementById('kit-co-dd')!,
         { failed: message => showAlert('modal-alert', message, 'danger') });
     window.servicePick?.add(kitService()!, () => parseInt(kitField('co-client-id')?.value) || null, { scan: code => deskTake(code) });

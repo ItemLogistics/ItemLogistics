@@ -54,6 +54,12 @@ test('any other location becomes its shelf, and what is out or in check comes ba
     }
 });
 
+test('its seal was opened while somebody had it (#460): it goes into check, and the button says so', () => {
+    const lent = { state: 'out', record: out(1, 'Anna'), seal: { id: 1, number: 'A-1', state: 'broken', outcome: 'Opened', mustCheck: true } };
+    assert.deepEqual([offer(SHELF, lent).does, offer(RETURNS, lent).does], ['Return, into check', 'Return from Anna, then into check']);
+    assert.equal(offer(SHELF, { ...lent, seal: { ...lent.seal, mustCheck: undefined } }).does, 'Return from Anna. Usual place becomes Shelf B');
+});
+
 test('none: no condition, no location, the piece is there, or it is lost, installed or removed', () => {
     const none = [
         ['no condition', RETURNS, { condition: null }], ['a condition that is gone', RETURNS, { condition: { id: 99, name: 'Gone' } }], ['no list with the answer', RETURNS, { conditions: undefined }],

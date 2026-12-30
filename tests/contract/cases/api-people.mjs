@@ -31,4 +31,6 @@ export default [
     // The software and the licences (#459): their module is off in the seed, which has none. More: writes/software.mjs
     { name: 'software-off', module: 'software', path: `/api/software/${F.missing}`, route: '/api/software/{id:int}' },
     { name: 'software-choices-off', module: 'software', path: '/api/software/choices' },
+    // The seals (#460): off in the seed, which has none. With the module on: server/test/seal-routes.test.ts
+    { name: 'seals-off', module: 'seals', path: `/api/seals/${F.missing}`, route: '/api/seals/{id:int}' },
 ];

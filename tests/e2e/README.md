@@ -332,6 +332,17 @@ elsewhere as well; and a list without an answer.
 `t-scan-views-sides` covers what that view offers with Installed Parts or Software off, with and without something still installed; the software on a
 device, also when an answer is lost; how often a scan asks the server; and a phone in German with a camera. Both use `scan-parts-data.mjs`.
 All six use `scan-view-pages.mjs`.
+`t-seals` covers the seals on cases (#460), as Staff in the scan window and on the Terminal: nothing of them while their module is off; sealing,
+"Check seal", "Open seal", "Wrong number" and "Seal is intact after all"; the question at a return with one, two and five check places and each
+answer to it; a case that was opened while it was away; the label of a check place and of a shelf; and "Open seal" beside each refusal. The same in
+the view of an item, and the question on the overview.
+`t-seals-more` covers the rest: scans of a seal number, a hand scanner and a camera while the question is open, a double click, somebody who was
+faster, a page opened before the module was on, "Scan several", a Viewer, the line in a Kit, the keyboard alone, and phones in German, light and dark.
+`t-seals-ways` covers the other ways a case comes back: the button to the place of its condition, the label of a shelf and a list for a case that
+was opened while it was away; "Open seal" beside the refusal of a part taken out by a label or by its number, and of "Mark Lost"; where a free case was;
+the badges and the hint about an old number where pieces are chosen and in lists; the time after which an answer counts; and a return that somebody
+else booked, or whose answer got lost.
+All three use `seal-pages.mjs`.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

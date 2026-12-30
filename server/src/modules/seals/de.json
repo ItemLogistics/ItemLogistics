@@ -1,0 +1,19 @@
+{
+  "Check seal": "Siegel prüfen",
+  "Consumables inside are not counted. Check them before sealing.": "Verbrauchsartikel darin werden nicht gezählt. Vor dem Versiegeln prüfen.",
+  "Earlier seals": "Frühere Siegel",
+  "It was returned or changed without a look at the seal.": "Es gab eine Rückgabe oder Änderung, ohne dass das Siegel angesehen wurde.",
+  "Keep a seal number on cases and servers with a serial number. When one comes back, the app asks whether the seal is intact. What is inside is listed by the module Installed Parts.": "Koffer und Server mit Seriennummer mit einer Siegelnummer versehen. Bei der Rückgabe wird gefragt, ob das Siegel heil ist. Was darin ist, zeigt das Modul „Eingebaute Teile“.",
+  "Last looked at {0}": "Zuletzt angesehen: {0}",
+  "Open seal": "Siegel öffnen",
+  "Seal": "Versiegeln",
+  "Seal broken: {0}, {1}": "Siegel gebrochen: {0}, {1}",
+  "Seal is intact after all": "Siegel ist doch heil",
+  "Seal not checked": "Siegel nicht geprüft",
+  "Seal not checked: {0}": "Siegel nicht geprüft: {0}",
+  "Seal opened: {0}, {1}": "Siegel geöffnet: {0}, {1}",
+  "Sealed": "Versiegelt",
+  "Sealed: {0}, since {1}, {2}": "Versiegelt: {0}, seit {1}, {2}",
+  "Seals": "Siegel",
+  "Wrong number": "Falsche Nummer"
+}

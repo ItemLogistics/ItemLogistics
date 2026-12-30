@@ -105,11 +105,12 @@ function renderReusableActions(item: ItemStatus): void {
         quantity.value = '1';
         actions.prepend(unitCard(item, { book: !!scans, manage: !!window.canManage }, { btn: 'btn il-btn', risk: 'btn il-btn il-btn-quiet il-btn-risk', set: 'btn il-btn', put: 'btn il-btn w-100 mt-2', row: 'btn il-btn', off: WRITE_OFF }, {
             open: lookupById,
-            back: function (r, isLinked) { doCheckin(r.id, !!r.check, isLinked ? unit!.id : null); },
-            lost: function (r) { doMarkLost(r.id); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit!.id); },
+            back: function (r, isLinked, at) { doCheckin(r.id, !!r.check, isLinked ? unit!.id : null, at); },
+            lost: function (r, at) { doMarkLost(r.id, at); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit!.id); },
             condition: function (id) { doSetCondition(item, unit!.id, id); }, writeOff: doWriteOff,
             software: scans && { run: function (_what, send) { changePiece(item, send); }, scan: codeRead },
-            put: function (url, body, said) { void bookOne(url, body, said, t('Action failed.')); }, scans: scans
+            seal: scans && { run: function (_what, send) { changePiece(item, send); } },
+            put: function (url, body, said, at) { void bookOne(url, body, said, t('Action failed.'), at); }, scans: scans
         }));
     } else if (needsSerial(item) && scans) askSerial(item, actions);
     var checkouts = unit ? [] : partsLast(item.activeCheckouts || []);
@@ -242,7 +243,7 @@ function showPickDialog(results: FoundChoices, query: string, before: Promise<It
             '<i class="bi bi-pc-display"></i><span>' + escHtml(r.machine.name) + '</span><span class="il-pick-say">' + escHtml(machineSays(r.machine)) + '</span></button>';
         const item = r as FoundAs<ItemRow>;
         return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + item.id + (item.unit ? ', { id: ' + item.unit.id + ' }' : '') + ')">' +
-            '<span>' + escHtml(item.name) + '</span>' + (item.unit ? '<span class="il-pick-say">' + escHtml([serialText(item), assetText(item.unit)].filter(Boolean).join(' · ')) + '</span>' : '') + (item.location ? '<span class="il-pick-say">' + escHtml(placeText(item)) + '</span>' : '') +
+            '<span>' + escHtml(item.name) + '</span>' + (item.unit ? '<span class="il-pick-say">' + escHtml([serialText(item), assetText(item.unit)].filter(Boolean).join(' · ')) + '</span>' + (window.unitSeal?.badge(item.unit) ?? '') + (window.sealAsk?.hint(item.unit) ? '<span class="il-pick-say">' + escHtml(sealAsk!.hint(item.unit)) + '</span>' : '') : '') + (item.location ? '<span class="il-pick-say">' + escHtml(placeText(item)) + '</span>' : '') +
             '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, item.availableQuantity)) + '</span></button>';
     }).join('') + (results.first ? '<p class="small text-muted mt-2 mb-0">' + escHtml(t('These are the first {0} hits. More words narrow the search down.', results.first)) + '</p>' : '');
 }

@@ -87,6 +87,8 @@ interface PartsInto {
     button(classes: string, go: () => void): HTMLButtonElement | null;
     /** The list goes into this machine now. */
     start(machine: ScanMachine | null): void;
+    /** Runs go, once the seal of the machine is open when it has one (#460). at: the button it was pressed with */
+    whenOpen(machine: ScanMachine, seal: UnitSeal | undefined, at: Element, go: () => void): void;
     /** The question whether the parts come back, in the list. */
     question(list: MachineFormList): { isOpen(): boolean; draw(): void };
     /** The button "Install parts" in the view of an item without a serial number. */

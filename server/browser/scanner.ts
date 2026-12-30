@@ -137,7 +137,7 @@ function cameraOn(ignored?: string): void {
         // In the list the camera stays on: one label after the other, each counted once while it is in the picture
         continuous: listOn, ignore: ignored,
         onResult: function (text, picture, near, format, counted) {
-            if (listOn()) { scans!.camera(text, picture, near, format, counted); return; }
+            if (listOn()) { if (!window.sealAsk?.holds(text)) scans!.camera(text, picture, near, format, counted); return; }
             cameraOff(false);
             codeRead(text);
             cameraScan = { no: lookupNo, code: text };
@@ -177,6 +177,7 @@ photoField.addEventListener('change', async () => {
 });
 
 function codeRead(code: string): void {
+    if (window.sealAsk?.holds(code)) return;
     skuInput.value = codeInField = code;
     lookupBarcode(code);
 }
@@ -277,7 +278,7 @@ for (const id of ['modal-search-sku', 'modal-search-name']) scanField(id).addEve
 
 window.doManualSearch = () => {
     const typed = skuInput.value.trim();
-    if (!typed) return;
+    if (!typed || window.sealAsk?.holds(typed)) return;
     if (scanField('modal-search-name').checked && !isLocationLabel(typed)) searchByName(typed, codeInField === typed);
     else lookupBarcode(typed);
 };
@@ -363,7 +364,7 @@ function refreshCurrentItem(no: number): void {
 }
 
 // A return was undone, or could not be any more (check-in-undo.js): the card says who has the piece now. The page follows when the window closes
-['checkin-undone', 'checkin-not-undone'].forEach(function (name) {
+['checkin-undone', 'checkin-not-undone', 'seal-opened'].forEach(function (name) {
     document.addEventListener(name, function (e) {
         if (!modalEl.classList.contains('show')) return;
         e.preventDefault();

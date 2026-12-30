@@ -22,6 +22,8 @@ import { clientMachinesByNumber, machinesLater } from './machines.ts';
 import { ordersAt } from './order-lines.ts';
 import { boxesIn, itemsWithin, locationIn, namesInside, placesAbove, type Above } from './place-tree.ts';
 import { ranked } from './search-rank.ts';
+import { sealMark } from './seal-json.ts';
+import { sealByNumber, sealsOn } from './seal-read.ts';
 import { assetJson, checkedAt, shelvedAt } from './unit-status.ts';
 import { unitByAsset, unitsBySerial, type Unit } from './units.ts';
 
@@ -179,10 +181,10 @@ function itemsBySku(db: Db, sku: string): ListedItem[] {
     return ids.length === 0 ? [] : listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify(ids));
 }
 
-/** The reusable items with one of these pieces, which each row names: unit. */
+/** The reusable items with one of these pieces, which each row names: unit, with its seal in short (#460). */
 function pieceRows(db: Db, pieces: readonly Unit[], above: Above): Json[] {
     if (pieces.length === 0) return [];
-    const asset = assetJson(db), condition = conditionJson(db), byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber, ...asset(p), ...condition(p) }]));
+    const asset = assetJson(db), condition = conditionJson(db), byItem = new Map(pieces.map((p) => [p.itemId, { id: p.id, serialNumber: p.serialNumber, ...asset(p), ...condition(p), ...sealMark(db, p.id) }]));
     const items = listed(db, `"i"."ItemType" = ${REUSABLE} AND "i"."Id" ${IN_IDS}`, JSON.stringify([...byItem.keys()]));
     return itemRows(db, items, above).map((row, i) => ({ ...(row as object), unit: byItem.get(items[i]!.id)! }));
 }
@@ -209,7 +211,8 @@ const withPieces = (
  * piece with its own shelf that is in a machine now is still listed at that shelf, and has installed.
  * While the module of the additional number (#457) is on, the piece that has the code as that number comes behind everything the code
  * stands for otherwise, which stays as it is; a piece that is there already comes once. Only the code as it was scanned counts, in no
- * other form, and a removed piece as for a serial number: when the code stands for nothing else but removed pieces.
+ * other form, and a removed piece as for a serial number: when the code stands for nothing else but removed pieces. The number of a seal
+ * (#460) comes behind that in the same way, while its module is on: the row of its piece has bySeal, with valid, whether that seal is on it now.
  */
 export function scanned(db: Db, text: string, canMove: boolean): Json {
     const code = trimNet(text);
@@ -219,19 +222,26 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
     const elsewhere = client !== null || place !== undefined;
     const machines = elsewhere ? clientMachinesByNumber(db, code) : inEitherForm(code, (form) => clientMachinesByNumber(db, form));
     const asset = hasAssetNumbers(db) ? unitByAsset(db, code) : null, isAsset = asset?.retired === false;
+    const sealed = sealsOn(db) ? sealByNumber(db, code) : null, isSealed = sealed?.piece.retired === false;
     // Whether nothing but removed pieces is left to look for, in the form that was looked for last
     let isGone = false;
     const itemsOf = (form: string): Json[] => {
         const bySku = itemsBySku(db, form), units = unitsBySerial(db, form);
         const found = [...itemRows(db, bySku, above), ...pieceRows(db, units.filter((u) => !u.retired && !bySku.some((i) => i.id === u.itemId)), above)];
-        isGone = found.length === 0 && !elsewhere && machines.length === 0 && !isAsset;
+        isGone = found.length === 0 && !elsewhere && machines.length === 0 && !isAsset && !isSealed;
         return isGone ? pieceRows(db, units.filter((u) => u.retired), above) : found;
+    };
+    const withSeal = (rows: Json[]): Json[] => {
+        if (sealed === null) return rows;
+        const { piece, seal: { number }, valid } = sealed, bySeal = { number, valid }, at = rows.findIndex((row) => (row as { unit?: { id: number } }).unit?.id === piece.id);
+        if (at !== -1) return rows.map((row, i) => (i === at ? { ...(row as object), bySeal } : row));
+        return isSealed || isGone ? [...rows, ...pieceRows(db, [piece], above).map((row) => ({ ...(row as object), bySeal }))] : rows;
     };
     const itemsFound = (): Json[] => {
         const found = elsewhere ? itemsOf(code) : inEitherForm(code, itemsOf);
         const isOne = asset !== null && !found.some((row) => (row as { unit?: { id: number } }).unit?.id === asset.id)
             && (isAsset || isGone);
-        return isOne ? [...found, ...pieceRows(db, [asset], above)] : found;
+        return withSeal(isOne ? [...found, ...pieceRows(db, [asset], above)] : found);
     };
     const location = (at: number, name: string): Json => {
         const its = { id: at, name, code: locationLabel(at) }, inside = above.get(name), boxes = boxesIn(db, at), orders = ordersAt(db, at);

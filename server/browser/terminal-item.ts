@@ -134,10 +134,11 @@ function showPiece(item: ItemStatus) {
         var id = unit.id;
         box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3', set: 'btn btn-outline-secondary term-btn px-3', put: 'btn btn-outline-primary term-btn w-100 mt-2', row: 'btn btn-outline-secondary term-btn', off: WRITE_OFF }, {
             open: termPick,
-            back: function (r, isLinked) { termCheckin(r.id, !!r.check, isLinked ? id : null); },
+            back: function (r, isLinked, at) { termCheckin(r.id, !!r.check, isLinked ? id : null, at); },
             found: function (r) { termOnPiece('/api/inventory/found', { recordId: r.id, notes: null }, t('Marked as found.')); },
             link: function (r) { termOnPiece('/api/inventory/units/link', { id: id, recordId: r.id }, t('Changes saved.')); },
-            condition: function (condition) { termCondition(item, id, condition); }, writeOff: termWriteOff,
+            condition: function (condition) { termChange(item, () => bookOne('/api/inventory/units/condition', { id, conditionId: condition }).then(() => t('Changes saved.'))); }, writeOff: termWriteOff,
+            seal: { run: function (_what, send) { termChange(item, send); } },
             put: termOnPiece, scans: scans
         }));
         return;
@@ -152,12 +153,13 @@ function showPiece(item: ItemStatus) {
     if (cameraScan.no === lookupNo) termStartScan(cameraScan.code);
 }
 
-// The condition of the piece on the card (#455). It is no booking: what was typed stays, and the piece still waits for the client scanned next
-function termCondition(item: ItemStatus, id: number, conditionId: number | null) {
-    const no = lookupNo, before = unbooked, sent = bookOne('/api/inventory/units/condition', { id, conditionId });
-    const now = sent.then(() => itemStatus(item.id, item.unit));
+// The condition of the piece on the card (#455), and its seal (#460). It is no booking: what was typed stays, and the piece still waits for the client scanned
+// next. send gives what to say, null for nothing: it was cancelled
+function termChange(item: ItemStatus, send: () => Promise<string | null>) {
+    const no = lookupNo, before = unbooked, sent = send();
+    const now = sent.then((said) => (said === null ? null : itemStatus(item.id, item.unit)));
     unbooked = unbookedStill(before, item, now);
-    sent.then(() => { picked.touch(); showAlert(t('Changes saved.'), 'success'); }, (message) => showAlert(message || t('Action failed.')));
+    sent.then((said) => { if (said === null) return; picked.touch(); showAlert(said, 'success'); }, (message) => showAlert(message || t('Action failed.')));
     now.then((is) => {
         if (!is?.id) return;
         if (no === lookupNo && samePiece(currentItem, item)) loadItemKeepingTyped(is);

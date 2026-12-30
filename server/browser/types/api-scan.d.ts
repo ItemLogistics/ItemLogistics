@@ -113,6 +113,8 @@ interface ScanMoved {
     rows: number;
     /** Kits whose parts are all back */
     kitsBack: { kitId: number; name: string }[];
+    /** Pieces that went into check and not where the list went, as their seal is not intact (#460) */
+    inCheck?: { item: string; place: string }[];
 }
 
 /** 400 and 409 of POST /api/scan/move: nothing was booked. */
@@ -124,6 +126,10 @@ interface ScanRefused {
     discarded?: true;
     /** It is not said whether a part comes back. */
     asks?: true;
+    /** The piece comes back sealed, and it is not said whether the seal is intact (#460). */
+    seal?: SealAskedAbout;
+    /** This one has to be opened first. */
+    opens?: SealAskedAbout;
 }
 
 /** GET /api/scan/move/{requestId}: what became of a booking without an answer. */

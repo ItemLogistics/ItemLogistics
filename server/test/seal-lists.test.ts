@@ -45,6 +45,19 @@ sealed('to one of two check places: a broken one, and one that was opened on its
     assert.deepEqual([places(s, one!, two!, three!), s.state(one!), s.state(two!), s.state(three!)], [['In check: Bench', 'In check: Bench', 'In check: Bench'], 'Broken', 'Opened', 'intact']);
 });
 
+sealed('opened on its loan: the answer names it with its check place, unless the list goes there and says so', async (s) => {
+    const { all: [one, two, three], seals, plain } = await four(s), named = (item: string) => [{ item, place: 'Returns' }], loan = (what: Case): number => Number(s.recordsOf(what.item).at(-1)!['Id']);
+    for (const seal of seals) await s.open(seal);
+    assert.deepEqual((await s.pieces([one!, plain])).inCheck, named(C1), 'to the usual places');
+    // The page says of a row without a need for a check that it is back in stock
+    const at = { locationId: s.returns, check: true, view: 'in' };
+    assert.deepEqual((await s.pieces([{ ...two!, recordId: loan(two!), toStock: true }], at)).inCheck, named('Tower (S/N T1)'));
+    assert.equal('inCheck' in await s.pieces([{ ...three!, recordId: loan(three!) }], at), false);
+    // Without a view "needs no check" says nothing, also of what has no number
+    assert.equal('inCheck' in await s.move(list([row(s.drill('Drill', 4), 1, { toStock: true })], { locationId: s.returns })), false);
+    assert.deepEqual(places(s, one!, two!, three!, plain), ['In check: Returns', 'In check: Returns', 'In check: Returns', 'stock']);
+});
+
 sealed('to a shelf that is no check place "needs no check" says nothing: an intact one goes there', async (s) => {
     const { all: [one], seals } = await four(s), shelf = s.shelf('Shelf B');
     await s.pieces([{ ...one!, sealId: seals[0]!, sealIntact: true, toStock: true }], { locationId: shelf });

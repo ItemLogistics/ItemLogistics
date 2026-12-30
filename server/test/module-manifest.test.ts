@@ -293,7 +293,7 @@ test('no page, no GET route and no log line holds a secret, for an admin and for
     // Else a route was not reached, and this test says nothing about it
     assert.deepEqual(other, ['302 /language/de', '302 /Auth/Login', '302 /Auth/ForgotPassword',
         '302 /Auth/Setup', '400 /api/inventory/status', '400 /api/scan',
-        // Without HTTPS there is no certificate for the devices (ca-file.test.ts)
-        '404 /ca.crt', '404 /ca.pem', '404 /ca-new.crt']);
+        // No piece with a serial number, and without HTTPS no certificate for the devices (ca-file.test.ts)
+        '404 /api/seals/1', '404 /ca.crt', '404 /ca.pem', '404 /ca-new.crt']);
     assert.ok(!JSON.stringify(lines).includes(marker));
 });
