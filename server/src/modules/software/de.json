@@ -33,7 +33,7 @@
   "No software and no licences yet.": "Noch keine Software und keine Lizenzen.",
   "Not expired or still on a device": "Nicht abgelaufen oder noch auf einem Gerät",
   "on the last day": "am letzten Tag",
-  "Only Admin and Manager can see it. It is part of every backup.": "Nur Administratoren und Manager können ihn sehen. Er ist in jeder Sicherung enthalten.",
+  "Only Admin and Manager can see it. It is stored encrypted.": "Nur Administratoren und Manager können ihn sehen. Er wird verschlüsselt gespeichert.",
   "Put on a device": "Einem Gerät zuordnen",
   "Remind {0} days before the end": "{0} Tage vor dem Ende erinnern",
   "Remind again": "Wieder erinnern",
@@ -46,6 +46,7 @@
   "Take off": "Vom Gerät entfernen",
   "The repeated check was taken over.": "Die regelmäßige Kontrolle wurde übernommen.",
   "This changes it on all {0} devices. To update a single device, use Change version there.": "Das ändert den Eintrag auf allen {0} Geräten. Für ein einzelnes Gerät dort „Version ändern“ verwenden.",
+  "This licence key cannot be read. The file licence.key in the data folder of the server is missing or is another one. Put the right file back, or enter the key again.": "Dieser Lizenzschlüssel ist nicht lesbar. Die Datei licence.key im Datenordner des Servers fehlt oder ist eine andere. Die richtige Datei zurücklegen oder den Schlüssel neu eingeben.",
   "Which one?": "Welches davon?",
   "With free seats": "Mit freien Plätzen",
   "Without an end date": "Ohne Enddatum"

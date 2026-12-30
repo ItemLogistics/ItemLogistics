@@ -141,7 +141,7 @@ export async function putBack(env: Env, back: Back): Promise<void> {
         await daemonReload(sc);
     }
     if (back.restoreData && back.set?.info.database === 'postgres') {
-        await restoreData(l, back.set);
+        await restoreData(l, back.set, log);
         log.info(`restored the files of the data folder of ${back.set.name} (sha256 checked); the database stays as it is`);
     } else if (back.restoreData && back.set) {
         await restoreCarrying(l, back.set, 'live', log);

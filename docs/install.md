@@ -253,7 +253,8 @@ With PostgreSQL there is no backup in the browser: [other steps](#with-postgresq
    On the new server: Settings > Database > Restore from Backup. Everybody signs in again.
 3. **HTTPS.** The certificate is not in the backup. With the server's own certificate authority, take the authority along, so that
    the devices need nothing new ([how](https-local-ca.md#moving-a-server-restoring-the-ca)). A certificate of your own is
-   uploaded again under Settings > Network.
+   uploaded again under Settings > Network. With licence keys in the module "Software", take [`licence.key`](operation.md#the-key-for-the-licence-keys)
+   along, before one is saved on the new server.
 4. **What is set at the server:** the [networks of the clients](#change-the-networks-later), your own drop-ins
    ([Configuration](operation.md#configuration)) and the [nightly backup](operation.md#nightly-backup-on-the-server).
    When the name of the server changes, change Public Base URL under Settings > General as well.
@@ -283,7 +284,8 @@ The new server gets no admin of its own: the accounts come with the database. In
 ## Remove it
 
 Keep a backup first if you may need the data again: Settings > Database > Download Backup, or with PostgreSQL a file of
-[`pg_dump`](database.md#backup-and-restore).
+[`pg_dump`](database.md#backup-and-restore). With licence keys in the module "Software", keep [`licence.key`](operation.md#the-key-for-the-licence-keys), too: it is in
+neither of the two, and without it nobody can read them again.
 
 ```bash
 sudo systemctl disable --now itemlogistics

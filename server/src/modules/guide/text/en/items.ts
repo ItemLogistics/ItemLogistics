@@ -337,7 +337,7 @@ ${g.part(null, 'Messages and the report')}
 ${g.part(null, 'The licence key')}
 <p>Only Admins and Managers can see a key. Click ${g.w('Show key')} in the window of the licence, then ${g.w('Copy')} or ${g.w('Hide key')}. ${g.see('audit-history')} records who had it shown, but never the key itself. When a licence is changed, an empty field keeps the key. ${g.w('Remove key')} deletes it.</p>
 <p>When a licence is added, changed or renewed, the key can also be scanned into its field. The other fields there and the search of this page take no scan.</p>
-${g.note(html`The key is stored as plain text in the database. So it is in every backup too, see ${g.see('database')}. Older ones still have it after it was removed, and it moves along when the data goes to PostgreSQL. Look after the server and its backups accordingly.`)}`,
+${g.note(html`The keys are stored encrypted. Only the file <code>licence.key</code> in the data folder of the server makes them readable. Whoever looks after the server should keep a copy of it, see ${g.see('database')}. Without the file the keys can only be entered again.`)}`,
     },
     seals: {
         title: 'Seals on Cases and Servers',

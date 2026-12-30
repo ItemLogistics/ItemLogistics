@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
 import { makeKeys, rawPublicKey, type Slot, type TrustedKey } from '../src/update/keys.ts';
+import { Log } from '../src/update/log.ts';
 import { assetName, manifestText, serializeManifest, type Manifest } from '../src/update/rules.ts';
 
 export interface TestKey {
@@ -26,6 +27,8 @@ export const INSTALLED = '1.9.0';
 export const VERSION = '1.10.0';
 export const MIN_FROM = '1.0.0';
 export const COMMIT = 'c'.repeat(40);
+/** For a test that does not look at what is logged. */
+export const quiet = new Log({ out: () => {}, err: () => {} });
 
 /** A folder for this test file, removed at the end. */
 export function workFolder(): string {

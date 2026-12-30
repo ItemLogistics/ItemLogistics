@@ -31,7 +31,7 @@ function fixture(t: TestContext) {
 test('an entry from the first to the last: its lines in both languages, and neither key nor notes anywhere', async (t) => {
     const s = fixture(t), full = licence({ version: '2026', key: 'ZAUB3R-1', endsOn: '2027-03-04', remindDays: 60, checkEvery: 1, checkUnit: 1, nextCheckOn: '2027-01-02', notes: 'streng geheim' });
     const id = await s.add('licence', full), link = `/Software?open=${id}`;
-    await s.access.write(ALEX, (db) => shownKey(db, id));
+    await s.access.write(ALEX, (db) => shownKey(db, id, s.keys));
     await s.change(id, { ...full, key: 'ZAUB3R-2', seats: 7, endsOn: '2027-03-05', checkUnit: 2, notes: 'geheimer' }, {}, { now: NOW + 1_000 });
     await s.change(id, licence({ version: '2026', seats: 7 }), { removeKey: true }, { now: NOW + 2_000 });
     const lines = [

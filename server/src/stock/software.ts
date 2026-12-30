@@ -2,9 +2,10 @@
 // push, no webhook and no line in the activity log; the audit history has it. It is a licence, which has seats, or software, which has none and is
 // one entry for each version. It never becomes the other one.
 //
-// A licence can have a key. It is stored as it was typed and given out by shownKey alone. No refusal here says anything of it, and the answers kept
-// in ScanRequests are { id } only.
+// A licence can have a key. It is stored encrypted (licence-key.ts) and given out by shownKey alone. No refusal here says anything of it, and the
+// answers kept in ScanRequests are { id } only. While the stored one cannot be read, all else works: another one takes its place, and it can be removed.
 import { get, insert, int, run, type Db } from '../db/db.ts';
+import { KeyFileError } from '../db/licence-key-file.ts';
 import { recordEvent } from '../audit/events.ts';
 import { apiDate } from '../lib/answers.ts';
 import { isDay } from '../lib/date-input.ts';
@@ -12,6 +13,7 @@ import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { today, zoneOfDb } from '../lib/zone.ts';
 import { shortDate } from '../pages/dates.ts';
 import { Refused, type StockChange } from './change.ts';
+import type { LicenceKeys, Opened } from './licence-key.ts';
 import { DAYS, nextDueDate, YEARS } from './maintenance-due.ts';
 import { once } from './scan-requests.ts';
 import { labelOf } from './software-label.ts';
@@ -93,6 +95,16 @@ function keyOf({ t }: StockChange, entered: string | null): string | null {
     return key;
 }
 
+/** As it is stored, and never otherwise: without the file of the key nothing is booked. */
+function encryptedKey({ t }: StockChange, keys: LicenceKeys, key: string): string {
+    try {
+        return keys.encrypt(key);
+    } catch (error) {
+        if (!(error instanceof KeyFileError)) throw error;
+        throw new Refused(t("The licence key cannot be saved, so nothing was saved. The file licence.key in the data folder of the server cannot be made or read; the server's log names the reason."));
+    }
+}
+
 /** The repeated check as it is stored: CheckEvery, CheckUnit, NextCheckOn. */
 function checkOf(change: StockChange, { checkEvery, checkUnit, nextCheckOn }: SoftwareInput): [bigint | null, bigint | null, string | null] {
     if ((checkEvery === null) !== (checkUnit === null) || (checkUnit !== null && (checkUnit < DAYS || checkUnit > YEARS))) throw invalid(change);
@@ -138,13 +150,13 @@ export function dropLeftSoftware(change: StockChange): void {
 }
 
 /** Its Id. The same request again adds nothing and gives the Id of the entry it added. */
-export function addSoftware(change: StockChange, requestId: string | null, kind: string | null, input: SoftwareInput): number {
+export function addSoftware(change: StockChange, requestId: string | null, kind: string | null, input: SoftwareInput, keys: LicenceKeys): number {
     if (kind !== 'software' && kind !== 'licence') throw invalid(change);
     return once(change, requestId, 'software', () => {
         dropLeftSoftware(change);
-        const fields = fieldsOf(change, input, kind, null);
+        const fields = fieldsOf(change, input, kind, null), key = keyOf(change, input.key);
         return { id: insert(change.db, `INSERT INTO "SoftwareEntries" ("Name", "Version", "Seats", "EndsOn", "RemindDays", "CheckEvery", "CheckUnit", "NextCheckOn", "Notes", "LicenceKey", "CreatedAt", "UpdatedAt")
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...fields, keyOf(change, input.key), change.at, change.at) };
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...fields, key === null ? null : encryptedKey(change, keys, key), change.at, change.at) };
     }).id;
 }
 
@@ -152,7 +164,7 @@ export function addSoftware(change: StockChange, requestId: string | null, kind:
  * Its Id. Every field but the key has the value it shall have. An answer can get lost and the request come again, so whether somebody else changed
  * the entry since the window read it is asked only the first time.
  */
-export function changeSoftware(change: StockChange, requestId: string | null, { id, updatedAt, removeKey, ...input }: SoftwareChange): number {
+export function changeSoftware(change: StockChange, requestId: string | null, { id, updatedAt, removeKey, ...input }: SoftwareChange, keys: LicenceKeys): number {
     const { db, t } = change;
     return once(change, requestId, `software change ${id}`, () => {
         dropLeftSoftware(change);
@@ -165,7 +177,8 @@ export function changeSoftware(change: StockChange, requestId: string | null, { 
         if (fields.some((field, i) => (typeof field === 'bigint' ? Number(field) : field) !== is[i]))
             run(db, `UPDATE "SoftwareEntries" SET "Name" = ?, "Version" = ?, "Seats" = ?, "EndsOn" = ?, "RemindDays" = ?, "CheckEvery" = ?, "CheckUnit" = ?, "NextCheckOn" = ?, "Notes" = ?, "UpdatedAt" = ?
                 WHERE "Id" = ?`, ...fields, change.at, int(id));
-        if (key !== null && key !== storedKey(db, id)?.key || removeKey && before.hasKey) run(db, 'UPDATE "SoftwareEntries" SET "LicenceKey" = ?, "UpdatedAt" = ? WHERE "Id" = ?', key, change.at, int(id));
+        const isOther = key !== null && isOtherKey(db, id, keys, key);
+        if (isOther || removeKey && before.hasKey) run(db, 'UPDATE "SoftwareEntries" SET "LicenceKey" = ?, "UpdatedAt" = ? WHERE "Id" = ?', isOther ? encryptedKey(change, keys, key) : null, change.at, int(id));
         return { id };
     }).id;
 }
@@ -174,7 +187,7 @@ export function changeSoftware(change: StockChange, requestId: string | null, { 
  * Its Id. The same entry gets a later end and stays on its devices. As with a change, whether it still has the end the window showed is asked only
  * the first time. lang: the language of change.t, for the day in a refusal.
  */
-export function renewSoftware(change: StockChange, requestId: string | null, { id, endsOnBefore, endsOn, ...input }: SoftwareRenewal, lang: string): number {
+export function renewSoftware(change: StockChange, requestId: string | null, { id, endsOnBefore, endsOn, ...input }: SoftwareRenewal, lang: string, keys: LicenceKeys): number {
     const { db, t } = change;
     return once(change, requestId, `software renew ${id}`, () => {
         dropLeftSoftware(change);
@@ -184,7 +197,7 @@ export function renewSoftware(change: StockChange, requestId: string | null, { i
         if (end <= before.endsOn) throw new Refused(t('The new end must be after {0}.', shortDate({ lang, t }, before.endsOn)));
         if (input.seats !== null) enoughSeats(change, input.seats, before, labelOf(before.name, before.version));
         run(db, 'UPDATE "SoftwareEntries" SET "EndsOn" = ?, "Seats" = ?, "UpdatedAt" = ? WHERE "Id" = ?', end, seats ?? (before.seats === null ? null : int(before.seats)), change.at, int(id));
-        if (key !== null && key !== storedKey(db, id)?.key) run(db, 'UPDATE "SoftwareEntries" SET "LicenceKey" = ? WHERE "Id" = ?', key, int(id));
+        if (key !== null && isOtherKey(db, id, keys, key)) run(db, 'UPDATE "SoftwareEntries" SET "LicenceKey" = ? WHERE "Id" = ?', encryptedKey(change, keys, key), int(id));
         return { id };
     }).id;
 }
@@ -198,15 +211,26 @@ export function deleteSoftware(change: StockChange, id: number): void {
     run(db, 'DELETE FROM "SoftwareEntries" WHERE "Id" = ?', int(id));
 }
 
-function storedKey(db: Db, id: number): { readonly key: string; readonly label: string } | null {
+/** The key as it is stored, which is encrypted. */
+function storedKey(db: Db, id: number): { readonly stored: string; readonly label: string } | null {
     const row = get(db, 'SELECT "Name", "Version", "LicenceKey" FROM "SoftwareEntries" WHERE "Id" = ? AND "LicenceKey" IS NOT NULL', int(id));
-    return row === undefined ? null : { key: String(row['LicenceKey']), label: labelOf(String(row['Name']), row['Version'] as string | null) };
+    return row === undefined ? null : { stored: String(row['LicenceKey']), label: labelOf(String(row['Name']), row['Version'] as string | null) };
 }
 
-/** The key of a licence for the one route that gives it out, in a write that records who saw it; null: there is none. */
-export function shownKey(db: Db, id: number): string | null {
+/** Whether an entry has another key than this one, or none. One that cannot be read is another one. */
+function isOtherKey(db: Db, id: number, keys: LicenceKeys, key: string): boolean {
+    const found = storedKey(db, id), now = found === null ? null : keys.open(found.stored);
+    return now === null || !('key' in now) || now.key !== key;
+}
+
+/**
+ * The key of a licence for the one route that gives it out, in a write that records who saw it; null: there is none. One that cannot be read is not
+ * shown, so nothing is recorded, and why it cannot is for the log.
+ */
+export function shownKey(db: Db, id: number, keys: LicenceKeys): Opened | null {
     const found = storedKey(db, id);
     if (found === null) return null;
-    recordEvent(db, { action: 'LicenceKeyShown', about: { type: 'Software', id, name: found.label } });
-    return found.key;
+    const now = keys.open(found.stored);
+    if ('key' in now) recordEvent(db, { action: 'LicenceKeyShown', about: { type: 'Software', id, name: found.label } });
+    return now;
 }

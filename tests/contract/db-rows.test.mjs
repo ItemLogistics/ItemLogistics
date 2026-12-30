@@ -6,6 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { keyFileToEncrypt } from '../../server/src/db/licence-key-file.ts';
+import { encrypted } from '../../server/src/stock/licence-key.ts';
 import { diffRows, keyHash, maskDbValue, maskDiff, readRows, signInRow, todays } from './lib/db-rows.mjs';
 import { RunIds, answerTable, labelCases, newIds, pointsTo, relabelAnswer, relabelDiff, relabelPayload } from './lib/write-ids.mjs';
 import { API_KEY, SEED_TIME } from './lib/fixtures.mjs';
@@ -85,6 +87,17 @@ test('maskDbValue: password hashes and sign-in times always, API key prefixes un
 test('maskDbValue: the next check that is counted from today, not the days the cases send', () => {
     const m = v => maskDbValue('SoftwareEntries', 'NextCheckOn', v);
     assert.deepEqual([m('2027-01-29'), m('2099-01-01'), m('2099-01-31'), m(null)], ['<next check>', '2099-01-01', '2099-01-31', null]);
+});
+
+test('maskDbValue: a licence key is what comes out of the stored text, and one that is not encrypted, or with another key, does not look so', () => {
+    const [dataDir, other] = [0, 1].map(() => mkdtempSync(join(tmpdir(), 'db-rows-')));
+    try {
+        const m = v => maskDbValue('SoftwareEntries', 'LicenceKey', v, { dataDir }), before = m('S-KEY-1');
+        const [ours, theirs] = [dataDir, other].map(dir => encrypted('S-KEY-1', keyFileToEncrypt(dir).keys[0]));
+        assert.deepEqual([before, m(ours), m('S-KEY-1'), m(theirs), m(null)], ['S-KEY-1', '<encrypted S-KEY-1>', 'S-KEY-1', theirs, null]);
+    } finally {
+        for (const dir of [dataDir, other]) rmSync(dir, { recursive: true });
+    }
 });
 
 test('maskDbValue: the hashes of the seeded API keys stay, other hashes are masked', () => {

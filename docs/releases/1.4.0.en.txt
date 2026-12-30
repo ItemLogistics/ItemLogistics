@@ -1,0 +1,8 @@
+Software and licences can be kept for each device, scanning has a view for each task, and cases and servers can have numbered seals.
+
+- New module "Software": which software and licences are on which device, with version, end, seats and key. What ends soon or needs a check is on the dashboard and in the messages.
+- New module "Scan Views": choose first what is to be done, such as check out, check in or review, then scan. What does not fit is named with its reason.
+- New module "Seals": numbered seals on cases and servers with a serial number. At a return the app asks whether the seal is intact. If not, the case goes to a check place. The labels can be printed.
+- Repaired: a return that somebody else had already booked could change the usual place of an item.
+
+The modules are off at first and are switched on in the settings, under Modules. The database is extended during the update. Licence keys are encrypted: keep a copy of the file licence.key from the data folder, as it is not in a downloaded backup. A backup made with 1.4.0 cannot be restored in an older version.

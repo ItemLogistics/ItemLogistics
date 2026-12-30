@@ -85,7 +85,7 @@ Full-text search and Audit History.
 | Kits & Bundles | items grouped into kits that are checked out, used or restocked at once | |
 | Prepared Orders | sets items aside for a client before they are handed over, all or in part; an order that is still open can be ended while the module is off | |
 | Contracts | what is agreed with each client, such as maintenance, software updates or response times, with a number, a start and an end, and what is out under it; its name in the menu can be chosen | |
-| Software | which software and licences are on which device, with version, end, seats, licence key and a check that comes back regularly; messages about what is due, and a report of it all | |
+| Software | which software and licences are on which device, with version, end, seats, licence key (encrypted in the database) and a check that comes back regularly; messages about what is due, and a report of it all | |
 | Seals | numbered seals on cases and servers with a serial number, also printed as labels while Reports and Labels are on; at each return the app asks whether the seal is intact, and a broken one goes to a check place | |
 | Job Numbers | a job number on checkouts and usage, job reports | |
 | Number Templates | the next number of a template, such as `K-0100`, for new items and clients | |

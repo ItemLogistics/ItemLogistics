@@ -160,12 +160,12 @@ of the backup set.
 4. **Back up** into `backups/<from>-to-<to>-<time>/`: the database files (the copy must pass `PRAGMA integrity_check`), the
    rest of the data folder, the CA and the units, then the mark `complete`. Left out are the folders `backups/` and `logs/`
    and `audit-head.json`, the note of the last entry of the audit history, which must not go back with the data. Root
-   follows no link in the data folder.
+   follows no link in the data folder. A way back leaves a `licence.key` that is there as it is.
 5. **Switch:** the release goes to its place, changed units are replaced, `current` points at the new release.
 6. **Start** the app and check it: `/health` answers and the process belongs to the new release. The app brings its
    database up to date before it answers.
 7. **Finish:** the step `healthy` is written first. If the new updater passes its own test, `updater` moves to it. Old
-   releases, sets and logs go: the running release and the one before it, five sets and twenty logs stay.
+   releases, sets and logs go: the running release and the one before it, five sets and twenty logs stay, and a set with a key that the `licence.key` of now lacks.
 8. **Go back** when a step after the stop fails: `current` and the units as before; if the new release had been started,
    the data of the set as well; then the old release starts. The failed version is refused until `apply --reinstall`.
 

@@ -337,7 +337,7 @@ ${g.part(null, 'Nachrichten und der Bericht')}
 ${g.part(null, 'Der Lizenzschlüssel')}
 <p>Nur Administratoren und Manager können einen Schlüssel sehen. Dafür im Fenster der Lizenz auf ${g.w('Show key')} klicken, danach auf ${g.w('Copy')} oder ${g.w('Hide key')}. Der ${g.see('audit-history')} hält fest, wer ihn sich hat anzeigen lassen, aber nie den Schlüssel selbst. Beim Ändern einer Lizenz bleibt der Schlüssel erhalten, wenn das Feld leer ist. ${g.w('Remove key')} löscht ihn.</p>
 <p>Beim Hinzufügen, Ändern und Verlängern einer Lizenz lässt sich der Schlüssel auch in sein Feld scannen. Die anderen Felder dort und die Suche dieser Seite übernehmen keinen Scan.</p>
-${g.note(html`Der Schlüssel steht als lesbarer Text in der Datenbank. Er ist deshalb auch in jeder Sicherung, siehe ${g.see('database')}. In älteren ist er auch noch, nachdem er entfernt wurde, und er zieht mit um, wenn die Daten zu PostgreSQL wechseln. Server und Sicherungen entsprechend sorgfältig behandeln.`)}`,
+${g.note(html`Die Schlüssel werden verschlüsselt gespeichert. Lesbar macht sie nur die Datei <code>licence.key</code> im Datenordner des Servers. Wer den Server betreut, sollte eine Kopie davon aufbewahren, siehe ${g.see('database')}. Fehlt die Datei, lassen sich die Schlüssel nur noch neu eingeben.`)}`,
     },
     seals: {
         title: 'Siegel an Koffern und Servern',

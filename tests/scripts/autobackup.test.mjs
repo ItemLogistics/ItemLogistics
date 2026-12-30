@@ -171,6 +171,7 @@ function filled(t, home) {
     mkdirSync(join(data, 'backups'));
     writeFileSync(join(data, 'backups', 'before.db'), 'a copy of the app');
     writeFileSync(join(data, 'local-api.key'), 'a key\n');
+    writeFileSync(join(data, 'licence.key'), 'the key of the licence keys\n', { mode: 0o600 });
     const db = new DatabaseSync(join(data, 'inventory.db'));
     db.exec("CREATE TABLE things (name TEXT); INSERT INTO things VALUES ('drill')");
     db.close();
@@ -199,6 +200,7 @@ test('a night: the archive holds the data, belongs to the user, and only the new
     mkdirSync(t.at('restored'));
     execFileSync(REAL_TAR, ['xzf', file, '-C', t.at('restored')]);
     assert.equal(t.read('restored/itemlogistics/local-api.key'), 'a key\n');
+    assert.equal(t.read('restored/itemlogistics/licence.key'), 'the key of the licence keys\n', 'without it no licence key can be read');
     assert.equal(existsSync(t.at('restored/itemlogistics/backups')), false, 'the copies of the app stay out');
     const db = new DatabaseSync(t.at('restored/itemlogistics/inventory.db'));
     assert.deepEqual(db.prepare('SELECT name FROM things').all().map((row) => row.name), ['drill']);
@@ -220,7 +222,7 @@ const placeNote = (t, place) => writeFileSync(t.at('var/lib/itemlogistics/databa
 
 test('with PostgreSQL the archive has the files, not the old database, and says where the data is', () => withBackup((t) => {
     const data = 'var/lib/itemlogistics';
-    writeFileSync(t.at(`${data}/https.pfx`), 'key');
+    for (const name of ['https.pfx', 'licence.key']) writeFileSync(t.at(`${data}/${name}`), 'key');
     for (const name of ['inventory.db', 'inventory.db-wal', 'inventory.db-shm', 'inventory.db.bak']) writeFileSync(t.at(`${data}/${name}`), 'no database');
     placeNote(t, 'PostgreSQL b on db.example:5432');
     for (const address of ['postgres://a@db.example/b', '"postgres:///a?host=/run/postgresql"']) {
@@ -228,7 +230,7 @@ test('with PostgreSQL the archive has the files, not the old database, and says 
         assert.deepEqual([status, stderr], [0, '']);
         assert.match(stdout, NOT_IN_IT);
         assert.doesNotMatch(stdout, /db\.example|hunter2/);
-        assert.deepEqual(names, ['itemlogistics/', 'itemlogistics/database-place.json', 'itemlogistics/https.pfx', 'itemlogistics/inventory.db.bak']);
+        assert.deepEqual(names, ['itemlogistics/', 'itemlogistics/database-place.json', 'itemlogistics/https.pfx', 'itemlogistics/inventory.db.bak', 'itemlogistics/licence.key']);
     }
     // Without an address the file is the database, and this one is none: the backup fails
     for (const text of ['ITEMLOGISTICS_DATABASE_COPY=off\n', '#ITEMLOGISTICS_DATABASE=postgres:///a\n', 'ITEMLOGISTICS_DATABASE=postgres:///a\nITEMLOGISTICS_DATABASE=\n']) {
@@ -265,7 +267,7 @@ test('an address alone does not say that the data was moved: until the move the 
     const { status, stdout, names } = nightWith(t, ADDRESS);
     assert.equal(status, 0);
     assert.match(stdout, NOT_IN_IT);
-    assert.deepEqual(names, ['itemlogistics/', 'itemlogistics/database-place.json', 'itemlogistics/local-api.key']);
+    assert.deepEqual(names, ['itemlogistics/', 'itemlogistics/database-place.json', 'itemlogistics/licence.key', 'itemlogistics/local-api.key']);
 }));
 
 test('the folder of the archives may be a link to another disk', () => withBackup((t) => {
