@@ -138,7 +138,7 @@ function showPiece(item: ItemStatus) {
             found: function (r) { termOnPiece('/api/inventory/found', { recordId: r.id, notes: null }, t('Marked as found.')); },
             link: function (r) { termOnPiece('/api/inventory/units/link', { id: id, recordId: r.id }, t('Changes saved.')); },
             condition: function (condition) { termChange(item, () => bookOne('/api/inventory/units/condition', { id, conditionId: condition }).then(() => t('Changes saved.'))); }, writeOff: termWriteOff,
-            seal: { run: function (_what, send) { termChange(item, send); } },
+            seal: { manages: manage, run: function (_what, send) { termChange(item, send); } },
             put: termOnPiece, scans: scans
         }));
         return;

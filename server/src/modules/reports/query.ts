@@ -39,8 +39,8 @@ export const canBeOverdue = (show: CheckoutShow): boolean => show === 'Out' || s
 export const JOB_LINES = ['All', 'Reusable', 'Out', 'Returned', 'Lost', 'WrittenOff', 'Used'] as const;
 export type JobLines = (typeof JOB_LINES)[number];
 
-/** What the Barcode Sheet has labels of. */
-export const LABEL_KINDS = ['items', 'locations', 'serials'] as const;
+/** What the Barcode Sheet has labels of; seals only while their module is on. */
+export const LABEL_KINDS = ['items', 'locations', 'serials', 'seals'] as const;
 export type LabelKind = (typeof LABEL_KINDS)[number];
 
 /** The days the lists of what ended go back when the address names no first day. */
@@ -141,7 +141,7 @@ export function reportQuery(url: string, gates: Gates, today: string): ReportQue
         lost: { writtenOff, ...(writtenOff ? days(url) : { from: null, to: null }) },
         pieces: pieces(url, gates),
         software: { text: text(url, 'q'), kind: (['licence', 'software'] as const).find((kind) => exact(url, 'kind', kind)) ?? 'all', show: SHOWN.find((show) => exact(url, 'show', show)) ?? 'current' },
-        labels: { show: LABEL_KINDS.find((kind) => exact(url, 'show', kind)) ?? 'items', pick: joined(url, 'pick') },
+        labels: { show: LABEL_KINDS.find((kind) => exact(url, 'show', kind) && (kind !== 'seals' || gates.modules['seals'] === true)) ?? 'items', pick: joined(url, 'pick') },
         activity: days(url),
         audit: audit(url),
     };

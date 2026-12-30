@@ -109,7 +109,7 @@ function renderReusableActions(item: ItemStatus): void {
             lost: function (r, at) { doMarkLost(r.id, at); }, found: function (r) { doMarkFound(r.id); }, link: function (r) { doLinkPiece(r.id, unit!.id); },
             condition: function (id) { doSetCondition(item, unit!.id, id); }, writeOff: doWriteOff,
             software: scans && { run: function (_what, send) { changePiece(item, send); }, scan: codeRead },
-            seal: scans && { run: function (_what, send) { changePiece(item, send); } },
+            seal: scans && { manages: !!window.canManage, run: function (_what, send) { changePiece(item, send); } },
             put: function (url, body, said, at) { void bookOne(url, body, said, t('Action failed.'), at); }, scans: scans
         }));
     } else if (needsSerial(item) && scans) askSerial(item, actions);

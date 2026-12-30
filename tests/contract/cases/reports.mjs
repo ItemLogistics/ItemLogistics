@@ -9,6 +9,8 @@ export default [
     { name: 'reports', path: '/Reports' },
     ...TABS.map(tab => ({ name: `reports-${tab}`, path: `/Reports?tab=${tab}` })),
     { name: 'reports-barcodes-locations', path: '/Reports?tab=barcodes&show=locations' },
+    // Their module is off in the seed: the address shows the items. The labels are in writes/seals.mjs
+    { name: 'reports-barcodes-seals', path: '/Reports?tab=barcodes&show=seals' },
     { name: 'reports-checkout-client', path: `/Reports?tab=checkout&client=${F.client}` },
     { name: 'export-csv', path: '/Reports?handler=ExportCsv', bytes: true },
     { name: 'export-checkouts-csv', path: '/Reports?handler=ExportCheckoutsCsv', bytes: true },

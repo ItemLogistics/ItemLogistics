@@ -86,7 +86,7 @@ Full-text search and Audit History.
 | Prepared Orders | sets items aside for a client before they are handed over, all or in part; an order that is still open can be ended while the module is off | |
 | Contracts | what is agreed with each client, such as maintenance, software updates or response times, with a number, a start and an end, and what is out under it; its name in the menu can be chosen | |
 | Software | which software and licences are on which device, with version, end, seats, licence key and a check that comes back regularly; messages about what is due, and a report of it all | |
-| Seals | numbered seals on cases and servers with a serial number; at each return the app asks whether the seal is intact, and a broken one goes to a check place | |
+| Seals | numbered seals on cases and servers with a serial number, also printed as labels while Reports and Labels are on; at each return the app asks whether the seal is intact, and a broken one goes to a check place | |
 | Job Numbers | a job number on checkouts and usage, job reports | |
 | Number Templates | the next number of a template, such as `K-0100`, for new items and clients | |
 | Additional Number | one more number for each piece with a serial number, such as the inventory number of the bookkeeping, under a name of your choice; a scan and the search find the piece by it, and a report lists all pieces with it for the bookkeeping | |
@@ -94,7 +94,7 @@ Full-text search and Audit History.
 | Email Delivery | password reset mails, mails about events and a summary, through a mail server (SMTP) | only with a provider's mail server |
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
 | Reports | the Reports page with printing and CSV files, and the list of kits waiting to be reconciled; **on by default** | |
-| Labels | the Barcode Sheet: labels for items, serial numbers and locations as barcodes or QR codes, on A4 or a label printer. It is a tab of the Reports page, so it needs Reports; **on by default** | |
+| Labels | the Barcode Sheet: labels for items, serial numbers, locations and seals as barcodes or QR codes, on A4 or a label printer. It is a tab of the Reports page, so it needs Reports; **on by default** | |
 | Installed Parts | puts parts into a machine by scanning, and shows what is inside and where it is; what is inside stays visible and can be taken out while the module is off | |
 | Scan Views | a view of its own for a task in the scan window and on the Terminal, such as checking out, taking back into stock or into check, reviewing what is in check, or putting parts into a device and taking them out: every scan means the same there, and what does not fit is named and stays visible | |
 | Full-text search | finds items by several words in any order, by parts of words and without umlauts, and shows similar words when nothing is found; **on by default** | |

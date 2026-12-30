@@ -35,7 +35,7 @@ test('each module with panel: true has a hand-written part, and no other', () =>
 
 test('a form: no field is called "key", no text holds markup, and it is on the screen with the key of its module', async (t) => {
     const { ask } = settingsApp(t);
-    assert.deepEqual(FORMS.map((m) => m.key), ['sds', 'cost', 'forecast', 'kits', 'services', 'asset-number', 'machines', 'scan-views', 'lookup', 'search', 'audit']);
+    assert.deepEqual(FORMS.map((m) => m.key), ['sds', 'cost', 'forecast', 'kits', 'services', 'asset-number', 'machines', 'seals', 'scan-views', 'lookup', 'search', 'audit']);
     for (const module of MODULES.filter(hasScreen)) {
         const page = await (await ask(`?tab=modules&section=${module.key}`)).text(), form = module.form ?? {};
         assert.equal(page.includes(`action="/Settings?handler=SaveModule">\n                <input type="hidden" name="key" value="${module.key}" />`), module.form !== undefined, module.key);

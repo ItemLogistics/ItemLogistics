@@ -14,7 +14,8 @@ function shownOf(shown: number, all: number): string {
         items:   t('{0} of {1} items', shown, all),
         entries: t('{0} of {1} entries', shown, all),
         locations: t('{0} of {1} locations', shown, all),
-        serials: t('{0} of {1} serial numbers', shown, all)
+        serials: t('{0} of {1} serial numbers', shown, all),
+        seals: t('{0} of {1} seals', shown, all)
     }[document.getElementById('print-filter')!.dataset.unit as 'items'];
 }
 
@@ -52,9 +53,9 @@ window.addEventListener('afterprint', function () {
     // from the current one: after the back button the browser may put the choice made before leaving back in.
     var _served = document.querySelector<HTMLOptionElement>('.page-sidenav-select option[selected]');
     var _tab = (_served && new URL(_served.value, window.location.href).searchParams.get('tab')) || 'stock';
-    // The label sheets of the locations and of the serial numbers keep their filters apart from the one of the items
+    // The label sheets of the locations, the serial numbers and the seals keep their filters apart from the one of the items
     var _unit = document.getElementById('print-filter')?.dataset.unit;
-    var _storeKey = 'report-filters-' + _tab + (_unit === 'locations' || _unit === 'serials' ? '-' + _unit : '');
+    var _storeKey = 'report-filters-' + _tab + (_unit === 'locations' || _unit === 'serials' || _unit === 'seals' ? '-' + _unit : '');
 
     // Every list that is turned by pages, by how the ids of its rows and of its bar begin. First of all, as a filter works on the pages.
     for (const list of ['stock', 'rco', 'rlost', 'rinv', 'rpc', 'rsw', 'rexp', 'rexpiring', 'ract'])

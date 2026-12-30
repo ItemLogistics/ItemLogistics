@@ -42,12 +42,13 @@ import { historyExport, historyReport, type HistoryQuery, type Refusal } from '.
 import { kits } from '../kits/module.ts';
 import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
+import { sealNote } from '../seals/note.ts';
 import { serviceColumn, servicesName, shownServices } from '../services/name.ts';
 import { auditCsv, AuditRoom, checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv, piecesCsv, softwareCsv, type AuditFile, type PieceColumns, type Place } from './csv.ts';
 import { activityReport } from './data/activity.ts';
 import { checkoutList, inMachines, installedPieces, offersExpected } from './data/checkout-list.ts';
 import { jobReport } from './data/jobs.ts';
-import { itemLabels, locationLabels, serialLabels, sheetSizes } from './data/labels.ts';
+import { itemLabels, locationLabels, sealLabels, serialLabels, sheetSizes } from './data/labels.ts';
 import { clientNames } from './data/lookups.ts';
 import { lostReport, writtenOffReport } from './data/lost.ts';
 import { maintenanceReport } from './data/maintenance.ts';
@@ -123,9 +124,10 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         case 'barcodes': {
             const { show, pick } = query.labels;
             const shared = sheetSizes(db, lang, ctx.roles.some((r) => r === 'Admin' || r === 'Manager'));
-            const sheet = { show, shared, hasSerials: anyPiece(db), withoutSku: 0 };
+            const sheet = { show, shared, hasSerials: anyPiece(db), hasSeals: ctx.modules['seals'] === true, withoutSku: 0 };
             if (show === 'locations') return barcodesTab(ctx, { ...sheet, labels: locationLabels(db, lang, pick, shared.sizes) });
             if (show === 'serials') return barcodesTab(ctx, { ...sheet, labels: await serialLabels(db, lang, pick, shared.sizes) });
+            if (show === 'seals') return barcodesTab(ctx, { ...sheet, labels: await sealLabels(db, lang, pick, shared.sizes, sealNote(db, texts.t)) });
             return barcodesTab(ctx, { ...sheet, ...itemLabels(stockReport(await reportItems(db)), shared.sizes) });
         }
         case 'activity': return activityTab(ctx, query.activity, await activityReport(db, query.activity, { zone, signal }));

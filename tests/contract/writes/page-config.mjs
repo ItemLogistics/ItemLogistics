@@ -62,6 +62,8 @@ export default [
     post('save-module-asset-number-en', 'SaveModule', { key: 'asset-number', name: ' Bücher-Nr. <1> ' }, { setting: { 'module.asset-number.enabled': 'true' } }),
     post('save-module-asset-number-de', 'SaveModule', { key: 'asset-number', name: '' },
         { lang: 'de', setting: { 'module.asset-number.enabled': 'true' }, after: 'save-module-asset-number-en', cleanup: true }),
+    post('save-module-seals-en', 'SaveModule', { key: 'seals', note: ' Büro anrufen <1> ' }, { setting: { 'module.seals.enabled': 'true' } }),
+    post('save-module-seals-de', 'SaveModule', { key: 'seals', note: '' }, { lang: 'de', setting: { 'module.seals.enabled': 'true' }, after: 'save-module-seals-en', cleanup: true }),
     post('save-module-scan-views-en', 'SaveModule', { key: 'scan-views', returns: 'check' }, { setting: { 'module.scan-views.enabled': 'true' } }),
     post('save-module-scan-views-de', 'SaveModule', { key: 'scan-views', returns: 'ask' }, { lang: 'de', setting: { 'module.scan-views.enabled': 'true' }, after: 'save-module-scan-views-en', cleanup: true }),
     // The switches of the lookup services: one that is not sent is off; the German case switches all on, as they are without a row

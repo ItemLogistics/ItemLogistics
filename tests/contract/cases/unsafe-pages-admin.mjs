@@ -45,6 +45,7 @@ export default withoutCsrf([
     post('save-module-services-off', 'SaveModule', { key: 'services', name: 'Sub Services' }, { module: 'services', offOnly: true, identities: ADMIN }),
     post('save-module-asset-number-off', 'SaveModule', { key: 'asset-number', name: 'Label' }, { module: 'asset-number', offOnly: true, identities: ADMIN }),
     post('save-module-machines-off', 'SaveModule', { key: 'machines', ask: 'true' }, { module: 'machines', offOnly: true, identities: ADMIN }),
+    post('save-module-seals-off', 'SaveModule', { key: 'seals', note: 'Call the office' }, { module: 'seals', offOnly: true, identities: ADMIN }),
     post('save-module-scan-views-off', 'SaveModule', { key: 'scan-views', returns: 'check' }, { module: 'scan-views', offOnly: true, identities: ADMIN }),
     post('save-module-lookup-off', 'SaveModule', { key: 'lookup', openlibrary: 'true' }, { module: 'lookup', offOnly: true, identities: ADMIN }),
     post('save-module-search-off', 'SaveModule', { key: 'search', closed: 'true' }, { module: 'search', offOnly: true, identities: ADMIN }),

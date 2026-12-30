@@ -2,6 +2,7 @@
 // the contract test shows the app without them; the rows of lib/seal-fixtures.mjs are there for this area only, and the module is on for each request
 // (`setting`), but for those that say so. First what is read, then what is done with a seal, and last what a return asks. A refusal writes nothing, so it is
 // sent in both languages.
+import { REPORT_FINGERPRINT } from '../cases/fingerprints.mjs';
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { L, setUpSeals } from '../lib/seal-fixtures.mjs';
 
@@ -20,6 +21,8 @@ const row = (piece, more = {}) => ({ itemId: L.item, quantity: 1, recordId: null
 const status = (name, piece) => get(`seals-status-${name}`, `/api/inventory/status/${L.item}?unit=${piece}`, '/api/inventory/status/{id:int}');
 const scan = (name, code) => get(`seals-scan-${name}`, `/api/scan?code=${code}`);
 
+const sheet = get('seals-labels', `/Reports?tab=barcodes&show=seals&pick=${unit.whole}`, '/Reports', { fingerprint: REPORT_FINGERPRINT });
+
 export const setUp = setUpSeals;
 
 const reads = [
@@ -33,6 +36,8 @@ const reads = [
 export default [
     ...reads,
     ...reads.map(off),
+    // The labels of the seals, that of one case ticked; while the module is off its address shows the items
+    ...both(sheet), off(sheet),
 
     put('seals-put', unit.put, ' L-new '),
     // The same request once more: the same answer, and nothing is written
@@ -44,6 +49,10 @@ export default [
     ...refused('seals-put-out', 'put', { requestId: 'seals-out', unitId: unit.away, number: 'L-other', recordId: null }),
     ...refused('seals-put-missing', 'put', { requestId: 'seals-missing', unitId: F.missing, number: 'L-other', recordId: null }),
     put('seals-put-viewer', unit.taken, 'L-other', { identity: 'viewer' }), off(put('seals-put', unit.taken, 'L-other')),
+
+    // The app gives the number, once for each request
+    post('seals-put-next', 'put', { requestId: 'seals-next', unitId: unit.taken, number: null, next: true, recordId: null }),
+    post('seals-put-next-again', 'put', { requestId: 'seals-next', unitId: unit.taken, number: null, next: true, recordId: null }, { after: 'seals-put-next' }),
 
     post('seals-look', 'look', { sealId: seal.look, isIntact: true }), post('seals-look-broken', 'look', { sealId: seal.lookNo, isIntact: false, placeId: L.check }, { identity: 'manager' }),
     // It asks, with the places a broken one can go to

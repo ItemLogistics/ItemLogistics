@@ -47,6 +47,9 @@
         requests.set(key, id);
         return id;
     }
+    /** Its label on the barcode sheet, ticked, in a tab of its own; for who can open that page */
+    const printLink = ({ id, seal }: SealPiece, { manages }: UnitSealHandlers) => (manages && isSealed(seal) && window.modules?.['reports'] && window.modules['labels'] ? `<a class="${lookOf().btn}" data-print target="_blank" rel="noopener"
+        href="/Reports?tab=barcodes&amp;show=seals&amp;pick=${id}"><i class="bi bi-printer" aria-hidden="true"></i> ${escHtml(t('Print seal label'))}</a>` : '');
     let again: number | null = null;    // the piece whose wrong number was taken back: its field opens once more
 
     function draw(box: HTMLElement, unit: SealPiece, on: UnitSealHandlers) {
@@ -54,7 +57,7 @@
         seen.add(unit);
         const row = document.createElement('div'), seal = unit.seal;
         row.className = 'il-seal-do';
-        row.innerHTML = actsOf(unit).map(([act, text]) => `<button type="button" class="${lookOf().btn}" data-do="${act}">${escHtml(text)}</button>`).join('');
+        row.innerHTML = actsOf(unit).map(([act, text]) => `<button type="button" class="${lookOf().btn}" data-do="${act}">${escHtml(text)}</button>`).join('') + printLink(unit, on);
         box.append(row);
         /** Sends one change; the question it can lead to stands in place of the buttons */
         const change = (url: string, body: object, said: (answer: Response) => string | Promise<string>) => async () => {
@@ -100,12 +103,13 @@
         form.innerHTML = `<label for="${id}">${escHtml(t('Seal number'))}</label>` +
             `<input type="text" id="${id}" class="${lookOf().input}" maxlength="100" placeholder="${escHtml(t('Enter or scan a seal number.'))}" autocomplete="off" autocapitalize="off" spellcheck="false">` +
             `<p class="il-seal-hint">${escHtml(t('Consumables inside are not counted. Check them before sealing.'))}</p>` +
-            `<div class="il-seal-do"><button type="button" class="${lookOf().go}" data-go>${escHtml(t('Seal'))}</button><button type="button" class="${lookOf().btn}" data-cancel>${escHtml(t('Cancel'))}</button></div>`;
+            `<div class="il-seal-do"><button type="button" class="${lookOf().go}" data-go>${escHtml(t('Seal'))}</button><button type="button" class="${lookOf().btn}" data-next>${escHtml(t('Next number'))}</button><button type="button" class="${lookOf().btn}" data-cancel>${escHtml(t('Cancel'))}</button></div>`;
         const input = form.querySelector('input')!;
+        const send = (number: string | null, said: () => string) => on.run(`seal put ${unit.id} ${number ?? ''}`,
+            change('/api/seals/put', { requestId: requestOf(unit.id, number ?? ''), unitId: unit.id, number, ...(number === null ? { next: true } : {}), recordId: thereIn(box) }, said));
         const go = () => {
             const number = input.value.trim();
-            if (!number) { input.focus(); return; }
-            on.run(`seal put ${unit.id} ${number}`, change('/api/seals/put', { requestId: requestOf(unit.id, number), unitId: unit.id, number, recordId: thereIn(box) }, () => t('Sealed')));
+            if (number) send(number, () => t('Sealed')); else input.focus();
         };
         // A scan is the whole number, whatever was in the field, and is sent at once
         scanKeys!.field(input, {
@@ -118,6 +122,8 @@
             go();
         });
         form.querySelector('[data-go]')!.addEventListener('click', go);
+        // The server gives the number, and its label is printed next: the row of the piece shows the button for it
+        form.querySelector('[data-next]')!.addEventListener('click', () => send(null, () => { opened.add(unit.id); return t('Sealed'); }));
         form.querySelector('[data-cancel]')!.addEventListener('click', () => { close(form); opener.focus(); });
         row.after(form);
         opener.setAttribute('aria-expanded', 'true');

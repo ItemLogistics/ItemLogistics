@@ -175,12 +175,14 @@ test('Take Inventory names the shelves single pieces have of their own, and the 
 test('the Barcode Sheet: a third button for the serial numbers, only while there is one (#10)', () => {
     const label = { name: 'Drill', code: 'FXC', place: 'Shelf B', ticked: true, size: null };
     const sheet = (lang: string, show: LabelKind, more: Partial<BarcodeData> = {}): string => text(barcodesTab(context({ user: {}, lang }),
-        { show, hasSerials: true, labels: [label], withoutSku: 0, shared: { sizes: NONE, rev: '', categoryList: null }, ...more }));
+        { show, hasSerials: true, hasSeals: false, labels: [label], withoutSku: 0, shared: { sizes: NONE, rev: '', categoryList: null }, ...more }));
     const chips = (page: string): [string, boolean][] => [...page.matchAll(/<a href="\/Reports\?tab=barcodes([^"]*)" class="il-chip"( aria-current="true")?>/g)].map((m) => [m[1]!, m[2] !== undefined]);
     for (const [show, query] of [['items', ''], ['locations', '&show=locations'], ['serials', '&show=serials']] as const) {
         assert.deepEqual(chips(sheet('en', show)), ['', '&show=locations', '&show=serials'].map((q) => [q, q === query]), show);
         if (show !== 'serials') assert.deepEqual(chips(sheet('en', show, { hasSerials: false })), ['', '&show=locations'].map((q) => [q, q === query]), show);
     }
+    // And one for the seals while their module is on (#460): seal-labels.test.ts
+    for (const show of ['items', 'seals'] as const) assert.deepEqual(chips(sheet('en', show, { hasSeals: true })).at(-1), ['&show=seals', show === 'seals']);
     const page = sheet('de', 'serials');
     assert.match(page, /<\/i>Seriennummern<\/a>/);
     assert.match(page, /placeholder="Name oder Seriennummer suchen…"/);

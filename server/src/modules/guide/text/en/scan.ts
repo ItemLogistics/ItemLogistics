@@ -101,13 +101,13 @@ ${g.part(null, 'Special cases')}
 <p>Labels with a barcode or a QR code make items, locations and single pieces ready to scan. Admins, Managers and Viewers can print them.</p>
 ${g.steps([
     html`Go to ${g.path('Reports', 'Barcode Sheet')}.`,
-    html`Choose ${g.w('Items')}, ${g.w('Locations')} or ${g.w('Serial numbers')} at the top.`,
+    html`Choose ${g.w('Items')}, ${g.w('Locations')}, ${g.w('Serial numbers')} or ${g.w('Seals')} at the top.`,
     'Click the cards of the labels to print. They stay selected during the next search. With no card selected, everything the search shows is printed.',
     html`Choose under ${g.w('Print as')} what the labels are printed on, and under ${g.w('Code')} the kind of code.`,
     html`Click ${g.w('Print')}. Print at 100 % scale, or the size is wrong.`,
 ])}
 ${g.picture('labels', 'The barcode sheet with labels of 60 × 30 mm, two of them selected')}
-<p>Only items with a SKU are listed. ${g.w('Serial numbers')} is there as soon as a piece has a ${g.see('serial-numbers', 'serial number')}. The choices are remembered on this device.</p>
+<p>Only items with a SKU are listed. ${g.w('Serial numbers')} is there as soon as a piece has a ${g.see('serial-numbers', 'serial number')}, and ${g.w('Seals')} while the module ${g.see('seals', g.w('Seals'))} is on. The choices are remembered on this device.</p>
 
 ${g.part(null, 'Paper or label printer')}
 <ul>

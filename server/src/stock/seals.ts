@@ -5,25 +5,23 @@
 // A piece is sealed on the shelf, in check, or set aside in a prepared order, and only while there is a check place to go to when it comes back
 // broken. A free piece can be one of those that are out without a number, as a kit takes them by count: then it is asked where it was, as when it
 // is set aside in an order (whereFrom in order-add.ts).
-import { all, get, insert, int, run, type Db } from '../db/db.ts';
+import { all, insert, int, run, type Db } from '../db/db.ts';
 import { moment } from '../lib/ef-date.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Question, Refused, type StockChange } from './change.ts';
 import { intoCheck } from './check.ts';
 import { checkPlaces, isMarked, orderOf } from './check-places.ts';
-import { codeForms } from './code-forms.ts';
 import type { RecordRow } from './dto.ts';
 import { groupWithout, openGroups } from './groups.ts';
 import type { Place } from './item-location.ts';
 import type { StockItem } from './item-row.ts';
 import { int32 } from './items.ts';
-import { labelledId } from './location-label.ts';
 import { machinesNow, whereIs } from './machines.ts';
 import { linkIn } from './move-unit.ts';
-import { numbersInUse } from './numbers.ts';
 import { whereFrom } from './order-add.ts';
 import { itemOr } from './records.ts';
 import { UNDO_MS } from './reopen.ts';
+import { isOtherCode, nextSealNumber } from './seal-number.ts';
 import { changedInside, changedSince, currentSeal, isUsed, lastSeal, lostInside, sealById, sealOf, type Seal, type SealNow } from './seal-read.ts';
 import { answerSeal, askedAbout, endSeal, noCheckPlace, sealChanged, sealPlace } from './seal-rules.ts';
 import { refuseUnlessReusable, SERIAL_MAX, UNPRINTABLE } from './unit-edit.ts';
@@ -68,14 +66,6 @@ function numberText({ t }: StockChange, entered: string | null): string {
     return number;
 }
 
-/** Whether a scan of this number would find something else: an item, a piece by either of its numbers, a client, one of their machines, or the label of a location. */
-function isOtherCode(db: Db, number: string): boolean {
-    // numbersInUse gives every number there is when one asked about is not ASCII
-    const forms = codeForms(number), used = numbersInUse(db, forms), has = (sql: string): boolean => forms.some((form) => get(db, sql, serialKey(form)) !== undefined);
-    return labelledId(number) !== null || forms.some((form) => used.has(serialKey(form))) || has('SELECT 1 FROM "ItemUnits" WHERE "AssetKey" = ?')
-        || has('SELECT 1 FROM "ClientMachines" WHERE "NumberKey" = ? LIMIT 1 -- any order');
-}
-
 /**
  * Where a free piece is: on a record in check without a number, which gets it, or on the shelf (null). recordId: what was said about it, as for setAside
  * (order-add.ts). nowhere: the refusal when nothing of its item is available, so that it is neither.
@@ -94,13 +84,15 @@ function placeOfFree(change: StockChange, { item, piece }: Pick<Sealed, 'item' |
 export interface PutSeal {
     readonly unitId: number;
     readonly number: string | null;
+    /** Without a number: the next free one (seal-number.ts) */
+    readonly next?: boolean;
     /** Where a free piece was: its record in check, 0: on the shelf; null: not said. */
     readonly recordId: number | null;
 }
 
 /** A piece gets a seal. */
-export function putSeal(change: StockChange, { unitId, number: entered, recordId }: PutSeal): SealNow {
-    const { db, t } = change, number = numberText(change, entered), on = pieceWith(change, pieceOf(change, null, unitId)), { item, piece, what } = on;
+export function putSeal(change: StockChange, { unitId, number: entered, next = false, recordId }: PutSeal): SealNow {
+    const { db, t } = change, number = next && entered === null ? nextSealNumber(db) : numberText(change, entered), on = pieceWith(change, pieceOf(change, null, unitId)), { item, piece, what } = on;
     refuseUnlessReusable(change, item);
     const now = currentSeal(db, piece.id);
     if (now !== null) throw new Refused(t('{0} is sealed already ({1}).', what, now.number));

@@ -395,6 +395,8 @@
   {
     "module": "seals",
     "node": [
+      "modules/reports/query.ts",
+      "modules/reports/routes.ts",
       "modules/terminal/view.ts",
       "pages/layout/tail.ts",
       "routes/table.ts",
@@ -406,10 +408,14 @@
       "POST /api/seals/look",
       "POST /api/seals/open",
       "POST /api/seals/after-all",
-      "POST /api/seals/wrong-number"
+      "POST /api/seals/wrong-number",
+      "GET /Reports",
+      "POST /Settings?handler=SaveModule"
     ],
     "pages": [
-      "settings/settings-modules"
+      "reports/reports-barcodes-seals",
+      "settings/settings-modules",
+      "settings/settings-modules-seals"
     ]
   },
   {

@@ -16,7 +16,7 @@ import { trimNet } from '../lib/dotnet-case.ts';
 import { isOn } from '../modules/registry.ts';
 import { isMarked } from './check-places.ts';
 import { textOrNull, type RecordRow } from './dto.ts';
-import { Availability, int32, type StockItem } from './items.ts';
+import { Availability, int32, pagedRows, type StockItem } from './items.ts';
 import { freePieces, serialKey, unitById, type Unit } from './units.ts';
 
 export type Outcome = 'Broken' | 'Opened';
@@ -149,6 +149,10 @@ export function sealByNumber(db: Db, text: string): { readonly seal: Seal; reado
     const seal = sealRow(row), piece = unitById(db, seal.unitId);
     return piece === null ? null : { seal, piece, valid: currentSeal(db, piece.id)?.id === seal.id };
 }
+
+/** Every seal that is on a piece now, with its piece and item, for the printed labels. Read in pages. */
+export const eachOn = (db: Db, take: (row: Row) => void): Promise<void> => pagedRows(db, `SELECT "s"."Id", "s"."Number", "s"."UnitId", "u"."SerialNumber", "u"."SerialKey", "u"."InventoryItemId", "i"."Name", "i"."CategoryId"
+    FROM ${COUNTING} INNER JOIN "InventoryItems" AS "i" ON "i"."Id" = "u"."InventoryItemId" WHERE "s"."Id" > ? AND "s"."EndedAt" IS NULL ORDER BY "s"."Id" LIMIT ?`, take);
 
 /** How many of the available pieces of an item are sealed, which nobody takes by count, as nobody could say which one went. 0 while seals are not asked for. */
 export function freeSealed(db: Db, item: StockItem): number {

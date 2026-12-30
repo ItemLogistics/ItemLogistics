@@ -1,11 +1,13 @@
-// The cards of Reports > Barcode Sheet (#65 step 9): one for each item with an SKU, for each location, or for each piece
-// with a serial number (#10).
+// The cards of Reports > Barcode Sheet (#65 step 9): one for each item with an SKU, for each location, for each piece
+// with a serial number (#10), or for each seal that is on one (#460).
 import { all, type Db } from '../../../db/db.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import { sortInTurns } from '../../../lib/event-loop.ts';
 import { intOrNull } from '../../../stock/dto.ts';
 import { codePointOrder, int32, pagedRows, REUSABLE } from '../../../stock/items.ts';
+import { eachOn } from '../../../stock/seal-read.ts';
+import { itemText } from '../../../stock/units.ts';
 import { readSizes, sizeOf, type LabelSizes } from '../../labels/sizes.ts';
 import type { StockReport } from './stock.ts';
 
@@ -16,6 +18,8 @@ export interface Label {
     readonly ticked: boolean;
     /** The name of its shared size (#14), null for none */
     readonly size: string | null;
+    /** Of a seal: the piece it is on. The printed label has the serial number first, or it could be cut off behind a long name */
+    readonly piece?: { readonly item: string; readonly serial: string };
 }
 
 /** The shared label sizes (modules/labels), and what the window that edits them needs. */
@@ -72,4 +76,22 @@ export async function serialLabels(db: Db, lang: string, pick: string, sizes: La
         });
     });
     return sortInTurns(pieces, (a, b) => byName(a.name, b.name) || a.item - b.item || codePointOrder(a.key, b.key));
+}
+
+/**
+ * The seals that are on a piece now, in the order of the serial numbers. note: what the label says in place of a location (modules/seals/note.ts).
+ * pick: the Id of the piece whose seal is ticked. Read in pages.
+ */
+export async function sealLabels(db: Db, lang: string, pick: string, sizes: LabelSizes, note: string): Promise<Label[]> {
+    const byName = cultureCompareIgnoreCase(lang);
+    const seals: (Label & { readonly item: number; readonly itemName: string; readonly key: string })[] = [];
+    await eachOn(db, (r) => {
+        const itemName = String(r['Name']), serial = String(r['SerialNumber']);
+        seals.push({
+            item: int32(r['InventoryItemId'], 'InventoryItemId'), itemName, key: String(r['SerialKey']),
+            name: itemText({ name: itemName }, { unit: { serialNumber: serial } }), code: String(r['Number']), place: note, piece: { item: itemName, serial },
+            ticked: String(int32(r['UnitId'], 'UnitId')) === pick, size: sizeOf(sizes, intOrNull(r['CategoryId'], 'CategoryId')),
+        });
+    });
+    return sortInTurns(seals, (a, b) => byName(a.itemName, b.itemName) || a.item - b.item || codePointOrder(a.key, b.key));
 }

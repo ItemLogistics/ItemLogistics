@@ -95,6 +95,8 @@ interface UnitSealParts {
 interface UnitSealHandlers {
     /** Runs a change, shows what it says or why it was refused, and reads the piece again; null: it was cancelled. what: its name, the same for the same change */
     run(what: string, send: () => Promise<string | null>): void;
+    /** Whether the visitor can open the barcode sheet and print the label of the seal */
+    readonly manages?: boolean;
     /** A field that something was typed into is gone. */
     left?(): void;
 }
