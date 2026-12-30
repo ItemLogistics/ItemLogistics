@@ -122,7 +122,7 @@ window.showLocationCard = function (box, location, item, look, on) {
 // The offer for one item on the label of a check place, or on any other label for its pieces in check and for a numbered one that may be out: what a row of "Scan
 // several" would do (scan-list-core.js), as one button. Whose pieces are meant is chosen in that list.
 function checkOffer(location: LocationFound, item: ItemStatus, look: LocationLook, on: LocationHandlers): HTMLElement {
-    var core = scanListCore!, h = core.h, row = { item: item, quantity: 1, recordId: null, moveAll: false };
+    var core = scanListCore!, h = core.h, row: ScanRow = { item: item, quantity: 1, recordId: null, moveAll: false, isAlone: true };
     var target = { place: { id: location.id, name: location.name, check: !!location.check } }, m = core.meaning(row, target);
     var offer = h('div', { class: 'alert alert-primary py-2 px-3 mb-3', 'data-check-offer': true },
         h('div', { class: 'fw-semibold' }, scanPieces!.title(item)), m.problem ? h('div', { class: 'small' }, m.problem) : null);
@@ -195,7 +195,7 @@ window.putOffer = function (item, look, on) {
     if (!place || ['free', 'out', 'check'].indexOf(unit.state) < 0 || unit.record && unit.record.check && unit.record.check.order) return null;
     // There already. One that may be out without a number is not, whatever its shelf is
     if (unit.state === 'check' ? !!unit.record!.check && unit.record!.check.id === place.id : unit.state === 'free' && !unit.canBe && !place.check && unit.location === place.name) return null;
-    var core = scanListCore!, h = core.h, row = { item: item, quantity: 1, recordId: null, moveAll: false };
+    var core = scanListCore!, h = core.h, row: ScanRow = { item: item, quantity: 1, recordId: null, moveAll: false, isAlone: true };
     var target = { place: { id: place.id, name: place.name, check: !!place.check } }, m = core.meaning(row, target), isMove = m.kind === 'move';
     var isKnown = !m.problem && (isMove || !!m.record), name = place.name, code = 'LOC' + String(place.id).padStart(5, '0');
     // Where it was has to be said first: that is asked in the list, as after a scan of the label

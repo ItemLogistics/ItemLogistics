@@ -308,7 +308,7 @@ test('a seal (#460) is in the answers about its piece and in its labels: while i
     assert.deepEqual(differ(off, await answers(false)), [], 'the module is off');
     const own = ['/api/inventory/status/2?unit=1', '/api/inventory/units/2', '/api/scan?code=SN-1', '/api/scan?code=SEAL-1', '/api/seals/1'], LABELS = '/Reports?tab=barcodes&show=seals';
     assert.deepEqual(differ(on, await answers(true)).sort(), [...ROLES.flatMap((role) => own.map((target) => `${role} ${target}`)), ...['Admin', 'Manager', 'Viewer'].map((role) => `${role} ${LABELS}`)].sort());
-    const bare = (text: string): string => text.replace(/\s*<a href="\/Reports\?tab=barcodes&show=seals" class="il-chip">.*?<\/a>/g, '').replace(/\s*<script src="\/js\/(?:seal-ask|unit-seal)\.js[^>]*><\/script>/g, '').replace(/"seals":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    const bare = (text: string): string => text.replace(/\s*<a href="\/Reports\?tab=barcodes&show=seals" class="il-chip">.*?<\/a>/g, '').replace(/\s*<script src="\/js\/(?:seal-ask|unit-seal|scan-seal)\.js[^>]*><\/script>/g, '').replace(/"seals":(?:true|false)/g, '').replace(/\s+/g, ' ');
     const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => (at.endsWith(` ${LABELS}`) ? 'its labels' : at.replace(/^\w+ (\/\w*).*/, '$1')));
     assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide', '/api', 'its labels'], 'the guide, the list of the modules and its own addresses');
 });

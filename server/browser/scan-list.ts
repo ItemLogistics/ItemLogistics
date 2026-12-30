@@ -134,6 +134,7 @@
             var button = (e.target as Element).closest<HTMLButtonElement>('[data-act]');
             if (!button || button.disabled) return;
             var at = button.closest<HTMLElement>('[data-i]'), row = at ? rows[+at.dataset.i!] : null;
+            if (seals && row && seals.isDouble(row, e)) return;
             if (button.dataset.act === 'send') { sender.send(); return; }
             if (button.dataset.act === 'discard') { sender.discard(); return; }
             if (busy()) { on.failed(busy()); return; }
@@ -151,7 +152,7 @@
                 // It goes into the device that stayed after the booking (#462), and so does what was scanned after it
                 case 'part': rows.slice(rows.indexOf(row!)).forEach(function (r) { r.isNext = false; }); break;
                 case 'details': if (on.details) on.details(row!.item); return;
-                default: return;
+                default: if (seals) seals.act(button, row || null, e); return;
             }
             changed();
         });
@@ -163,6 +164,12 @@
 
         // The list is another request with another choice
         if (service) servicePick!.add(service, function () { return target && target.clientId || null; }, { field: on.field, changed: changed, scan: on.scan && function (code) { on.scan!(code, '', undefined, false); } });
+
+        // What was sealed (#460): the check place for what comes back with a broken seal. What it does later changes no list that is on its way
+        var seals = window.scanSeal ? scanSeal!.list({ box: box, rows: function () { return rows; }, target: function () { return target; }, view: function () { return view; }, draw: draw,
+            changed: function () { if (!busy()) changed(); }, renew: function (row, item) { if (!busy()) renew(row, item); },
+            remove: function (row) { if (rows.indexOf(row) < 0 || busy()) return; rows.splice(rows.indexOf(row), 1); changed(); }, say: function (message) { (on.notice || on.failed)(message); }, failed: on.failed }) : null;
+        if (seals) sendButton.before(seals.box);
 
         // In Check Out the first thing to say is who gets it, so those fields come before the list, else right after it. In Check In there are none of them, and in Parts
         // only the job number of what is installed: the device has a place of its own there (modules/scan-views/js/scan-parts.ts)
@@ -208,7 +215,7 @@
             ends();
             requestId = newId();
             refused = null;
-            rows.forEach(function (row) { row.error = null; if (!row.recordId && !core.takesShelf(row, target, view)) row.recordId = null; });
+            rows.forEach(function (row) { row.error = null; delete row.opens; if (!row.recordId && !core.takesShelf(row, target, view)) row.recordId = null; });
             draw();
         }
 
@@ -223,7 +230,10 @@
         // What is known of the item of a row now: another request only when the row does not fit the view any more
         function renew(row: ScanRow, item: ItemStatus) {
             if (rows.indexOf(row) < 0) return;
+            if (window.scanSeal) scanSeal!.renewed(row, item);
             row.item = item;
+            // It says itself what is to be asked about its seal (#460), but not of a piece that can be one of those that are out without a number
+            if (!item.unit || !item.unit.canBe) delete row.sealAsked;
             if (sift()) changed(); else draw();
         }
 
@@ -269,6 +279,7 @@
             label.textContent = sender.isOpen() ? t('Send again') : buttonText(rows, target, view);
             label.className = 'text-break' + (target && target.machine ? ' text-wrap' : '');    // the name of a machine can be long
             if (machines) machines.draw();
+            if (seals) seals.draw();
             sendButton.disabled = sender.isOut() || !sender.isOpen() && (!isReady() || !!on.holds && on.holds());
             discardButton.classList.toggle('d-none', !sender.isOpen());
             discardButton.disabled = sender.isOut();
@@ -296,6 +307,7 @@
         // Booked: the list is empty again. back: to the client picked for everything, else it goes nowhere
         function booked(back: boolean) {
             rows = [];
+            if (seals) seals.begin();
             if (job) job.value = '';
             setTarget(view && view !== 'out' ? startOf(view) : back ? base : null);
         }
@@ -308,6 +320,7 @@
             if (job) job.value = booking.body.jobNumber || '';
             setTarget(booking.target);
             if (service) servicePick!.set(service, booking.body.serviceId || null);
+            if (seals) seals.begin(booking.body.sealPlaceId);
             requestId = booking.body.requestId;
         }
 
@@ -338,7 +351,10 @@
                 ends();
                 var row = rows.find(function (r) { return pieces.same(r, item); }), twice = !!row && !!item.unit;
                 if (row) {
+                    // Scanned again it is released from check, once the row has said that it is there (#460)
+                    if (row.isReturned) delete row.isReturned; else if (window.scanSeal) scanSeal!.renewed(row, item);
                     row.item = item;
+                    delete row.sealAsked;
                     if (!twice) { if (row.less || meaning(row, target, view).kind !== 'move') row.quantity++; else { row.moved = (row.moved || 0) + 1; if (scan) scan.isIdle = true; } }
                     // On top again, where it is seen
                     rows.splice(rows.indexOf(row), 1);
@@ -440,7 +456,7 @@
             // The rows of this item are read again, as something was done with it on its card
             renew: function (id) {
                 rows.forEach(function (row) {
-                    if (row.item.id === id) itemStatus(row.item.id, row.item.unit).then(function (item) { if (item && !busy()) renew(row, item); }).catch(function () { /* the row stays as it is, and the server checks it */ });
+                    if (row.item.id === id) itemStatus(row.item.id, row.item.unit).then(function (item) { if (item && !busy()) { delete row.sealAsked; renew(row, item); } }).catch(function () { /* the row stays as it is, and the server checks it */ });
                 });
             },
             count: function () { return count(rows, target, view); },

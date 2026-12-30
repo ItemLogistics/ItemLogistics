@@ -220,6 +220,15 @@ h3 + .il-ord-item { border-top: 0; }
     .il-out:has(> [data-seal]) > .il-out-say > p { flex: 1 1 150px; }
     .il-seal-do .btn:not(.term-btn), .il-seal-ask .btn-link { min-height: 44px; }
 }
+/* The same in a row of the list of scanned items, and the check place above its button (scan-seal.js) */
+.scan-seal { margin: 8px 0; overflow-wrap: anywhere; }
+.scan-seal .il-seal-do { margin-top: 6px; }
+.scan-seal .il-seal-do > .btn { flex: 1 1 0; white-space: normal; }
+.scan-seal :is(.scan-one, .btn:not(.term-btn)), .scan-seal-place .scan-one { min-height: 44px; }
+.scan-seal-place { margin: 12px 0; }
+.scan-seal-place ~ [data-act="send"] { white-space: normal; }
+@media (max-width: 379.98px) { .scan-seal .il-seal-do { flex-direction: column; } }
+.scan-review-entry .il-seal { margin: 0 0 12px; }
 
 /* ── The scan views (#462): modules/scan-views, in the scan window and on the Terminal ─── */
 
@@ -259,7 +268,7 @@ h3 + .il-ord-item { border-top: 0; }
 .scan-in-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
 .scan-in-places > [data-in="places"] { grid-column: 1 / -1; }
 .scan-in .scan-one { min-height: 48px; overflow-wrap: anywhere; }
-.scan-in .scan-one > span > span { display: block; }
+:is(.scan-in, .scan-seal, .scan-seal-place) .scan-one > span > span { display: block; }
 .scan-in small { display: block; color: var(--il-mute); font-weight: 400; }
 .scan-in .scan-one > .bi { color: var(--il-accent); }
 .scan-in .scan-one:disabled { opacity: .65; }

@@ -1,4 +1,4 @@
-// seal-pages.mjs: cases with seals (#460), for t-seals.mjs and t-seals-more.mjs, on top of the scan window and the Terminal of scan-view-pages.mjs.
+// seal-pages.mjs: cases with seals (#460), for the tests t-seals*.mjs, on top of the scan window and the Terminal of scan-view-pages.mjs.
 // cases(port): the modules Seals and Installed Parts on, an item with numbered cases, one of parts, and what the tests ask about them.
 import { ok, settled, until } from './lib.mjs'; import { begin, flat } from './scan-view-pages.mjs';
 

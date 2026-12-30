@@ -7,6 +7,7 @@ import { scanned } from '../src/stock/list.ts';
 import { itemStatus } from '../src/stock/status.ts';
 import { addSerial, removeSerial } from '../src/stock/unit-edit.ts';
 import { itemUnits } from '../src/stock/unit-status.ts';
+import { waiting } from '../src/stock/waiting.ts';
 import { accessTo } from './any-db.ts';
 import { sealed, type Seals } from './seal-helpers.ts';
 import { english, sql, watched } from './stock-helpers.ts';
@@ -91,6 +92,24 @@ sealed('the overview: what is in check with a seal that ended says how, a sealed
     assert.deepEqual(await read(), [['C1', undefined]]);
     await s.open(next);
     assert.deepEqual(await read(), [['C1', 'Opened']]);
+});
+
+sealed('what waits in check says the seal of each piece, with what can be taken back, in one more statement for all of them', async (s) => {
+    const [one, two, three] = [s.box, s.machine('Tower', 'T1'), s.machine('Plain', 'P1')], seal = await s.put(one, 'A-1');
+    const seals = (): unknown[] => (s.read((db) => waiting(db, null, s.clock.now)) as Read).entries.map(({ unit }: Read) => [unit.serialNumber, unit.seal?.number ?? null, unit.seal?.state ?? null, unit.seal?.outcome ?? null, unit.seal?.canTakeBack ?? null]);
+    await s.back(await s.lent(one), { unitId: one.unit, sealId: seal, sealIntact: false });
+    await s.put(two, 'B-1');
+    await s.intoCheck(two);
+    await s.intoCheck(three);
+    assert.deepEqual(seals(), [['C1', 'A-1', 'broken', 'Broken', true], ['T1', 'B-1', 'intact', null, null], ['P1', null, null, null, null]]);
+    // Refilled and sealed again it still waits, until somebody releases it
+    await s.put(one, 'A-2');
+    assert.deepEqual(seals()[0], ['C1', 'A-2', 'intact', null, true], 'the number can be taken back');
+    s.later(11 * 60_000);
+    assert.deepEqual([seals()[0], s.where(one)], [['C1', 'A-2', 'intact', null, null], 'In check: Returns']);
+    const statements = (): number => s.read((db) => { const seen = watched(db); waiting(seen.db, null, s.clock.now); return seen.statements.length; }), on = statements();
+    s.turn(false);
+    assert.deepEqual([on - statements(), JSON.stringify(s.read((db) => waiting(db, null, s.clock.now))).includes('seal')], [1, false]);
 });
 
 sealed('5,000 pieces, a third of them sealed: one more statement for all of them', async (s) => {

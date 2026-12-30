@@ -126,6 +126,12 @@ sealed('opened while it was out: into check without a question; opened before it
 sealed('a release asks nothing, and an answer about what is in check is none of ours; an undone return asks again', async (s) => {
     const seal = await s.put(s.box), check = await s.intoCheck(s.box);
     assert.deepEqual((await s.asks(() => s.back(check, { sealId: seal, sealIntact: false }))).text, 'This page is out of date. Reload it and try again.');
+    // A page that meant to bring it to a check place does not know that it is in one: that is no release
+    for (const on of [false, true]) {
+        s.turn(on);
+        assert.deepEqual((await s.asks(() => s.back(check, { sealPlaceId: s.returns }))).text, 'This page is out of date. Reload it and try again.');
+        assert.equal(s.where(s.box), 'In check: Returns');
+    }
     await s.back(check);
     assert.equal(s.state(s.box), 'unchecked');
     const record = await s.lent(s.box), { record: ended } = await s.back(record, { sealId: seal, sealIntact: true });

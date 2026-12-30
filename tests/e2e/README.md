@@ -337,13 +337,15 @@ All six use `scan-view-pages.mjs`.
 answer to it; a case that was opened while it was away; the label of a check place and of a shelf; and "Open seal" beside each refusal. The same in
 the view of an item, and the question on the overview.
 `t-seals-more` covers the rest: scans of a seal number, a hand scanner and a camera while the question is open, a double click, somebody who was
-faster, a page opened before the module was on, "Scan several", a Viewer, the line in a Kit, the keyboard alone, and phones in German, light and dark.
+faster, a page opened before the module was on, also with "Scan several", a Viewer, the line in a Kit, the keyboard alone, and phones in German, light and dark.
 `t-seals-ways` covers the other ways a case comes back: the button to the place of its condition, the label of a shelf and a list for a case that
 was opened while it was away; "Open seal" beside the refusal of a part taken out by a label or by its number, and of "Mark Lost"; where a free case was;
 the badges and the hint about an old number where pieces are chosen and in lists; the time after which an answer counts; and a return that somebody
 else booked, or whose answer got lost.
 `t-seals-labels` covers printed seals: "Next number" and "Print seal label", and the labels on the Barcode Sheet with their note, without a printer.
-All four use `seal-pages.mjs`.
+`t-seals-lists` covers the lists: intact or broken in each row of "Scan several", Check In, Take Out and Install, to each kind of target; the check
+place for the broken ones; what was opened while it was away, a colleague who was faster; "Return, into check" and "Open seal" at a row; a list kept on
+the device; the steps in Review with "Check seal"; the keyboard; and phones in German with a camera, light and dark. All five use `seal-pages.mjs`.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

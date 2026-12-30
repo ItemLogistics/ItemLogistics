@@ -73,6 +73,14 @@ interface ScanRow {
     moved?: number;
     /** Only in Parts (#462): scanned after a booking, it can be the next device */
     isNext?: boolean;
+    /** Whether the seal with this id is intact (#460), as somebody said; and what the server said of a seal: that it asks about it, or that it has to be opened first */
+    seal?: { id: number; isIntact: boolean };
+    sealAsked?: SealAskedAbout;
+    opens?: SealAskedAbout;
+    /** The piece with the seal came into check while the row meant its return: only another scan, after the row said so, releases it from there */
+    isReturned?: true;
+    /** One item by itself and no list: its seal is asked about when it is booked (seal-ask.js) */
+    isAlone?: true;
 }
 
 /** What a row will do. */
@@ -96,12 +104,14 @@ interface ScanMeaning {
     isOpen?: boolean;
     /** Only in Parts: whether it is a part or the next device is asked */
     isNext?: boolean;
+    /** The seal of what comes back (#460), only while that module is on */
+    seal?: ScanSealMeaning;
 }
 
 /** The body of POST /api/scan/move. The account the page is for is not in it: that goes as the header X-Scan-Account. */
 interface ScanRequest {
     requestId: string;
-    rows: { itemId: number; quantity: number; recordId: number | null; moveAll: boolean; unitId?: number; toStock?: boolean }[];
+    rows: { itemId: number; quantity: number; recordId: number | null; moveAll: boolean; unitId?: number; toStock?: boolean; sealId?: number; sealIntact?: boolean }[];
     locationId: number | null;
     check: boolean | null;
     to: string | null;
@@ -115,6 +125,8 @@ interface ScanRequest {
     comesBack?: boolean;
     /** What the list is for (#462); not there: everything, as ever */
     view?: ScanView;
+    /** The check place for what has a broken seal (#460), when the list goes somewhere else */
+    sealPlaceId?: number;
 }
 
 /** A booking on its way or without an answer, kept on this device. */
@@ -256,7 +268,7 @@ interface ScanPieces {
     isPart(group: ScanGroup | CheckoutRecord): boolean;
     isBack(view: ScanView | null | undefined): boolean;
     /** Check In: whether a row goes back to its usual place; undefined: nobody has said it */
-    toStock(row: Pick<ScanRow, 'toStock'>, target: ScanTarget | null): boolean | undefined;
+    toStock(row: ScanRow, target: ScanTarget | null): boolean | undefined;
     /** meaning of a row in Check In */
     comesBack(row: ScanRow, target: ScanTarget | null, view: ScanView): ScanMeaning;
     where(row: Pick<ScanRow, 'item' | 'told'>, groups: ScanGroup[]): ScanPieceWhere;

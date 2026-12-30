@@ -53,8 +53,8 @@ export function comeBack(change: StockChange, input: ComeBack): CameBack {
     const { db } = change, { recordId, notes, unitId, sealPlaceId = null } = input, isSaid = input.sealId != null || input.sealIntact != null || sealPlaceId !== null;
     if (!isSaid && !sealsOn(db)) return checkIn(change, recordId, notes, { unitId });
     const { record: named, item } = returnable(change, recordId), answer = answerIn(change, input), isRelease = isMarked(db, named.id);
-    // Nobody is asked about what is in check, and a broken seal must not release it
-    if (isRelease && answer !== null) throw outOfDate(change);
+    // Nobody is asked about what is in check, and neither a broken seal nor a page that meant to bring it there may release it
+    if (isRelease && (answer !== null || sealPlaceId !== null)) throw outOfDate(change);
     if (isRelease) return checkIn(change, recordId, notes, { unitId });
 
     const record = unitId !== null && named.unit?.id !== unitId ? linkNamed(change, item, named, unitId) : named, { unit } = record;

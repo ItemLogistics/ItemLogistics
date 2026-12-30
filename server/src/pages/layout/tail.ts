@@ -97,7 +97,8 @@ function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: Fram
         <script src="${a.asset('/js/scan-in.js')}"></script>
         <script src="${a.asset('/js/scan-review.js')}"></script>
         <script src="${a.asset('/js/scan-parts.js')}"></script>
-        <script src="${a.asset('/js/scan-switch.js')}"></script>` : ''}` : ''}
+        <script src="${a.asset('/js/scan-switch.js')}"></script>` : ''}${ctx.modules['seals'] === true ? html`
+        <script src="${a.asset('/js/scan-seal.js')}"></script>` : ''}` : ''}
     ${ctx.modules['search'] === true ? html`<script src="${a.asset('/js/search-text.js')}"></script>` : ''}
     <script src="${a.asset('/js/desk-field.js')}"></script>
     <script src="${a.asset('/js/desk-scan.js')}"></script>
