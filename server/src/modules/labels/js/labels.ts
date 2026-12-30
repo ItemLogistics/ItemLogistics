@@ -107,10 +107,67 @@ function qrSvg({ size, data }: QrCodeSquares, module: number): SVGSVGElement {
     return codeSvg(all, all, path, all * module, all * module);
 }
 
+// The width of a text in em. Measured, as capitals need much more room than small letters.
+const widths = new Map<string, number>();
+let pen: CanvasRenderingContext2D | null = null;
+function textWidth(text: string, weight: 400 | 700): number {
+    const key = weight + text;
+    let width = widths.get(key);
+    if (width === undefined) {
+        pen ??= document.createElement('canvas').getContext('2d')!;
+        pen.font = `${weight} 100px ${getComputedStyle(document.documentElement).getPropertyValue('--bs-font-sans-serif')}`;
+        widths.set(key, width = pen.measureText(text).width / 100);
+    }
+    return width;
+}
+
+// How many lines of this width (in em) a text takes at most. A word longer than a line is broken anywhere.
+function lineCount(text: string, room: number, weight: 400 | 700, width: TextWidth): number {
+    let lines = 0, left = 0;
+    for (const word of text.trim().split(/[ \t\r\n]+/)) {
+        const wide = width(word, weight), space = width(' ', weight);
+        if (lines > 0 && space + wide <= left) { left -= space + wide; continue; }
+        const own = wide <= room ? 1 : Math.ceil(wide / Math.max(1, room - 1));
+        lines += own;
+        left = own === 1 ? room - wide : 0;
+    }
+    return lines;
+}
+
+// The texts of a seal label (#460). The serial number, which alone tells equal cases apart, stands first, and it and the note are whole: both
+// get smaller, and below READABLE the bars get lower before the texts get smaller still. The name of the item has what is left.
+// serial: one word, "S/N" included; height: the room of the lines; spare: what the bars can give; saved: what they do give
+const READABLE = 2, SMALLEST = 1.6, LOWEST_BARS = 5;
+function sealTexts(serial: string, note: string, { room, height, spare, font }: { room: number; height: number; spare: number; font: number }, width: TextWidth = textWidth): SealTexts {
+    // 3 % less, as paper and screen do not round alike; the dots are those of a name cut off behind the number
+    const at = (size: number) => ({ serial: lineCount(`${serial}…`, room * 0.97 / size, 700, width), note: note ? lineCount(note, room * 0.97 / size, 400, width) : 0 });
+    const texts = (size: number, needs: { serial: number; note: number }, most: number): SealTexts => {
+        const line = size * 1.2, saved = Math.max(0, (needs.serial + needs.note) * line - height);
+        return { font: size, noteLines: needs.note, nameLines: clamp(Math.floor((Math.min(height + saved, most) - needs.note * line) / line + 1e-6), needs.serial, Math.max(4, needs.serial)), saved };
+    };
+    const readable = Math.min(READABLE, font);
+    for (const [from, to, most] of [[font, readable, height], [readable, SMALLEST, height + spare]] as const)
+        for (let size = from; size >= to - 1e-6; size -= 0.1) {
+            const needs = at(size);
+            if ((needs.serial + needs.note) * size * 1.2 <= most + 1e-6) return texts(size, needs, most);
+        }
+    // Too much for this label: the number first, then the beginning of the note
+    const needs = at(SMALLEST), lines = Math.max(1, Math.floor((height + spare) / (SMALLEST * 1.2)));
+    const own = clamp(needs.serial, 1, Math.max(1, lines - Math.min(1, needs.note)));
+    return texts(SMALLEST, { serial: own, note: Math.min(needs.note, lines - own) }, height + spare);
+}
+
+// The room that a label has for the lines of the name and the note, and what its bars can give of theirs
+function sealRoom(layout: LabelLayout, size: LabelSize): { height: number; spare: number } {
+    const line = layout.font * 1.2;
+    if (layout.barHeight === undefined) return { height: (layout.nameLines + Number(layout.place)) * line, spare: 0 };
+    return { height: size.height - 2 * layout.pad - 1 - line - layout.barHeight, spare: layout.module ? Math.max(0, layout.barHeight - LOWEST_BARS) : layout.barHeight };
+}
+
 function buildLabel(item: LabelItem, size: LabelSize, code: LabelCode, dpi: LabelDpi): { label: HTMLElement; fits: boolean } {
     const layout = labelLayout(item, size, code, dpi);
-    const part = (className: string, text: string, font?: number) => {
-        const element = document.createElement('div');
+    const part = (className: string, text: string, font?: number, tag = 'div') => {
+        const element = document.createElement(tag);
         element.className = className;
         element.textContent = text;
         if (font) element.style.fontSize = font + 'mm';
@@ -119,13 +176,21 @@ function buildLabel(item: LabelItem, size: LabelSize, code: LabelCode, dpi: Labe
     const label = part('print-label' + (layout.beside ? ' beside' : ''), '');
     label.style.cssText = `width:${size.width}mm;height:${size.height}mm;padding:${layout.pad}mm;font-size:${layout.font}mm`;
 
-    const name = part('print-label-name', item.name);
-    name.style.webkitLineClamp = String(layout.nameLines);
     // The code in letters is never cut off, so a long one gets smaller
     const qrWidth = layout.beside && layout.module ? (layout.squares!.size + 2 * QR_QUIET) * layout.module : 0;
     const room = size.width - 2 * layout.pad - qrWidth;
     const letters = part('print-label-code', item.code, clamp(room / (item.code.length * 0.62), 1.6, layout.font));
-    const texts = [...(layout.name ? [name] : []), ...(layout.place ? [part('print-label-place', item.place)] : [])];
+    const serial = item.serial === undefined || !layout.name ? null : part('', `S/N ${item.serial}`.replace(/\s/g, '\u00a0'), undefined, 'span');
+    const seal = serial && sealTexts(serial.textContent!, layout.place ? item.place : '', { room, font: layout.font, ...sealRoom(layout, size) });
+    const name = part('print-label-name', seal ? ` · ${item.name}` : item.name, seal?.font), place = part('print-label-place', item.place, seal?.font);
+    name.style.webkitLineClamp = String(seal?.nameLines ?? layout.nameLines);
+    if (serial && seal) {
+        serial.style.wordBreak = 'break-all'; // when it is longer than a line, so that each line is full
+        name.prepend(serial);
+        place.style.cssText += `;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${seal.noteLines};white-space:normal;overflow-wrap:anywhere`;
+        if (layout.barHeight) layout.barHeight -= seal.saved;
+    }
+    const texts = [...(layout.name ? [name] : []), ...(layout.place ? [place] : [])];
     const below = layout.letters ? [letters] : [];
 
     let drawing: SVGSVGElement[] = [];
@@ -180,7 +245,7 @@ function startLabelSheet(): void {
     for (const value of Object.keys(DOTS)) dpi.add(new Option(value + ' dpi', value));
     height.parentElement!.after(dpiBox);
     const cards = Array.from(grid.querySelectorAll<HTMLElement>('.barcode-card'));
-    const item  = (card: HTMLElement): LabelItem => ({ name: card.dataset.name!, place: card.dataset.location!, code: card.dataset.skuVal! });
+    const item  = (card: HTMLElement): LabelItem => ({ name: card.dataset.item ?? card.dataset.name!, place: card.dataset.location!, code: card.dataset.skuVal!, serial: card.dataset.serial });
     const ticked = () => cards.filter(card => card.classList.contains('ticked'));
     // Ticked items are printed even when the search hides them. Nothing ticked prints what the search shows.
     const shown  = () => cards.filter(card => card.style.display !== 'none');

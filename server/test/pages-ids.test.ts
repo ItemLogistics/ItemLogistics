@@ -22,7 +22,7 @@ import { sentAgo } from './step7-helpers.ts';
 const KEY = 'pages-ids-'.padEnd(43, 'k');
 const PAGES = ROUTES.filter((r) => r.method === 'GET' && r.page === true);
 const TABS: Readonly<Record<string, readonly string[]>> = {
-    '/Reports': [...REPORT_TABS.map(({ name }) => `?tab=${name}`), '?tab=barcodes&show=locations', '?tab=barcodes&show=serials', '?tab=lost&show=writtenoff'],
+    '/Reports': [...REPORT_TABS.map(({ name }) => `?tab=${name}`), '?tab=barcodes&show=locations', '?tab=barcodes&show=serials', '?tab=barcodes&show=seals', '?tab=lost&show=writtenoff'],
     '/Settings': [...SETTINGS_TABS.map(({ key }) => `?tab=${key}`), ...MODULES.map(({ key }) => `?tab=modules&section=${key}`)],
     '/Inventory': ['?open=3'], '/Clients': ['?open=1'],
 };

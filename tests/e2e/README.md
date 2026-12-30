@@ -342,7 +342,8 @@ faster, a page opened before the module was on, "Scan several", a Viewer, the li
 was opened while it was away; "Open seal" beside the refusal of a part taken out by a label or by its number, and of "Mark Lost"; where a free case was;
 the badges and the hint about an old number where pieces are chosen and in lists; the time after which an answer counts; and a return that somebody
 else booked, or whose answer got lost.
-All three use `seal-pages.mjs`.
+`t-seals-labels` covers printed seals: "Next number" and "Print seal label", and the labels on the Barcode Sheet with their note, without a printer.
+All four use `seal-pages.mjs`.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

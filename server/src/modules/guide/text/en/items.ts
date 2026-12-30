@@ -357,6 +357,17 @@ ${g.steps([
 <p>That is possible while the case is on the shelf, in check or set aside in a prepared order. If the number was mistyped, ${g.w('Wrong number')} takes it back for 10 minutes, as long as nothing else happened with the case.</p>
 ${g.note('Consumables inside are not counted, because they are gone from the stock once they are installed. Check them before sealing.')}
 
+${g.part(null, 'Printing seals')}
+<p>The app can also give the number and print the seal as a label, with the case it belongs to, a code to scan and a note. First seal, then print, then stick:</p>
+${g.steps([
+    html`Fill and close the case, click ${g.w('Seal')} and then ${g.w('Next number')}. The app takes the next free number, for example <code>SEAL-00012</code>.`,
+    html`Click ${g.w('Print seal label')}. The ${g.w('Barcode Sheet')} opens with this label selected. Click ${g.w('Print')} there, see ${g.see('labels')}.`,
+    'Stick the label on the case at once, so that it closes the lid.',
+])}
+<p>${g.w('Print seal label')} is there for Admins and Managers while the modules ${g.w('Reports')} and ${g.w('Labels')} are on. The ${g.w('Barcode Sheet')} lists every seal that is on a case now under ${g.w('Seals')}, where Viewers can print it too.</p>
+<p>The note says ${g.w('When broken, check it. Never re-seal.')} An Admin can write another one under ${g.path('Settings', 'Modules', 'Seals')}. A label lower than 22 mm, or a very small one with a QR code, has no room for it.</p>
+${g.warn(html`If a number was taken back with ${g.w('Wrong number')}, tear up its label. ${g.w('Next number')} gives that number again.`)}
+
 ${g.part(null, 'When a case comes back')}
 <p>The app asks ${g.w('Is seal {0} on it and intact?', 'A-1042')} Compare the number on the case with the one in the question. Another number counts as broken.</p>
 <ul>
@@ -392,7 +403,7 @@ ${g.part(null, 'What a seal cannot tell')}
     <li><strong>The label itself:</strong> a label on ordinary paper can be taken off without a trace. A real seal needs material that breaks.</li>
     <li><strong>A kit by quantity:</strong> a sealed case is not handed out with a kit. If that happened while the module was off, the app does not know which case it was.</li>
     <li><strong>Changes the app cannot see:</strong> after the item of a part was deleted, or a consumable was put in while the module was off, ${g.w('Seal not checked')} does not appear.</li>
-    <li><strong>After a restored backup:</strong> the app does not know the numbers that were used since that backup. Look at the sealed cases, and seal those the app shows differently again with new numbers.</li>
+    <li><strong>After a restored backup:</strong> the app does not know the numbers that were used since that backup. Look at the sealed cases, and seal those the app shows differently again with new numbers. ${g.w('Next number')} would also give numbers that are on cases already. Before using it, type a number above all of them once, for example <code>SEAL-00500</code>. The app counts on from there.</li>
 </ul>`,
     },
 };

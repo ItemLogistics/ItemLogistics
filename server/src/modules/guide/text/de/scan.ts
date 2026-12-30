@@ -101,13 +101,13 @@ ${g.part(null, 'Besondere Fälle')}
 <p>Mit einem Barcode oder QR-Code auf dem Etikett lassen sich Artikel, Lagerorte und einzelne Stücke scannen. Drucken können Administratoren, Manager und Betrachter.</p>
 ${g.steps([
     html`${g.path('Reports', 'Barcode Sheet')} öffnen.`,
-    html`Oben ${g.w('Items')}, ${g.w('Locations')} oder ${g.w('Serial numbers')} wählen.`,
+    html`Oben ${g.w('Items')}, ${g.w('Locations')}, ${g.w('Serial numbers')} oder ${g.w('Seals')} wählen.`,
     'Die Karten der gewünschten Etiketten anklicken. Bei der nächsten Suche bleiben sie ausgewählt. Ist keine Karte ausgewählt, wird alles gedruckt, was die Suche zeigt.',
     html`Unter ${g.w('Print as')} wählen, worauf gedruckt wird, und unter ${g.w('Code')} die Art des Codes.`,
     html`Auf ${g.w('Print')} klicken. Mit 100 % Skalierung drucken, sonst stimmt die Größe nicht.`,
 ])}
 ${g.picture('labels', 'Der Barcode-Bogen mit Etiketten von 60 × 30 mm, zwei davon ausgewählt')}
-<p>In der Liste stehen nur Artikel mit SKU. ${g.w('Serial numbers')} gibt es, sobald ein Stück ${g.see('serial-numbers', 'eine Seriennummer')} hat. Die Auswahl merkt sich die App auf diesem Gerät.</p>
+<p>In der Liste stehen nur Artikel mit SKU. ${g.w('Serial numbers')} gibt es, sobald ein Stück ${g.see('serial-numbers', 'eine Seriennummer')} hat, und ${g.w('Seals')}, solange das Modul ${g.see('seals', g.w('Seals'))} eingeschaltet ist. Die Auswahl merkt sich die App auf diesem Gerät.</p>
 
 ${g.part(null, 'Papier oder Etikettendrucker')}
 <ul>

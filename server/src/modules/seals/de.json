@@ -2,10 +2,13 @@
   "Check seal": "Siegel prüfen",
   "Consumables inside are not counted. Check them before sealing.": "Verbrauchsartikel darin werden nicht gezählt. Vor dem Versiegeln prüfen.",
   "Earlier seals": "Frühere Siegel",
+  "It is printed on seal labels that are at least 22 mm high, but a very small QR label has no room for it. If the field is empty, it says \"When broken, check it. Never re-seal.\"": "Er steht auf Siegeletiketten ab 22 mm Höhe; auf sehr kleinen QR-Etiketten ist kein Platz dafür. Ist das Feld leer, lautet er „Bei Bruch prüfen. Nie wieder versiegeln.“",
   "It was returned or changed without a look at the seal.": "Es gab eine Rückgabe oder Änderung, ohne dass das Siegel angesehen wurde.",
   "Keep a seal number on cases and servers with a serial number. When one comes back, the app asks whether the seal is intact. What is inside is listed by the module Installed Parts.": "Koffer und Server mit Seriennummer mit einer Siegelnummer versehen. Bei der Rückgabe wird gefragt, ob das Siegel heil ist. Was darin ist, zeigt das Modul „Eingebaute Teile“.",
   "Last looked at {0}": "Zuletzt angesehen: {0}",
+  "Note on the label": "Hinweis auf dem Etikett",
   "Open seal": "Siegel öffnen",
+  "Print seal label": "Siegeletikett drucken",
   "Seal": "Versiegeln",
   "Seal broken: {0}, {1}": "Siegel gebrochen: {0}, {1}",
   "Seal is intact after all": "Siegel ist doch heil",
@@ -14,6 +17,6 @@
   "Seal opened: {0}, {1}": "Siegel geöffnet: {0}, {1}",
   "Sealed": "Versiegelt",
   "Sealed: {0}, since {1}, {2}": "Versiegelt: {0}, seit {1}, {2}",
-  "Seals": "Siegel",
+  "When broken, check it. Never re-seal.": "Bei Bruch prüfen. Nie wieder versiegeln.",
   "Wrong number": "Falsche Nummer"
 }

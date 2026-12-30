@@ -17,7 +17,7 @@ function load() {
     return page;
 }
 
-const { labelLayout, labelGroups, QRCode } = load();
+const { labelLayout, labelGroups, sealTexts, QRCode } = load();
 const layout = (code, width, height, kind, dpi) => labelLayout({ name: 'Drill', place: 'A1', code }, { width, height }, kind, dpi);
 const DOT = 25.4 / 300;
 const LONG = 'AB-CDEF-GHIJK-XYZ';
@@ -90,6 +90,29 @@ test('the same codes fit at 203 and at 300 dpi', () => {
     for (const [text, width, height, kind] of grid())
         assert.equal(layout(text, width, height, kind, 300).module > 0, layout(text, width, height, kind, 203).module > 0,
             `${text.length} characters, ${width} x ${height} mm, ${kind}`);
+});
+
+// The note of a seal (#460) stands where other labels have their place
+test('the note of a seal goes with a label lower than 22 mm', () => {
+    const seal = (height, kind) => labelLayout({ name: 'Case', serial: 'C1', place: 'Bei Bruch prüfen.', code: 'SEAL-00001' }, { width: 62, height }, kind);
+    for (const kind of ['barcode', 'qr']) assert.deepEqual([seal(22, kind).place, seal(21.9, kind).place, seal(21.9, kind).name], [true, false, true], kind);
+});
+
+test('the serial number and the note of a seal are whole: smaller first, then with lower bars, and the name has what is left', () => {
+    // Every character half as wide as it is high; 58 mm have room for 32 characters of 3.5 mm
+    const texts = (serial, note, room) => { const { font, ...rest } = sealTexts(serial, note, { room: 58, height: 8.4, spare: 7, font: 3.5, ...room }, text => text.length / 2); return { font: Math.round(font * 10) / 10, ...rest }; };
+    assert.deepEqual(texts('C1', 'Short'), { font: 3.5, nameLines: 1, noteLines: 1, saved: 0 });
+    assert.deepEqual(texts('C1', 'Short', { height: 21 }), { font: 3.5, nameLines: 4, noteLines: 1, saved: 0 });
+    assert.deepEqual(texts('C1', 'x'.repeat(40)), { font: 2.8, nameLines: 1, noteLines: 1, saved: 0 }, 'a note that is a little longer gets smaller');
+    assert.deepEqual(texts('N'.repeat(36), 'Short'), { font: 3, nameLines: 1, noteLines: 1, saved: 0 }, 'and so does a serial number');
+    const words = 'words of four '.repeat(4).trim(), low = texts('C1', words, { room: 30, height: 6.3 });
+    assert.ok(low.font === 2 && low.noteLines === 2 && low.saved > 0.8 && low.saved < 1, JSON.stringify(low));
+    const none = texts('C1', words, { room: 30, height: 6.3, spare: 0 });
+    assert.ok(none.font < 2 && none.noteLines === 2 && none.saved === 0, JSON.stringify(none));
+    // More than there is room for: never too small to read, the serial number before the note, and nothing beside the label
+    const much = texts('N'.repeat(90), words, { room: 20 });
+    assert.ok(much.font === 1.6 && much.nameLines >= 5 && much.noteLines >= 1 && (much.nameLines + much.noteLines) * 1.6 * 1.2 <= 15.4 && much.saved <= 7, JSON.stringify(much));
+    assert.deepEqual(texts('C1', '', { height: 4.2 }), { font: 3.5, nameLines: 1, noteLines: 0, saved: 0 }, 'without the note');
 });
 
 test('labels are counted by size, in the order of the sizes, and the rest has none', () => {

@@ -126,6 +126,11 @@ test('the labels are those of the locations or the serial numbers for one value,
     for (const text of ['', '?show=items', '?show=Serials', '?show=serials&show=', '?show=serials&show=locations', '?show=writtenoff']) assert.equal(query(text).labels.show, 'items', text);
 });
 
+test('the labels are those of the seals only while their module is on (#460)', () => {
+    const labels = (on: boolean): ReportQuery['labels'] => query('?show=seals&pick=7', { ...ADMIN, modules: { ...EVERY, seals: on } }).labels;
+    assert.deepEqual([labels(true), labels(false)], [{ show: 'seals', pick: '7' }, { show: 'items', pick: '7' }]);
+});
+
 test('the activity has the days of the address and no default', () => {
     assert.deepEqual(query('?tab=activity').activity, { from: null, to: null });
     assert.deepEqual(query('?tab=activity&from=2026-01-01&to=nope').activity, { from: '2026-01-01', to: null });

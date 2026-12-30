@@ -6,6 +6,20 @@ interface LabelItem {
     /** '' without one; the labels of the locations have none */
     place: string;
     code: string;
+    /** Of a seal (#460) only: the serial number of its piece. What stands at the place is a note then. */
+    serial?: string | undefined;
+}
+/** The width of a text in em, as normal or bold */
+type TextWidth = (text: string, weight: 400 | 700) => number;
+/** How the texts of a seal label get into their room. Lengths in mm */
+interface SealTexts {
+    /** Of the serial number, the name and the note */
+    font: number;
+    /** The serial number and the name behind it */
+    nameLines: number;
+    noteLines: number;
+    /** So much lower are the bars */
+    saved: number;
 }
 interface LabelSize {
     width: number;

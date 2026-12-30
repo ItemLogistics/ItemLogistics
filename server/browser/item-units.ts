@@ -70,7 +70,7 @@
             (rows.length < pieces.length ? `<button type="button" class="btn btn-link px-0" data-all>${t('Show all {0}', pieces.length)}</button>` : '') +
             (units.outWithout > 0 ? `<p class="text-muted mt-2" data-without>${tn(units.outWithout, '{0} piece is out without a serial number.', '{0} pieces are out without a serial number.')}</p>` : '');
         window.partsInto?.rows(section(), s, rows); writeOffRows(s, rows);
-        window.unitSoftware?.rows(section(), rows, _canBook ? software : null); window.unitSeal?.rows(section(), rows, _canBook ? changes('seal') : null);
+        window.unitSoftware?.rows(section(), rows, _canBook ? software : null); window.unitSeal?.rows(section(), rows, _canBook ? { ...changes('seal'), manages: _canWrite } : null);
         if (_canBook) conditionRows(section(), rows, units.conditions, (u, id, saved) => save(`condition ${u.id} ${id}`, 'units/condition', { id: u.id, conditionId: id }, { lock: `condition ${u.id}` }, saved), undefined, u => offerPlace(s, u, units.conditions!));
         section().classList.remove('d-none');
         section().querySelectorAll<HTMLElement>('[data-choose]').forEach(button => button.addEventListener('click', () => {

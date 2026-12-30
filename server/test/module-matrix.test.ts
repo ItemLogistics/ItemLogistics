@@ -54,7 +54,7 @@ const ASKED: readonly Asked[] = GET.filter((r) => r.pattern !== '/.well-known/ac
     const one = (query: string, handler?: string): Asked => ({ entry, target: pathOf(entry.pattern) + query, ...(handler === undefined ? {} : { handler }) });
     const files = (entry.handlers ?? []).map((name) => one(`?handler=${name}${name.endsWith('ItemsJson') ? '&id=1&location=Shelf' : ''}`, name));
     switch (entry.pattern) {
-        case '/Reports': return [one(''), ...REPORT_TABS.map(({ name }) => one(`?tab=${name}`)), one('?tab=barcodes&show=locations'), one('?tab=barcodes&show=serials'), one('?tab=lost&show=writtenoff'), ...files];
+        case '/Reports': return [one(''), ...REPORT_TABS.map(({ name }) => one(`?tab=${name}`)), one('?tab=barcodes&show=locations'), one('?tab=barcodes&show=serials'), one('?tab=barcodes&show=seals'), one('?tab=lost&show=writtenoff'), ...files];
         case '/Settings': return [one(''), ...SETTINGS_TABS.map(({ key }) => one(`?tab=${key}`)), ...KEYS.map((key) => one(`?tab=modules&section=${key}`)), ...files];
         case '/Inventory': return [one(''), one('?open=3'), one('?q=Drill&category=1')];
         case '/Clients': return [one(''), one('?open=1')];
@@ -295,7 +295,7 @@ test('software and licences (#459) show on their own page, on the overview and i
     assert.ok(![...none[1]].some(([at, text]) => inReports(at) && text.includes('tab=software')));
 });
 
-test('a seal (#460) is in the answers about its piece and in no page: while its module is off every answer is as without one, and while it is on nothing else but its scripts is new', async (t) => {
+test('a seal (#460) is in the answers about its piece and in its labels: while its module is off every answer is as without one, and while it is on nothing else but its scripts and the button of the labels is new', async (t) => {
     const { file, turn, ask } = await matrix(t), item = (target: string, pattern: string): Asked => ({ entry: GET.find((r) => r.pattern === pattern)!, target });
     const asked = [...ASKED.filter(({ handler }) => handler !== 'DownloadBackup'), item('/api/inventory/status/2?unit=1', '/api/inventory/status/{id:int}'), item('/api/inventory/units/2', '/api/inventory/units/{id:int}'),
         item('/api/scan?code=SN-1', '/api/scan'), item('/api/scan?code=SEAL-1', '/api/scan')];
@@ -306,11 +306,11 @@ test('a seal (#460) is in the answers about its piece and in no page: while its 
     sql(file, `INSERT INTO Seals (UnitId, Number, NumberKey, SealedAt, SealedBy, LookedAt, LookedBy, TouchedAt)
         VALUES (1, 'SEAL-1', 'SEAL-1', '2026-01-02 00:00:00', 'alex', '2026-01-02 00:00:00', 'alex', '2026-01-02 00:00:00')`);
     assert.deepEqual(differ(off, await answers(false)), [], 'the module is off');
-    const own = ['/api/inventory/status/2?unit=1', '/api/inventory/units/2', '/api/scan?code=SN-1', '/api/scan?code=SEAL-1', '/api/seals/1'];
-    assert.deepEqual(differ(on, await answers(true)).sort(), ROLES.flatMap((role) => own.map((target) => `${role} ${target}`)).sort());
-    const bare = (text: string): string => text.replace(/\s*<script src="\/js\/(?:seal-ask|unit-seal)\.js[^>]*><\/script>/g, '').replace(/"seals":(?:true|false)/g, '').replace(/\s+/g, ' ');
-    const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => at.replace(/^\w+ (\/\w*).*/, '$1'));
-    assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide', '/api'], 'the guide, the list of the modules and its own address');
+    const own = ['/api/inventory/status/2?unit=1', '/api/inventory/units/2', '/api/scan?code=SN-1', '/api/scan?code=SEAL-1', '/api/seals/1'], LABELS = '/Reports?tab=barcodes&show=seals';
+    assert.deepEqual(differ(on, await answers(true)).sort(), [...ROLES.flatMap((role) => own.map((target) => `${role} ${target}`)), ...['Admin', 'Manager', 'Viewer'].map((role) => `${role} ${LABELS}`)].sort());
+    const bare = (text: string): string => text.replace(/\s*<a href="\/Reports\?tab=barcodes&show=seals" class="il-chip">.*?<\/a>/g, '').replace(/\s*<script src="\/js\/(?:seal-ask|unit-seal)\.js[^>]*><\/script>/g, '').replace(/"seals":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => (at.endsWith(` ${LABELS}`) ? 'its labels' : at.replace(/^\w+ (\/\w*).*/, '$1')));
+    assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide', '/api', 'its labels'], 'the guide, the list of the modules and its own addresses');
 });
 
 test('the reader of a page finds a dead link, form, handler, tab, section and script', () => {

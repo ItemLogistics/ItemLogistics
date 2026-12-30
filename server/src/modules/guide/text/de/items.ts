@@ -357,6 +357,17 @@ ${g.steps([
 <p>Das geht, solange der Koffer am Lagerort, in Prüfung oder für einen Kunden bereitgelegt ist. War die Nummer falsch, nimmt ${g.w('Wrong number')} sie 10 Minuten lang zurück, solange mit dem Koffer sonst nichts geschehen ist.</p>
 ${g.note('Verbrauchsartikel darin werden nicht gezählt, denn mit dem Einbau sind sie aus dem Bestand. Vor dem Versiegeln prüfen.')}
 
+${g.part(null, 'Siegel drucken')}
+<p>Die App kann auch die Nummer vergeben und das Siegel als Etikett drucken. Darauf stehen der Koffer, ein Code zum Scannen und ein Hinweis. Erst versiegeln, dann drucken, dann aufkleben:</p>
+${g.steps([
+    html`Den Koffer füllen und schließen, auf ${g.w('Seal')} und dann auf ${g.w('Next number')} klicken. Die App nimmt die nächste freie Nummer, zum Beispiel <code>SEAL-00012</code>.`,
+    html`Auf ${g.w('Print seal label')} klicken. Der ${g.w('Barcode Sheet')} öffnet sich, und dieses Etikett ist ausgewählt. Dort auf ${g.w('Print')} klicken, siehe ${g.see('labels')}.`,
+    'Das Etikett sofort so auf den Koffer kleben, dass es den Deckel verschließt.',
+])}
+<p>${g.w('Print seal label')} gibt es für Administratoren und Manager, solange die Module ${g.w('Reports')} und ${g.w('Labels')} eingeschaltet sind. Der ${g.w('Barcode Sheet')} zeigt unter ${g.w('Seals')} jedes Siegel, das gerade an einem Koffer ist. Dort können es auch Betrachter drucken.</p>
+<p>Der Hinweis lautet ${g.w('When broken, check it. Never re-seal.')} Ein Administrator kann unter ${g.path('Settings', 'Modules', 'Seals')} einen anderen eintragen. Auf einem Etikett unter 22 mm Höhe und auf einem sehr kleinen mit QR-Code ist kein Platz dafür.</p>
+${g.warn(html`Wurde eine Nummer mit ${g.w('Wrong number')} zurückgenommen, das Etikett zerreißen. ${g.w('Next number')} vergibt diese Nummer noch einmal.`)}
+
 ${g.part(null, 'Wenn ein Koffer zurückkommt')}
 <p>Die App fragt: ${g.w('Is seal {0} on it and intact?', 'A-1042')} Die Nummer am Koffer mit der in der Frage vergleichen. Eine andere Nummer zählt als gebrochen.</p>
 <ul>
@@ -392,7 +403,7 @@ ${g.part(null, 'Was ein Siegel nicht zeigt')}
     <li><strong>Das Etikett selbst:</strong> Ein Etikett aus gewöhnlichem Papier lässt sich ohne Spuren ablösen. Ein richtiges Siegel braucht Material, das bricht.</li>
     <li><strong>Ein Kit nach Menge:</strong> Mit einem Kit wird kein versiegelter Koffer ausgeliehen. Ist das geschehen, während das Modul ausgeschaltet war, weiß die App nicht, welcher Koffer es war.</li>
     <li><strong>Änderungen, die die App nicht sieht:</strong> Wurde der Artikel eines Teils gelöscht oder ein Verbrauchsartikel eingebaut, während das Modul ausgeschaltet war, erscheint ${g.w('Seal not checked')} nicht.</li>
-    <li><strong>Nach einer wiederhergestellten Sicherung:</strong> Die App kennt die Nummern nicht, die seit dieser Sicherung verwendet wurden. Die versiegelten Koffer ansehen und die, bei denen die App etwas anderes zeigt, mit neuen Nummern versiegeln.</li>
+    <li><strong>Nach einer wiederhergestellten Sicherung:</strong> Die App kennt die Nummern nicht, die seit dieser Sicherung verwendet wurden. Die versiegelten Koffer ansehen und die, bei denen die App etwas anderes zeigt, mit neuen Nummern versiegeln. ${g.w('Next number')} würde auch Nummern vergeben, die schon an Koffern sind. Vorher einmal eine Nummer eintippen, die über allen liegt, zum Beispiel <code>SEAL-00500</code>. Von dort zählt die App weiter.</li>
 </ul>`,
     },
 };
