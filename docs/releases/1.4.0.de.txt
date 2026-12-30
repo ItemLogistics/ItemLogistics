@@ -1,0 +1,8 @@
+Software und Lizenzen lassen sich für jedes Gerät festhalten, das Scannen hat für jede Aufgabe eine Ansicht, und Koffer und Server können nummerierte Siegel bekommen.
+
+- Neues Modul „Software“: welche Software und Lizenzen auf welchem Gerät sind, mit Version, Ende, Plätzen und Schlüssel. Was bald endet oder geprüft werden muss, steht in der Übersicht und in den Nachrichten.
+- Neues Modul „Scan-Ansichten“: erst wählen, was zu tun ist, etwa Ausleihen, Zurückgeben oder Prüfen, dann scannen. Was nicht passt, wird mit dem Grund genannt.
+- Neues Modul „Siegel“: nummerierte Siegel an Koffern und Servern mit Seriennummer. Bei der Rückgabe fragt die App, ob das Siegel heil ist. Wenn nicht, geht der Koffer an einen Prüfplatz. Die Etiketten lassen sich drucken.
+- Behoben: Eine Rückgabe, die jemand anderes schon gebucht hatte, konnte den festen Platz eines Artikels ändern.
+
+Die Module sind zuerst aus und werden in den Einstellungen unter „Module“ eingeschaltet. Die Datenbank wird beim Update erweitert. Lizenzschlüssel sind verschlüsselt: Eine Kopie der Datei licence.key aus dem Datenordner aufbewahren, sie ist nicht in einer heruntergeladenen Sicherung. Eine Sicherung aus 1.4.0 lässt sich in keiner älteren Version wiederherstellen.
