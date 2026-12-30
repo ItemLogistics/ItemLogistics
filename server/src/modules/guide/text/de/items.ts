@@ -375,7 +375,8 @@ ${g.part(null, 'Wenn ein Koffer zurückkommt')}
     <li>${g.w('No, broken')}: Das Siegel ist beendet, und der Koffer kommt an ${g.see('check-places', 'einem Prüfplatz')} in Prüfung. Niemand kann ihn ausleihen, bis jemand hineingesehen hat. ${g.w('Add a note')} hält fest, was fehlt.</li>
 </ul>
 <p>Das Etikett des Siegels lässt sich scannen, während die Frage offen ist. Die App sagt dann, ob es die richtige Nummer ist, beantwortet wird die Frage aber mit einer Schaltfläche. Solange etwas versiegelt ist, muss es mindestens einen Prüfplatz geben.</p>
-<p>In einer Liste, zum Beispiel bei ${g.see('scan-several')}, lässt sich ein versiegelter Koffer nicht zurückgeben. Ihn einzeln zurückgeben.</p>
+<p>In einer Liste, zum Beispiel bei ${g.see('scan-several')}, steht bei jedem versiegelten Koffer die Nummer in der Zeile. Dort ${g.w('Intact')} oder ${g.w('Broken')} wählen. Buchen lässt sich die Liste erst, wenn das bei jedem angegeben ist. Die gebrochenen kommen in Prüfung, alle anderen dorthin, wohin die Liste geht. Geht die Liste an einen Prüfplatz, kommen die heilen zurück ins Lager, außer in der Zeile ist ${g.w('Needs a check')} eingeschaltet.</p>
+<p>Ein Koffer mit gebrochenem Siegel lässt sich nicht in ein anderes Gerät einbauen. ${g.w('Return, into check')} in seiner Zeile gibt ihn einzeln zurück, der Rest der Liste bleibt.</p>
 
 ${g.part(null, 'Nach einem gebrochenen Siegel')}
 ${g.steps([
@@ -384,10 +385,11 @@ ${g.steps([
     html`Ein neues Siegel anbringen, auf ${g.w('Seal')} klicken und dessen Nummer scannen.`,
     html`Auf ${g.w('OK, back to stock')} klicken.`,
 ])}
+<p>Mit dem Modul ${g.w('Scan Views')} geht das alles auch unter ${g.see('scan-tasks', g.w('Review'))}: den Koffer dort öffnen und dieselben Schritte ausführen.</p>
 <p>Muss erst etwas bestellt werden, bleibt der Koffer einfach mit einer Notiz in Prüfung. War ${g.w('No, broken')} ein Versehen, nimmt ${g.w('Seal is intact after all')} das 10 Minuten lang zurück, solange am Inhalt nichts geändert wurde. Der Koffer bleibt dann in Prüfung, bis jemand auf ${g.w('OK, back to stock')} klickt.</p>
 
 ${g.part(null, 'Ein Siegel öffnen')}
-<p>Solange ein Koffer versiegelt ist, lässt sich kein Teil darin einbauen, ausbauen oder als verloren melden. Die App sagt das und bietet an derselben Stelle ${g.w('Open seal')} an. Die Nummer lässt sich nicht noch einmal verwenden. Wird ein Siegel geöffnet, während jemand den Koffer hat, kommt er bei der Rückgabe in Prüfung. Ein geöffneter Koffer am Lagerort lässt sich weiter ausleihen. In der Liste und nach einem Scan steht dann ${g.w('Seal opened')}.</p>
+<p>Solange ein Koffer versiegelt ist, lässt sich kein Teil darin einbauen, ausbauen oder als verloren melden. Die App sagt das und bietet an derselben Stelle ${g.w('Open seal')} an, in einer Liste in der Zeile. Die Nummer lässt sich nicht noch einmal verwenden. Wird ein Siegel geöffnet, während jemand den Koffer hat, kommt er bei der Rückgabe in Prüfung, egal was für ihn gewählt ist. Ein geöffneter Koffer am Lagerort lässt sich weiter ausleihen. In der Liste und nach einem Scan steht dann ${g.w('Seal opened')}.</p>
 
 ${g.part(null, 'Was die App zu einem Siegel sagt')}
 ${g.table(['Hinweis', 'Bedeutung'], [

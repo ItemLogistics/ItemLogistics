@@ -73,7 +73,7 @@ interface ScanWaiting {
     location: string | null;
     locationIn?: string[];
     notes: string | null;
-    unit?: { id: number; serialNumber: string; assetNumber?: string | null; condition?: PieceCondition | null };
+    unit?: { id: number; serialNumber: string; assetNumber?: string | null; condition?: PieceCondition | null; seal?: UnitSeal };
     /** How many pieces are inside */
     parts?: number;
     /** Who had it, or the machine it came out of; only when that is certain */

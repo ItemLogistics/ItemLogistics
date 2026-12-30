@@ -14,6 +14,7 @@ import { idsIn } from './in-list.ts';
 import { int32 } from './items.ts';
 import { INSTALLED_COLUMNS, installedJoin, installedText, piecesInMachines } from './machines.ts';
 import { locationIn, placesAbove } from './place-tree.ts';
+import { sealsJsonIn } from './seal-json.ts';
 import { assetJson } from './unit-status.ts';
 import { conditionOf, type Unit } from './units.ts';
 
@@ -96,19 +97,20 @@ function hadBy(db: Db, records: readonly number[]): Map<number, string> {
 
 /**
  * What waits, at most MOST entries, with how many there are and how many pieces, the check places something can go to, and what a piece with a
- * number can get as its condition (conditions.ts). item: only what is in check of this one, all of it.
+ * number can get as its condition (conditions.ts). item: only what is in check of this one, all of it. A piece that was sealed once has its seal (#460)
+ * while that module is on; now: for what can still be taken back of it.
  */
-export function waiting(db: Db, item: number | null): Json {
+export function waiting(db: Db, item: number | null, now?: number): Json {
     const every = entries(db, item), shown = item === null ? every.slice(0, MOST) : every, above = placesAbove(db), asset = assetJson(db), condition = conditionJson(db);
     const who = hadBy(db, shown.filter(({ records }) => records === 1).map(({ recordId }) => recordId));
-    const parts = piecesInMachines(db, JSON.stringify(shown.flatMap(({ unit }) => (unit === null ? [] : [unit.id]))));
+    const pieces = shown.flatMap(({ unit }) => (unit === null ? [] : [unit.id])), parts = piecesInMachines(db, JSON.stringify(pieces)), seal = sealsJsonIn(db, pieces, now);
     return {
         total: every.length, pieces: every.reduce((sum, { quantity }) => sum + quantity, 0),
         entries: shown.map(({ recordId, itemId, name, sku, unit, quantity, place, since, settled, location, notes }) => {
             const from = who.get(recordId), inside = unit === null ? undefined : parts.get(unit.id);
             return {
                 recordId, itemId, name, sku, quantity, place: place === null ? null : { ...place }, since: apiDate(since), settled, location, ...locationIn(above, location), notes: notesOf(notes),
-                ...(unit === null ? {} : { unit: { id: unit.id, serialNumber: unit.serialNumber, ...asset(unit), ...condition(unit) } }),
+                ...(unit === null ? {} : { unit: { id: unit.id, serialNumber: unit.serialNumber, ...asset(unit), ...condition(unit), ...seal(unit.id) } }),
                 ...(inside === undefined ? {} : { parts: inside }), ...(from === undefined ? {} : { from }),
             };
         }),

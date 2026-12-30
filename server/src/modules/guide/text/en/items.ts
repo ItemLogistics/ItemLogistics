@@ -375,7 +375,8 @@ ${g.part(null, 'When a case comes back')}
     <li>${g.w('No, broken')}: the seal has ended, and the case goes into check at a ${g.see('check-places', 'check place')}. Nobody can hand it out until somebody has looked inside. ${g.w('Add a note')} says what is missing.</li>
 </ul>
 <p>The label of the seal can be scanned while the question is open. The app then says whether it is the right number, but the answer is still given with a button. There has to be at least one check place while something is sealed.</p>
-<p>In a list, for example in ${g.see('scan-several')}, a sealed case cannot be returned. Return it on its own.</p>
+<p>In a list, for example in ${g.see('scan-several')}, each sealed case has its number in its row. Choose ${g.w('Intact')} or ${g.w('Broken')} there. The list can only be booked when every sealed case has an answer. The broken ones go into check, all others where the list goes. In a list that goes to a check place, the intact ones go back into stock, unless ${g.w('Needs a check')} is switched on in the row.</p>
+<p>A case with a broken seal cannot be installed in another device. ${g.w('Return, into check')} in its row returns it on its own, and the rest of the list stays.</p>
 
 ${g.part(null, 'After a broken seal')}
 ${g.steps([
@@ -384,10 +385,11 @@ ${g.steps([
     html`Put a new seal on it, click ${g.w('Seal')} and scan its number.`,
     html`Click ${g.w('OK, back to stock')}.`,
 ])}
+<p>With the module ${g.w('Scan Views')} all of this can also be done in ${g.see('scan-tasks', g.w('Review'))}: open the case there and follow the same steps.</p>
 <p>If something has to be ordered first, the case just stays in check, with a note. If ${g.w('No, broken')} was a mistake, ${g.w('Seal is intact after all')} takes it back for 10 minutes, as long as nothing in the case was changed. The case then stays in check until ${g.w('OK, back to stock')} is clicked.</p>
 
 ${g.part(null, 'Opening a seal')}
-<p>As long as a case is sealed, no part can be installed in it, taken out or marked lost. The app says so and offers ${g.w('Open seal')} right there. The number cannot be used again. If a seal is opened while the case is with somebody, the case goes into check when it comes back. An opened case on the shelf can still be handed out. The list and the scan then say ${g.w('Seal opened')}.</p>
+<p>As long as a case is sealed, no part can be installed in it, taken out or marked lost. The app says so and offers ${g.w('Open seal')} right there, in a list in the row. The number cannot be used again. If a seal is opened while the case is with somebody, the case goes into check when it comes back, whatever is chosen for it. An opened case on the shelf can still be handed out. The list and the scan then say ${g.w('Seal opened')}.</p>
 
 ${g.part(null, 'What the app says about a seal')}
 ${g.table(['It says', 'It means'], [

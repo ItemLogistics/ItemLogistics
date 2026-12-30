@@ -50,7 +50,7 @@ export function registerScanViewRoutes(app: Hono, db: DbAccess | null, texts: Te
         const stop = refused(c, db, BOOK_LIST_ROLES);
         if (stop !== null) return stop;
         const query = bindQuery(c.req.url, { item: 'int?' });
-        return query === null ? empty(c, 400) : ok(c, db!.read(together((d) => waiting(d, query.item))));
+        return query === null ? empty(c, 400) : ok(c, db!.read(together((d) => waiting(d, query.item, now()))));
     });
     const route = bookingRoutes(app, db, texts, now, log);
     route('/api/scan/review', STAFF, REVIEW, (change, input) => review(change, input, (booked) => returnOf(change, booked)));

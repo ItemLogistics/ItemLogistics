@@ -19,6 +19,7 @@ window.scanReview = function ({ look, page, account, name }, box, on) {
     let top: string[] = [];    // what was scanned last
     let now: string | null = null, seen = '', form: ScanReviewForm | null = null, calm = -Infinity, calmAll = -Infinity, isAsideOpen = false;
     const pending = new Map<string, { body: ScanReviewRequest; says: string }>(), sending = new Set<string>();
+    let sealCard: { of: string; more: string | undefined; isBusy: boolean; el: HTMLElement | null } | null = null;    // the seal of the open entry (#460), which keeps what is typed into it
 
     /** What cannot be told apart is one entry: that of a piece, or of an item at a check place. It begins with the item */
     const keyOf = (e: ScanWaiting) => e.unit ? `${e.itemId} unit ${e.unit.id}` : `${e.itemId} at ${e.place?.id ?? 0}`;
@@ -295,18 +296,39 @@ window.scanReview = function ({ look, page, account, name }, box, on) {
             h('p', { class: 'scan-review-stays', role: 'status' }, staysAt(at)),
             h('div', { class: 'scan-review-do' }, button(t('Save'), 'save', () => save(e), look.chosen), button(t('Cancel'), 'cancel', () => { show(null); show(keyOf(e)); draw(); refocus('bad'); })));
     }
-    /** The steps before "OK" that a later version asks for stand between the facts and these buttons. */
+    /** A case whose seal was broken or opened is refilled and sealed again here, before "OK" gives it back (#460). Sealing releases nothing. */
+    function sealOf(e: ScanWaiting): HTMLElement | null {
+        if (!e.unit || !window.unitSeal) return null;
+        const { id, state } = e.unit.seal ?? {}, of = `${keyOf(e)} ${id} ${state}`, more = JSON.stringify(e.unit.seal);
+        // A number that is typed in stays while nothing but the time for taking the last answer back has run out
+        if (sealCard?.of !== of || sealCard.more !== more && !sealCard.el?.querySelector('input, [data-seal-ask]')) sealCard = { of, more, isBusy: false, el: unitSeal!.card({ ...e.unit, state: 'check', record: null } as SealPiece as ItemUnit, { run(_what, change) {
+            const card = sealCard!;
+            if (card.isBusy) return;
+            card.isBusy = true;
+            draw();
+            change().then((said) => {
+                // "Cancel": the button that was pressed gets the cursor again
+                if (said === null) { card.isBusy = false; draw(); return; }
+                page.alert(`${titleOf(e)}: ${said}`, 'success');
+                page.done?.();
+            }, (message) => { page.alert(says(message), 'danger'); }).finally(() => { card.isBusy = false; void read(); });    // which draws it anew
+        } }) };
+        const { el, isBusy } = sealCard, isSending = sending.has(keyOf(e));
+        // A change can lead to a question ("Check seal"), which stands in the card and has to be answered before the change is over
+        if (el) for (const part of el.children as HTMLCollectionOf<HTMLElement>) part.inert = isSending || isBusy && !part.matches('[data-seal-ask]');
+        return el;
+    }
     function decisions(e: ScanWaiting, f: ScanReviewForm): HTMLElement[] {
         const waits = pending.get(keyOf(e)), isSending = sending.has(keyOf(e)), condition = e.unit?.condition;
         if (waits && !isSending) return [h('div', { class: 'scan-review-do' }, h('p', { class: 'mb-0 w-100' }, waits.says), button(t('Try again'), 'retry', () => { void decide(e); }, look.chosen))];
         const ok = (text: string, key: string, removeCondition: boolean, className: string | undefined) => { const el = button(text, key, () => { void decide(e, () => ({ removeCondition })); }, className); el.prepend(icon('bi-check-lg')); return el; };
         const quantity = f.quantity && h('div', { class: 'scan-review-much' }, f.quantity, h('span', null, t('of {0}', f.all)));
-        const all = f.isBad ? [quantity, badForm(e, f)] : [quantity, h('div', { class: 'scan-review-do' },
+        const seal = sealOf(e), all = f.isBad ? [quantity, badForm(e, f)] : [quantity, h('div', { class: 'scan-review-do' },
             ...condition ? [ok(t('OK, remove "{0}"', condition.name), 'remove', true, look.chosen), ok(t('OK, keep "{0}"', condition.name), 'keep', false, look.btn)] : [ok(t('OK, back to stock'), 'ok', false, look.chosen)],
             button(t('Not OK'), 'bad', () => { f.isBad = true; calm = performance.now(); draw(); refocus('note'); }), button(t('More'), 'more', () => on.details(e.itemId, e.unit)))];
         const nodes = all.filter((one) => one !== null);
         for (const node of nodes) for (const el of node.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) el.disabled = isSending;
-        return nodes;
+        return seal ? [seal, ...nodes] : nodes;
     }
     function facts(e: ScanWaiting): HTMLElement {
         const usual = placeText({ location: e.location, locationIn: e.locationIn });
@@ -318,7 +340,7 @@ window.scanReview = function ({ look, page, account, name }, box, on) {
         const key = keyOf(e), isNow = key === now, id = `scan-review-${key.replaceAll(' ', '-')}`;
         const head = h('button', { type: 'button', class: 'scan-review-name', 'aria-expanded': String(isNow), 'aria-controls': isNow ? id : null, 'data-key': `name ${key}` },
             h('span', { class: 'fw-semibold' }, titleOf(e)), h('span', { class: 'scan-review-more' }, e.unit ? null : h('span', null, much(e)), h('span', null, days(e.since)),
-                e.unit?.condition ? markup(conditionPillHtml(e.unit.condition)) : null, e.parts ? h('span', { 'data-parts': e.parts }, icon('bi-pc-display'), tn(e.parts, '{0} part inside', '{0} parts inside')) : null, !isNow && e.notes ? icon('bi-chat-left-text') : null));
+                e.unit?.condition ? markup(conditionPillHtml(e.unit.condition)) : null, e.unit?.seal && window.unitSeal ? markup(unitSeal!.badge(e.unit)) : null, e.parts ? h('span', { 'data-parts': e.parts }, icon('bi-pc-display'), tn(e.parts, '{0} part inside', '{0} parts inside')) : null, !isNow && e.notes ? icon('bi-chat-left-text') : null));
         head.addEventListener('click', () => {
             if (isUnsaved()) { page.alert(t('Save or cancel first.'), 'warning'); return; }
             page.hide();
@@ -364,7 +386,7 @@ window.scanReview = function ({ look, page, account, name }, box, on) {
         box.replaceChildren(...parts());
         if (had === null) return;
         // By keyboard it goes on where it was; what was decided is gone, and the next entry has its place
-        const next = keyed(had) ?? box.querySelector<HTMLElement>('.scan-review-name');
+        const next = was!.isConnected ? was : keyed(had) ?? box.querySelector<HTMLElement>('.scan-review-name');
         next?.focus({ preventScroll: true });
         if (next === was && marks) (next as HTMLInputElement).setSelectionRange(...marks);
     }
@@ -377,10 +399,10 @@ window.scanReview = function ({ look, page, account, name }, box, on) {
         e.stopPropagation();
     }, true);
     const changedSince = () => { if (isOpen) void read(); };
-    for (const what of ['checkin-undone', 'checkin-not-undone']) document.addEventListener(what, changedSince);
+    for (const what of ['checkin-undone', 'checkin-not-undone', 'seal-opened']) document.addEventListener(what, changedSince);
     // The list takes the keys of a scanner only while it is on
     scanKeys(() => isOpen && !on.isCard() && page.active(), {
-        field: page.field, code: (code) => { page.field.value = code; page.views!.bring(code); },
+        field: page.field, code: (code) => { if (window.sealAsk?.holds(code)) return; page.field.value = code; page.views!.bring(code); },
         typed(append) {
             if (document.activeElement !== page.field) page.field.focus();
             if (append) page.field.setSelectionRange(page.field.value.length, page.field.value.length); else page.field.select();

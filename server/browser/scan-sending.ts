@@ -97,13 +97,13 @@
 
         // Booked: the list is empty again
         function finish(booking: ScanListBooking, result: ScanMoved | null, before?: string) {
+            // What had to go into check instead, as its seal is not intact (#460), is not counted with the others, and named when its row did not say so
+            var inCheck = result && result.inCheck || [], left = booking.n - inCheck.length;
+            var says = inCheck.length && window.scanSeal && scanSeal!.counted(inCheck, list.rows(), booking.target) || inCheck.map(function (piece) { return piece.item + ': ' + t('In check: {0}', piece.place) + '.'; });
             pending = null;
             unkeep(booking, 'booked');
             // Like the card of one item: the next list is for someone or somewhere new, unless the page sets it again
             list.booked(false);
-            // What had to go into check instead, as its seal was opened while it was away (#460), is named and not counted
-            var inCheck = result && result.inCheck || [], left = booking.n - inCheck.length;
-            var says = inCheck.map(function (piece) { return piece.item + ': ' + t('In check: {0}', piece.place) + '.'; });
             if (left || !says.length) says.unshift(core.doneText(left, booking.target, booking.body));
             on.done((before || '') + says.join(' '), result && result.kitsBack || []);
         }
@@ -111,7 +111,7 @@
         function keep(booking: ScanListBooking) {
             if (!keepKey) return;
             kept = keeping.save(keepKey, { at: booking.at, n: booking.n, target: booking.target, body: booking.body,
-                rows: list.rows().map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: row.moveAll, toStock: row.toStock }; }) }) ? booking : null;
+                rows: list.rows().map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: row.moveAll, toStock: row.toStock, seal: row.seal, sealAsked: row.sealAsked, isReturned: row.isReturned }; }) }) ? booking : null;
         }
 
         // news: what became of it, for the other tabs (see keeping.forget)
@@ -149,12 +149,14 @@
                             list.refused(t('This list was discarded, perhaps in another tab or on another device. Check before scanning it again.'));
                             return;
                         }
-                        if (row) row.error = e.error;
+                        // Whether its seal is intact is a question in the row (#460), and no error
+                        var asked = row && window.scanSeal ? scanSeal!.refused(row, e) : null;
+                        if (row) row.error = asked === null ? e.error : null;
                         // The whole list refused: nothing was saved, so it is a new request. asks: the machine went to a client meanwhile
                         else list.anew(e.asks);
-                        list.refused(t('Nothing was saved: {0}', e.error), row ? e.row : null);
-                        // In a view the row goes when it does not fit any more (#462)
-                        if (row && booking.body.view) itemStatus(row.item.id, row.item.unit).then(function (item) { if (item && !busy()) list.renew(row!, item); }).catch(function () { /* it stays red */ });
+                        list.refused(t('Nothing was saved: {0}', asked || e.error), row ? e.row : null);
+                        // In a view the row goes when it does not fit any more (#462), and what the page knew of a seal can be out of date
+                        if (row && (booking.body.view || row.seal || row.sealAsked)) itemStatus(row.item.id, row.item.unit).then(function (item) { if (item && !busy()) list.renew(row!, item); }).catch(function () { /* it stays red */ });
                         return;
                     }
                     var message = typeof e === 'string' ? e : t('Action failed.');
@@ -176,7 +178,7 @@
             if (!open) return null;
             if (open.booking) {
                 var booking = open.booking;
-                list.fill(booking, booking.rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: !!row.moveAll, toStock: row.toStock, error: null }; }));
+                list.fill(booking, booking.rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: !!row.moveAll, toStock: row.toStock, seal: row.seal, sealAsked: row.sealAsked, isReturned: row.isReturned, error: null }; }));
                 kept = pending = { at: booking.at, n: booking.n, target: booking.target, body: booking.body };
                 reopened = true;
                 list.draw();

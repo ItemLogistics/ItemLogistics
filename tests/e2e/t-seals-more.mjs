@@ -1,6 +1,6 @@
 // t-seals-more.mjs <port>: seals on cases (#460), the rest beside t-seals.mjs. Scans of a seal number: the current one, one of before, an unknown one, one of a removed piece, one that is an SKU as well. A hand scanner while
 // the question is open, on the overview, in the view of an item, in the scan window and on the Terminal, and the camera in the last two: no scan answers. A double click. A colleague who was faster. A page of before the
-// module was on. "Scan several" refuses a sealed case. An opened case can be lent. A Viewer. The line in a Kit. By keyboard alone. Phones of 390 and 360 pixels in German, light and dark.
+// module was on. "Scan several" on such a page. An opened case can be lent. A Viewer. The line in a Kit. By keyboard alone. Phones of 390 and 360 pixels in German, light and dark.
 import { cases, flat, ok, question, settled, until } from './seal-pages.mjs'; import { asCamera } from './scan-view-pages.mjs'; import { apiPost, launch, out, summary } from './lib.mjs'; import { scanKeys } from './keys.mjs';
 const port = +process.argv[2], shots = out(port), c = await cases(port, { on: false });
 const { db, turn, add, unit, put, seal, where, lend, box, errors, browser, page, post, as, window_, terminal } = c;
@@ -45,9 +45,9 @@ for (const w of [window_(staff), terminal(staff)]) { const { p, name } = w, q = 
   ok(where('SC-2') === 'out Miller' && (await w.said()).startsWith('The seal of Seal Case (S/N SC-2) was changed in the meantime. Scan it again.'), 'the seal was opened meanwhile: nothing is booked, and the text says so', `${where('SC-2')} ${await w.said()} ${await q.isOpen() ? await q.text() : ''}`); await w.shot('colleague'); if (await q.isOpen()) await q.press('cancel');
   await w.scan('SC-2'); ok(flat(await card(staff).locator('[data-act=back]').innerText()) === 'Return, into check', 'the next scan says where it goes'); await back(staff); ok(where('SC-2') === 'check View Check', 'and it does', where('SC-2')); }
 
-// ── "Scan several" refuses a sealed case with a readable text ──
-for (const w of [window_(staff), terminal(staff)]) { const { p, name } = w; await w.open(); if (name === 'terminal') { await p.locator('#term-list-btn').click(); await settled(p); } await w.scan('SC-1'); if (await w.l.locator('[data-to=back]').count()) await w.l.locator('[data-to=back]').click(); const rows = (await w.rows()).length; await w.send.click(); await settled(p);
-  ok(rows === 1 && where('SC-1') === 'out Miller' && /Seal Case \(S\/N SC-1\) is sealed\./.test(flat(await w.l.innerText())) && !await question(p).isOpen(), `${name}: a list refuses a sealed case, and says why`, flat(await w.l.innerText()).slice(0, 400)); await w.shot('list-refused'); await w.empty(); }
+// ── "Scan several" on a page that was opened before the module was on: a sealed case is refused with a readable text (with it: t-seals-lists.mjs) ──
+for (const w of [window_(staff), terminal(staff)]) { const { p, name } = w; turn(false, 'seals'); await w.open(); if (name === 'terminal') { await p.locator('#term-list-btn').click(); await settled(p); } turn(true, 'seals'); await w.scan('SC-1'); if (await w.l.locator('[data-to=back]').count()) await w.l.locator('[data-to=back]').click(); const rows = (await w.rows()).length; await w.send.click(); await settled(p);
+  ok(rows === 1 && where('SC-1') === 'out Miller' && /Seal Case \(S\/N SC-1\) is sealed\. Return it on its own/.test(flat(await w.l.innerText())) && !await question(p).isOpen(), `${name}: a list refuses a sealed case, and says why`, flat(await w.l.innerText()).slice(0, 400)); await w.shot('list-refused'); await w.empty(); }
 
 // ── An opened case can be lent (the badges: t-seals-ways.mjs) ──
 { await put('SC-4', 'P-4'); await post('seals/open', { sealId: db("select Id from Seals where Number='P-4'")[0].Id }); await put('SC-5', 'P-5'); const w = window_(staff); await w.open(''); await w.scan('SC-4'); ok((await line(staff)).startsWith('Seal opened: P-4') && flat(await card(staff).innerText()).includes('On the shelf'), 'an opened case is on the shelf', flat(await card(staff).innerText()));

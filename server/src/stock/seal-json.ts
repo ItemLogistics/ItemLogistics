@@ -4,7 +4,7 @@ import type { Db } from '../db/db.ts';
 import { apiDate } from '../lib/answers.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import type { RecordRow } from './dto.ts';
-import { endedDuring, sealOf, sealsOfItem, sealsOn, type Seal, type SealNow } from './seal-read.ts';
+import { endedDuring, sealOf, sealsOfItem, sealsOfPieces, sealsOn, type Seal, type SealNow } from './seal-read.ts';
 import { canBeIntact, canBeWrong } from './seals.ts';
 
 type SealMember = { readonly seal?: Json };
@@ -48,6 +48,15 @@ export function sealsJsonOf(db: Db, itemId: number, now: number | undefined): (u
     return (unitId, record, isMarked) => {
         const seal = seals.get(unitId);
         return seal === undefined ? {} : withRights(db, seal, record, isMarked, now);
+    };
+}
+
+/** The same for pieces that are in check, of whatever item: one statement for all of them. */
+export function sealsJsonIn(db: Db, unitIds: readonly number[], now: number | undefined): (unitId: number) => SealMember {
+    const seals = sealsOn(db) ? sealsOfPieces(db, unitIds) : new Map<number, SealNow>();
+    return (unitId) => {
+        const seal = seals.get(unitId);
+        return seal === undefined ? {} : withRights(db, seal, null, true, now);
     };
 }
 

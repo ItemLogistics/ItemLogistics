@@ -169,6 +169,7 @@
     function meaning(row: ScanRow, target: ScanTarget | null, view?: ScanView | null): ScanMeaning {
         if (!isCounted(row)) return { kind: 'return' };    // in the list by serial number altogether (lower in scan-pieces.js): it asks nothing more, and is not sent
         var m = view === 'out' ? handedOut(row, target) : view === 'install' ? scanMachines.meaning(row, target && target.machine || null, view) : view ? scanPieces.comesBack(row, target, view) : booked(row, target);
+        if (window.scanSeal) m = scanSeal!.meaning(row, m, target, view);    // a sealed piece that comes back (#460)
         return typeof row.typed === 'string' && hasQuantity(row, m) ? Object.assign(m, { problem: noQuantity(), question: false, serial: false }) : m;
     }
     // Whether the row asks how many: not what moves as a whole, nor a piece with a serial number, nor a row that is only a line (isCounted)
@@ -258,14 +259,21 @@
         if (isOpen(target, view)) return view === 'install' ? t('Scan the device') : t('Scan or enter who gets it');
         if (!rows.length) return t('Scan the first item');
         if (rows.some(function (row) { return meaning(row, target, view).serial; })) return t('Scan the serial number');
+        var does = window.scanSeal ? rows.map(function (row) { return meaning(row, target, view); }) : [], seals = window.scanSeal && scanSeal!.buttonText(does), apart = window.scanSeal ? scanSeal!.apart(does) : null;
+        if (seals) return seals;
+        // Without a view only what comes back with its seal intact goes past the check place of a list (#460)
+        var intact = view ? 0 : rows.reduce(function (sum, row) { var m = meaning(row, target); return sum + (m.seal && m.seal.canCheck && row.toStock !== false ? row.quantity : 0); }, 0);
+        if (intact) return bothText(intact, n - intact, target);
         if (scanPieces.isBack(view)) {
             var all = rows.map(function (row) { return { m: meaning(row, target, view), quantity: row.quantity }; }), checks = all.reduce(function (sum, row) { return sum + (row.m.kind === 'check' ? row.quantity : 0); }, 0);
             return all.some(function (row) { return row.m.isOpen; }) ? t('Choose where the items go') : bothText(n - checks, checks, target);
         }
+        if (!target && rows.some(function (row) { return meaning(row, target).kind === 'missing'; })) return t('Scan a shelf or enter who gets it');
+        // What has to go into check instead (#460) is not counted with the others
+        if (apart) return [n > apart.n ? target ? t('Put {0} on {1}', n - apart.n, target.place!.name) : t('{0} back in stock', n - apart.n) : '', apart.text].filter(Boolean).join(', ');
         if (target && target.machine) return scanMachines.buttonText(n, target.machine);
         if (target && target.place) return target.place.check ? t('Put {0} into check at {1}', n, target.place.name) : t('Put {0} on {1}', n, target.place.name);
         if (target && target.person) return t('Check out {0} to {1}', n, target.person);
-        if (rows.some(function (row) { return meaning(row, target).kind === 'missing'; })) return t('Scan a shelf or enter who gets it');
         return t('Return {0}', n);
     }
 
@@ -276,7 +284,7 @@
 
     // body: the list as it was sent, which says how much of it went into check
     function doneText(n: number, target: ScanTarget | null, body?: ScanRequest): string {
-        if (body && scanPieces.isBack(body.view)) {
+        if (body && (scanPieces.isBack(body.view) || body.rows.some(function (row) { return row.toStock; }))) {
             var checks = body.locationId === null ? 0 : body.rows.reduce(function (sum, row) { return sum + (row.toStock ? 0 : row.quantity); }, 0);
             return bothText(n - checks, checks, target) + '.';
         }
@@ -300,14 +308,15 @@
                 var sent: ScanRequest['rows'][number] = { itemId: row.item.id, quantity: m.kind === 'move' ? 1 : row.quantity, recordId: m.record && !m.unsaid ? m.record.id : null, moveAll: !!row.moveAll };
                 if (row.item.unit) sent.unitId = row.item.unit.id;
                 if (isBack && place && scanPieces.toStock(row, target)) sent.toStock = true;
-                return sent;
+                return window.scanSeal ? Object.assign(sent, scanSeal!.sent(row, m)) : sent;
             }),
             locationId: place ? place.id : null,
             check: place ? !!place.check : null,
             to: target && target.person ? target.person : null,
             clientId: target && target.clientId || null,
             jobNumber: isBack ? null : jobNumber
-        }, serviceId && !isBack && view !== 'install' ? { serviceId: serviceId } : null, target && target.machine ? scanMachines.into(target.machine) : null, view ? { view: view } : null);
+        }, serviceId && !isBack && view !== 'install' ? { serviceId: serviceId } : null, target && target.machine ? scanMachines.into(target.machine) : null, view ? { view: view } : null,
+            window.scanSeal ? scanSeal!.place(rows.map(function (row) { return meaning(row, target, view); })) : null);
     }
 
     // The two requests about a list. Each names the account the page is for; the server refuses it (409) when another account signed in on this device
@@ -443,7 +452,9 @@
         // In a view the card stands over the list, for all that is not done in it
         var details = !locked && view ? h('button', { type: 'button', class: 'btn btn-link p-0', 'data-act': 'details', 'aria-label': t('Details') + ': ' + scanPieces.title(item) }, t('Details')) : null;
         // Check In and Take Out: whether this row needs a check, which nothing but a press changes. Without any check place there is no such question
-        var checks = scanPieces.isBack(view) && (m.kind === 'check' || m.kind === 'return' && !!target) ? h('div', { class: 'scan-row-do' }, h('button', { type: 'button', class: m.kind === 'check' ? look.chosen || look.btn : look.btn, 'data-act': 'check',
+        // It waits for the answer about a seal (#460), and what has a broken one always needs it
+        var isFixed = !!m.seal && m.seal.isIntact !== true;
+        var checks = scanPieces.isBack(view) && (m.kind === 'check' || m.kind === 'return' && !!target) || m.seal && m.seal.canCheck ? h('div', { class: 'scan-row-do' }, h('button', { type: 'button', disabled: isFixed, class: m.kind === 'check' ? look.chosen || look.btn : look.btn, 'data-act': 'check',
             'aria-pressed': String(m.kind === 'check'), 'aria-label': t('Needs a check') + ': ' + scanPieces.title(item) }, icon((m.kind === 'check' ? 'bi-check-square' : 'bi-square') + ' me-1'), t('Needs a check'))) : null;
         var colour = failed ? ' border-danger bg-danger-subtle' : problem ? ' border-warning bg-warning-subtle' : '';
         return h('div', { class: 'border rounded-3 p-2 mb-2' + colour, 'data-i': i },
@@ -455,8 +466,8 @@
             item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
             maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,
             h('div', { class: 'fw-semibold ' + (failed ? 'text-danger' : problem ? 'text-warning-emphasis' : 'text-primary-emphasis'), 'data-meaning': true }, problem || m.text),
-            problem && m.text && scanPieces.isBack(view) ? h('div', { class: 'text-muted small', 'data-held': true }, m.text) : null,
-            less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity, checks, part, into, details);
+            problem && m.text && (scanPieces.isBack(view) || m.seal) ? h('div', { class: 'text-muted small', 'data-held': true }, m.text) : null,
+            less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, window.scanSeal ? scanSeal!.node(row, m, look) : null, moveAll, quantity, checks, part, into, details);
     }
 
     // A row scanned once more, shown for a moment

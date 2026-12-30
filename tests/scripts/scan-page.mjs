@@ -1,5 +1,5 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
-// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs, scan-machine-form.test.mjs, scan-view-switch.test.mjs and scan-view-parts.test.mjs.
+// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs, scan-machine-form.test.mjs, scan-view-switch.test.mjs, scan-view-parts.test.mjs and scan-seal.test.mjs.
 import vm from 'node:vm';
 import { noQuantity, piecesFrom, webText } from './script-page.mjs';
 // An element as far as these scripts use it
@@ -156,10 +156,11 @@ export function several({ locked = '', answers = {}, target = null, timed = fals
 export const GONE = {};
 // install: the page has "Install parts" as well (#11). views: it has a place for the scan views (#462), whose scanSwitch is in more.
 // Or views is that place itself (ScanPageViews), for the scripts of the views (scan-view-switch.test.mjs).
-export function whole(codes, { statuses = () => null, keep, install = false, views = false, more = {} } = {}) {
+// seals: the module of the seals is on (#460), and answers what is asked with sealAsk in more.
+export function whole(codes, { statuses = () => null, keep, install = false, views = false, seals = false, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], cleared = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : found.machine ? { machines: [found.machine] } : { items: [found] };
-    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js', 'scan-keys.js', 'scan-messages.js', 'scan-camera.js', ...views.root ? ['scan-views.js', 'scan-lines.js', 'scan-in.js', 'scan-out.js', 'scan-review.js', 'scan-parts.js', 'scan-switch.js'] : [], 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
+    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js', 'scan-keys.js', 'scan-messages.js', 'scan-camera.js', ...views.root ? ['scan-views.js', 'scan-lines.js', 'scan-in.js', 'scan-out.js', 'scan-review.js', 'scan-parts.js', 'scan-switch.js'] : [], 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : [], ...seals ? ['scan-seal.js'] : []], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, piecesFrom, noQuantity, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },
@@ -209,7 +210,7 @@ export function whole(codes, { statuses = () => null, keep, install = false, vie
     const row = el => 'data-i' in el.attributes, inRows = () => all(box).filter(row);
     const click = (act, i) => {
         const at = i === undefined ? null : inRows().find(el => el.attributes['data-i'] === String(i));
-        const button = all(at || box).find(el => el.attributes['data-act'] === act), dataset = { act, record: button.attributes['data-record'] };
+        const button = all(at || box).find(el => el.attributes['data-act'] === act), dataset = { act, record: button.attributes['data-record'], seal: button.attributes['data-seal'], place: button.attributes['data-place'] };
         const target = { dataset, disabled: button.disabled, closest: selector => selector === '[data-act]' ? target : at && { dataset: { i } } };
         box.listeners.click.forEach(listener => listener({ target }));
     };

@@ -16,6 +16,7 @@ import { trimNet } from '../lib/dotnet-case.ts';
 import { isOn } from '../modules/registry.ts';
 import { isMarked } from './check-places.ts';
 import { textOrNull, type RecordRow } from './dto.ts';
+import { idsIn } from './in-list.ts';
 import { Availability, int32, pagedRows, type StockItem } from './items.ts';
 import { freePieces, serialKey, unitById, type Unit } from './units.ts';
 
@@ -88,7 +89,7 @@ const IN_ORDER = `"m"."LocationId" IS NULL AND substr("r"."CheckedOutBy", 1, 15)
  * count(*) for each piece, and no join: so both databases go from a piece to its records by their index. PostgreSQL joined every record with every
  * piece as long as it had no statistics, as after a move of the data.
  */
-const sealsWhere = (db: Db, where: string, value: number): SealNow[] => all(db, `WITH RECURSIVE "seal" AS (SELECT ${COLUMNS} FROM ${COUNTING} WHERE ${where} /* any order */),
+const sealsWhere = (db: Db, where: string, value: number | string): SealNow[] => all(db, `WITH RECURSIVE "seal" AS (SELECT ${COLUMNS} FROM ${COUNTING} WHERE ${where} /* any order */),
     "parts" ("Sealed", "Id", "Looked") AS (SELECT "UnitId", "UnitId", "LookedAt" FROM "seal" WHERE "EndedAt" IS NULL
         UNION SELECT "parts"."Sealed", "r"."UnitId", "parts"."Looked" FROM "parts" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InstalledInUnitId" = "parts"."Id" WHERE ${INSIDE}),
     "around" ("Sealed", "Id", "Since") AS (SELECT "UnitId", "UnitId", "LookedAt" FROM "seal" WHERE "EndedAt" IS NULL
@@ -99,7 +100,7 @@ const sealsWhere = (db: Db, where: string, value: number): SealNow[] => all(db, 
         UNION SELECT "UnitId" FROM "seal" WHERE (SELECT count(*) FROM "CheckoutRecords" AS "r" INNER JOIN "CheckRecords" AS "m" ON "m"."CheckoutRecordId" = "r"."Id"
             WHERE "r"."UnitId" = "seal"."UnitId" AND "r"."CheckedOutAt" > "seal"."LookedAt" AND "r"."CheckedInAt" > "seal"."LookedAt" AND ${CAME_BACK} AND NOT (${IN_ORDER})) > 0
         UNION SELECT "Sealed" FROM "parts" WHERE (SELECT count(*) FROM "CheckoutRecords" AS "r" WHERE "r"."InstalledInUnitId" = "parts"."Id" AND ${after('"parts"."Looked"')}) > 0)
-    SELECT "s".*, CASE WHEN "s"."UnitId" IN (SELECT "Sealed" FROM "moved" /* any order */) THEN 1 ELSE 0 END AS "Moved" FROM "seal" AS "s" -- any order`, int(value))
+    SELECT "s".*, CASE WHEN "s"."UnitId" IN (SELECT "Sealed" FROM "moved" /* any order */) THEN 1 ELSE 0 END AS "Moved" FROM "seal" AS "s" -- any order`, typeof value === 'string' ? value : int(value))
     .map((r) => {
         const seal = sealRow(r);
         return { ...seal, state: seal.endedAt !== null ? 'broken' : Number(r['Moved']) !== 0 ? 'unchecked' : 'intact' };
@@ -110,6 +111,9 @@ export const sealOf = (db: Db, unitId: number): SealNow | null => sealsWhere(db,
 
 /** The same for every piece of an item, by the Id of the piece. */
 export const sealsOfItem = (db: Db, itemId: number): Map<number, SealNow> => new Map(sealsWhere(db, '"u"."InventoryItemId" = ?1', itemId).map((seal) => [seal.unitId, seal]));
+
+/** The same for these pieces. */
+export const sealsOfPieces = (db: Db, unitIds: readonly number[]): Map<number, SealNow> => new Map(sealsWhere(db, `"s"."UnitId" IN ${idsIn('?1')}`, JSON.stringify(unitIds)).map((seal) => [seal.unitId, seal]));
 
 /** "parts": a piece, the first parameter, and everything with a serial number inside it, at any depth. */
 const IN = `WITH RECURSIVE "parts" ("Id") AS (SELECT CAST(?1 AS BIGINT) UNION SELECT "r"."UnitId" FROM "parts" INNER JOIN "CheckoutRecords" AS "r" ON "r"."InstalledInUnitId" = "parts"."Id" WHERE ${INSIDE})

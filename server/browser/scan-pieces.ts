@@ -184,7 +184,8 @@ window.scanPieces = (function () {
     function isPart(group: ScanGroup | CheckoutRecord): boolean { return !!group.id && !!group.installed; }
     // Whether a row goes back to its usual place: what was said about it, else what the list is set to. Undefined: nobody has said it. A list without a
     // target has no check place it could go to
-    function toStock(row: Pick<ScanRow, 'toStock'>, target: ScanTarget | null): boolean | undefined { return row.toStock !== undefined ? row.toStock : target ? target.toStock : true; }
+    // What is sealed (#460) says it by its seal: broken into check, and nothing is chosen before that is known
+    function toStock(row: ScanRow, target: ScanTarget | null): boolean | undefined { var bySeal = window.scanSeal?.toStock(row); return bySeal !== undefined ? bySeal : row.toStock !== undefined ? row.toStock : target ? target.toStock : true; }
     function lentByCount(row: ScanRow, loans: ScanGroup[], view: ScanView): ScanMeaning {
         var item = row.item, record = scanListCore.named(loans, row.recordId) || (loans.length === 1 ? loans[0]! : null);
         if (loans.length) return record ? { kind: 'return', record: record, ask: offered(loans), problem: scanListCore.tooMany(row, record) } : scanListCore.whose({ kind: 'return', ask: loans });
