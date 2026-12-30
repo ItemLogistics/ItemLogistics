@@ -22,7 +22,8 @@ import { endAnswers, install, machineTarget, type MachineTarget } from './move-i
 import { beforeList, bookingOrder, onShelf, pieceOn, returnUnit, stillOpen, takeUnit, type Before } from './move-unit.ts';
 import { checkIn, checkOut, itemOr, release, takeOut } from './records.ts';
 import { checkId, inRow, RowRefused, savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
-import { checkView, goesToStock, type ScanView } from './scan-view.ts';
+import { checkView, type ScanView } from './scan-view.ts';
+import { answerRows } from './seal-return.ts';
 import { serviceFor } from './services.ts';
 import { whereWas } from './unit-write.ts';
 import { pieceCounts, unitById } from './units.ts';
@@ -43,6 +44,9 @@ export interface ScanRow {
     readonly unitId: number | null;
     /** In a list to a check place that names its view: these pieces need no check and go back to their usual place. */
     readonly toStock?: boolean;
+    /** The seal of the piece (#460), and whether it is intact; null: nobody was asked. */
+    readonly sealId?: number | null;
+    readonly sealIntact?: boolean | null;
 }
 
 /** Where a list goes: the location, else the client, else the person of that name, else back where it came from. A machine is named alone. */
@@ -65,12 +69,14 @@ export interface ScanList {
     readonly serviceId?: number | null;
     /** What the list is for (ScanView in scan-view.ts); null: it does not say, and is booked by its target alone. */
     readonly view?: string | null;
+    /** The check place for pieces whose seal is not intact, in a list that goes somewhere else; null: the only one there is. */
+    readonly sealPlaceId?: number | null;
 }
 
 /** The list was discarded before (discardUnlessBooked): its id books nothing any more. */
 export class ListDiscarded extends Refused {}
 
-interface Target {
+export interface Target {
     readonly shelf: Place | null;
     /** The shelf is a check place. */
     readonly check: boolean;
@@ -130,9 +136,10 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     const meant = target.person !== null ? rows : rows.map((row) => ({ ...row, unitId: row.unitId ?? pieceOn(items.get(row.itemId)!, row.recordId) }));
     refuseTwice(change, meant);
     const end = target.into === null ? null : endAnswers(meant.flatMap(({ unitId }) => (unitId === null ? [] : [unitId])), target.into);
+    const goes = answerRows(change, meant, list, target, view, items);
     bookingOrder(meant, items).forEach((i) => {
-        const row = meant[i]!;
-        inRow(i, () => bookRow(change, row, goesToStock(view, row) ? NOWHERE : target, at, list.jobNumber, view, kitCheckouts, items.get(row.itemId)!));
+        const row = meant[i]!, to = goes[i]!, place = to === 'list' ? target : to === 'stock' ? NOWHERE : { ...NOWHERE, shelf: to, check: true };
+        inRow(i, () => bookRow(change, row, place, at, list.jobNumber, view, kitCheckouts, items.get(row.itemId)!));
     });
     end?.(change);
     rows.forEach(({ itemId, unitId }, i) => {

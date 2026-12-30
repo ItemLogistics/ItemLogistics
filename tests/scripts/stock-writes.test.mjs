@@ -34,6 +34,12 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
         assert.ok(found.some(w => w.booked && w.key === `server/src/${key}`), key);
 });
 
+test('only these files end a checkout: a new way for a piece to come back has to ask for its seal (#460) as they do', () => {
+    // records.ts and kit-book.ts ask by the rules of seal-rules.ts. reopen.ts takes a return back, and what is written off does not come back
+    const ends = findNodeStockWrites(root).filter(w => w.table === 'CheckoutRecords' && /\b(?:CheckedInAt|<dynamic>)/.test(w.write)).map(w => w.file);
+    assert.deepEqual([...new Set(ends)].sort(), ['server/src/modules/kits/kit-book.ts', 'server/src/stock/records.ts', 'server/src/stock/reopen.ts', 'server/src/stock/write-off.ts']);
+});
+
 test('a write in server/src/stock/ or a module with bookings needs no entry when its function takes a StockChange first, and nowhere else', () => {
     const write = "    run(change.db, 'DELETE FROM StockMovements');\n}\n", type = "import type { StockChange } from './change.ts';\n";
     const ofModule = "import type { StockChange } from '../../stock/change.ts';\n";

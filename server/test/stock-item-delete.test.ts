@@ -7,9 +7,11 @@ import { linksOf } from '../src/db/start/tables.ts';
 import { deleteItem, ITEM_TABLES } from '../src/stock/item-delete.ts';
 import { KIT } from '../src/stock/items.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
+import { putSeal } from '../src/stock/seals.ts';
 import { openDb, tablesOf, type At } from './any-db.ts';
 import { add, CONSUMABLE, items, rows } from './item-helpers.ts';
 import { refusal, sql } from './stock-helpers.ts';
+import { pieces } from './unit-helpers.ts';
 import { AT, addItem, addPart, addRecord, addTag, type Cells } from './stock-read-helpers.ts';
 
 type Items = ReturnType<typeof items>;
@@ -46,6 +48,9 @@ const RECIPES: Record<string, (s: Items, item: number) => void> = {
     StockMovements: (s, item) => s.insert('StockMovements', { InventoryItemId: item, ChangeType: 'Consume', Quantity: -1, Timestamp: AT }),
 };
 
+/** Tables whose rows stay on purpose when their item goes. */
+const STAY: Readonly<Record<string, string>> = { Seals: 'a seal number is used once and never again, also when its case is gone (#460)' };
+
 /** Every table that hangs on an item: a column that names one, or a reference to a table that hangs on one, to the end. */
 function hangingTables(file: At): string[] {
     const db = openDb(file, { readOnly: true });
@@ -56,6 +61,7 @@ function hangingTables(file: At): string[] {
             for (const { table, to } of linksOf()) if (found.has(to)) found.add(table);
         }
         found.delete('InventoryItems');
+        for (const name of Object.keys(STAY)) assert.ok(found.delete(name), `${name} hangs on no item, so it needs no exception`);
         return [...found].sort();
     } finally {
         db.close();
@@ -84,6 +90,15 @@ test('every table that hangs on an item is emptied of it, and of nothing else', 
     assert.deepEqual(counts(), both.map(() => 0));
     assert.deepEqual(rows(s.file, 'SELECT Id FROM InventoryItems ORDER BY Id').map((r) => r['Id']), [900, 901]);
     assert.equal(s.names('Tags').length, 2, 'a tag stays without its items');
+    s.sound();
+});
+
+test('the seals of a deleted item stay, and their numbers are used for good', async (t) => {
+    const s = pieces(t), item = s.drill('Case', 1), unit = s.add(item, 'C1'), other = s.drill('Bag', 1), bag = s.add(other, 'B1');
+    const { id } = await s.book((c) => putSeal(c, { unitId: unit, number: 'A-1', recordId: null }));
+    await s.book((c) => deleteItem(c, item));
+    assert.deepEqual(rows(s.file, 'SELECT Id, UnitId, Number FROM Seals').map((r) => [Number(r['Id']), Number(r['UnitId']), r['Number']]), [[id, unit, 'A-1']]);
+    assert.equal(await refusal(s.book((c) => putSeal(c, { unitId: bag, number: 'a-1', recordId: null }))), 'a-1 was used before. Every seal needs a new number.');
     s.sound();
 });
 

@@ -25,7 +25,7 @@ export const keyOf = (table: string): readonly string[] => KEYS[table] ?? ID;
  */
 export const NAMES: Readonly<Record<string, string>> = {
     ApiKeys: 'Name', AppSettings: 'Key', Categories: 'Name', ClientMachines: 'Number', Clients: 'Number', ClientServices: 'Id', Conditions: 'Name', InventoryItems: 'Name',
-    ItemUnits: 'SerialNumber', Locations: 'Name', NumberTemplates: 'Prefix', PreparedOrders: 'Id', ProductMetadata: 'Name', SoftwareEntries: 'Name', Tags: 'Name', Users: 'Username', Vendors: 'Name', WebhookEndpoints: 'Url',
+    ItemUnits: 'SerialNumber', Locations: 'Name', NumberTemplates: 'Prefix', PreparedOrders: 'Id', ProductMetadata: 'Name', Seals: 'Number', SoftwareEntries: 'Name', Tags: 'Name', Users: 'Username', Vendors: 'Name', WebhookEndpoints: 'Url',
 };
 
 /** The columns with the Id of a row whose name is stored beside it. A client, its machines and contracts, an account and a checkout are stored by Id only. */

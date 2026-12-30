@@ -49,7 +49,7 @@ test('the keys, the columns of the log and the Ids of other rows are those of th
 
 test('an Id is named by the row it leads to, and everything that has a name in an entry has a column for it', onlySqlite('it asks SQLite for the keys of its tables, which are those of tables.ts for both'), (t) => {
     // These lead to a row without a foreign key
-    const loose: Readonly<Record<string, string>> = { 'Categories.NumberTemplateId': 'NumberTemplates', 'KitConsumableAllocations.ConsumableItemId': 'InventoryItems' };
+    const loose: Readonly<Record<string, string>> = { 'Categories.NumberTemplateId': 'NumberTemplates', 'KitConsumableAllocations.ConsumableItemId': 'InventoryItems', 'Seals.UnitId': 'ItemUnits' };
     withDb(t, (db) => {
         const seen = new Set<string>();
         for (const [table, listed] of Object.entries(TABLES)) {

@@ -1,7 +1,8 @@
 // "Scan several" (#65 step 10c), answered as the .NET app's ScanEndpoints did (recorded in tests/contract/expected):
-//   POST /api/scan/move              {requestId, rows: [{itemId, quantity, recordId, moveAll, unitId, toStock}], locationId, check, to,
-//                                    clientId, jobNumber, intoUnitId, intoClientMachineId, comesBack, serviceId, view}
+//   POST /api/scan/move              {requestId, rows: [{itemId, quantity, recordId, moveAll, unitId, toStock, sealId, sealIntact}], locationId, check, to,
+//                                    clientId, jobNumber, intoUnitId, intoClientMachineId, comesBack, serviceId, view, sealPlaceId}
 //                                   view and toStock (#462): what the list is for, and which rows need no check (src/stock/scan-view.ts)
+//                                   sealId, sealIntact and sealPlaceId (#460): as for the return of one item (book-routes.ts, src/stock/seal-return.ts)
 //   GET  /api/scan/move/{requestId}  whether that list was booked; if not, it is discarded and its id books nothing any more
 // The front checks the sign-in and the token (front/token.ts), but lets every role through, because the order here is:
 //   1. the database, who books (visitor.ts): without a readable user 503, nothing is booked
@@ -12,7 +13,8 @@
 //   4. the body: one that cannot be read answers 400 {"error": ...} (#80), one over MAX_BYTES 413 without being parsed
 //   5. the booking (src/stock/move.ts) in one transaction. Refused, nothing is saved: 400 {row, error}, with the number of the
 //      row or null for the whole list, discarded: true for a list discarded before, and asks: true when only comesBack is
-//      missing: the machine is with a client (move-install.ts). A database busy or held back to
+//      missing: the machine is with a client (move-install.ts); seal when the piece of the row comes back sealed and nobody said whether its seal is
+//      intact, and opens when a seal has to be opened first. A database busy or held back to
 //      the end, or a request sent on more than 12 s ago or without that time (guard.ts bookingTime): 503. This request
 //      booked and discarded nothing, but the list may be booked since an earlier one, and that
 //      cannot be read now, so the text says nothing about it.
@@ -30,16 +32,17 @@ import { bookList, checkList, discardUnlessBooked, ListDiscarded, RowRefused } f
 import { AnswerMissing } from '../../stock/move-install.ts';
 import { language, user, type Visitor } from '../../visitor.ts';
 import type { Texts, Translate } from '../texts/catalog.ts';
+import { sealJson } from './booking.ts';
 
 /** The account the page was opened for (X-Internal-User's account), sent with every request about a list. */
 export const ACCOUNT_HEADER = 'X-Scan-Account';
-/** A list of the page has at most 200 rows (move.ts) of less than 130 bytes each. */
+/** A list of the page has at most 200 rows (move.ts) of less than 180 bytes each: about 40 of them are the answer to the question about a seal. */
 export const MAX_BYTES = 64 * 1024;
 
-const ROW = { itemId: 'int', quantity: { type: 'long', default: 1 }, recordId: 'int?', moveAll: 'bool', unitId: 'int?', toStock: 'bool' } as const;
+const ROW = { itemId: 'int', quantity: { type: 'long', default: 1 }, recordId: 'int?', moveAll: 'bool', unitId: 'int?', toStock: 'bool', sealId: 'int?', sealIntact: 'bool?' } as const;
 const LIST = {
     requestId: 'string?', rows: { type: 'list', of: ROW }, locationId: 'int?', check: 'bool?', to: 'string?', clientId: 'int?', jobNumber: 'string?',
-    intoUnitId: 'int?', intoClientMachineId: 'int?', comesBack: 'bool?', serviceId: 'int?', view: 'string?',
+    intoUnitId: 'int?', intoClientMachineId: 'int?', comesBack: 'bool?', serviceId: 'int?', view: 'string?', sealPlaceId: 'int?',
 } as const;
 
 export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
@@ -96,4 +99,5 @@ export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts,
 
 const refusal = (c: Context, error: Refused): Response => ok(c, {
     row: error instanceof RowRefused ? error.row : null, error: error.message, ...(error instanceof ListDiscarded ? { discarded: true } : {}), ...(error instanceof AnswerMissing ? { asks: true } : {}),
+    ...(error instanceof RowRefused && error.seal !== undefined ? { seal: sealJson(error.seal) } : {}), ...(error instanceof RowRefused && error.opens !== undefined ? { opens: sealJson(error.opens) } : {}),
 }, 400);

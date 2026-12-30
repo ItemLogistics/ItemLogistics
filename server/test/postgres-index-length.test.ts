@@ -34,7 +34,7 @@ const LIMITS: Readonly<Record<string, number>> = {
     // The number of a webhook, or an address of a mail (isAddress)
     'NotificationDeliveries.Channel': 20, 'NotificationDeliveries.State': 20, 'NotificationDeliveries.Target': MAX_ADDRESS, 'PasswordResetTokens.TokenHash': BY_CODE, 'PreparedOrders.EndedAt': BY_CODE,
     // Only a barcode that may be sent has a product
-    'ProductMetadata.Barcode': MAX_QUERY, 'ScanRequests.CreatedAt': BY_CODE, 'ScanRequests.RequestId': 100, 'SchemaMigrations.Id': BY_CODE, 'SearchQueue.Part': BY_CODE, 'SearchState.Part': BY_CODE,
+    'ProductMetadata.Barcode': MAX_QUERY, 'ScanRequests.CreatedAt': BY_CODE, 'ScanRequests.RequestId': 100, 'SchemaMigrations.Id': BY_CODE, 'SearchQueue.Part': BY_CODE, 'SearchState.Part': BY_CODE, 'Seals.NumberKey': SERIAL_MAX,
     'Sessions.Id': BY_CODE, 'StockMovements.Timestamp': BY_CODE, 'Tags.Name': INDEXED_MAX, 'Users.Username': INDEXED_MAX,
 };
 /** Every index and key of a database, those of the search too, with the columns in it that are a text. lower() of one counts as the column, any other expression as one named (expression). */

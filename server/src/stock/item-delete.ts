@@ -13,7 +13,10 @@ import { unitsOf } from './units.ts';
 
 const ITS_CHECKOUTS = 'SELECT "Id" FROM "KitCheckouts" WHERE "KitItemId" = ?1';
 
-/** The tables whose rows go with an item, and which rows (?1 is the item), in the order they are deleted. */
+/**
+ * The tables whose rows go with an item, and which rows (?1 is the item), in the order they are deleted. Not Seals (#460): a seal number is used once,
+ * also when its case is gone, as the old seal can still be on it (db/v0007-seals.ts).
+ */
 export const ITEM_TABLES: Readonly<Record<string, string>> = {
     // A row that names the item only as the consumable of another kit's checkout stays with that checkout
     KitConsumableAllocations: `"KitCheckoutId" IN (${ITS_CHECKOUTS})`,

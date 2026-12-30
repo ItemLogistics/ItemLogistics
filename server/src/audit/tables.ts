@@ -245,6 +245,15 @@ export const TABLES: Readonly<Record<string, Recorded | LeftOut>> = {
     SearchLog: { leftOut: SEARCH },
     SearchQueue: { leftOut: SEARCH },
     SearchState: { leftOut: SEARCH },
+    // The seals that were put on a piece (#460). TouchedAt only says whether an answer can still be taken back; what was done inside has entries of its own
+    Seals: {
+        thing: 'InventoryItem', owner: 'UnitId', parent: 'ItemUnits',
+        columns: {
+            Id: 'key', UnitId: { label: N('Serial number') }, Number: { label: N('Seal number') }, NumberKey: 'skip', SealedAt: { label: N('Sealed on') }, SealedBy: { label: N('Sealed by') },
+            LookedAt: { label: N('Last looked at') }, LookedBy: { label: N('Looked at by') }, EndedAt: { label: N('Ended on') }, EndedBy: { label: N('Ended by') }, Outcome: { label: N('Outcome') },
+            TouchedAt: 'skip',
+        },
+    },
     Sessions: { leftOut: TOKENS },
     // Software and licences on devices (#459). Notes are where people put keys and names of accounts too
     SoftwareEntries: {

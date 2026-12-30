@@ -40,7 +40,7 @@ export const formatNumber = (t: NumberTemplate, value: number): string => t.pref
 const ASCII = /^[\x00-\x7f]*$/;
 
 /** Those of the numbers that a client, an item or a piece has, in upper case (upperOrdinal). A removed piece may still have its label. */
-function numbersInUse(db: Db, numbers: readonly string[]): Set<string> {
+export function numbersInUse(db: Db, numbers: readonly string[]): Set<string> {
     // Without this, a list whose own numbers fill a whole look would read every number, once for each look
     if (numbers.length === 0) return new Set();
     // NOCASE ignores the case of A to Z only, and is what the indexes are sorted by. Other letters are rare in a

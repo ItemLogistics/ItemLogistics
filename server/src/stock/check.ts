@@ -76,10 +76,10 @@ function sourceOf(change: StockChange, item: StockItem, row: { readonly quantity
 }
 
 /** Pieces of nobody go into check: a record of their own. No message, as nobody takes them. */
-function startCheck(change: StockChange, itemId: number, quantity: number, place: Place, unit: RecordUnit | null): void {
+function startCheck(change: StockChange, itemId: number, quantity: number, place: Place, unit: RecordUnit | null, notes: string | null): void {
     const item = itemOr(change, itemId);
     const { id } = insertRecord(change, {
-        itemId, checkedOutBy: storedHolder(place.name), quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes: null,
+        itemId, checkedOutBy: storedHolder(place.name), quantity, checkedOutAt: change.at, checkedInAt: null, isLost: false, notes,
         clientId: null, jobNumber: null, writtenOffAt: null, writtenOffBy: null, kitCheckoutId: null, unit, installedIn: null, comesBack: null, installedFor: null, serviceId: null,
     });
     run(change.db, 'INSERT INTO "CheckRecords" ("CheckoutRecordId", "LocationId") VALUES (?, ?)', int(id), int(place.id));
@@ -89,18 +89,18 @@ function startCheck(change: StockChange, itemId: number, quantity: number, place
 /**
  * Puts pieces into check at a place: from the person who has them, whose loan ends with its usual messages, from another check
  * place, out of a machine, or, without a record, from the shelf. The usual place never changes. The answer is the kit checkout
- * they came back from, if any.
+ * they came back from, if any. notes: what somebody said about it, for the loan that ends and for the check.
  */
-export function intoCheck(change: StockChange, item: StockItem, { records, mark, machine, quantity, unit }: Omit<Group, 'stays'>, place: Place): number | null {
+export function intoCheck(change: StockChange, item: StockItem, { records, mark, machine, quantity, unit }: Omit<Group, 'stays'>, place: Place, notes: string | null = null): number | null {
     let kit: number | null = null;
     if (mark?.order !== undefined) throw setAsideIn(change, itemText(item, { unit }), mark.order);
     if (mark === null) {
-        if (machine !== null) takeOut(change, item, records, null, place.name);
+        if (machine !== null) takeOut(change, item, records, notes, place.name);
         else for (const record of records) {
-            checkIn(change, record.id, null, { intoCheck: place.name });
+            checkIn(change, record.id, notes, { intoCheck: place.name });
             kit = record.kitCheckoutId;
         }
-        startCheck(change, item.id, quantity, place, unit);
+        startCheck(change, item.id, quantity, place, unit, notes);
     } else for (const { id } of records) {
         run(change.db, 'UPDATE "CheckRecords" SET "LocationId" = ? WHERE "CheckoutRecordId" = ?', int(place.id), int(id));
         run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedOutBy" = ? WHERE "Id" = ?', storedHolder(place.name), int(id));

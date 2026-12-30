@@ -9,7 +9,7 @@ import { efDate, get, int, run } from '../db/db.ts';
 import { isBlank } from '../lib/dotnet-case.ts';
 import { toJson, type Json } from '../lib/dotnet-json.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
-import { Refused, type StockChange } from './change.ts';
+import { Question, Refused, type SealAsked, type StockChange } from './change.ts';
 
 /** How long a list is known by its id; the page sends it again for as long (DAYS in browser/scan-list-core.ts). */
 export const KEEP_MS = 30 * 86_400_000;
@@ -22,18 +22,24 @@ export type ScanResult = { readonly rows: number; readonly kitsBack: readonly Ki
 /** A row of a list that was refused. Nothing of the list was saved. */
 export class RowRefused extends Refused {
     readonly row: number;
-    constructor(row: number, message: string) {
+    /** The seal (#460) its piece comes back with, when nobody said whether it is intact, or where a broken one goes */
+    readonly seal: SealAsked | undefined;
+    /** The seal that has to be opened first */
+    readonly opens: SealAsked | undefined;
+    constructor(row: number, message: string, { seal, opens }: { readonly seal?: SealAsked | undefined; readonly opens?: SealAsked | undefined } = {}) {
         super(message);
-        this.row = row;
+        [this.row, this.seal, this.opens] = [row, seal, opens];
     }
 }
 
-/** Checks or books a row of a list: what it is refused for gets the number of the row. */
-export function inRow(row: number, body: () => void): void {
+/** Checks or books a row of a list: what it is refused for gets the number of the row, and keeps the seal it is about. */
+export function inRow<T>(row: number, body: () => T): T {
     try {
-        body();
+        return body();
     } catch (error) {
-        throw error instanceof Refused ? new RowRefused(row, error.message) : error;
+        if (!(error instanceof Refused)) throw error;
+        const { ask, seal } = error instanceof Question ? error : {};
+        throw new RowRefused(row, error.message, ask === 'seal' ? { seal } : ask === 'openSeal' ? { opens: seal } : {});
     }
 }
 

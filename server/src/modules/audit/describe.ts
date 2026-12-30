@@ -136,6 +136,8 @@ const WORDS: Readonly<Record<string, readonly string[]>> = {
     'InventoryItems.ItemType': ['Consumable', 'Reusable', 'Kit'], 'Users.Role': ROLES, 'MaintenanceSchedules.IntervalUnit': ['Days', 'Months', 'Years'],
     'SoftwareEntries.CheckUnit': ['Days', 'Months', 'Years'], 'NumberTemplates.Kind': [N('Clients'), N('Items')],
 };
+/** How a prepared order ended, and a seal. */
+const OUTCOMES: Readonly<Record<string, string>> = { HandedOver: N('Handed over'), Cancelled: N('Cancelled'), Broken: N('Seal broken'), Opened: N('Seal opened') };
 /** The rows that only tie two things together: without the row the other thing is "removed" from this one. */
 const LINKS = new Set(['InventoryItemTags.TagId', 'KitComponents.ComponentItemId', 'CheckPlaces.LocationId']);
 /** The Id of another row without a name beside it. */
@@ -143,7 +145,7 @@ const NUMBERS = new Set(['KitCheckoutId', 'CheckoutRecordId']);
 /** The things behind the numbers of an event. */
 const NUMBERED: Readonly<Record<string, string>> = { item: 'InventoryItem', user: 'User', apiKey: 'ApiKey', condition: 'Condition', service: 'ClientService', batch: '' };
 /** The columns with the login name of an account. */
-const LOGINS = new Set(['Username', 'WrittenOffBy', 'ReadyBy', 'CreatedBy', 'EndedBy', 'CheckedBy']);
+const LOGINS = new Set(['Username', 'WrittenOffBy', 'ReadyBy', 'CreatedBy', 'EndedBy', 'CheckedBy', 'SealedBy', 'LookedBy']);
 
 /** The line the app writes about a movement of the stock repeats what the entry says itself. */
 const isRepeated = ({ action, username, at }: EntryHead, name: string, value: unknown): boolean =>
@@ -407,7 +409,7 @@ export class Describer {
         const word = id === null ? undefined : WORDS[`${table}.${name}`]?.[id];
         if (word !== undefined) return t(word);
         if (name === 'ChangeType' || name === 'SignalWord') return t(String(value));
-        if (name === 'Outcome') return value === 'HandedOver' ? t('Handed over') : value === 'Cancelled' ? t('Cancelled') : this.#plain(value);
+        if (name === 'Outcome' && typeof value === 'string' && Object.hasOwn(OUTCOMES, value)) return t(OUTCOMES[value]!);
         if (name === 'Pictograms' && typeof value === 'string') return this.#short(pictogramNames(value).map((each) => t(each)).join('; '));
         if (DAYS.has(name)) return this.#day(value);
         if (TIME.test(name)) return this.#time(value);

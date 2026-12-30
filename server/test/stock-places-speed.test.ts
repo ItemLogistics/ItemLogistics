@@ -1,5 +1,5 @@
 // How long it takes to know where the pieces of a long list are (#11, src/stock/unit-places.ts), for an item with far more pieces, loans
-// and records in check than a site has, and to enter a number that was away. It measures time, so it runs alone (npm run test:timing).
+// and records in check than a site has, to enter a number that was away, and to know the seals of many pieces (#460). It measures time, so it runs alone (npm run test:timing).
 //
 // With SQLite the processor time counts, with PostgreSQL the clock, as its work is done in another process. Then a busy computer gets as much
 // more time as it needs for PLAIN, before each round; the best of the rounds counts.
@@ -9,16 +9,20 @@ import { all, efDate, int, run, withImmediate, type Db } from '../src/db/db.ts';
 import { itemById } from '../src/stock/item-row.ts';
 import { machinesNow } from '../src/stock/machines.ts';
 import { beforeList } from '../src/stock/move-unit.ts';
+import { sealsOfItem } from '../src/stock/seal-read.ts';
+import { answerRows } from '../src/stock/seal-return.ts';
 import { FreePlaces } from '../src/stock/unit-places.ts';
 import { addSerial } from '../src/stock/unit-edit.ts';
 import { openDb, POSTGRES, workTime } from './any-db.ts';
 import { machines, type Machines } from './machine-helpers.ts';
+import { list, row } from './scan-helpers.ts';
+import { seals, type Seals } from './seal-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
 
 /** The time so many minutes after the first loan could begin. */
 const after = (minutes: number): string => efDate(new Date(Date.UTC(2026, 10, 1) + minutes * 60_000));
 /** Numbered pieces and loans without a number. Every loan began between two numbers, so no two pieces are equal. */
-function seed(s: Machines, item: number, name: string, pieces: number, loans: number, every: number): void {
+function seed(s: Pick<Machines, 'file'>, item: number, name: string, pieces: number, loans: number, every: number): void {
     const db = openDb(s.file);
     try {
         withImmediate(db, () => {
@@ -105,4 +109,41 @@ for (const [inCheck, most] of [[false, POSTGRES ? 100 : 150], [true, POSTGRES ? 
 for (const [isBack, most] of [[true, POSTGRES ? 150 : 120], [false, POSTGRES ? 250 : 120]] as const) test(`a number entered again on an item with a thousand pieces and 300 loans${isBack ? ', whose piece is on none of them' : ''}`, async (t) => {
     const took = (await enter(machines(t), 'Fan', 1000, isBack)).best(t);
     assert.ok(took < most, `${took} ms`);
+});
+
+/** An item whose pieces are all sealed and lent, each with ten parts that were in it and one that is; the Ids of the pieces. */
+function sealedPieces(s: Seals, pieces: number): { item: number; units: number[] } {
+    const item = s.drill('Big case', pieces), part = s.drill('Cell', pieces), pieceOf = 'FROM ItemUnits WHERE InventoryItemId = ?';
+    seed(s, item, 'BC', pieces, 0, 1);
+    sql(s.file, `INSERT INTO Seals (UnitId, Number, NumberKey, SealedAt, SealedBy, LookedAt, LookedBy) SELECT Id, SerialNumber || '-S', SerialNumber || '-S', '2026-12-01 00:00:00', 'alex', '2026-12-01 00:00:00', 'alex' ${pieceOf}`, item);
+    for (let i = 0; i <= 10; i++) sql(s.file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, InstalledInUnitId)
+        SELECT ?, 'Big case', 1, '2026-10-01 00:00:00', ${i === 0 ? 'NULL' : "'2026-10-02 00:00:00'"}, 0, Id ${pieceOf}`, part, item);
+    sql(s.file, `INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, UnitId) SELECT InventoryItemId, 'Sam', 1, '2026-12-02 00:00:00', 0, Id ${pieceOf}`, item);
+    sql(s.file, 'UPDATE InventoryItems SET CheckedOutCount = ? WHERE Id IN (?, ?)', pieces, item, part);
+    return { item, units: rows(s.file, `SELECT Id ${pieceOf} ORDER BY Id`, item).map((r) => Number(r['Id'])) };
+}
+
+// On PostgreSQL there are no statistics here, as after a move of the data: a statement that joins every record with every piece takes seconds then
+test('the seals of an item with two thousand sealed pieces: their states are known at once', (t) => {
+    const s = seals(t), { item, units } = sealedPieces(s, 2000), rounds = new Rounds();
+    s.read((db) => {
+        for (let round = 0; round < 5; round++) {
+            const states = rounds.of(db, () => sealsOfItem(db, item));
+            assert.deepEqual([states.size, [...states.values()].filter(({ state }) => state === 'intact').length], [units.length, units.length]);
+        }
+    });
+    const took = rounds.best(t);
+    assert.ok(took < (POSTGRES ? 200 : 300), `${took} ms`);
+});
+
+test('a list of 200 rows with an answer for each seal: where each row goes is known at once', async (t) => {
+    const s = seals(t), { item, units } = sealedPieces(s, 1000), rounds = new Rounds(), target = { shelf: null, check: false, person: null, clientId: null, serviceId: null, into: null };
+    const sealOfUnit = new Map(rows(s.file, 'SELECT Id, UnitId FROM Seals').map((r) => [Number(r['UnitId']), Number(r['Id'])]));
+    const scanned = units.slice(400, 600).map((unitId) => row(item, 1, { unitId, sealId: sealOfUnit.get(unitId)!, sealIntact: true })), answers = list(scanned);
+    for (let round = 0; round < 5; round++) await s.book((c) => {
+        const items = new Map([[item, beforeList(c, item, scanned, machinesNow(c.db, [item]), false)]]);
+        assert.deepEqual(new Set(rounds.of(c.db, () => answerRows(c, scanned, answers, target, null, items))), new Set(['list']));
+    });
+    const took = rounds.best(t);
+    assert.ok(took < (POSTGRES ? 800 : 300), `${took} ms`);
 });

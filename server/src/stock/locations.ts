@@ -20,6 +20,7 @@ import { checkLocationLength, moveItem, placeOr, refuseCheckPlace, type Place } 
 import { byNameThenId, int32, KIT } from './items.ts';
 import { moveOrders, ordersByPlace } from './orders.ts';
 import { boxCounts, boxesIn, itemsWithin, placesAbove, within } from './place-tree.ts';
+import { refuseLastCheckPlace } from './seal-rules.ts';
 import { clearShelf, movePieces } from './unit-write.ts';
 import { piecesAt, piecesByLocation, type PieceThere } from './units.ts';
 
@@ -102,9 +103,11 @@ function removeLocation(change: StockChange, id: number): void {
 /** The records at a check place that are out or lost: a lost piece that is found is in check there again. */
 const HELD = `"CheckoutRecords" WHERE ("CheckedInAt" IS NULL OR "IsLost" <> 0) AND "Id" IN (SELECT "CheckoutRecordId" FROM "CheckRecords" WHERE "LocationId" = ?)`;
 
+/** A location stays while something is in check at it, and as the last check place while something is sealed (#460). */
 function refuseWhileHeld(change: StockChange, { id, name }: Place): void {
     if (get(change.db, `SELECT "Id" FROM ${HELD} LIMIT 1 -- any order`, int(id)) !== undefined)
         throw new Refused(change.t("Items are still in check at '{0}'. Release them first.", name));
+    refuseLastCheckPlace(change, id);
 }
 
 /** What is in check at a place is stored with its name. */

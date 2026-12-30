@@ -13,6 +13,7 @@ import { enqueueMany, type Kind } from '../db/notify-queue.ts';
 import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
 import { toJson, type Json } from '../lib/dotnet-json.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
+import type { PlaceInCheck } from './check-places.ts';
 
 /** Who books, as logs and movements keep it: the account's Id and login name; for the Public API null and api:<name of the key>. */
 type Actor = { readonly id: number | null; readonly username: string };
@@ -62,18 +63,29 @@ export interface Which {
     readonly must: boolean;
 }
 
-/** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts, write-off.ts). */
+/** The seal a question is about (#460, seal-rules.ts), and the check places a piece can go to, by name, each with the number of pieces in check there. */
+export interface SealAsked {
+    readonly id: number;
+    readonly number: string;
+    /** The piece it is on, or was */
+    readonly unitId: number;
+    readonly places?: readonly PlaceInCheck[];
+}
+
+/** A rule needs an answer first: nothing is written, and the same request comes again with it (unit-edit.ts, write-off.ts, seal-rules.ts). */
 export class Question extends Refused {
-    readonly ask: 'product' | 'quantity' | 'back' | 'where' | 'which';
+    readonly ask: 'product' | 'quantity' | 'back' | 'where' | 'which' | 'seal' | 'openSeal';
     /** The quantity a yes leaves the item with; undefined when the question is not about it. */
     readonly quantity: number | undefined;
     /** What can be answered to 'where'. */
     readonly choices: readonly Choice[] | undefined;
     /** What can be answered to 'which'. */
     readonly which: Which | undefined;
-    constructor(message: string, ask: Question['ask'], quantity?: number, choices?: readonly Choice[], which?: Which) {
+    /** What 'seal' is about: whether it is intact, or where its piece goes; and 'openSeal': it has to be opened first. */
+    readonly seal: SealAsked | undefined;
+    constructor(message: string, ask: Question['ask'], quantity?: number, choices?: readonly Choice[], which?: Which, seal?: SealAsked) {
         super(message);
-        [this.ask, this.quantity, this.choices, this.which] = [ask, quantity, choices, which];
+        [this.ask, this.quantity, this.choices, this.which, this.seal] = [ask, quantity, choices, which, seal];
     }
 }
 

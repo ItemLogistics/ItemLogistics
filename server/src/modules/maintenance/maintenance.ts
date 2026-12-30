@@ -12,6 +12,8 @@ import { availableOf } from '../../stock/item-row.ts';
 import { int32, REUSABLE } from '../../stock/items.ts';
 import { DAYS, MONTHS, nextDueDate, YEARS } from '../../stock/maintenance-due.ts';
 import { atLeastOne, itemOr } from '../../stock/records.ts';
+import { freeSealed } from '../../stock/seal-read.ts';
+import { sealedText } from '../../stock/seal-rules.ts';
 
 interface Visit {
     readonly id: number;
@@ -103,6 +105,9 @@ export function sendOut(change: StockChange, input: SendOut): void {
     if (openVisit(db, item.id) !== null) throw new Refused(t('This item is already out for maintenance.'));
     const available = availableOf(item);
     if (available < quantity) throw new Refused(t('Only {0} available. Cannot send out {1} for maintenance.', available, quantity));
+    // By count nobody could say that a sealed one went (#460)
+    const sealed = freeSealed(db, item);
+    if (available - sealed < quantity) throw new Refused(sealedText(change, sealed));
     // A vendor that was deleted in the meantime is none, as in the visits it had
     const vendor = vendorName(db, input.vendorId);
     run(db, `INSERT INTO "MaintenanceVisits" ("InventoryItemId", "Quantity", "VendorId", "OutForMaintenanceAt", "ReturnedAt", "Notes")

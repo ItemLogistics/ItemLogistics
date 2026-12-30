@@ -13,7 +13,7 @@ export const STORED_TEXTS: readonly string[] = [
     N('PasswordReset'), N('PasswordResetCompleted'), N('PasswordResetRequested'), N('Restock'), N('System'), N('TypeConverted'), N('Updated'), N('KitCheckIn'),
     N('KitCheckOut'), N('KitComponentLinked'), N('KitComponentQuantity'), N('KitComponentUnlinked'), N('KitLost'), N('KitReconcile'),
     N('MaintenanceOut'), N('MaintenanceReturn'), N('MaintenanceSchedule'), N('TagAdded'), N('TagRemoved'), N('Suspended'), N('Unsuspended'),
-    N('WriteOff'),
+    N('WriteOff'), N('SealPut'), N('SealBroken'), N('SealOpened'), N('SealIntactAgain'), N('SealWrongNumber'),
     // Events of the audit history (audit/events.ts), and what a failed sign-in is about (signin/failures.ts)
     N('SignedOut'), N('SignInFailed'), N('Exported'), N('BackupDownloaded'), N('BackupRestored'), N('ItemsImported'), N('ClientsImported'),
     N('CertificateChanged'), N('TestSent'), N('RestartRequested'), N('LookupCacheCleared'), N('LicenceKeyShown'), N('NotificationsPaused'), N('NotificationsResumed'),

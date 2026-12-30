@@ -66,7 +66,7 @@ const shelfOf = ({ db }: StockChange, item: StockItem, { locationId }: Unit): st
  * The group without a number that a free piece was in; null: it was on the shelf. Asked when several places are possible, and again when the
  * answer cannot be right. An answer that no longer holds counts as none.
  */
-function whereFrom(change: StockChange, item: StockItem, piece: Unit, recordId: number | null): { readonly group: Group | null; readonly before: Before } {
+export function whereFrom(change: StockChange, item: StockItem, piece: Unit, recordId: number | null): { readonly group: Group | null; readonly before: Before } {
     const at = machinesNow(change.db, [item.id]), read = (said: number | null): Before => beforeList(change, item.id, [{ unitId: piece.id, recordId: said, quantity: 1 }], at, false)!;
     const before = read(recordId);
     if (recordId === 0) return { group: null, before };

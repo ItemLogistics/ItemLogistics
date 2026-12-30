@@ -16,9 +16,10 @@ import { hasPlace, refuseItself, refuseNoPlace } from './install.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { KIT, REUSABLE } from './items.ts';
 import { answersIn, machineOf, needsAnswer, PART_LOG, sameMachine, withClient, type Machine, type Where } from './machines.ts';
-import { pieceToInstall, type Before } from './move-unit.ts';
+import { partOf, pieceToInstall, type Before } from './move-unit.ts';
 import { endAnswer, insertRecord } from './record-rows.ts';
 import { checkIn, itemOr, refuseUnlessWithout, release, setCheckedOut, takeOut, tellInstalled } from './records.ts';
+import { guardInside } from './seal-rules.ts';
 import { inCheck, setAsideIn } from './unit-write.ts';
 import { itemText, openRecordOf, pieceCounts } from './units.ts';
 
@@ -138,6 +139,10 @@ function putIn(change: StockChange, itemId: number, quantity: number, unit: Reco
 export function install(change: StockChange, item: StockItem, row: InstallRow, target: MachineTarget, before: Before | null, checked = false): number | null {
     const { db, t } = change, { quantity, unitId } = row, { machine, clientId, job } = target;
     if (item.type === KIT) throw new Refused(t('{0} is a kit. Kits cannot be installed. Scan the single items instead.', item.name));
+    // A piece that cannot go in there at all says so first: nobody opens a seal for nothing
+    const part = unitId === null ? null : partOf(change, item, { ...row, unitId }, machine);
+    // Before anything goes in, also what is used up there
+    guardInside(change, machine.ref);
     if (item.type !== REUSABLE && unitId === null) {
         consume(change, { itemId: item.id, quantity, notes: t('Installed in {0}', machine.text), jobNumber: job, clientId, usedBy: machine.text });
         return null;
@@ -145,11 +150,11 @@ export function install(change: StockChange, item: StockItem, row: InstallRow, t
     // Only an item with numbered pieces can have a machine among those without a number
     const had = before === null ? undefined : [true, false].find((strict) => hasPlace(db, machine.ref, strict));
     let source: Source;
-    if (unitId === null) {
+    if (part === null || unitId === null) {
         source = sourceOf(change, item, row, target);
         if (before !== null) refuseItself(change, item, source.records, machine);
     } else {
-        const { piece, record } = pieceToInstall(change, item, { ...row, unitId }, machine, before);
+        const { piece, record } = pieceToInstall(change, item, { ...row, unitId }, part, machine, before);
         const unit = { id: piece.id, serialNumber: piece.serialNumber };
         source = record === null ? { ...SHELF, unit } : { records: [record], mark: marksOf(db, item.id).get(record.id) ?? null, machine: record.installedIn, unit };
     }
