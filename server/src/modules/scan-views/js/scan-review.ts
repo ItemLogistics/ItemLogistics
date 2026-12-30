@@ -301,7 +301,7 @@ window.scanReview = function ({ look, page, account, name }, box, on) {
         if (!e.unit || !window.unitSeal) return null;
         const { id, state } = e.unit.seal ?? {}, of = `${keyOf(e)} ${id} ${state}`, more = JSON.stringify(e.unit.seal);
         // A number that is typed in stays while nothing but the time for taking the last answer back has run out
-        if (sealCard?.of !== of || sealCard.more !== more && !sealCard.el?.querySelector('input, [data-seal-ask]')) sealCard = { of, more, isBusy: false, el: unitSeal!.card({ ...e.unit, state: 'check', record: null } as SealPiece as ItemUnit, { run(_what, change) {
+        if (sealCard?.of !== of || sealCard.more !== more && !sealCard.el?.querySelector('input, [data-seal-ask]')) sealCard = { of, more, isBusy: false, el: unitSeal!.card({ ...e.unit, state: 'check', record: null } as SealPiece as ItemUnit, { manages: !!window.canManage || !!document.getElementById('term-restock-btn') /* the Terminal's */, run(_what, change) {
             const card = sealCard!;
             if (card.isBusy) return;
             card.isBusy = true;
