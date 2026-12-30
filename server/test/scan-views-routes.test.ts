@@ -1,17 +1,19 @@
-// The module of the scan views (#462): what GET /api/scan/views says and who may ask, on both databases (any-db.ts), and what of it is on the pages:
+// The module of the scan views (#462): what GET /api/scan/views says, what is in check and one decision about it (stock/waiting.ts and review.ts), and who may ask, on both databases (any-db.ts), and what of it is on the pages:
 // the tiles and the bar for those who book, nothing of them for a Viewer or while the module is off.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
-import { machines } from './machine-helpers.ts';
+import { USER_HEADER } from '../src/visitor.ts';
+import { machines, type Fixture } from './machine-helpers.ts';
 import { withOrdersOf } from './order-helpers.ts';
 import { allOn, context } from './pages-helpers.ts';
+import { reviews } from './review-helpers.ts';
 import { list, row } from './scan-helpers.ts';
-import { answer, JSON_TYPE, setting, sql, stepApp } from './step7-helpers.ts';
+import { answer, JSON_TYPE, setting, sql, stepApp, type Call } from './step7-helpers.ts';
 
-const VIEWS = '/api/scan/views';
+const VIEWS = '/api/scan/views', USER = { [USER_HEADER]: Buffer.from(JSON.stringify({ id: 1, username: 'alex', account: '1:1' })).toString('base64url') };
 
 test('the check places by name with what is in check there, and whether anything is in check or in a machine', async (t) => {
     const s = withOrdersOf(machines(t)), { call } = stepApp(s.file), drill = s.drill('Drill', 9);
@@ -67,10 +69,40 @@ test('only who may book gets an answer, and nobody while the module is off, whic
     assert.equal(await status('Viewer'), 403);
 });
 
+test('what is in check and one decision about it: who may, with what, and never while the module is off', async (t) => {
+    const s = reviews({ ...machines(t) } as Fixture), { call } = stepApp(s.file), drill = s.drill('Drill', 5), WAITING = '/api/scan/waiting', REVIEW = '/api/scan/review';
+    await s.hold(drill, 2);
+    const send = async (body: unknown, more: Call = {}): Promise<[number, string | null, string]> => answer(await call(REVIEW, { method: 'POST', roles: 'Staff', headers: USER, body, ...more }));
+    const body = () => s.body(s.one(drill), { quantity: 1 }), before = s.everything();
+    for (const roles of ['Admin', 'Manager', 'Staff']) for (const [status, type, text] of [await answer(await call(WAITING, { roles })), await send(body(), { roles })]) assert.deepEqual([status, type, text], [404, null, ''], roles);
+    setting(s.file, 'module.scan-views.enabled', 'true');
+    assert.deepEqual([(await call(WAITING, { roles: 'Viewer' })).status, (await send(body(), { roles: 'Viewer' }))[0]], [403, 403]);
+    for (const wrong of ['{', '[]', {}, { ...body(), quantity: 'x' }, { ...body(), quantity: 2 ** 31 }, { ...body(), notes: 5 }]) assert.equal((await send(wrong))[0], 400, JSON.stringify(wrong));
+    assert.deepEqual(await send({ ...body(), result: 'maybe' }), [400, 'text/plain', 'The request is not valid.']);
+    assert.equal(s.everything(), before);
+
+    for (const roles of ['Admin', 'Manager', 'Staff']) {
+        const [status, type, text] = await answer(await call(WAITING, { roles }));
+        assert.deepEqual([status, type, JSON.parse(text)], [200, JSON_TYPE, s.all()], roles);
+    }
+    const of = async (query: string): Promise<[number, unknown]> => { const res = await call(WAITING + query); return [res.status, res.status === 200 ? ((await res.json()) as { total: number }).total : null]; };
+    assert.deepEqual([await of(`?item=${drill}`), await of('?item=99'), await of('?item=x'), await of('?item=')], [[200, 1], [200, 0], [400, null], [400, null]]);
+
+    // The answer of a release is that of any other return, and the same request again gets it again
+    const input = body(), [status, type, text] = await send(input), said = JSON.parse(text) as Record<string, unknown>;
+    assert.deepEqual([status, type, said['itemName'], said['quantity'], said['checkedInAt'] !== null], [200, JSON_TYPE, 'Drill', 1, true]);
+    assert.deepEqual(await send(input), [status, type, text]);
+    assert.deepEqual([s.one(drill).quantity, s.available(drill)], [1, 4]);
+    const [bad, , noted] = await send(s.body(s.one(drill), { result: 'bad', notes: 'Fan' }));
+    assert.deepEqual([bad, (JSON.parse(noted) as { notes: string }).notes, s.available(drill)], [200, 'Fan', 4]);
+    // A sentence that is refused is in the language of who asks
+    assert.deepEqual(await send({ ...input, requestId: 'other', recordId: 999 }, { culture: 'de' }), [400, 'text/plain', 'Nicht mehr in Prüfung.']);
+});
+
 test('the tiles, the bar and their scripts are with those who book, once each; a Viewer and a page with the module off have none', () => {
-    const own = /scan-(?:tiles|bar|back|views|lines|out|in|switch|now)\b/g;
+    const own = /scan-(?:tiles|bar|back|views|lines|out|in|review|switch|now)\b/g;
     for (const lang of ['en', 'de']) {
-        const names = lang === 'en' ? ['Check Out', 'Check In', 'Everything'] : ['Ausleihen', 'Zurückgeben', 'Alles'];
+        const names = lang === 'en' ? ['Check Out', 'Check In', 'Review', 'Everything'] : ['Ausleihen', 'Zurückgeben', 'Prüfen', 'Alles'];
         for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) for (const off of [null, 'scan-views']) {
             const options = { lang, user: {}, roles: [role], modules: allOn(off) };
             const pages = { window: layout(context(options), { title: 'x', active: null, body: html`<p>x</p>` }).toString(), ...(role === 'Viewer' ? {} : { terminal: terminalPage(context(options)).toString() }) };
@@ -78,9 +110,9 @@ test('the tiles, the bar and their scripts are with those who book, once each; a
                 const at = `${name} ${lang} ${role} ${off}`;
                 if (off !== null || role === 'Viewer') { assert.deepEqual([...page.replace(/"scan-views":(?:true|false)/, '').matchAll(own)].map(([found]) => found), [], at); continue; }
                 const tiles = page.slice(page.indexOf('id="scan-tiles"'), page.indexOf('id="scan-bar"'));
-                assert.deepEqual([...tiles.matchAll(/data-view="([a-z]+)"[^>]*>.*?<span>([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]), [['out', names[0]], ['in', names[1]], ['everything', names[2]]], at);
+                assert.deepEqual([...tiles.matchAll(/data-view="([a-z]+)"[^>]*>.*?<span>([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]), [['out', names[0]], ['in', names[1]], ['review', names[2]], ['everything', names[3]]], at);
                 for (const id of ['scan-views', 'scan-tiles', 'scan-bar', 'scan-back', 'scan-now']) assert.equal(page.split(`id="${id}"`).length, 2, `${at} ${id}`);
-                assert.deepEqual([...page.matchAll(/src="\/js\/(scan-(?:views|lines|out|in|switch))\.js/g)].map((m) => m[1]), ['scan-views', 'scan-lines', 'scan-out', 'scan-in', 'scan-switch'], at);
+                assert.deepEqual([...page.matchAll(/src="\/js\/(scan-(?:views|lines|out|in|review|switch))\.js/g)].map((m) => m[1]), ['scan-views', 'scan-lines', 'scan-out', 'scan-in', 'scan-review', 'scan-switch'], at);
             }
         }
     }

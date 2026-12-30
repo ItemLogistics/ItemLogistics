@@ -1,4 +1,4 @@
-// scan-view-pages.mjs: the scan window and the Terminal with the scan views (#462), for t-scan-views.mjs, t-scan-views-more.mjs and t-scan-views-in.mjs.
+// scan-view-pages.mjs: the scan window and the Terminal with the scan views (#462), for t-scan-views.mjs, t-scan-views-more.mjs, t-scan-views-in.mjs and t-scan-views-review.mjs.
 // begin(port): the browser, signed in as an administrator, a shelf, a check place and two clients (Miller V-100, Huber V-200), and what these tests ask of a page.
 import { open, ok, until, settled, watchCalls, watchToasts, addUsers, signIn, apiPost, out, holds, shutWindow } from './lib.mjs'; import { openDb } from './db.mjs';
 export const flat = text => text.replace(/\s+/g, ' ').trim(), label = id => 'LOC' + String(id).padStart(5, '0'), AT = '2026-01-01 00:00:00';

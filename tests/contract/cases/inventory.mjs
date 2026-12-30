@@ -48,6 +48,7 @@ export default [
     { name: 'scan-client', path: '/api/scan?code=C-0001' },
     // Off in the seed; with the module on: server/test/scan-views-routes.test.ts
     { name: 'scan-views-off', module: 'scan-views', path: '/api/scan/views' },
+    { name: 'scan-waiting-off', module: 'scan-views', path: '/api/scan/waiting' },
     { name: 'job-history', module: 'jobs', path: `/api/jobs/item/${item.tester}`, route: '/api/jobs/item/{id:int}' },
     // For Admin and Manager; the seed wrote the item without the server, so it has no entry (server/test/audit-item-route.test.ts)
     { name: 'item-audit', module: 'audit', path: `/api/inventory/item/${item.tester}/audit`, route: '/api/inventory/item/{id:int}/audit' },

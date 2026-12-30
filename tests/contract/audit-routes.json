@@ -127,6 +127,7 @@
 "POST /api/orders/{id:int}/putback": "rows",
 "POST /api/orders/{id:int}/ready": "rows",
 "POST /api/scan/move": "rows",
+"POST /api/scan/review": "rows",
 "GET /api/scan/move/{requestId}": "none: it notes only that a list was never booked, which is working data",
 "POST /api/sds/cache/clear": "event",
 "POST /api/sds/lookup": "rows",

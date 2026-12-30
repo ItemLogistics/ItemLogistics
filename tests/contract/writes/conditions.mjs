@@ -15,6 +15,11 @@ const page = (name, path, fingerprint, more = {}) => both({ ...get(name, path), 
 const file = (name, query) => both({ ...get(name, `/Reports?${query}`), bytes: true });
 const status = (name, piece) => get(name, `/api/inventory/status/${C.read}?unit=${piece}`, '/api/inventory/status/{id:int}');
 
+// Review (#462), while its module is on: what is in check, and a decision about it. seen: what the page showed
+const REVIEW = { 'module.scan-views.enabled': 'true' }, IN_CHECK = { result: 'ok', recordId: C.inCheck, quantity: 1, removeCondition: false, conditionId: null, locationId: null, notes: null, seenConditionId: condition.broken, seenPlaceId: C.shelf + 1, seenNotes: null };
+const review = (name, json, more = {}) => ({ name, path: '/api/scan/review', json: { ...IN_CHECK, requestId: `contract-w-${name}`, ...json }, identity: 'staff', setting: REVIEW, ...more });
+const waiting = (name, query = '') => ({ ...get(name, `/api/scan/waiting${query}`), identity: 'staff', setting: REVIEW });
+
 const OFF = `show=writtenoff&from=${C.day}&to=${C.day}`, PIECES = 'q=c+read';
 
 export const setUp = setUpConditions;
@@ -41,6 +46,13 @@ export default [
     ...file('condition-pieces-csv', `handler=ExportPiecesCsv&${PIECES}`),
     ...file('condition-pieces-csv-none', `handler=ExportPiecesCsv&${PIECES}&condition=none`),
     ...file('condition-written-off-csv', `handler=ExportLostCsv&${OFF}`),
+
+    waiting('review-waiting'), waiting('review-waiting-item', `?item=${C.read}`), waiting('review-waiting-none', `?item=${C.write}`),
+    ...both(review('review-seen', { seenConditionId: null })),
+    ...both(review('review-nothing', { result: 'bad' })),
+    ...both(review('review-gone', { recordId: F.missing })),
+    review('review-bad', { result: 'bad', conditionId: condition.demo, notes: 'Fan is loud' }),
+    review('review-ok', { removeCondition: true, seenConditionId: condition.demo, seenNotes: 'Fan is loud' }, { after: 'review-bad' }),
 
     set('condition-set', unit.set, condition.broken),
     // With somebody at the time

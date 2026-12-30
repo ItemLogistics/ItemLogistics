@@ -5,10 +5,11 @@ import { attrs, html, join, type Html } from '../../pages/html.ts';
 
 const areOn = (ctx: PageContext): boolean => ctx.modules['scan-views'] === true;
 
-/** Which views there are, in their order. */
+/** Which views there are, in their order. Review has its place, but is seen only once the page knows that there is something for it (scan-switch.ts). */
 const views = (t: PageContext['texts']['t']) => [
     { view: 'out', name: t('Check Out'), icon: 'bi-box-arrow-up-right' },
     { view: 'in', name: t('Check In'), icon: 'bi-box-arrow-in-down' },
+    { view: 'review', name: t('Review'), icon: 'bi-clipboard-check' },
     { view: 'everything', name: t('Everything'), icon: 'bi-upc-scan' },
 ] as const;
 
@@ -17,7 +18,7 @@ export function scanViewPicker(ctx: PageContext, isTerminal = false): Html | '' 
     if (!areOn(ctx)) return '';
     const { t } = ctx.texts, all = views(t);
     const button = (look: string, { view, name, icon }: (typeof all)[number], pressed: boolean): Html =>
-        html`<button${attrs({ type: 'button', class: look, 'data-view': view, 'aria-pressed': pressed ? 'false' : null })}><i class="bi ${icon}" aria-hidden="true"></i><span>${name}</span></button>`;
+        html`<button${attrs({ type: 'button', class: view === 'review' ? `${look} invisible` : look, 'data-view': view, 'aria-pressed': pressed ? 'false' : null })}><i class="bi ${icon}" aria-hidden="true"></i><span>${name}</span></button>`;
     return html`<div id="scan-views">
         <div id="scan-tiles" class="d-none" role="group" aria-label="${t('What is next?')}">${isTerminal ? html`
             <h3>${t('What is next?')}</h3>` : ''}

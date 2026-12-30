@@ -26,7 +26,7 @@ for (const w of [window_(staff), terminal(staff)]) {
 
   // ── The tiles, and which view opens ──
   await w.open();
-  ok(await w.view() === 'tiles' && (await p.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Check Out,Check In,Everything' && !await list(w), `${name}: first the tiles, in their order, and no list`);
+  ok(await w.view() === 'tiles' && (await p.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Check Out,Check In,Review,Everything' && !await list(w), `${name}: first the tiles, in their order, and no list`);
   if (inWindow) ok(await title() === 'What is next?', 'window: its title asks');
   await w.shot('tiles'); await w.tile('out').click();
   ok(await w.view() === 'out' && await list(w) && await w.bar('out').getAttribute('aria-pressed') === 'true' && await w.bar('everything').getAttribute('aria-pressed') === 'false', `${name}: a tile opens its view, and the bar says which`);
@@ -177,7 +177,7 @@ const wide = () => cam.evaluate(() => document.documentElement.scrollWidth);
 for (const w of [window_(cam), terminal(cam)]) {
   const { name } = w, inWindow = name === 'window'; await cam.goto('/Inventory'); await keep(cam, null);
   ok(await cam.evaluate(() => document.documentElement.getAttribute('data-bs-theme')) === 'dark', `${name}, phone: in dark`);
-  await w.open('tap'); ok(await w.view() === 'tiles' && !await reads() && (await cam.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Ausleihen,Zurückgeben,Alles', `${name}, phone: the tiles, without the camera`);
+  await w.open('tap'); ok(await w.view() === 'tiles' && !await reads() && (await cam.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Ausleihen,Zurückgeben,Prüfen,Alles', `${name}, phone: the tiles, without the camera`);
   ok(await cam.locator('#scan-tiles [data-view]').evaluateAll(all => all.every(el => el.getBoundingClientRect().height >= 72 && el.scrollWidth <= el.clientWidth)) && await wide() === 360, `${name}, phone: large tiles, nothing cut off`); await w.shot('phone-tiles');
   await w.tile('out').tap(); ok(await until(reads), `${name}, phone: the tap on a tile starts the camera`);
   if (inWindow) ok(await cam.locator('.scan-now').isVisible() && flat(await cam.locator('#scan-now').innerText()) === 'Ausleihen', 'phone: one line names the view');

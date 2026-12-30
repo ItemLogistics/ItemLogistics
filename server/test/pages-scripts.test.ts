@@ -225,7 +225,7 @@ test('the Terminal: its scripts in their order, site.js before every one that ch
             });
             assert.deepEqual(scripts, ['/js/theme.js', ...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/lib/bootstrap/js/bootstrap.bundle.min.js',
                 ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'parts-card', 'box-card', 'unit-card', ...(off === 'software' ? [] : ['unit-software']), 'write-off', 'item-level', 'check-in-undo', 'client-pick', ...(off === 'services' ? [] : ['service-pick']), 'scan-pieces', 'scan-machines', 'scan-list-core', 'scan-sending', 'scan-list', 'scan-keys', 'scan-feedback',
-                    'scan-messages', 'scan-camera', 'scan-several', ...(off === 'machines' ? [] : ['install', 'machine-form']), ...(off === 'scan-views' ? [] : ['scan-views', 'scan-lines', 'scan-out', 'scan-in', 'scan-switch']), 'terminal-item', 'terminal-kits', 'terminal-book', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
+                    'scan-messages', 'scan-camera', 'scan-several', ...(off === 'machines' ? [] : ['install', 'machine-form']), ...(off === 'scan-views' ? [] : ['scan-views', 'scan-lines', 'scan-out', 'scan-in', 'scan-review', 'scan-switch']), 'terminal-item', 'terminal-kits', 'terminal-book', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
             for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
                 assert.equal(changes(webText(src)), false, src);
         }

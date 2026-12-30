@@ -57,7 +57,7 @@ for (const w of [window_(staff), terminal(staff)]) {
 
   // ── Scanned again: it is in check, and what is on the shelf was not checked out ──
   await w.scan('IL-1', 'IL-4', 'IN-5', 'IN-3', 'V-100', label(shelf), 'NO-SUCH');
-  is(!(await w.rows()).filter(text => !text.startsWith('In RAM')).length && flat(await line('IL-1').innerText()).startsWith('In Laptop (S/N IL-1) S/N IL-1 is in check. Release it first.') && !await line('IL-1').locator('[data-line-open]').count(), 'what is in check stays there, and no button leads to a view there is not', (await w.lines()).join(' | '));
+  is(!(await w.rows()).filter(text => !text.startsWith('In RAM')).length && flat(await line('IL-1').innerText()).startsWith('In Laptop (S/N IL-1) S/N IL-1 is in check. Release it first.') && await line('IL-1').locator('[data-line-open=review]').count() === 1, 'what is in check stays there, and has the way to Review', (await w.lines()).join(' | '));
   is(flat(await line('In Glue').innerText()).includes('Consumables are not returned here.') && flat(await line('NO-SUCH').innerText()).includes('No item found.') && flat(await w.l.locator('[data-scan-note]').innerText()) === 'This location is not used in this view.', 'consumables, unknown codes and other labels are none of it', (await w.lines()).join(' | '));
   await w.empty(); await w.scan('IL-4');
   is(flat(await line('IL-4').innerText()).startsWith('In Laptop (S/N IL-4) In Laptop (S/N IL-4) is not checked out. From the shelf into check View Check'), 'what is on the shelf can go from there into check', flat(await line('IL-4').innerText())); await w.shot('in-shelf');
@@ -174,7 +174,7 @@ for (const [theme, width] of [['light', 390], ['dark', 360]]) {
   for (const w of [window_(cam), terminal(cam)]) {
     const { name } = w, is = (cond, what, detail) => ok(cond, `${name}, phone ${theme}: ${what}`, detail), says = async () => flat(await w.send.innerText()), box = w.l.locator('.scan-in');
     await back(); await places('View Check', 'Bench B', 'Bench C', 'Werkbank in der Prüfwerkstatt'); await out('Kim', 'IL-1', 'IL-2'); await cam.goto('/Inventory'); await keep(cam, null); await w.open('tap');
-    is((await cam.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Ausleihen,Zurückgeben,Alles', 'the tiles'); await w.shot(`in-phone-${theme}-tiles`); await w.tile('in').tap(); is(await until(reads), 'the tap on the tile starts the camera');
+    is((await cam.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Ausleihen,Zurückgeben,Prüfen,Alles', 'the tiles'); await w.shot(`in-phone-${theme}-tiles`); await w.tile('in').tap(); is(await until(reads), 'the tap on the tile starts the camera');
     // A box with both labels, beside others of its item without a number on the shelf: one thing in either order, wherever its piece is
     await post('scan/move', { requestId: `box-${name}-${theme}`, rows: [{ itemId: laptop, quantity: 1, recordId: null, moveAll: false, unitId: pieces['IL-5'] }], locationId: check, check: true, to: null, clientId: null, jobNumber: null });
     for (const [where, sku, sn, isRow] of [['in check', 'IN-1', 'IL-5'], ['installed', 'IN-3', 'IR-1'], ['with somebody', 'IN-1', 'IL-1', true]]) for (const codes of [[sku, sn], [sn, sku]]) {

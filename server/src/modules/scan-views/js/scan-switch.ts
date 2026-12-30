@@ -1,6 +1,6 @@
 // The scan views of a page (#462): the tiles, the bar, which view is open and the way from one to the other. What a scan means in a view is in
 // scan-views.js, what is not in the list in scan-lines.js, the question about another client in scan-out.js, the chooser of
-// Check In in scan-in.js. Used by scan-several.js, which
+// Check In in scan-in.js, the box of Review, which has no list, in scan-review.js. Used by scan-several.js, which
 // has the list, for the scan window and the Terminal. Without this script, while the module is off, both are as ever.
 //
 // "everything" is no view of the list: it is the page as it always was, one at a time or "Scan several". The list belongs to the view it was
@@ -11,7 +11,7 @@ window.scanSwitch = function (several) {
     const tiles = element('scan-tiles'), bar = element('scan-bar'), back = element('scan-back');
     const tileOf = (view: string) => Array.from(tiles.querySelectorAll<HTMLElement>('[data-view]')).find((tile) => tile.dataset.view === view);
     const has = (view: string) => tileOf(view) !== undefined, called = (view: string) => tileOf(view)?.textContent?.trim() ?? '';
-    let mode: 'tiles' | 'everything' | ScanView = 'everything';
+    let mode: 'tiles' | ScanMode = 'everything';
 
     // ── What is remembered on this device, for each account. It stays after signing out, as light and dark does ──
     const KEY = `it-scan-view-${several.account}`;
@@ -22,9 +22,9 @@ window.scanSwitch = function (several) {
         } catch { return {}; }
     }
     /** The view used last; null for none, and for one this page does not have */
-    function remembered(): 'everything' | ScanView | null {
+    function remembered(): ScanMode | null {
         const { view } = kept();
-        return typeof view === 'string' && has(view) ? view as 'everything' | ScanView : null;
+        return typeof view === 'string' && has(view) ? view as ScanMode : null;
     }
     function remember(what: { view: string } | { place: number }) {
         try { localStorage.setItem(KEY, JSON.stringify({ ...kept(), ...what })); } catch { /* chosen anew next time */ }
@@ -49,7 +49,17 @@ window.scanSwitch = function (several) {
         const view = list.view();
         lineBox.classList.toggle('d-none', view === null);
         if (view !== null) lines.judge(view);
+        offer();
+        if (next !== 'review') review.close();
         if (next === 'in') chooser.read();    // also when only the rows that wait are shown again (listed)
+    }
+    /** Review is offered while there is a check place or something in check, and when that is not known. Its place is kept until the server has answered, so that no tile moves under a finger */
+    let offered: boolean | null = null;
+    function offer() {
+        for (const button of root.querySelectorAll<HTMLElement>('#scan-views [data-view="review"]')) {
+            button.classList.toggle('invisible', offered === null && mode !== 'review');
+            button.classList.toggle('d-none', offered === false && mode !== 'review');
+        }
     }
     /** The list of today's window begins anew, unless its own rows wait. */
     function everything(isChosen: boolean) {
@@ -69,14 +79,19 @@ window.scanSwitch = function (several) {
         // Opened again as it was left: the client is the one that is kept by now, or nobody. A typed name stays
         else if (!waits()) { if (client) several.client(client); else list.setClient(null); }
     }
-    function open(view: 'everything' | ScanView) { if (view === 'everything') everything(true); else listOf(view); }
+    function open(view: ScanMode) {
+        if (view !== 'review') { if (view === 'everything') everything(true); else listOf(view); return; }
+        if (several.on()) several.toggle();
+        show(view, true);
+        review.open();
+    }
     function choose(): void {
         on.camera(false);
         if (several.on()) several.toggle();
         show('tiles', true);
     }
     /** Somebody pressed a tile or a button. False: not now, and why was said */
-    function change(view: 'everything' | ScanView): boolean {
+    function change(view: ScanMode): boolean {
         if (waits() && (list.view() ?? 'everything') !== view) {
             page.alert(why(), 'warning');
             return false;
@@ -97,7 +112,7 @@ window.scanSwitch = function (several) {
         if (!button) return;
         if (button.dataset.view !== undefined) {
             const isTile = tiles.contains(button);
-            if (change(button.dataset.view as 'everything' | ScanView) && isTile) startCamera();
+            if (change(button.dataset.view as ScanMode) && isTile) startCamera();
         } else if (button.dataset.other === undefined) {
             closeCard();
             focus();
@@ -110,13 +125,14 @@ window.scanSwitch = function (several) {
     seen?.addEventListener('resize', () => { root.style.setProperty('--scan-keyboard', `${Math.max(0, Math.round(window.innerHeight - seen.height * seen.scale))}px`); });
 
     // ── What is not in the list, and the question about another client: above the button that books ──
+    const bring = (view: string, code: string) => { if (change(view as ScanMode)) on.bring(code); };
     const lineBox = h('div', { class: 'scan-lines d-none' }), out = scanOut(several);
     several.send.before(lineBox);
     const lines = scanLines(lineBox, look, {
         judge: (item) => scanViews.judge(list.view() ?? 'out', item as FoundItem),
         details: (line) => { if (line.machine) openCard(line.machine); else openCard(null, line.item!.id, line.item!.unit); },
         has, called, barred: why,
-        open: (view, code) => { if (change(view as 'everything' | ScanView)) on.bring(code); },
+        open: bring,
         intoCheck: (line) => chooser.intoCheck(line),
         put: (line) => chooser.put(line),
         drawn: () => chooser.draw()    // a line on the shelf needs a place as well
@@ -124,7 +140,11 @@ window.scanSwitch = function (several) {
     // The chooser of Check In stands above the list
     const chooserBox = h('div', { class: 'scan-in d-none' });
     several.send.parentElement!.prepend(chooserBox);
-    const chooser = scanIn(several, chooserBox, { last: () => kept().place, use: (place) => remember({ place }), hasShelfLine: () => lines.isOnShelf() });
+    const chooser = scanIn(several, chooserBox, { last: () => kept().place, use: (place) => remember({ place }), hasShelfLine: () => lines.isOnShelf(),
+        said: (is) => { offered = is === null || is.inCheck || is.places.length > 0; offer(); } });
+    const reviewBox = h('div', { class: 'scan-review d-none' });
+    back.parentElement!.appendChild(reviewBox);    // below what a search found
+    const review = scanReview(several, reviewBox, { has, called, open: bring, isCard: () => isCard, details: (id, unit) => openCard(null, id, unit) });
     const keyOf = (item: ItemStatus) => `item ${item.id} ${item.unit?.id ?? 0}`;
 
     function put(is: ScanJudged, found: Found | FoundNothing | null, query: string | null | undefined, from: ScanFrom, label?: ScanSeen | null) {
@@ -171,6 +191,7 @@ window.scanSwitch = function (several) {
         for (const id of shown) { list.renew(id); lines.renew(id); }
         shown.clear();
         list.draw();
+        if (mode === 'review') review.again();
     }
 
     /** Today's window for this time. Also when the rows of a view went while it was open: then the list is no longer for that view. */
@@ -201,6 +222,13 @@ window.scanSwitch = function (several) {
             if (mode === 'everything') show(mode, false);    // it can be opened for one item next
         },
         leave: away,
+        isReview: () => mode === 'review',
+        reads(find, query) {
+            if (mode !== 'review') { away(); return false; }
+            closeCard();
+            review.take(find, query);
+            return true;
+        },
         barred,
         everything() {
             if (barred() !== '') { page.alert(barred(), 'warning'); return false; }
@@ -293,6 +321,6 @@ window.scanSwitch = function (several) {
             if (list.view() === 'in') chooser.booked();
         },
         failed: out.failed,
-        size: () => lines.size()
+        size: () => lines.size() + Number(review.isDirty())
     };
 };
