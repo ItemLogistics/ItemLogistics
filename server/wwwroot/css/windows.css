@@ -202,6 +202,7 @@ h3 + .il-ord-item { border-top: 0; }
 /* Tiles to choose a view, and the bar inside one. data-scan-view and data-scan-card say on the window or the page which view is open and whether
    a card lies over its list. The colour of a view is never its only sign. */
 [data-view="out"], [data-scan-view="out"] .scan-now { --scan-tone: var(--il-accent); }
+[data-view="in"], [data-scan-view="in"] .scan-now { --scan-tone: var(--il-ok); }
 [data-view="everything"], .scan-now { --scan-tone: var(--il-mute); }
 #scan-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
 #scan-tiles > h3 { grid-column: 1 / -1; margin: 0; }
@@ -219,23 +220,36 @@ h3 + .il-ord-item { border-top: 0; }
 .scan-now > .btn { margin-left: auto; }
 #scan-back > .btn { overflow-wrap: anywhere; white-space: normal; }
 /* While a view is chosen there is only the field. Inside one the switch of the page as ever and its line "For: ..." have no meaning */
-:is([data-scan-view="tiles"], [data-scan-view="out"]) :is(#scan-list-btn, #scan-for, #term-list-btn, #term-for),
+:is([data-scan-view="tiles"], [data-scan-view="out"], [data-scan-view="in"]) :is(#scan-list-btn, #scan-for, #term-list-btn, #term-for),
 [data-scan-view="tiles"] :is(#scanner-idle, #scanner-result),
 [data-scan-card] :is(#scan-list, #term-list),
 [data-scan-card] #scanner-result > .il-btn-quiet:last-child { display: none !important; }
+
+/* The chooser of Check In, above its list: back in stock or into check, and at which check place. Each row has its own switch */
+.scan-in { margin-bottom: 14px; }
+.scan-in-do { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.scan-in-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.scan-in-places > [data-in="places"] { grid-column: 1 / -1; }
+.scan-in .scan-one { min-height: 48px; overflow-wrap: anywhere; }
+.scan-in .scan-one > span > span { display: block; }
+.scan-in small { display: block; color: var(--il-mute); font-weight: 400; }
+.scan-in .scan-one > .bi { color: var(--il-accent); }
+.scan-in .scan-one:disabled { opacity: .65; }
+.scan-row-do { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 2px; }
 
 /* What is not in the list, and the question about another client, above the button that books */
 .scan-lines:has([data-line], [data-scan-note]:not(.d-none)) { margin-top: 14px; }
 .scan-line { margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--il-line); border-left: 4px solid var(--il-warn); border-radius: 8px; background: var(--il-sheet); }
 .scan-line-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.scan-line-do > [data-line-check] { max-width: 100%; padding-block: 6px; overflow-wrap: anywhere; white-space: normal; }
 .scan-ask { margin-top: 14px; padding: 12px; border: 1px solid var(--il-accent); border-radius: 8px; background: var(--il-pick); }
 .scan-ask-do { display: grid; gap: 8px; }
 .scan-ask-do > .btn { overflow-wrap: anywhere; white-space: normal; }
 /* The button that books stays in reach: at the foot of what scrolls, above the keyboard of a phone (--scan-keyboard) and the edge of its screen */
-[data-scan-view="out"] [data-act="send"] { position: sticky; bottom: calc(max(var(--scan-keyboard, 0px), env(safe-area-inset-bottom)) + 8px); z-index: 2; }
+:is([data-scan-view="out"], [data-scan-view="in"]) [data-act="send"] { position: sticky; bottom: calc(max(var(--scan-keyboard, 0px), env(safe-area-inset-bottom)) + 8px); z-index: 2; }
 [data-scan-view="out"] .scan-ask:not(.d-none) ~ [data-act="send"] { position: static; }    /* the answers would lie below it */
-[data-scan-view="out"] [data-act="send"]:disabled { opacity: 1; background: var(--il-sunk); color: var(--il-mute); border-color: var(--il-edge); }
-@media (pointer: coarse) { :is(#scan-list, #term-list) [data-act="details"] { min-height: 44px; } }
+:is([data-scan-view="out"], [data-scan-view="in"]) [data-act="send"]:disabled { opacity: 1; background: var(--il-sunk); color: var(--il-mute); border-color: var(--il-edge); }
+@media (pointer: coarse) { :is(#scan-list, #term-list) :is([data-act="details"], [data-act="check"]) { min-height: 44px; } }
 @media (max-width: 599.98px) {
     #scannerModal .scan-now { display: flex; }
     #scannerModal .scan-all { display: none; }

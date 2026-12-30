@@ -122,6 +122,7 @@ ${g.part(null, 'Choose a view')}
 <p>Tap ${g.w('Scan')} at the bottom of the phone, or ${g.w('Open Camera')} or ${g.w('Scan several')} in the field at the top. The first time, ${g.w('What is next?')} offers the views:</p>
 ${g.table(['View', 'What it is for'], [
     [g.w('Check Out'), 'Hand out many items to one person'],
+    [g.w('Check In'), 'Take back many items, back in stock or into check'],
     [g.w('Everything'), html`Scanning as without this module: ${g.w('One at a time')} or ${g.see('scan-several', g.w('Scan several'))}, where the shelf or the client decides what happens`],
 ])}
 <p>The next time the same view opens. Each device keeps it for each account. To change it, tap another view, or ${g.w('Other view')} on a phone. A scan never changes the view.</p>
@@ -136,6 +137,18 @@ ${g.steps([
 ])}
 <p>Nothing is ever returned here, even while the field for the client is empty. The button then says ${g.w('Scan or enter who gets it')}.</p>
 <p>If another client is scanned while items wait, the page asks what is meant. The items can be checked out first, all go to the other client, or nothing changes. Until this is answered, no scan counts.</p>
+
+${g.part(null, 'Take back items')}
+${g.steps([
+    html`Open ${g.w('Check In')}.`,
+    html`Choose ${g.w('Back in stock')} or ${g.w('Needs a check')}. If there are several check places, choose one. Each says how many pieces are in check there. Scanning the label of a check place does the same.`,
+    'Scan the items, one after the other. Each row says who had the item and since when. Whose it was only has to be chosen when several people have it.',
+    html`If one item differs, tap ${g.w('Needs a check')} in its row.`,
+    html`Read the big button, for example ${g.w('{0} back in stock', 9)}, ${g.w('{0} to check at {1}', 1, 'Workbench')}, and tap it.`,
+])}
+<p>The first choice also counts for the items scanned before it, a later one only for those that follow. The check place is always one for the whole list. Without a ${g.see('check-places', 'check place')} there is nothing to choose, and everything goes back to its usual place.</p>
+<p>An item that is not checked out is no row. With ${g.w('From the shelf into check')} it can go to the check place all the same. A device comes back with the parts in it.</p>
+<p>An Admin can set what is chosen at first, under ${g.path('Settings', 'Modules', 'Scan Views')}: ${g.w('Ask each time')}, ${g.w('Back in stock')} or ${g.w('Needs a check')}.</p>
 
 ${g.part(null, 'What is not in the list')}
 <p>Some scans do not fit, such as an item that is already checked out, a kit or an unknown code. They are named below the list under ${g.w('Not in the list')}, with the reason. The other items can be booked, and the names stay there afterwards. The cross removes one.</p>

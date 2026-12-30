@@ -167,7 +167,7 @@
     // A quantity that is none (row.typed) comes before every other problem.
     // view (#462), here and below: what the list is for. Missing: everything, as described here
     function meaning(row: ScanRow, target: ScanTarget | null, view?: ScanView | null): ScanMeaning {
-        var m = view === 'out' ? handedOut(row, target) : booked(row, target);
+        var m = view === 'out' ? handedOut(row, target) : view === 'in' ? scanPieces.comesBack(row, target) : booked(row, target);
         return typeof row.typed === 'string' && hasQuantity(row, m) ? Object.assign(m, { problem: noQuantity(), question: false, serial: false }) : m;
     }
     // Whether the row asks how many: not what moves as a whole, nor a piece with a serial number, nor a row that is only a line (isCounted)
@@ -257,6 +257,10 @@
         if (isOpen(target, view)) return t('Scan or enter who gets it');
         if (!rows.length) return t('Scan the first item');
         if (rows.some(function (row) { return meaning(row, target, view).serial; })) return t('Scan the serial number');
+        if (view === 'in') {
+            var all = rows.map(function (row) { return { m: meaning(row, target, view), quantity: row.quantity }; }), checks = all.reduce(function (sum, row) { return sum + (row.m.kind === 'check' ? row.quantity : 0); }, 0);
+            return all.some(function (row) { return row.m.isOpen; }) ? t('Choose where the items go') : bothText(n - checks, checks, target);
+        }
         if (target && target.machine) return scanMachines.buttonText(n, target.machine);
         if (target && target.place) return target.place.check ? t('Put {0} into check at {1}', n, target.place.name) : t('Put {0} on {1}', n, target.place.name);
         if (target && target.person) return t('Check out {0} to {1}', n, target.person);
@@ -264,7 +268,17 @@
         return t('Return {0}', n);
     }
 
-    function doneText(n: number, target: ScanTarget | null): string {
+    // What comes back in one list: to the usual places, and into check
+    function bothText(stock: number, checks: number, target: ScanTarget | null): string {
+        return [stock ? t('{0} back in stock', stock) : '', checks ? t('{0} to check at {1}', checks, target!.place!.name) : ''].filter(Boolean).join(', ');
+    }
+
+    // body: the list as it was sent, which says how much of it went into check
+    function doneText(n: number, target: ScanTarget | null, body?: ScanRequest): string {
+        if (body && (body.view === 'in' || body.view === 'takeout')) {
+            var checks = body.locationId === null ? 0 : body.rows.reduce(function (sum, row) { return sum + (row.toStock ? 0 : row.quantity); }, 0);
+            return bothText(n - checks, checks, target) + '.';
+        }
         if (target && target.machine) return scanMachines.doneText(n, target.machine);
         if (target && target.place && target.place.check) return tn(n, '{0} item is in check at {1}.', '{0} items are in check at {1}.', target.place.name);
         if (target && target.place) return tn(n, '{0} item put on {1}.', '{0} items put on {1}.', target.place.name);
@@ -274,22 +288,25 @@
 
     // What is sent: the rows as the server books them. check: whether the page took the place for a check place; the server
     // refuses the list when that is no longer so. unsaid: from the shelf without having been chosen. Only a row about a piece with a serial number has unitId, and only a list into
-    // a machine names one.
+    // a machine names one. A list of Check In (#462) names the check place only when something goes there, and then which rows do not (toStock); nothing of the client or the job
+    // that another view may have left is in it.
     function request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null, view?: ScanView | null): ScanRequest {
+        var isBack = view === 'in', place = target && target.place && (!isBack || rows.some(function (row) { return scanPieces.toStock(row, target) === false; })) ? target.place : null;
         return Object.assign({
             requestId: requestId,
             rows: rows.map(function (row) {
                 var m = meaning(row, target, view);
                 var sent: ScanRequest['rows'][number] = { itemId: row.item.id, quantity: m.kind === 'move' ? 1 : row.quantity, recordId: m.record && !m.unsaid ? m.record.id : null, moveAll: !!row.moveAll };
                 if (row.item.unit) sent.unitId = row.item.unit.id;
+                if (isBack && place && scanPieces.toStock(row, target)) sent.toStock = true;
                 return sent;
             }),
-            locationId: target && target.place ? target.place.id : null,
-            check: target && target.place ? !!target.place.check : null,
+            locationId: place ? place.id : null,
+            check: place ? !!place.check : null,
             to: target && target.person ? target.person : null,
             clientId: target && target.clientId || null,
-            jobNumber: jobNumber
-        }, serviceId ? { serviceId: serviceId } : null, target && target.machine ? scanMachines.into(target.machine) : null, view ? { view: view } : null);
+            jobNumber: isBack ? null : jobNumber
+        }, serviceId && !isBack ? { serviceId: serviceId } : null, target && target.machine ? scanMachines.into(target.machine) : null, view ? { view: view } : null);
     }
 
     // The two requests about a list. Each names the account the page is for; the server refuses it (409) when another account signed in on this device
@@ -421,6 +438,9 @@
             ? h('button', { type: 'button', class: look.btn + ' w-100 mt-1', 'data-act': 'into' }, icon('bi-pc-display me-1'), partsInto!.text()) : null;
         // In a view the card stands over the list, for all that is not done in it
         var details = !locked && view ? h('button', { type: 'button', class: 'btn btn-link p-0', 'data-act': 'details', 'aria-label': t('Details') + ': ' + scanPieces.title(item) }, t('Details')) : null;
+        // Check In: whether this row needs a check, which nothing but a press changes. Without any check place there is no such question
+        var checks = view === 'in' && (m.kind === 'check' || m.kind === 'return' && !!target) ? h('div', { class: 'scan-row-do' }, h('button', { type: 'button', class: m.kind === 'check' ? look.chosen || look.btn : look.btn, 'data-act': 'check',
+            'aria-pressed': String(m.kind === 'check'), 'aria-label': t('Needs a check') + ': ' + scanPieces.title(item) }, icon((m.kind === 'check' ? 'bi-check-square' : 'bi-square') + ' me-1'), t('Needs a check'))) : null;
         var colour = failed ? ' border-danger bg-danger-subtle' : problem ? ' border-warning bg-warning-subtle' : '';
         return h('div', { class: 'border rounded-3 p-2 mb-2' + colour, 'data-i': i },
             h('div', { class: 'd-flex align-items-start gap-2' },
@@ -431,7 +451,8 @@
             item.scanWarning ? h('div', { class: 'alert alert-warning py-1 px-2 my-1' }, icon('bi-exclamation-triangle-fill me-1'), item.scanWarning) : null,
             maintenance ? h('div', { class: 'alert ' + maintenance.cls + ' py-1 px-2 my-1' }, icon('bi-tools me-1'), maintenance.text) : null,
             h('div', { class: 'fw-semibold ' + (failed ? 'text-danger' : problem ? 'text-warning-emphasis' : 'text-primary-emphasis'), 'data-meaning': true }, problem || m.text),
-            less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity, into, details);
+            problem && m.text && view === 'in' ? h('div', { class: 'text-muted small', 'data-held': true }, m.text) : null,
+            less ? h('div', { class: 'text-muted small', 'data-less': true }, less) : null, whose, moveAll, quantity, checks, into, details);
     }
 
     // A row scanned once more, shown for a moment

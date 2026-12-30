@@ -399,10 +399,12 @@
       "routes/table.ts"
     ],
     "routes": [
-      "GET /api/scan/views"
+      "GET /api/scan/views",
+      "POST /Settings?handler=SaveModule"
     ],
     "pages": [
-      "settings/settings-modules"
+      "settings/settings-modules",
+      "settings/settings-modules-scan-views"
     ]
   },
   {

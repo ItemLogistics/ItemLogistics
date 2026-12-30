@@ -101,13 +101,13 @@
             unkeep(booking, 'booked');
             // Like the card of one item: the next list is for someone or somewhere new, unless the page sets it again
             list.booked(false);
-            on.done((before || '') + core.doneText(booking.n, booking.target), result && result.kitsBack || []);
+            on.done((before || '') + core.doneText(booking.n, booking.target, booking.body), result && result.kitsBack || []);
         }
 
         function keep(booking: ScanListBooking) {
             if (!keepKey) return;
             kept = keeping.save(keepKey, { at: booking.at, n: booking.n, target: booking.target, body: booking.body,
-                rows: list.rows().map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: row.moveAll }; }) }) ? booking : null;
+                rows: list.rows().map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: row.moveAll, toStock: row.toStock }; }) }) ? booking : null;
         }
 
         // news: what became of it, for the other tabs (see keeping.forget)
@@ -172,7 +172,7 @@
             if (!open) return null;
             if (open.booking) {
                 var booking = open.booking;
-                list.fill(booking, booking.rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: !!row.moveAll, error: null }; }));
+                list.fill(booking, booking.rows.map(function (row) { return { item: row.item, quantity: row.quantity, recordId: row.recordId, moveAll: !!row.moveAll, toStock: row.toStock, error: null }; }));
                 kept = pending = { at: booking.at, n: booking.n, target: booking.target, body: booking.body };
                 reopened = true;
                 list.draw();

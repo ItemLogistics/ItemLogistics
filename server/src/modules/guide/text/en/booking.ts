@@ -27,7 +27,7 @@ ${g.steps([
     html`If something is worth noting, write it into ${g.w('Notes')} beside the entry.`,
     html`Click ${g.w('Check In')}.`,
 ])}
-<p>What is overdue can also be returned on the ${g.see('dashboard', g.w('Dashboard'))}, with the button in its row. If only some of the pieces come back, return them with ${g.see('scan-several')}. An item that has to be looked at first can wait at ${g.see('check-places', 'a check place')}. ${g.w('OK, back to stock')} releases it.</p>
+<p>What is overdue can also be returned on the ${g.see('dashboard', g.w('Dashboard'))}, with the button in its row. If only some of the pieces come back, return them with ${g.see('scan-several')}. For a whole pile there is the view ${g.see('scan-tasks', g.w('Check In'))}. An item that has to be looked at first can wait at ${g.see('check-places', 'a check place')}. ${g.w('OK, back to stock')} releases it.</p>
 <p>If ${g.w('Check In')} was clicked by mistake, click ${g.w('Undo')} in the message at once. The message disappears after a few seconds. After a return on the ${g.w('Dashboard')}, the button stays in the row while the page is open, for ten minutes at most. There is no ${g.w('Undo')} for the parts of a kit. In the scan window and on the ${g.w('Terminal')} it is there only for a piece with a serial number.</p>
 
 ${g.part(null, 'When something is lost')}

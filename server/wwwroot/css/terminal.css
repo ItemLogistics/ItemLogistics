@@ -62,6 +62,8 @@ body { overflow: hidden auto; }
 .scan-tile { min-height: 120px; border-radius: 18px; font-size: 1.4rem; }
 .scan-tile > .bi { font-size: 2.4rem; }
 .scan-one { min-height: 64px; border-radius: 14px; font-size: 1.2rem; }
+/* On a phone the views of the bar have their icon above the name, as the longest German one has no room beside it */
+@media (max-width: 599.98px) { .scan-all > .scan-one { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: .95rem; } }
 .scan-line, .scan-ask { font-size: 1.1rem; border-radius: 14px; }
 .term-co-item { font-size: 1.05rem; }
 /* A part in a machine: its text is long, the button goes below it */

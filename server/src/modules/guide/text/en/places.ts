@@ -134,7 +134,7 @@ ${g.steps([
     html`Click the button. It says what happens, for example ${g.w('Return from {0}, then into check', 'Anna Berger')} or ${g.w('From the shelf into check')}.`,
 ])}
 <p>If several people have the item, click ${g.w('Choose in the list')} and choose whose piece it is. Then click ${g.w('Put {0} into check at {1}', '1', 'Workbench')}.</p>
-<p>The loan ends as soon as the piece is in check. For a whole pile use ${g.see('scan-several')} and scan the label of the check place under ${g.w('Where to')}.</p>
+<p>The loan ends as soon as the piece is in check. For a whole pile use ${g.see('scan-several')} and scan the label of the check place under ${g.w('Where to')}, or use the view ${g.see('scan-tasks', g.w('Check In'))}.</p>
 <p><strong>Release a piece:</strong></p>
 ${g.steps([
     'Open the item or scan it.',

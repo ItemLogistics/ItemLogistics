@@ -1,5 +1,5 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
-// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs and scan-machine-form.test.mjs.
+// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs, scan-machine-form.test.mjs and scan-view-switch.test.mjs.
 import vm from 'node:vm';
 import { noQuantity, piecesFrom, webText } from './script-page.mjs';
 // An element as far as these scripts use it
@@ -18,6 +18,7 @@ export function element(tag = 'div', type = '', attributes = {}) {
         put(at, gone, ...more) { const { children } = this.parent; more.forEach(child => { child?.remove?.(); }); children.splice(children.indexOf(this) + at, gone, ...more); more.forEach(child => { child.parent = this.parent; }); },
         after(other) { this.put(1, 0, other); }, before(other) { this.put(0, 0, other); }, replaceWith(other) { this.put(0, 1, other); this.parent = null; }, remove() { if (this.parent) this.put(0, 1); this.parent = null; },
         contains: () => false, closest: () => null, querySelectorAll: () => [],
+        prepend(child) { child.remove(); this.children.unshift(child); child.parent = this; },
         appendChild(child) { child?.remove?.(); this.children.push(child); if (child) child.parent = this; return child; },
         setAttribute(name, value) { this.attributes[name] = String(value); },
         removeAttribute(name) { delete this.attributes[name]; },
@@ -53,7 +54,7 @@ export function load(names, more = {}) {
         ...more
     };
     page.window = page;
-    page.document = { body: element('body'), addEventListener() {}, createElement: tag => element(tag), createTextNode: text => { const node = element('#text'); node.own = text; return node; } };
+    page.document = { body: element('body'), addEventListener() {}, createElement: tag => element(tag), createTextNode: text => { const node = element('#text'); node.own = text; return node; }, ...more.byId && { getElementById: more.byId } };
     page.document.activeElement = page.document.body;
     page.keydown = keydown;
     vm.createContext(page);
@@ -153,11 +154,12 @@ export function several({ locked = '', answers = {}, target = null, timed = fals
 // from there], to the listeners in the browser's order. empty(field): emptied by hand. ms.at is the time of the page (event.timeStamp, performance.now()). A field that is
 // left tells of its change. settled() fails after a minute and the page stops waiting, so that the run ends.
 export const GONE = {};
-// install: the page has "Install parts" as well (#11).
-export function whole(codes, { statuses = () => null, keep, install = false, more = {} } = {}) {
+// install: the page has "Install parts" as well (#11). views: it has a place for the scan views (#462), whose scanSwitch is in more.
+// Or views is that place itself (ScanPageViews), for the scripts of the views (scan-view-switch.test.mjs).
+export function whole(codes, { statuses = () => null, keep, install = false, views = false, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], cleared = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : found.machine ? { machines: [found.machine] } : { items: [found] };
-    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js', 'scan-keys.js', 'scan-messages.js', 'scan-camera.js', 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
+    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js', 'scan-keys.js', 'scan-messages.js', 'scan-camera.js', ...views.root ? ['scan-views.js', 'scan-lines.js', 'scan-in.js', 'scan-out.js', 'scan-switch.js'] : [], 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, piecesFrom, noQuantity, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },
@@ -166,19 +168,21 @@ export function whole(codes, { statuses = () => null, keep, install = false, mor
         apiGet: url => find(decodeURIComponent(url.split('=')[1])).then(found => ({ items: [], client: null, location: null, locationGone: found === GONE, ...(found === GONE ? {} : known(found)) })),
         scanFeedback: { play: kind => played.push(kind), wake() {} }, ...more
     });
+    const all = el => [el, ...el.children.flatMap(all)], button = act => all(box).find(el => el.attributes['data-act'] === act);
     const box = element(), alertBox = element(), field = element('input', 'text'), pickBox = element();
     pickBox.querySelector = () => element('button');
     if (keep) box.dataset.keep = keep;
+    if (views.root) box.querySelector = selector => selector === '[data-act=send]' ? button('send') : null;    // asked for once the list is in the box
     let scans = null;
     const picked = page.clientPick(pickBox, {}, { changed: client => { if (scans && scans.on()) scans.client(client); }, failed() {} });
     scans = page.scanSeveral(box, { btn: 'btn', chosen: 'btn', remove: 'btn', input: 'in', big: 'btn', close: 'btn' }, {
         alert: (message, type) => { alertBox.textContent = message; alertBox.className = 'alert-' + type; messages.push(message); },
-        hide: () => alertBox.classList.add('d-none'), alertBox, picked, field, active: () => true, begin() {}, pick() {}, clear: () => cleared.push(messages.length), switched() {}, openKit() {}
+        hide: () => alertBox.classList.add('d-none'), alertBox, picked, field, active: () => true, begin() {}, pick() {}, clear: () => cleared.push(messages.length), switched() {}, openKit() {}, ...views && { views: views.root ? views : {} }
     });
     page.scans = scans;
     const { settled } = scans;
     scans.settled = () => Promise.race([settled(), new Promise((_, fail) => { setTimeout(() => fail(new Error('still waiting')), 60000).unref(); })]);
-    const all = el => [el, ...el.children.flatMap(all)], input = label => all(box).find(el => el.attributes['aria-label'] === label);
+    const input = label => all(box).find(el => el.attributes['aria-label'] === label);
     const who = input('Where to'), job = input('Job number');
     const tell = (el, e) => (el.listeners[e.type] || []).every(listener => { listener(e); return !e.stopped; });
     for (const el of [who, job].filter(Boolean)) {
@@ -209,7 +213,7 @@ export function whole(codes, { statuses = () => null, keep, install = false, mor
         const target = { dataset, disabled: button.disabled, closest: selector => selector === '[data-act]' ? target : at && { dataset: { i } } };
         box.listeners.click.forEach(listener => listener({ target }));
     };
-    const rows = () => inRows().map(el => el.textContent), button = act => all(box).find(el => el.attributes['data-act'] === act);
+    const rows = () => inRows().map(el => el.textContent);
     return { page, box, scans, picked, who, job, type, empty, ms, asked, played, messages, cleared, alertBox, find, click, rows, button };
 }
 // The keys of a scanner: gaps between the first keys, 8 ms between the others, then Enter

@@ -318,7 +318,11 @@ not in the list, the card over the list, a booking without an answer, also after
 view and what does not go along into the next one; and a phone in German with a camera, whose barcode detector is replaced.
 `t-scan-views-more` covers them beside other ways to work, with Installed Parts and Contracts on: a client chosen by hand, what no longer fits
 when it is scanned again, a full list, typing in the search field of the Terminal, "Install parts" and a contract before a change of view, the
-scan window closed and opened again, also during a booking, each answer after ten minutes, and the keyboard of a phone. Both use `scan-view-pages.mjs`.
+scan window closed and opened again, also during a booking, each answer after ten minutes, and the keyboard of a phone.
+`t-scan-views-in` covers Check In, in both places: its setting; no, one, several and many check places, also when they change or cannot be
+read while the page is open; what a row gets and its own switch; a machine that comes back with its parts; what is on the shelf; a box with
+two labels; what changed between the scan and the booking; a list without an answer; the keyboard alone; and a phone in German with a camera.
+All three use `scan-view-pages.mjs`.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

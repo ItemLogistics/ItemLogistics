@@ -11,6 +11,8 @@
 "unsafe-pages-admin/save-module-asset-number-off|admin|en|off:all": {"status":404,"type":"","body":""},
 "unsafe-pages-admin/save-module-machines-off|admin|de|off:all": {"status":404,"type":"","body":""},
 "unsafe-pages-admin/save-module-machines-off|admin|en|off:all": {"status":404,"type":"","body":""},
+"unsafe-pages-admin/save-module-scan-views-off|admin|de|off:all": {"status":404,"type":"","body":""},
+"unsafe-pages-admin/save-module-scan-views-off|admin|en|off:all": {"status":404,"type":"","body":""},
 "unsafe-pages-admin/save-module-lookup-off|admin|de|off:all": {"status":404,"type":"","body":""},
 "unsafe-pages-admin/save-module-lookup-off|admin|en|off:all": {"status":404,"type":"","body":""},
 "unsafe-pages-admin/save-module-search-off|admin|de|off:all": {"status":404,"type":"","body":""},

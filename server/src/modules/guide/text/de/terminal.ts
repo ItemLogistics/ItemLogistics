@@ -122,6 +122,7 @@ ${g.part(null, 'Eine Ansicht wählen')}
 <p>Auf dem Handy unten auf ${g.w('Scan')} tippen, sonst im Feld oben auf ${g.w('Open Camera')} oder ${g.w('Scan several')}. Beim ersten Mal bietet ${g.w('What is next?')} die Ansichten an:</p>
 ${g.table(['Ansicht', 'Wofür sie da ist'], [
     [g.w('Check Out'), 'Viele Artikel an eine Person ausgeben'],
+    [g.w('Check In'), 'Viele Artikel zurücknehmen, ins Lager oder in Prüfung'],
     [g.w('Everything'), html`Scannen wie ohne dieses Modul: ${g.w('One at a time')} oder ${g.see('scan-several', g.w('Scan several'))}, wo das Regal oder der Kunde entscheidet, was passiert`],
 ])}
 <p>Beim nächsten Mal öffnet sich dieselbe Ansicht. Jedes Gerät merkt sie sich für jedes Konto. Zum Wechseln auf eine andere Ansicht tippen, auf dem Handy auf ${g.w('Other view')}. Ein Scan wechselt die Ansicht nie.</p>
@@ -136,6 +137,18 @@ ${g.steps([
 ])}
 <p>Zurückgegeben wird hier nie etwas, auch nicht, solange das Feld für den Kunden leer ist. Die Schaltfläche sagt dann ${g.w('Scan or enter who gets it')}.</p>
 <p>Wird ein anderer Kunde gescannt, während Artikel warten, fragt die Seite, was gemeint ist. Die Artikel können zuerst ausgeliehen werden, alle an den anderen Kunden gehen, oder nichts ändert sich. Bis zur Antwort zählt kein Scan.</p>
+
+${g.part(null, 'Artikel zurücknehmen')}
+${g.steps([
+    html`${g.w('Check In')} öffnen.`,
+    html`${g.w('Back in stock')} oder ${g.w('Needs a check')} wählen. Gibt es mehrere Prüfplätze, einen davon wählen. Bei jedem steht, wie viele Stücke dort in Prüfung sind. Das Etikett eines Prüfplatzes zu scannen bewirkt dasselbe.`,
+    'Die Artikel nacheinander scannen. In jeder Zeile steht, wer den Artikel hatte und seit wann. Von wem er kommt, muss nur gewählt werden, wenn ihn mehrere Personen haben.',
+    html`Ist es bei einem Artikel anders, in seiner Zeile auf ${g.w('Needs a check')} tippen.`,
+    html`Die große Schaltfläche lesen, zum Beispiel ${g.w('{0} back in stock', 9)}, ${g.w('{0} to check at {1}', 1, 'Werkbank')}, und darauf tippen.`,
+])}
+<p>Die erste Wahl gilt auch für die vorher gescannten Artikel, eine spätere nur für die folgenden. Der Prüfplatz ist immer einer für die ganze Liste. Ohne ${g.see('check-places', 'einen Prüfplatz')} gibt es nichts zu wählen, und alles geht an seinen festen Platz zurück.</p>
+<p>Ein Artikel, der nicht ausgeliehen ist, wird keine Zeile. Mit ${g.w('From the shelf into check')} kann er trotzdem an den Prüfplatz. Ein Gerät kommt mit den Teilen zurück, die darin eingebaut sind.</p>
+<p>Was zuerst gewählt ist, legt ein Administrator unter ${g.path('Settings', 'Modules', 'Scan Views')} fest: ${g.w('Ask each time')}, ${g.w('Back in stock')} oder ${g.w('Needs a check')}.</p>
 
 ${g.part(null, 'Was nicht in der Liste steht')}
 <p>Manche Scans passen nicht, etwa ein schon ausgeliehener Artikel, ein Kit oder ein unbekannter Code. Unter der Liste stehen sie bei ${g.w('Not in the list')}, mit dem Grund. Die anderen Artikel lassen sich buchen, und die Namen bleiben danach stehen. Das Kreuz entfernt einen.</p>
