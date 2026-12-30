@@ -1,11 +1,11 @@
 // The scan views (#462) for the scripts of several pages: what a scan means in each (scan-views.js), what is not in the list
-// (scan-lines.js), the question about another client (scan-out.js) and the change between them (scan-switch.js). "Everything" is no view
-// of the list: it is the list as it always was, null.
+// (scan-lines.js), the question about another client (scan-out.js), the chooser of Check In (scan-in.js) and the change between them
+// (scan-switch.js). "Everything" is no view of the list: it is the list as it always was, null.
 
 /** What a list is for, as the server knows it (server/src/stock/scan-view.ts). */
 type ScanView = 'out' | 'in' | 'install' | 'takeout';
 
-/** What a scan is in a view: in the list, not in it, only a note, chosen (who gets it), or one of several to choose from. */
+/** What a scan is in a view: in the list, not in it, only a note, chosen (who gets it, or the check place), or one of several to choose from. */
 interface ScanJudged {
     is: 'row' | 'line' | 'note' | 'chosen' | 'choice';
     /** Why it is not in the list */
@@ -13,6 +13,8 @@ interface ScanJudged {
     /** The view that helps, and the prepared order it is set aside in */
     opens?: ScanView | 'review' | 'order' | 'everything';
     order?: OrderRef;
+    /** Check In: it lies on the shelf, and could go from there into check. */
+    isOnShelf?: boolean;
 }
 
 /** What a scan means in a view: the rule in tests/fixtures/scan-views.json. */
@@ -35,6 +37,10 @@ interface ScanLine {
     /** What "Details" shows; not there for an unknown code */
     item?: ItemStatus;
     machine?: ClientMachine;
+    isOnShelf?: boolean;
+    /** From the shelf into check: on its way, and what was sent, until the server has booked or refused it */
+    isSending?: boolean;
+    sent?: { body: ScanRequest; target: ScanTarget };
     /** The scans that stand on it: the counts of the camera, null for any other scan */
     scans: (ScanSeen | null)[];
 }
@@ -47,6 +53,10 @@ interface ScanLines {
     uncount(scan: ScanSeen): boolean;
     /** Reads the lines of an item again. */
     renew(id: number): void;
+    /** Says again what is wrong with each line when another view is open. */
+    judge(view: ScanView): void;
+    /** Whether one of them could go from the shelf into check. */
+    isOnShelf(): boolean;
     /** One text for labels that are not used here; null: none */
     note(text: string | null): void;
     size(): number;
@@ -61,6 +71,36 @@ interface ScanLinesHandlers {
     called(view: string): string;
     barred(): string;
     open(view: string, code: string): void;
+    /** Where what is on the shelf can go into check; null: nowhere, an empty name: not chosen yet */
+    intoCheck(line: ScanLine): { name: string } | null;
+    /** Puts one piece there; true: it is booked. */
+    put(line: ScanLine): Promise<boolean>;
+    /** The lines are on the page as they are now. */
+    drawn(): void;
+}
+
+/** The chooser of the view Check In. */
+interface ScanIn {
+    /** Asks the server for the check places. isAnew: also while an answer is on its way */
+    read(isAnew?: boolean): void;
+    draw(): void;
+    /** Where an empty list goes: to the check place used last, and as the setting says */
+    start(): ScanTarget | null;
+    /** The server has said which places there are. */
+    isKnown(): boolean;
+    /** The label of a check place was scanned. False: it was chosen already */
+    scanned(place: { id: number; name: string }): boolean;
+    /** Something was booked: how many are in check at each place is asked again. */
+    booked(): void;
+    intoCheck: ScanLinesHandlers['intoCheck'];
+    put: ScanLinesHandlers['put'];
+}
+interface ScanInHandlers {
+    /** The id of the check place used last on this device, and one that is used now */
+    last(): unknown;
+    use(place: number): void;
+    /** Whether a line in "Not in the list" waits for a place */
+    hasShelfLine(): boolean;
 }
 
 /** The question about a client scanned while the rows are for somebody else. */
@@ -125,6 +165,10 @@ interface ScanSwitch {
     /** Whether a row does not fit any more: it is a line now. */
     unfit(row: ScanRow): boolean;
     details(item: ItemStatus): void;
+    /** Where an empty list of Check In goes */
+    start(): ScanTarget | null;
+    /** The server refused the list as a whole. */
+    outdated(): void;
     drawn(): void;
     /** Booked: what is said, with how many scans are not in the list */
     done(message: string): string;
@@ -139,7 +183,9 @@ interface ScanSwitchList {
     list: ScanList;
     look: ScanLook;
     page: ScanPage;
+    /** The account the page is for, and its name */
     account: string;
+    name: string;
     on(): boolean;
     toggle(): void;
     /** The client that is kept: whom the list is for */

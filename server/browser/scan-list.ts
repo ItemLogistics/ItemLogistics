@@ -16,7 +16,9 @@
 // their way or without an answer are kept on this device (see keeping in scan-list-core.js).
 // What the list is for (#462) is its view: null for everything, as described here, else begin(view) says so while it is empty. Then
 // "Where to" is only what that view uses, and a row that does not fit the view any more goes: on.unfit(row). A row has the button
-// "Details": on.details(item). on.holds(): true while the list is not to be booked. on.drawn(): after each change. All optional.
+// "Details": on.details(item). on.holds(): true while the list is not to be booked. on.drawn(): after each change. In Check In the target is the check
+// place, with what a row is that nobody has answered (aim, answer): on.start() gives the one an empty list begins with. on.outdated(): the server refused
+// the list as a whole. All optional.
 // options.account, options.name: the account the page is for and its name. Every request about a list names the account;
 // the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
@@ -32,6 +34,7 @@
         var again: ScanRow | null = null;       // the row scanned once more, shown for a moment
         var sender = scanSending({ rows: function () { return rows; }, build: build, booked: booked, emptyList: emptyList, fill: fill, anew: anew, refused: refuse, changed: changed, draw: draw, renew: renew }, on, options);
         var view: ScanView | null = null;      // what the list is for (#462); null: everything
+        var answer: boolean | null = null;     // Check In: what somebody chose for the rows still to come, true for back in stock
         var busy = sender.busy;    // why the list cannot be changed now, or '' when it can
 
         var countBadge = h('span', { class: 'badge bg-secondary' }, '0');
@@ -143,6 +146,7 @@
                 case 'plus': row!.quantity++; row!.typed = null; break;
                 case 'whose': row!.recordId = +button.dataset.record!; break;
                 case 'moveall': row!.moveAll = !row!.moveAll; break;
+                case 'check': row!.toStock = pieces.toStock(row!, target) === false; break;
                 case 'into': list.setMachine(partsInto!.target(row!.item)!); return;
                 case 'details': if (on.details) on.details(row!.item); return;
                 default: return;
@@ -158,7 +162,7 @@
         // The list is another request with another choice
         if (service) servicePick!.add(service, function () { return target && target.clientId || null; }, { field: on.field, changed: changed, scan: on.scan && function (code) { on.scan!(code, '', undefined, false); } });
 
-        // In Check Out the first thing to say is who gets it, so those fields come before the list, else right after it
+        // In Check Out the first thing to say is who gets it, so those fields come before the list, else right after it. In Check In there are none of them
         var arranged: ScanView | null = null;
         function arrange() {
             var label = view === 'out' ? t('Client') : t('Where to'), fields = [machines ? whereTo.parentElement! : whereTo, placeBar, personBox, service && serviceBox, job];
@@ -167,14 +171,17 @@
             whereTo.textContent = label;
             who.setAttribute('aria-label', label);
             who.setAttribute('placeholder', view === 'out' ? t('Name or customer number…') : t('Name, customer number or shelf label…'));
-            if (view === 'out') fields.forEach(function (field) { if (field) head.before(field); });
+            if (view === 'in') fields.forEach(function (field) { if (field) field.remove(); });
+            else if (view === 'out') fields.forEach(function (field) { if (field) head.before(field); });
             else fields.reverse().forEach(function (field) { if (field) rowsBox.after(field); });
         }
         // The view of a list that was kept ends with it when the page has no views (their module was switched off)
         function ends() {
             if (!view || 'scanSwitch' in window || rows.length || emptied) return;
+            var wasBack = view === 'in';
             view = null;
             arrange();
+            if (wasBack) setTarget(null);    // its check place is not where the next list goes
         }
 
         // typing: the field already shows what was typed
@@ -238,8 +245,14 @@
             rows = emptied;
             emptied = null;
             clearTimeout(emptiedTimer!);
+            answerOpen();
             changed();
         }
+
+        // Check In: the first choice counts for every row that has no answer yet
+        function answerOpen() { if (answer !== null) rows.forEach(function (row) { if (row.toStock === undefined) row.toStock = answer!; }); }
+        // Where an empty list goes: in Check In as its setting says, again after every booking
+        function startOf(next: ScanView | null): ScanTarget | null { answer = null; return next === 'in' && on.start ? on.start() : null; }
 
         function draw() {
             empty.classList.toggle('d-none', rows.length > 0 || !!emptied);
@@ -282,7 +295,7 @@
         function booked(back: boolean) {
             rows = [];
             if (job) job.value = '';
-            setTarget(back ? base : null);
+            setTarget(view === 'in' ? startOf(view) : back ? base : null);
         }
 
         // A booking of an earlier page: the list as it was sent, and as the same request
@@ -300,6 +313,7 @@
         function anew(asks?: boolean) {
             requestId = newId();
             if (asks && target && target.machine) target.machine.asks = true;
+            if (on.outdated) on.outdated();
         }
 
         // Nothing was booked: why, under the button too. at: the row it is about, which is brought into view
@@ -330,6 +344,7 @@
                 } else {
                     if (rows.length >= MAX) { on.failed(t('At most {0} items fit in one list. Book these first.', MAX)); return false; }
                     rows.push({ item: item, quantity: 1, recordId: null, moveAll: false, error: null });
+                    answerOpen();
                 }
                 changed();
                 if (twice && on.twice) on.twice(t('S/N {0} is already in the list.', item.unit!.serialNumber));
@@ -374,7 +389,9 @@
             },
             // The client picked for everything: the list goes to them. Released, the list goes nowhere. Removing a shelf
             // goes back to them. keep: only remember them, the list keeps where it goes.
+            // Not in Check In: whoever is picked stays picked, and is there again in Check Out
             setClient: function (client, keep) {
+                if (view === 'in') return;
                 base = client ? { person: client.displayName, clientId: client.id } : null;
                 if (busy() || keep) return;
                 if (client) setTarget(base);
@@ -401,8 +418,18 @@
                 if (job) job.value = '';
                 arrange();
                 whoField.close();
-                setTarget(null);
+                setTarget(startOf(next));
             },
+            // Check In: the check place and what a row without an answer is, and the answer for these rows and those still to come
+            aim: function (next) { if (view === 'in' && !busy()) setTarget(next); },
+            answer: function (toStock) {
+                if (busy()) { on.failed(busy()); return; }
+                answer = toStock;
+                answerOpen();
+                changed();
+            },
+            answered: function () { return answer; },
+            isChecking: function () { return rows.some(function (row) { return isCounted(row) && pieces.toStock(row, target) === false; }); },
             // The rows of this item are read again, as something was done with it on its card
             renew: function (id) {
                 rows.forEach(function (row) {

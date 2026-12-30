@@ -134,7 +134,7 @@ ${g.steps([
     html`Auf die Schaltfläche klicken. Darauf steht, was geschieht, zum Beispiel ${g.w('Return from {0}, then into check', 'Anna Berger')} oder ${g.w('From the shelf into check')}.`,
 ])}
 <p>Haben mehrere Personen den Artikel, auf ${g.w('Choose in the list')} klicken und wählen, wer das Stück hatte. Dann auf ${g.w('Put {0} into check at {1}', '1', 'Werkbank')} klicken.</p>
-<p>Die Ausleihe endet, sobald das Stück in Prüfung ist. Für einen ganzen Stapel siehe ${g.see('scan-several')}. Dort unter ${g.w('Where to')} das Etikett des Prüfplatzes scannen.</p>
+<p>Die Ausleihe endet, sobald das Stück in Prüfung ist. Für einen ganzen Stapel siehe ${g.see('scan-several')}. Dort unter ${g.w('Where to')} das Etikett des Prüfplatzes scannen. Auch die Ansicht ${g.see('scan-tasks', g.w('Check In'))} ist dafür da.</p>
 <p><strong>Ein Stück freigeben:</strong></p>
 ${g.steps([
     'Den Artikel öffnen oder scannen.',

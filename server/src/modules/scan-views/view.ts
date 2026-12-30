@@ -8,6 +8,7 @@ const areOn = (ctx: PageContext): boolean => ctx.modules['scan-views'] === true;
 /** Which views there are, in their order. */
 const views = (t: PageContext['texts']['t']) => [
     { view: 'out', name: t('Check Out'), icon: 'bi-box-arrow-up-right' },
+    { view: 'in', name: t('Check In'), icon: 'bi-box-arrow-in-down' },
     { view: 'everything', name: t('Everything'), icon: 'bi-upc-scan' },
 ] as const;
 

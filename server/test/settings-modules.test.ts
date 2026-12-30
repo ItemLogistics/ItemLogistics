@@ -16,7 +16,7 @@ import { fingerprintLib, isBrowserScript } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'services', 'asset-number', 'machines', 'lookup', 'search', 'audit'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'services', 'asset-number', 'machines', 'scan-views', 'lookup', 'search', 'audit'];
 const LANGS = ['en', 'de'] as const;
 const OFF = ['asset-number', 'orders', 'services', 'software', 'scan-views'];
 /** As the contract test records the page: with every module on but those of the additional number (#457), of the prepared orders (#454), of the contracts (#461) and of the software (#459), which are off there as in a new installation. */
@@ -97,7 +97,7 @@ test('with its module off the list has no button to a section, and the section s
 test('each section loads its own script; an unknown or differently spelled section shows nothing', async (t) => {
     const { ask } = settingsApp(t);
     const scripts: Record<string, string[]> = { sds: ['/js/settings-lookups.js', '/js/settings-sds.js'], lookup: ['/js/settings-lookups.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
-        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], services: [], 'asset-number': [], machines: [], search: [], audit: ['/js/settings-audit.js'] };
+        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [], services: [], 'asset-number': [], machines: [], 'scan-views': [], search: [], audit: ['/js/settings-audit.js'] };
     for (const name of SECTIONS) assert.deepEqual(ownScripts(await (await ask(section(name))).text()), scripts[name], name);
     assert.deepEqual(ownScripts(await (await ask('?tab=modules')).text()), []);
     const nothing = contentOf(await (await ask(section('nothing'))).text());

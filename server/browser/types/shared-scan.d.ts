@@ -22,6 +22,8 @@ interface ScanTarget {
     person?: string;
     clientId?: number | null;
     machine?: ScanMachine;
+    /** Only in Check In (#462): what a row is that has no answer of its own, back in stock or into check; not there: that is asked */
+    toStock?: boolean;
 }
 
 /** Pieces that are out together, or on the shelf (id 0): the answer to whose pieces a row means. */
@@ -55,6 +57,8 @@ interface ScanRow {
     recordId?: number | null;
     /** All pieces move, not only those that come back. */
     moveAll?: boolean;
+    /** Only in Check In (#462): back to its usual place, or into check; undefined: nobody has said it */
+    toStock?: boolean;
     /** What was typed as the quantity and is none: the list is not sent before it is put right */
     typed?: string | null;
     /** What the server said about it */
@@ -84,12 +88,14 @@ interface ScanMeaning {
     here?: boolean;
     /** From the shelf without having been chosen */
     unsaid?: boolean;
+    /** Only in Check In (#462): nobody has said whether it needs a check, or where */
+    isOpen?: boolean;
 }
 
 /** The body of POST /api/scan/move. The account the page is for is not in it: that goes as the header X-Scan-Account. */
 interface ScanRequest {
     requestId: string;
-    rows: { itemId: number; quantity: number; recordId: number | null; moveAll: boolean; unitId?: number }[];
+    rows: { itemId: number; quantity: number; recordId: number | null; moveAll: boolean; unitId?: number; toStock?: boolean }[];
     locationId: number | null;
     check: boolean | null;
     to: string | null;
@@ -181,7 +187,8 @@ interface ScanListCore {
     buttonText(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): string;
     /** Whether nobody has said yet who gets it. */
     isOpen(target: ScanTarget | null, view?: ScanView | null): boolean;
-    doneText(n: number, target: ScanTarget | null): string;
+    /** body: what was sent, for a list that says how much of it goes into check */
+    doneText(n: number, target: ScanTarget | null, body?: ScanRequest): string;
     request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null, view?: ScanView | null): ScanRequest;
     /** The requests about a list, in the name of the account the page is for */
     requests(account: string, accountName: string): ScanRequests;
@@ -235,6 +242,14 @@ interface ScanPieces {
     offered(ask: ScanGroup[]): ScanGroup[] | null;
     notThere(item: ItemFigures): string;
     isLost(unit: UnitName): string;
+    /** Why a piece that is on this checkout is not on the shelf, as the server says it */
+    heldBy(item: ItemFigures, group: ScanGroup | CheckoutRecord): string;
+    /** Somebody has it: it is not in check, installed or set aside. */
+    isLoan(group: ScanGroup | CheckoutRecord): boolean;
+    /** Check In: whether a row goes back to its usual place; undefined: nobody has said it */
+    toStock(row: Pick<ScanRow, 'toStock'>, target: ScanTarget | null): boolean | undefined;
+    /** meaning of a row in Check In */
+    comesBack(row: ScanRow, target: ScanTarget | null): ScanMeaning;
     where(row: Pick<ScanRow, 'item' | 'told'>, groups: ScanGroup[]): ScanPieceWhere;
     /** Why a free piece is not on the shelf; nothing: it may be there. */
     away(item: ItemFigures): string | null | undefined;
@@ -365,6 +380,11 @@ interface ScanList {
     begin(view: ScanView | null): void;
     /** Reads the rows of an item again. */
     renew(id: number): void;
+    /** Check In: the check place and what a row without an answer is; the answer for such rows and for those to come, and what it is; whether a row goes into check */
+    aim(target: ScanTarget | null): void;
+    answer(toStock: boolean): void;
+    answered(): boolean | null;
+    isChecking(): boolean;
     /** How many it books, whether it could be booked now, and books it */
     count(): number;
     isReady(): boolean;

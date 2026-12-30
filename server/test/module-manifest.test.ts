@@ -77,6 +77,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         'services.name text module.services.name "" ..40',
         'asset-number.name text module.asset-number.name "" ..40',
         'machines.ask switch module.machines.ask false',
+        'scan-views.returns choice module.scan-views.returns "ask" ask|stock|check',
         'email.host text module.email.smtpHost "" ..253',
         'email.port number module.email.smtpPort 587 1..65535',
         'email.security choice module.email.smtpSecurity "starttls" starttls|tls|none',

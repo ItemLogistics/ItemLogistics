@@ -558,6 +558,9 @@
 <small>
 "Separate views for scanning, each for one task, such as checking out."
 </small>
+<small class="il-mod-hint">
+"Enable to configure"
+</small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="scan-views">

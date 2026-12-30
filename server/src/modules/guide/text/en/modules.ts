@@ -22,7 +22,7 @@ ${g.table(['Module', 'What it is for', 'On at first'], [
     [g.see('public-api', g.w('Public API')), 'Other systems read the stock and book usage', g.no],
     [g.see('kits', g.w('Kits & Bundles')), 'Several items handed out together', g.no],
     [g.see('installed-parts', g.w('Installed Parts')), 'Memory, disks and other parts inside machines', g.no],
-    [g.see('scan-tasks', g.w('Scan Views')), 'A view for each task while scanning, such as checking out', g.no],
+    [g.see('scan-tasks', g.w('Scan Views')), 'A view for each task while scanning, such as checking out and in', g.no],
     [g.see('prepared-orders', g.w('Prepared Orders')), 'Items set aside for a client before they are handed over', g.no],
     [g.see('contracts', g.w('Contracts')), 'What is agreed with clients, such as maintenance or software updates', g.no],
     [g.see('software', g.w('Software')), 'Which software and licences are on which device, with their end, seats and keys', g.no],

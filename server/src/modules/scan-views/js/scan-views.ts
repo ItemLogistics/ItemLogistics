@@ -2,9 +2,9 @@
 // (server/src/stock/scan-view.ts). It only says which places fit a view. Whether a quantity is too high, a serial number is missing or a
 // question is open is judged as ever (meaning in scan-list-core.js): such a row stays in the list and keeps its button off.
 //
-// judge(view, found): what was scanned is a row of the list, a line in "Not in the list", a note, whom the list is for, or one of several
+// judge(view, found): what was scanned is a row of the list, a line in "Not in the list", a note, whom or which place the list is for, or one of several
 // to choose from first. unfit(view, row): the same for a row that is there: the line it becomes, or null while it fits. says: why;
-// opens: the view that helps, or "order" with the prepared order the piece is set aside in.
+// opens: the view that helps, or "order" with the prepared order the piece is set aside in. isOnShelf: it could go from there into check.
 window.scanViews = (function () {
     /** Where something is when it is not on the shelf, and what helps then */
     function held(record: ScanGroup | CheckoutRecord | null | undefined): Pick<ScanJudged, 'opens' | 'order'> {
@@ -30,14 +30,34 @@ window.scanViews = (function () {
         return item.itemType === 0 || item.availableQuantity > 0 ? null : line(t('Only {0} available. Cannot check out {1}.', 0, row.quantity));
     }
 
-    // Only Check Out has a list so far. A list for another view comes from a newer page, and is sent as it was kept
-    function unfit(view: ScanView, row: ScanRow): ScanJudged | null { return view === 'out' ? handedOut(row) : null; }
+    // Check In: only what somebody has comes back
+    function broughtBack(row: ScanRow): ScanJudged | null {
+        var item = row.item, unit = item.unit, groups = scanListCore.groupsOf(item), isLoan = scanPieces.isLoan;
+        if (item.itemType !== 1) return line(item.itemType === 2 ? t('{0} is a kit. Open the kit to check it out or return it.', item.name) : t('Consumables are not returned here.'));
+        var no = t('{0} is not checked out.', scanPieces.title(item));
+        if (!unit) {
+            if (item.serials || groups.some(isLoan)) return null;
+            // Nothing is left but what a prepared order has
+            if (scanListCore.free(item) < 1 && groups.length && groups.every(scanPieces.inOrder)) return line(scanPieces.aside(item, groups[0]!).problem!, held(groups[0]));
+            return { ...line(no), isOnShelf: scanListCore.free(item) > 0 };
+        }
+        var m = scanPieces.meaning(row, null, groups), where = scanPieces.where(row, groups), at = unit.record || (m.record && m.record.id ? m.record : null) || where.held;
+        if (unit.state === 'lost' || unit.state === 'removed') return line(m.problem!);
+        if (at) return isLoan(at) ? null : line(scanPieces.heldBy(item, at), held(at));
+        // On the shelf: for certain, or somebody has just said so
+        if (where.sure === null || m.record) return { ...line(no), isOnShelf: !unit.canBe && item.availableQuantity > 0 };
+        // It can be at several places, and is asked about if somebody can have it
+        return where.of ? where.of.some(isLoan) ? null : line(no) : line(where.problem!);
+    }
+
+    // A list for a view that is not here comes from a newer page, and is sent as it was kept
+    function unfit(view: ScanView, row: ScanRow): ScanJudged | null { return view === 'out' ? handedOut(row) : view === 'in' ? broughtBack(row) : null; }
 
     function judge(view: ScanView, found: Found | FoundNothing | null): ScanJudged {
         if (!found || found.unknown || found.length === 0) return line(t('No item found.'), { opens: 'everything' });
         if (found.length) return { is: 'choice' };
-        if (found.displayName) return { is: 'chosen' };
-        if (found.contents) return { is: 'note', says: t('This location is not used in this view.') };
+        if (found.displayName) return view === 'out' ? { is: 'chosen' } : { is: 'note', says: t('Clients are not used in this view.') };
+        if (found.contents) return view === 'in' && found.check ? { is: 'chosen' } : { is: 'note', says: t('This location is not used in this view.') };
         if (found.machine) return line(t("This is a client's machine."));
         return unfit(view, { item: found as FoundItem, quantity: 1 }) || { is: 'row' };
     }

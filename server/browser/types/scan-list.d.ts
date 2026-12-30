@@ -34,6 +34,10 @@ interface ScanListHandlers {
     holds?(): boolean;
     drawn?(): void;
     details?(item: ItemStatus): void;
+    /** Where an empty list of Check In goes. */
+    start?(): ScanTarget | null;
+    /** The server refused the list as a whole: what it goes by may have changed. */
+    outdated?(): void;
 }
 interface ScanListOptions {
     /** With the field for the job number */

@@ -52,6 +52,8 @@ window.scanSeveral = function (box, look, page) {
         holds: function () { return !!views && views.isHeld(); },
         drawn: function () { if (views) views.drawn(); },
         details: function (item) { if (views) views.details(item); },
+        start: function () { return views && views.start(); },
+        outdated: function () { if (views) views.outdated(); },
         twice: say,
         // A scanner typed into "Where to" or the job number: it is a scan like any other
         // into: typed into "Where to", where the number of a machine is where the list goes (#11), unless what was typed there before is
@@ -339,7 +341,7 @@ window.scanSeveral = function (box, look, page) {
     }
     scanKeys(function () { return on && page.active(); }, { code: code, typed: typed, field: page.field, enter: book });
     if (page.views && window.scanSwitch)
-        views = window.scanSwitch({ list: list, look: look, page: page, account: box.dataset.account || '', on: function () { return on; }, toggle: toggle, client: client,
+        views = window.scanSwitch({ list: list, look: look, page: page, account: box.dataset.account || '', name: box.dataset.name || '', on: function () { return on; }, toggle: toggle, client: client,
             booked: function () { return booked; }, sound: sound, send: box.querySelector<HTMLButtonElement>('[data-act=send]')! });
 
     return {

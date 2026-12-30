@@ -13,7 +13,7 @@ test('twenty-one modules, each key once in lower case, with a name, a descriptio
         assert.match(m.icon, /^bi-[a-z0-9-]+$/, m.key);
     }
     assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup', 'reports', 'labels', 'search', 'audit']);
-    assert.deepEqual(MODULES.filter((m) => !hasScreen(m)).map((m) => m.key), ['jobs', 'orders', 'software', 'scan-views', 'reports', 'labels']);
+    assert.deepEqual(MODULES.filter((m) => !hasScreen(m)).map((m) => m.key), ['jobs', 'orders', 'software', 'reports', 'labels']);
 });
 
 test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" count', (t) => {

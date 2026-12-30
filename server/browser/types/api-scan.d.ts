@@ -45,6 +45,17 @@ interface ScanAnswer {
     machines?: ClientMachine[];
 }
 
+/** GET /api/scan/views: what the scan views can offer. */
+interface ScanViewsOffered {
+    /** The check places by name, each with how many pieces are in check there */
+    places: { id: number; name: string; inCheck: number }[];
+    /** Whether anything is in check, and in a machine */
+    inCheck: boolean;
+    installed: boolean;
+    /** The setting what happens to returned items */
+    returns: 'ask' | 'stock' | 'check';
+}
+
 /** 200 of POST /api/scan/move */
 interface ScanMoved {
     rows: number;

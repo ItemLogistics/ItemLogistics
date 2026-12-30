@@ -1,5 +1,6 @@
 // The scan views of a page (#462): the tiles, the bar, which view is open and the way from one to the other. What a scan means in a view is in
-// scan-views.js, what is not in the list in scan-lines.js, the question about another client in scan-out.js. Used by scan-several.js, which
+// scan-views.js, what is not in the list in scan-lines.js, the question about another client in scan-out.js, the chooser of
+// Check In in scan-in.js. Used by scan-several.js, which
 // has the list, for the scan window and the Terminal. Without this script, while the module is off, both are as ever.
 //
 // "everything" is no view of the list: it is the page as it always was, one at a time or "Scan several". The list belongs to the view it was
@@ -14,7 +15,7 @@ window.scanSwitch = function (several) {
 
     // ── What is remembered on this device, for each account. It stays after signing out, as light and dark does ──
     const KEY = `it-scan-view-${several.account}`;
-    function kept(): { view?: unknown } {
+    function kept(): { view?: unknown; place?: unknown } {
         try {
             const read: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
             return read !== null && typeof read === 'object' ? read : {};
@@ -25,8 +26,8 @@ window.scanSwitch = function (several) {
         const { view } = kept();
         return typeof view === 'string' && has(view) ? view as 'everything' | ScanView : null;
     }
-    function remember(view: string) {
-        try { localStorage.setItem(KEY, JSON.stringify({ ...kept(), view })); } catch { /* chosen anew next time */ }
+    function remember(what: { view: string } | { place: number }) {
+        try { localStorage.setItem(KEY, JSON.stringify({ ...kept(), ...what })); } catch { /* chosen anew next time */ }
     }
 
     // ── Rows that wait, or a booking without an answer, keep the view ──
@@ -45,7 +46,10 @@ window.scanSwitch = function (several) {
         element('scan-now').textContent = called(next);
         element('scan-now-icon').className = tileOf(next)?.querySelector('i')?.className ?? '';
         on.title?.(next === 'tiles' ? t('What is next?') : isChosen ? called(next) : null);
-        lineBox.classList.toggle('d-none', list.view() === null);
+        const view = list.view();
+        lineBox.classList.toggle('d-none', view === null);
+        if (view !== null) lines.judge(view);
+        if (next === 'in') chooser.read();    // also when only the rows that wait are shown again (listed)
     }
     /** The list of today's window begins anew, unless its own rows wait. */
     function everything(isChosen: boolean) {
@@ -59,7 +63,7 @@ window.scanSwitch = function (several) {
         // Off and on again: what is still being looked up is named, and goes into neither list
         if (several.on() && (list.view() !== view || mode !== view)) several.toggle();
         const isOn = several.on(), client = page.picked.get();
-        if (!isOn && !waits()) list.begin(view);
+        if ((!isOn || view === 'in') && !waits()) list.begin(view);    // Check In begins as its setting says, also when it is opened again
         show(view, true);
         if (!isOn) several.toggle();    // the client that is kept comes with it
         // Opened again as it was left: the client is the one that is kept by now, or nobody. A typed name stays
@@ -79,7 +83,7 @@ window.scanSwitch = function (several) {
         }
         closeCard();
         if (mode !== view) open(view);
-        remember(view);
+        remember({ view });
         focus();
         return true;
     }
@@ -112,8 +116,15 @@ window.scanSwitch = function (several) {
         judge: (item) => scanViews.judge(list.view() ?? 'out', item as FoundItem),
         details: (line) => { if (line.machine) openCard(line.machine); else openCard(null, line.item!.id, line.item!.unit); },
         has, called, barred: why,
-        open: (view, code) => { if (change(view as 'everything' | ScanView)) on.bring(code); }
+        open: (view, code) => { if (change(view as 'everything' | ScanView)) on.bring(code); },
+        intoCheck: (line) => chooser.intoCheck(line),
+        put: (line) => chooser.put(line),
+        drawn: () => chooser.draw()    // a line on the shelf needs a place as well
     });
+    // The chooser of Check In stands above the list
+    const chooserBox = h('div', { class: 'scan-in d-none' });
+    several.send.parentElement!.prepend(chooserBox);
+    const chooser = scanIn(several, chooserBox, { last: () => kept().place, use: (place) => remember({ place }), hasShelfLine: () => lines.isOnShelf() });
     const keyOf = (item: ItemStatus) => `item ${item.id} ${item.unit?.id ?? 0}`;
 
     function put(is: ScanJudged, found: Found | FoundNothing | null, query: string | null | undefined, from: ScanFrom, label?: ScanSeen | null) {
@@ -122,7 +133,7 @@ window.scanSwitch = function (several) {
         if (label) takeBack(label, item!);
         // The label with the SKU of a box: its piece can still be read (sameBox in scan-camera.js)
         if (from.camera && item?.serials && !item.unit) from.seen!.list = several.booked();
-        const isNew = lines.add({ key: item ? keyOf(item) : machine ? `machine ${machine.id}` : `code ${name}`, name, says: is.says ?? '', opens: is.opens, order: is.order, code: query || name, item, machine }, from.seen ?? null);
+        const isNew = lines.add({ key: item ? keyOf(item) : machine ? `machine ${machine.id}` : `code ${name}`, name, says: is.says ?? '', opens: is.opens, order: is.order, isOnShelf: is.isOnShelf, code: query || name, item, machine }, from.seen ?? null);
         // A label that stays in front of the camera is quiet
         if (isNew || !from.camera) several.sound('bad');
     }
@@ -172,8 +183,7 @@ window.scanSwitch = function (several) {
     return {
         open(how) {
             closeCard();
-            // Nobody waits for it: only a page that is older than the settings has to know
-            apiFetch('/api/scan/views').then((answer) => { if (answer.status === 404) showToast(t('This page is out of date. Reload it and try again.'), 'warning'); }).catch(() => { /* said when something is booked */ });
+            chooser.read(true);    // nobody waits for it
             const last = remembered(), own = list.view();
             // The rows that wait come first, whatever is remembered
             if (waits() && own !== null) listOf(own);
@@ -211,7 +221,8 @@ window.scanSwitch = function (several) {
             several.client(page.picked.get());
         },
         holds: () => out.isOpen() ? t('Not taken. Scan it again.') : '',
-        isHeld: () => out.isOpen() || isCard,
+        // Check In also waits for the check places
+        isHeld: () => out.isOpen() || isCard || list.view() === 'in' && !chooser.isKnown(),
         scanned: closeCard,
         take(found, query, from, label, late) {
             const view = list.view();
@@ -220,6 +231,10 @@ window.scanSwitch = function (several) {
             // Names that are only similar: whoever typed can choose, a code that was scanned is unknown
             const is = scanViews.judge(view, found?.length && found[0]!.similar && !from.isByHand ? null : found);
             if (is.is === 'row' || is.is === 'choice') return 'go';
+            if (is.is === 'chosen' && view === 'in') {
+                if (chooser.scanned(found as FoundLocation) || !from.camera) several.sound('ok');
+                return 'done';
+            }
             if (is.is === 'chosen') {
                 const target = list.target(), client = found as FoundClient;
                 if (late || list.size() === 0 || !target?.person || target.clientId === client.id) return 'client';
@@ -260,8 +275,11 @@ window.scanSwitch = function (several) {
             return true;
         },
         details: (item) => openCard(null, item.id, item.unit),
+        start: chooser.start,
+        outdated() { if (list.view() === 'in') chooser.read(true); },
         drawn() {
             out.draw();
+            chooser.draw();
             lines.draw();    // whether another view can be opened
         },
         done(message) {
@@ -272,6 +290,7 @@ window.scanSwitch = function (several) {
         booked() {
             const next = out.next();
             if (next) page.picked.set(next);
+            if (list.view() === 'in') chooser.booked();
         },
         failed: out.failed,
         size: () => lines.size()

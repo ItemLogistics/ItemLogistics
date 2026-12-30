@@ -558,6 +558,9 @@
 <small>
 "Eigene Ansichten beim Scannen, jede für eine Aufgabe, zum Beispiel das Ausleihen."
 </small>
+<small class="il-mod-hint">
+"Zum Einrichten aktivieren"
+</small>
 </span>
 <form action="/Settings?handler=ToggleModule" method="post">
 <input name="key" type="hidden" value="scan-views">
