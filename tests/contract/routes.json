@@ -169,6 +169,7 @@
 {"method":"GET","path":"/api/scan","kind":"minimal","handler":"modules/stock/read-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/scan/move","kind":"minimal","handler":"modules/stock/scan-routes.ts","auth":"cookie","roles":[],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/scan/move/{requestId}","kind":"minimal","handler":"modules/stock/scan-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
+{"method":"GET","path":"/api/scan/views","kind":"minimal","handler":"modules/scan-views/routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/sds","kind":"minimal","handler":"modules/sds/routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/sds/cache/clear","kind":"minimal","handler":"modules/sds/routes.ts","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/sds/item/{itemId:int}","kind":"minimal","handler":"modules/sds/routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},

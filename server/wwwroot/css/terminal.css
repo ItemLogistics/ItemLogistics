@@ -57,6 +57,12 @@ body { overflow: hidden auto; }
     .term-listing #term-alert { max-height: 4rem; }
     .term-listing #term-alert .scan-kit-line .term-btn { min-height: 32px; padding: 0 .75rem; }
 }
+/* The scan views (#462): windows.css, in the sizes of this page */
+#scan-tiles > h3 { font-family: var(--il-font-head); font-size: 1.4rem; }
+.scan-tile { min-height: 120px; border-radius: 18px; font-size: 1.4rem; }
+.scan-tile > .bi { font-size: 2.4rem; }
+.scan-one { min-height: 64px; border-radius: 14px; font-size: 1.2rem; }
+.scan-line, .scan-ask { font-size: 1.1rem; border-radius: 14px; }
 .term-co-item { font-size: 1.05rem; }
 /* A part in a machine: its text is long, the button goes below it */
 .term-co-item[data-record] > .btn { margin-left: auto; }

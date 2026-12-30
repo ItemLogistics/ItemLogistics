@@ -26,6 +26,14 @@ interface ScanListHandlers {
     notice?(message: string): void;
     /** A piece was scanned that is in the list. */
     twice?(message: string): void;
+
+    // For the scan views (#462), only while the list is for one of them
+    /** Whether the row does not fit the view any more: it goes. */
+    unfit?(row: ScanRow): boolean;
+    /** Not to be booked now, whatever its rows say */
+    holds?(): boolean;
+    drawn?(): void;
+    details?(item: ItemStatus): void;
 }
 interface ScanListOptions {
     /** With the field for the job number */

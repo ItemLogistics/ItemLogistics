@@ -34,7 +34,7 @@ const old = { public: stored('public.view.enabled'), currency: stored('module.co
 setting('public.view.enabled', 'true'); db('update InventoryItems set IsPublic=1');
 setting('module.cost.currency', CURRENCY);
 const MODULES = { sds: false, cost: false, forecast: false, webhooks: false, api: false, kits: false, jobs: false, orders: false, services: false, software: false, numbers: false,
-  'asset-number': false, maintenance: false, machines: false, email: false, lookup: true, reports: true, labels: true, search: true, audit: true };      // the key and the default of each module (ModuleRegistry)
+  'asset-number': false, maintenance: false, machines: false, 'scan-views': false, email: false, lookup: true, reports: true, labels: true, search: true, audit: true };      // the key and the default of each module (ModuleRegistry)
 
 // Script errors, console errors (but the blocked way out of the test browser, and the refusal a step asks for while
 // w.refused holds its status) and answers 400 of every page of a context

@@ -230,6 +230,8 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/software/checked', roles: 'Admin,Manager,Staff', module: 'software' },
     { method: 'POST', pattern: '/api/software/renew', roles: WRITERS, module: 'software' },
     { method: 'POST', pattern: '/api/software/quiet', roles: WRITERS, module: 'software' },
+    // The scan views (#462)
+    { method: 'GET', pattern: '/api/scan/views', roles: 'Admin,Manager,Staff', module: 'scan-views' },
     { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
     // Kits and maintenance (step 10e)
     { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN, module: 'kits' },

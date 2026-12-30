@@ -101,6 +101,8 @@ interface ScanRequest {
     intoUnitId?: number;
     intoClientMachineId?: number;
     comesBack?: boolean;
+    /** What the list is for (#462); not there: everything, as ever */
+    view?: ScanView;
 }
 
 /** A booking on its way or without an answer, kept on this device. */
@@ -173,11 +175,14 @@ interface ScanListCore {
     DAYS: number;
     PREFIX: string;
     keeping: ScanKeeping;
-    meaning(row: ScanRow, target: ScanTarget | null): ScanMeaning;
-    count(rows: ScanRow[], target: ScanTarget | null): number;
-    buttonText(rows: ScanRow[], target: ScanTarget | null): string;
+    /** view, here and below: what the list is for (#462); without one as ever */
+    meaning(row: ScanRow, target: ScanTarget | null, view?: ScanView | null): ScanMeaning;
+    count(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): number;
+    buttonText(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): string;
+    /** Whether nobody has said yet who gets it. */
+    isOpen(target: ScanTarget | null, view?: ScanView | null): boolean;
     doneText(n: number, target: ScanTarget | null): string;
-    request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null): ScanRequest;
+    request(requestId: string, rows: ScanRow[], target: ScanTarget | null, jobNumber: string | null, serviceId?: number | null, view?: ScanView | null): ScanRequest;
     /** The requests about a list, in the name of the account the page is for */
     requests(account: string, accountName: string): ScanRequests;
     /** What the page says about the bookings that are open; null: nothing. */
@@ -186,7 +191,7 @@ interface ScanListCore {
     h<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, attributes?: ElementAttributes | null, ...children: ElementChild[]): HTMLElementTagNameMap[Tag];
     icon(name: string): HTMLElement;
     isCounted(row: ScanRow): boolean;
-    rowNode(row: ScanRow, at: number, target: ScanTarget | null, look: ScanLook, locked: boolean): HTMLElement;
+    rowNode(row: ScanRow, at: number, target: ScanTarget | null, look: ScanLook, locked: boolean, view?: ScanView | null): HTMLElement;
     /** The buttons to choose which group is meant. */
     choices(meaning: ScanMeaning, look: Pick<ScanLook, 'btn' | 'chosen'>): HTMLElement;
     flash(node: HTMLElement): void;
@@ -238,7 +243,7 @@ interface ScanPieces {
     question(item: ItemFigures): string;
     meaning(row: Omit<ScanRow, 'quantity'>, target: ScanTarget | null, groups: ScanGroup[]): ScanMeaning;
     /** Takes off the rows by SKU what is in the list by serial number. */
-    lower(rows: ScanRow[], target: ScanTarget | null): void;
+    lower(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): void;
     without(rows: ScanRow[], unitId: number): ScanRow[];
     lessText(row: ScanRow): string;
 }
@@ -335,6 +340,8 @@ interface ScanList {
     add(item: ItemStatus, scan?: ScanSeen): boolean;
     /** Takes back what this scan counted. */
     uncount(item: ItemStatus, scan: ScanSeen): void;
+    /** The row of this item or piece goes: it was scanned again and does not fit the view any more. */
+    without(item: ItemStatus): void;
     setPlace(location: LocationFound): boolean;
     setMachine(machine: ScanMachine): boolean;
     /** keep: "Where to" stays when it has something else than a client. */
@@ -352,6 +359,17 @@ interface ScanList {
     lockedScan(): string;
     /** Shows a booking left open by an earlier page. */
     reopen(): ScanOpenText | null;
+    /** What it is for (#462); null: everything */
+    view(): ScanView | null;
+    /** An empty list begins for this, with a "Where to" of its own. */
+    begin(view: ScanView | null): void;
+    /** Reads the rows of an item again. */
+    renew(id: number): void;
+    /** How many it books, whether it could be booked now, and books it */
+    count(): number;
+    isReady(): boolean;
+    send(): void;
+    draw(): void;
 }
 
 /** Where a code comes from (scan-several.js take). */
@@ -370,6 +388,8 @@ interface ScanFrom {
     /** Typed into "Where to"; typed: by hand */
     into?: boolean;
     typed?: boolean;
+    /** Typed by hand anywhere: whoever did it can choose among similar names. */
+    isByHand?: boolean;
 }
 
 /** What the page does around the list. */
@@ -386,6 +406,8 @@ interface ScanPage {
     switched(on: boolean): void;
     openKit(kitId: number): void;
     done?(): void;
+    /** For the scan views, while their module is on (#462) */
+    views?: ScanPageViews;
 }
 
 /** "Scan several" of a page. */
@@ -413,6 +435,8 @@ interface ScanSeveral {
     one(): void;
     /** Names a booking that is open while one item is shown. */
     held(): void;
+    /** The scan views (#462); null while their module is off */
+    views: ScanSwitch | null;
 }
 type ScanSeveralMaker = (box: HTMLElement, look: ScanLook, page: ScanPage) => ScanSeveral;
 

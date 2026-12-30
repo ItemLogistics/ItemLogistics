@@ -14,6 +14,9 @@
 // is not an error. on.twice(message): optional, a piece with a serial number was scanned that is in the list; it counts
 // once. options.jobs: with the field for the job number. options.keep: the key under which the bookings on
 // their way or without an answer are kept on this device (see keeping in scan-list-core.js).
+// What the list is for (#462) is its view: null for everything, as described here, else begin(view) says so while it is empty. Then
+// "Where to" is only what that view uses, and a row that does not fit the view any more goes: on.unfit(row). A row has the button
+// "Details": on.details(item). on.holds(): true while the list is not to be booked. on.drawn(): after each change. All optional.
 // options.account, options.name: the account the page is for and its name. Every request about a list names the account;
 // the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
@@ -27,7 +30,8 @@
         var refused: string | null = null;     // why the last booking was refused, under the button
         var emptied: ScanRow[] | null = null, emptiedTimer: number | null = null;    // the rows before "Empty the list", for a short while
         var again: ScanRow | null = null;       // the row scanned once more, shown for a moment
-        var sender = scanSending({ rows: function () { return rows; }, build: build, booked: booked, emptyList: emptyList, fill: fill, anew: anew, refused: refuse, changed: changed, draw: draw }, on, options);
+        var sender = scanSending({ rows: function () { return rows; }, build: build, booked: booked, emptyList: emptyList, fill: fill, anew: anew, refused: refuse, changed: changed, draw: draw, renew: renew }, on, options);
+        var view: ScanView | null = null;      // what the list is for (#462); null: everything
         var busy = sender.busy;    // why the list cannot be changed now, or '' when it can
 
         var countBadge = h('span', { class: 'badge bg-secondary' }, '0');
@@ -55,11 +59,11 @@
         var discardButton = h('button', { type: 'button', class: look.remove + ' w-100 mt-2 d-none', 'data-act': 'discard' }, t('Discard'));
         var note = h('div', { class: 'd-none', role: 'status', 'data-note': true });
 
+        var head = h('div', { class: 'd-flex align-items-center justify-content-between gap-2 mb-2' },
+            h('div', { class: 'fw-semibold fs-5' }, t('Scanned items'), ' ', countBadge),
+            h('button', { type: 'button', class: look.btn + ' px-3', 'data-act': 'clear' }, t('Empty the list')));
         box.replaceChildren(
-            h('div', { class: 'd-flex align-items-center justify-content-between gap-2 mb-2' },
-                h('div', { class: 'fw-semibold fs-5' }, t('Scanned items'), ' ', countBadge),
-                h('button', { type: 'button', class: look.btn + ' px-3', 'data-act': 'clear' }, t('Empty the list'))),
-            undoBox, empty, rowsBox,
+            head, undoBox, empty, rowsBox,
             whereTo, placeBar, personBox, service ? serviceBox : '', job || '', sendButton, note, discardButton);
 
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
@@ -91,6 +95,8 @@
             e.preventDefault();
             e.stopImmediatePropagation();
             if (busy()) { on.failed(busy()); return; }
+            // In a view it is a scan like any other, as only the view knows whether it is used there
+            if (view && on.scan) { var text = who.value.trim(); setTarget(null); on.scan(text, '', undefined, false); return; }
             findLocation(who.value.trim()).then(function (location) {
                 if (location) { list.setPlace(location); who.blur(); } else on.failed(t('This location no longer exists.'));
             }).catch(on.failed);
@@ -98,7 +104,7 @@
         // A machine there (#11), once the module is on: its number typed by hand, and the form for one that is not in the inventory
         var machines = window.machineForm && on.into ? machineForm!.whereTo({ who: who, whoId: whoId, label: whereTo, person: personBox, look: look, into: on.into, byHand: function () { if (on.typed) on.typed(true); }, failed: on.failed, busy: busy, draw: draw,
             target: function () { return target; }, set: function (machine) { list.setMachine(machine); }, search: function () { whoField.search(); },
-            rows: function () { return rows; }, send: sendButton, changed: changed }) : null;
+            rows: function () { return rows; }, send: sendButton, changed: changed, off: function () { return !!view; } }) : null;
         var whoField = clientField(who, whoId, found, {
             // Chosen: the cursor leaves the field, so that the next scan is not typed into it
             chosen: function (client) {
@@ -138,6 +144,7 @@
                 case 'whose': row!.recordId = +button.dataset.record!; break;
                 case 'moveall': row!.moveAll = !row!.moveAll; break;
                 case 'into': list.setMachine(partsInto!.target(row!.item)!); return;
+                case 'details': if (on.details) on.details(row!.item); return;
                 default: return;
             }
             changed();
@@ -150,6 +157,25 @@
 
         // The list is another request with another choice
         if (service) servicePick!.add(service, function () { return target && target.clientId || null; }, { field: on.field, changed: changed, scan: on.scan && function (code) { on.scan!(code, '', undefined, false); } });
+
+        // In Check Out the first thing to say is who gets it, so those fields come before the list, else right after it
+        var arranged: ScanView | null = null;
+        function arrange() {
+            var label = view === 'out' ? t('Client') : t('Where to'), fields = [machines ? whereTo.parentElement! : whereTo, placeBar, personBox, service && serviceBox, job];
+            if (arranged === view) return;
+            arranged = view;
+            whereTo.textContent = label;
+            who.setAttribute('aria-label', label);
+            who.setAttribute('placeholder', view === 'out' ? t('Name or customer number…') : t('Name, customer number or shelf label…'));
+            if (view === 'out') fields.forEach(function (field) { if (field) head.before(field); });
+            else fields.reverse().forEach(function (field) { if (field) rowsBox.after(field); });
+        }
+        // The view of a list that was kept ends with it when the page has no views (their module was switched off)
+        function ends() {
+            if (!view || 'scanSwitch' in window || rows.length || emptied) return;
+            view = null;
+            arrange();
+        }
 
         // typing: the field already shows what was typed
         function setTarget(next: ScanTarget | null, typing?: boolean) {
@@ -169,10 +195,32 @@
 
         // Every change makes it another request. Nothing changes while a request has no answer, so sending it again is the same.
         function changed() {
+            sift();
+            ends();
             requestId = newId();
             refused = null;
             rows.forEach(function (row) { row.error = null; if (!row.recordId && !core.takesShelf(row, target)) row.recordId = null; });
             draw();
+        }
+
+        // The rows that do not fit the view any more go. One that is only a line under its pieces (isCounted) stays with them
+        function sift() {
+            if (!view || !on.unfit || busy()) return false;
+            var all = rows.length;
+            rows = rows.filter(function (row) { return !isCounted(row) || !on.unfit!(row); });
+            return rows.length < all;
+        }
+
+        // What is known of the item of a row now: another request only when the row does not fit the view any more
+        function renew(row: ScanRow, item: ItemStatus) {
+            if (rows.indexOf(row) < 0) return;
+            row.item = item;
+            if (sift()) changed(); else draw();
+        }
+
+        // Whether the list could be booked: nothing is missing and no row has a problem
+        function isReady() {
+            return rows.length > 0 && !(machines && machines.isOpen()) && !core.isOpen(target, view) && count(rows, target, view) > 0 && !rows.some(function (row) { return !!meaning(row, target, view).problem; });
         }
 
         // lasting: the undo stays until the next scan, for a tab that is not looked at
@@ -181,7 +229,7 @@
             emptied = rows;
             rows = [];
             clearTimeout(emptiedTimer!);
-            if (!lasting) emptiedTimer = setTimeout(function () { emptied = null; draw(); }, 10000);
+            if (!lasting) emptiedTimer = setTimeout(function () { emptied = null; ends(); draw(); }, 10000);
             changed();
         }
 
@@ -198,15 +246,15 @@
             undoBox.classList.toggle('d-none', !emptied);
             // The last scan on top, where it is seen. A quantity still being typed is kept.
             core.settle(rowsBox, drawn, !!busy());
-            pieces.lower(rows, target);
+            pieces.lower(rows, target, view);
             countBadge.textContent = rows.filter(isCounted).length as /* written as text */ never;
             drawn = rows.slice();
-            rowsBox.replaceChildren.apply(rowsBox, rows.map(function (row, i) { return core.rowNode(row, i, target, look, !!busy()); }).reverse());
+            rowsBox.replaceChildren.apply(rowsBox, rows.map(function (row, i) { return core.rowNode(row, i, target, look, !!busy(), view); }).reverse());
             rowsBox.classList.toggle('opacity-75', !!busy());
-            label.textContent = sender.isOpen() ? t('Send again') : buttonText(rows, target);
+            label.textContent = sender.isOpen() ? t('Send again') : buttonText(rows, target, view);
             label.className = 'text-break' + (target && target.machine ? ' text-wrap' : '');    // the name of a machine can be long
             if (machines) machines.draw();
-            sendButton.disabled = sender.isOut() || !sender.isOpen() && (!rows.length || !!machines && machines.isOpen() || !count(rows, target) || rows.some(function (row) { return !!meaning(row, target).problem; }));
+            sendButton.disabled = sender.isOut() || !sender.isOpen() && (!isReady() || !!on.holds && on.holds());
             discardButton.classList.toggle('d-none', !sender.isOpen());
             discardButton.disabled = sender.isOut();
             who.readOnly = !!busy();
@@ -224,10 +272,11 @@
                 again = null;
                 if (node) core.flash(node);
             }
+            if (on.drawn) on.drawn();
         }
 
         // at: when it was first sent
-        function build(): ScanListBooking { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null, window.servicePick?.value(service)) }; }
+        function build(): ScanListBooking { rows = rows.filter(isCounted); return { at: Date.now(), n: count(rows, target, view), target: target, body: core.request(requestId, rows, target, job ? job.value.trim() : null, window.servicePick?.value(service), view) }; }
 
         // Booked: the list is empty again. back: to the client picked for everything, else it goes nowhere
         function booked(back: boolean) {
@@ -239,6 +288,8 @@
         // A booking of an earlier page: the list as it was sent, and as the same request
         function fill(booking: ScanListBooking, sent: ScanRow[]) {
             rows = sent;
+            view = booking.body.view || null;
+            arrange();
             if (job) job.value = booking.body.jobNumber || '';
             setTarget(booking.target);
             if (service) servicePick!.set(service, booking.body.serviceId || null);
@@ -267,10 +318,11 @@
                 if (item.itemType === 2) { on.kit(item); return false; }
                 core.settle(rowsBox, drawn, false);    // before it counts one more
                 emptied = null;
+                ends();
                 var row = rows.find(function (r) { return pieces.same(r, item); }), twice = !!row && !!item.unit;
                 if (row) {
                     row.item = item;
-                    if (!twice) { if (row.less || meaning(row, target).kind !== 'move') row.quantity++; else { row.moved = (row.moved || 0) + 1; if (scan) scan.isIdle = true; } }
+                    if (!twice) { if (row.less || meaning(row, target, view).kind !== 'move') row.quantity++; else { row.moved = (row.moved || 0) + 1; if (scan) scan.isIdle = true; } }
                     // On top again, where it is seen
                     rows.splice(rows.indexOf(row), 1);
                     rows.push(row);
@@ -291,7 +343,14 @@
                 if (!scan.isIdle && row.quantity + (row.less || 0) > 1) row.quantity--; else if (row.moved) row.moved--; else rows.splice(rows.indexOf(row), 1);
                 changed();
             },
+            // What was scanned does not fit the view any more, so its row goes. One that is only a line under its pieces stays
+            without: function (item) {
+                var all = rows.length;
+                rows = rows.filter(function (row) { return !isCounted(row) || !pieces.same(row, item); });
+                if (rows.length < all) changed();
+            },
             setPlace: function (location) {
+                if (view) return false;    // no list for a view goes there
                 if (busy()) { on.failed(busy()); return false; }
                 setTarget({ place: { id: location.id, name: location.name, check: !!location.check } });
                 return true;
@@ -304,9 +363,10 @@
                 return true;
             },
             // The form for a client's machine with this number (isTyped: by hand). False if it cannot be asked for now
-            ask: function (number, isTyped) { return !!machines && machines.ask(number, isTyped); },
+            ask: function (number, isTyped) { return !view && !!machines && machines.ask(number, isTyped); },
             // A machine to be filled (target.machine, scan-machines.js). It is no part of itself, so its own row goes
             setMachine: function (machine) {
+                if (view) return false;
                 if (busy()) { on.failed(busy()); return false; }
                 if (machine.unitId) rows = pieces.without(rows, machine.unitId);
                 setTarget({ machine: machine });
@@ -329,7 +389,30 @@
             locked: busy,
             lockedScan: sender.busyScan,
             // The oldest booking earlier pages left open on this device (scan-sending.js)
-            reopen: sender.reopen
+            reopen: sender.reopen,
+            view: function () { return view; },
+            // Another view, for an empty list only. Nothing of the one before stays: no place, no name, no job number, and no rows to bring back
+            begin: function (next) {
+                if (rows.length || busy()) return;
+                emptied = null;
+                clearTimeout(emptiedTimer!);
+                view = next;
+                base = null;
+                if (job) job.value = '';
+                arrange();
+                whoField.close();
+                setTarget(null);
+            },
+            // The rows of this item are read again, as something was done with it on its card
+            renew: function (id) {
+                rows.forEach(function (row) {
+                    if (row.item.id === id) itemStatus(row.item.id, row.item.unit).then(function (item) { if (item && !busy()) renew(row, item); }).catch(function () { /* the row stays as it is, and the server checks it */ });
+                });
+            },
+            count: function () { return count(rows, target, view); },
+            isReady: isReady,
+            send: sender.send,
+            draw: draw
         };
         draw();
         return list;

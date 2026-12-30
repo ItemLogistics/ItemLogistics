@@ -1,0 +1,279 @@
+// The scan views of a page (#462): the tiles, the bar, which view is open and the way from one to the other. What a scan means in a view is in
+// scan-views.js, what is not in the list in scan-lines.js, the question about another client in scan-out.js. Used by scan-several.js, which
+// has the list, for the scan window and the Terminal. Without this script, while the module is off, both are as ever.
+//
+// "everything" is no view of the list: it is the page as it always was, one at a time or "Scan several". The list belongs to the view it was
+// begun in, and its rows lock it: they are booked or emptied before another view opens. Only a press changes the view, never a scan.
+window.scanSwitch = function (several) {
+    const { list, page, look } = several, on = page.views!, root = on.root, h = scanListCore.h;
+    const element = (id: string) => document.getElementById(id)!;
+    const tiles = element('scan-tiles'), bar = element('scan-bar'), back = element('scan-back');
+    const tileOf = (view: string) => Array.from(tiles.querySelectorAll<HTMLElement>('[data-view]')).find((tile) => tile.dataset.view === view);
+    const has = (view: string) => tileOf(view) !== undefined, called = (view: string) => tileOf(view)?.textContent?.trim() ?? '';
+    let mode: 'tiles' | 'everything' | ScanView = 'everything';
+
+    // ── What is remembered on this device, for each account. It stays after signing out, as light and dark does ──
+    const KEY = `it-scan-view-${several.account}`;
+    function kept(): { view?: unknown } {
+        try {
+            const read: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+            return read !== null && typeof read === 'object' ? read : {};
+        } catch { return {}; }
+    }
+    /** The view used last; null for none, and for one this page does not have */
+    function remembered(): 'everything' | ScanView | null {
+        const { view } = kept();
+        return typeof view === 'string' && has(view) ? view as 'everything' | ScanView : null;
+    }
+    function remember(view: string) {
+        try { localStorage.setItem(KEY, JSON.stringify({ ...kept(), view })); } catch { /* chosen anew next time */ }
+    }
+
+    // ── Rows that wait, or a booking without an answer, keep the view ──
+    const waits = () => list.size() > 0 || list.locked() !== '';
+    const why = () => !waits() ? '' : list.locked() || tn(list.size(), '{0} scanned item is not booked yet. Book it or empty the list first.', '{0} scanned items are not booked yet. Book them or empty the list first.');
+    const barred = () => list.view() === null ? '' : why();
+
+    // ── Which view is shown ──
+    /** isChosen: for this time only it is today's window, with its own title */
+    function show(next: typeof mode, isChosen: boolean) {
+        mode = next;
+        root.dataset.scanView = next;
+        tiles.classList.toggle('d-none', next !== 'tiles');
+        bar.classList.toggle('d-none', next === 'tiles');
+        for (const button of bar.querySelectorAll<HTMLElement>('[data-view]')) button.setAttribute('aria-pressed', String(button.dataset.view === next));
+        element('scan-now').textContent = called(next);
+        element('scan-now-icon').className = tileOf(next)?.querySelector('i')?.className ?? '';
+        on.title?.(next === 'tiles' ? t('What is next?') : isChosen ? called(next) : null);
+        lineBox.classList.toggle('d-none', list.view() === null);
+    }
+    /** The list of today's window begins anew, unless its own rows wait. */
+    function everything(isChosen: boolean) {
+        if (!waits() && (list.view() !== null || mode === 'tiles')) {
+            if (several.on()) several.toggle();
+            list.begin(null);
+        }
+        show('everything', isChosen);
+    }
+    function listOf(view: ScanView) {
+        // Off and on again: what is still being looked up is named, and goes into neither list
+        if (several.on() && (list.view() !== view || mode !== view)) several.toggle();
+        const isOn = several.on(), client = page.picked.get();
+        if (!isOn && !waits()) list.begin(view);
+        show(view, true);
+        if (!isOn) several.toggle();    // the client that is kept comes with it
+        // Opened again as it was left: the client is the one that is kept by now, or nobody. A typed name stays
+        else if (!waits()) { if (client) several.client(client); else list.setClient(null); }
+    }
+    function open(view: 'everything' | ScanView) { if (view === 'everything') everything(true); else listOf(view); }
+    function choose(): void {
+        on.camera(false);
+        if (several.on()) several.toggle();
+        show('tiles', true);
+    }
+    /** Somebody pressed a tile or a button. False: not now, and why was said */
+    function change(view: 'everything' | ScanView): boolean {
+        if (waits() && (list.view() ?? 'everything') !== view) {
+            page.alert(why(), 'warning');
+            return false;
+        }
+        closeCard();
+        if (mode !== view) open(view);
+        remember(view);
+        focus();
+        return true;
+    }
+    // On a screen that is touched the keyboard would open; the keys of a scanner need no field there
+    function focus() { if (window.matchMedia('(pointer: fine)').matches) page.field.focus(); }
+    /** In the tap itself, as a browser allows it only then. Without HTTPS a photo is taken, by its own button. */
+    function startCamera() { if (window.isSecureContext && !window.matchMedia('(pointer: fine)').matches) on.camera(true); }
+
+    root.addEventListener('click', (e) => {
+        const button = (e.target as Element).closest<HTMLElement>('#scan-views [data-view], #scan-views [data-other], #scan-back button');
+        if (!button) return;
+        if (button.dataset.view !== undefined) {
+            const isTile = tiles.contains(button);
+            if (change(button.dataset.view as 'everything' | ScanView) && isTile) startCamera();
+        } else if (button.dataset.other === undefined) {
+            closeCard();
+            focus();
+        } else if (waits()) page.alert(why(), 'warning');
+        else { closeCard(); choose(); }
+    });
+    // The keyboard of a phone lies over the page: the button that books the list stands above it. A page made larger with two fingers shows less of
+    // itself as well, but has no keyboard
+    const seen = window.visualViewport;
+    seen?.addEventListener('resize', () => { root.style.setProperty('--scan-keyboard', `${Math.max(0, Math.round(window.innerHeight - seen.height * seen.scale))}px`); });
+
+    // ── What is not in the list, and the question about another client: above the button that books ──
+    const lineBox = h('div', { class: 'scan-lines d-none' }), out = scanOut(several);
+    several.send.before(lineBox);
+    const lines = scanLines(lineBox, look, {
+        judge: (item) => scanViews.judge(list.view() ?? 'out', item as FoundItem),
+        details: (line) => { if (line.machine) openCard(line.machine); else openCard(null, line.item!.id, line.item!.unit); },
+        has, called, barred: why,
+        open: (view, code) => { if (change(view as 'everything' | ScanView)) on.bring(code); }
+    });
+    const keyOf = (item: ItemStatus) => `item ${item.id} ${item.unit?.id ?? 0}`;
+
+    function put(is: ScanJudged, found: Found | FoundNothing | null, query: string | null | undefined, from: ScanFrom, label?: ScanSeen | null) {
+        const item = found?.id && !found.displayName && !found.contents ? found as FoundItem : undefined, machine = found?.machine;
+        const name = item ? scanPieces.title(item) : machine ? scanPieces.title({ name: machine.name, unit: { serialNumber: machine.number } }) : query ?? '';
+        if (label) takeBack(label, item!);
+        // The label with the SKU of a box: its piece can still be read (sameBox in scan-camera.js)
+        if (from.camera && item?.serials && !item.unit) from.seen!.list = several.booked();
+        const isNew = lines.add({ key: item ? keyOf(item) : machine ? `machine ${machine.id}` : `code ${name}`, name, says: is.says ?? '', opens: is.opens, order: is.order, code: query || name, item, machine }, from.seen ?? null);
+        // A label that stays in front of the camera is quiet
+        if (isNew || !from.camera) several.sound('bad');
+    }
+    /** The other label of its box counted for itself: in the list, or on a line */
+    function takeBack(label: ScanSeen, item: FoundItem) {
+        label.list = null;
+        if (!lines.uncount(label)) list.uncount(item, label);
+    }
+
+    // ── One item on its card, over the list ──
+    let isCard = false, cardNo = 0;
+    const shown = new Set<number>();    // the items that were on it: read again after it, as anything can have been done with them
+    function openCard(machine: ClientMachine | null, id?: number, unit?: { id: number } | null) {
+        const no = ++cardNo;
+        isCard = true;
+        root.dataset.scanCard = '';
+        back.querySelector('span')!.textContent = t('Back to {0}', called(mode));
+        back.classList.remove('d-none');
+        page.hide();
+        page.clear();
+        list.draw();
+        if (machine) { on.card({ machine } as FoundMachine); return; }
+        shown.add(id!);
+        const failed = (message: unknown) => { if (no === cardNo) page.alert(typeof message === 'string' ? message : t('Action failed.'), 'danger'); };
+        itemStatus(id!, unit).then((item) => { if (no !== cardNo) return; if (item) on.card(item); else failed(t('No item found.')); }).catch(failed);
+    }
+    function closeCard() {
+        if (!isCard) return;
+        isCard = false;
+        cardNo++;
+        delete root.dataset.scanCard;
+        back.classList.add('d-none');
+        page.begin();
+        page.clear();
+        for (const id of shown) { list.renew(id); lines.renew(id); }
+        shown.clear();
+        list.draw();
+    }
+
+    /** Today's window for this time. Also when the rows of a view went while it was open: then the list is no longer for that view. */
+    function away() {
+        closeCard();
+        if (mode !== 'everything' || list.view() !== null) everything(false);
+    }
+
+    show('everything', false);
+    return {
+        open(how) {
+            closeCard();
+            // Nobody waits for it: only a page that is older than the settings has to know
+            apiFetch('/api/scan/views').then((answer) => { if (answer.status === 404) showToast(t('This page is out of date. Reload it and try again.'), 'warning'); }).catch(() => { /* said when something is booked */ });
+            const last = remembered(), own = list.view();
+            // The rows that wait come first, whatever is remembered
+            if (waits() && own !== null) listOf(own);
+            else if (how === null) everything(false);
+            else if (waits()) { if (!several.on()) several.toggle(); show('everything', true); }
+            else if (last === null) { choose(); return; }
+            else open(last);
+            if (how === 'several' && mode === 'everything' && !several.on()) several.toggle();
+            if (how === 'tap' && mode !== 'everything') startCamera();
+        },
+        closed() {
+            closeCard();
+            const n = lines.size();
+            if (n > 0) showToast(tn(n, '{0} scan is not in the list.', '{0} scans are not in the list.'), 'warning');
+            if (mode === 'everything') show(mode, false);    // it can be opened for one item next
+        },
+        leave: away,
+        barred,
+        everything() {
+            if (barred() !== '') { page.alert(barred(), 'warning'); return false; }
+            away();
+            return true;
+        },
+        look(id, unit) {
+            if (isCard) openCard(null, id, unit);
+            return isCard;
+        },
+
+        // In today's window "Scan several" shows the rows that wait for another view in that one. Booked meanwhile, the list is that of the window again
+        listed() {
+            const own = list.view();
+            if (own === null || mode === own) return;
+            if (waits()) { show(own, true); return; }
+            list.begin(null);
+            several.client(page.picked.get());
+        },
+        holds: () => out.isOpen() ? t('Not taken. Scan it again.') : '',
+        isHeld: () => out.isOpen() || isCard,
+        scanned: closeCard,
+        take(found, query, from, label, late) {
+            const view = list.view();
+            if (view === null) return 'go';
+            from.into = false;    // there is no machine to name in "Where to"
+            // Names that are only similar: whoever typed can choose, a code that was scanned is unknown
+            const is = scanViews.judge(view, found?.length && found[0]!.similar && !from.isByHand ? null : found);
+            if (is.is === 'row' || is.is === 'choice') return 'go';
+            if (is.is === 'chosen') {
+                const target = list.target(), client = found as FoundClient;
+                if (late || list.size() === 0 || !target?.person || target.clientId === client.id) return 'client';
+                out.ask(client);
+                several.sound('bad');
+                return 'done';
+            }
+            if (is.is === 'note') {
+                lines.note(is.says!);
+                if (!from.camera) several.sound('bad');
+                return 'done';
+            }
+            // The camera waits first whether it is the other code of a box (hold)
+            if (from.camera && is.opens === 'everything') return 'go';
+            // It can have been a row until now
+            if (found?.id && !found.contents) list.without(found as FoundItem);
+            put(is, found, query, from, label);
+            return 'done';
+        },
+        taken(found, query, label) {
+            lines.taken(keyOf(found));
+            if (query) lines.taken(`code ${query}`);
+            return !!label && lines.uncount(label);
+        },
+        refused(found, query) {
+            put({ is: 'line', says: t('At most {0} items fit in one list. Book these first.', scanList.MAX) }, found, query, {});
+        },
+        unknown(code, message, isCamera) {
+            if (list.view() === null || !code) return false;
+            const isNew = lines.add({ key: `code ${code}`, name: code, says: message, code, ...message === t('No item found.') ? { opens: 'everything' } : {} }, null);
+            if (isNew || !isCamera) several.sound('bad');
+            return true;
+        },
+        unfit(row) {
+            const view = list.view(), is = view === null ? null : scanViews.unfit(view, row);
+            if (is === null) return false;
+            put(is, row.item as FoundItem, null, {});
+            return true;
+        },
+        details: (item) => openCard(null, item.id, item.unit),
+        drawn() {
+            out.draw();
+            lines.draw();    // whether another view can be opened
+        },
+        done(message) {
+            lines.note(null);
+            const n = list.view() === null ? 0 : lines.size();
+            return n === 0 ? message : `${message} ${tn(n, '{0} scan is not in the list.', '{0} scans are not in the list.')}`;
+        },
+        booked() {
+            const next = out.next();
+            if (next) page.picked.set(next);
+        },
+        failed: out.failed,
+        size: () => lines.size()
+    };
+};

@@ -12,6 +12,7 @@ import { serviceField } from '../../pages/layout/service-field.ts';
 import { assetNumberValue, servicesValue } from '../../pages/layout/tail.ts';
 import { kept, slot, slotInline } from '../../pages/parts.ts';
 import { decodeRaw } from '../../signin/csrf.ts';
+import { cardBack, scanViewPicker } from '../scan-views/view.ts';
 
 type T = PageContext['texts']['t'];
 
@@ -174,9 +175,9 @@ export function terminalPage(ctx: PageContext): Html {
 <body class="bg-body-tertiary">
     <link rel="stylesheet" href="${a.asset('/css/terminal.css')}" />
     <div id="term-app">
-        ${topRow(ctx, role, keep)}
+        ${topRow(ctx, role, keep)}${scanViewPicker(ctx, true)}
         ${searchCard(t)}${cameraCard(t)}
-        ${slot('term-alert', 'alert d-none term-card fs-5 py-3', { role: 'alert' })}
+        ${slot('term-alert', 'alert d-none term-card fs-5 py-3', { role: 'alert' })}${cardBack(ctx, 'btn btn-outline-primary term-btn w-100 mb-3')}
 
         <!-- Scan several: filled by scan-list.js -->
         <div id="term-list" class="card term-card shadow-sm mb-3 d-none">
@@ -215,7 +216,11 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/scan-camera.js')}"></script>
     <script src="${a.asset('/js/scan-several.js')}"></script>${ctx.modules['machines'] === true ? html`
     <script src="${a.asset('/js/install.js')}"></script>
-    <script src="${a.asset('/js/machine-form.js')}"></script>` : ''}
+    <script src="${a.asset('/js/machine-form.js')}"></script>` : ''}${ctx.modules['scan-views'] === true ? html`
+    <script src="${a.asset('/js/scan-views.js')}"></script>
+    <script src="${a.asset('/js/scan-lines.js')}"></script>
+    <script src="${a.asset('/js/scan-out.js')}"></script>
+    <script src="${a.asset('/js/scan-switch.js')}"></script>` : ''}
     <script src="${a.asset('/js/terminal-item.js')}"></script>
     <script src="${a.asset('/js/terminal-kits.js')}"></script>
     <script src="${a.asset('/js/terminal-book.js')}"></script>

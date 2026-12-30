@@ -152,20 +152,21 @@ window.scanPieces = (function () {
     // SKU have more than there are without a number was meant by the pieces of the item in the list: that many fewer
     // (row.less), and none at 0. Counted again at every change, as "Where to" is often filled in last: a person can only
     // get what is there, a return may also bring what is out without a number, but not the parts in machines the row does not mean.
-    // row.told: another row of the item says where its pieces come from (where).
-    function lower(rows: ScanRow[], target: ScanTarget | null): void {
+    // row.told: another row of the item says where its pieces come from (where). In a view (#462) a piece asks for itself all the same.
+    function lower(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): void {
+        var toPerson = view === 'out' || !!target && !!target.person;
         rows.forEach(function (row) {
             var item = row.item, less = row.less || 0, all = row.quantity + less;
             if (item.unit || !item.serials && !less) return;
             var pieces = rows.filter(function (r) { return r.item.unit && r.item.id === item.id; }).length;
-            var most = !item.serials ? all : item.serials.withoutNumber + (target && target.person ? 0
+            var most = !item.serials ? all : item.serials.withoutNumber + (toPerson ? 0
                 : item.serials.outWithout - (item.installed || item.prepared ? scanMachines.apart(row, target && target.machine) : 0));
             row.less = Math.min(pieces, Math.max(0, all - most));
             row.quantity = all - row.less;
         });
-        var telling = rows.filter(function (r) {
+        var telling = view ? [] : rows.filter(function (r) {
             if (r.item.unit) return r.item.unit.state === 'free' && r.recordId !== null && r.recordId !== undefined;
-            return !!r.item.serials && !(target && target.person) && !!scanListCore.meaning(r, target).record;
+            return !!r.item.serials && !toPerson && !!scanListCore.meaning(r, target).record;
         });
         rows.forEach(function (row) { if (row.item.unit) row.told = telling.some(function (r) { return r !== row && r.item.id === row.item.id; }); });
     }

@@ -197,6 +197,51 @@ h3 + .il-ord-item { border-top: 0; }
 .il-f .il-soft-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .il-soft-remind .form-control { width: 84px; }
 
+/* ── The scan views (#462): modules/scan-views, in the scan window and on the Terminal ─── */
+
+/* Tiles to choose a view, and the bar inside one. data-scan-view and data-scan-card say on the window or the page which view is open and whether
+   a card lies over its list. The colour of a view is never its only sign. */
+[data-view="out"], [data-scan-view="out"] .scan-now { --scan-tone: var(--il-accent); }
+[data-view="everything"], .scan-now { --scan-tone: var(--il-mute); }
+#scan-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+#scan-tiles > h3 { grid-column: 1 / -1; margin: 0; }
+.scan-tile, .scan-one { border: 1px solid var(--il-edge); background: var(--il-sheet); color: var(--il-ink); font-weight: 600; }
+.scan-tile { display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; min-height: 92px; padding: 10px; border-radius: 12px; font-size: 16px; overflow-wrap: anywhere; }
+.scan-tile > .bi { color: var(--scan-tone); font-size: 28px; line-height: 1; }
+:is(.scan-tile, .scan-one):hover { border-color: var(--scan-tone); background: var(--il-sunk); }
+:is(.scan-tile, .scan-one):focus-visible { outline: 3px solid var(--il-ring); outline-offset: 1px; }
+.scan-all { display: flex; gap: 8px; margin-bottom: 14px; }
+.scan-one { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 40px; padding: 6px 10px; border-radius: 8px; font-size: 15px; }
+.scan-one[aria-pressed="true"] { border-color: var(--il-accent); background: var(--il-pick); box-shadow: inset 0 0 0 1px var(--il-accent); }
+.scan-one > .bi { color: var(--scan-tone); }
+.scan-now { display: none; align-items: center; gap: 10px; margin-bottom: 12px; padding: 2px 4px 2px 12px; border-left: 4px solid var(--scan-tone); border-radius: 0 8px 8px 0; background: var(--il-sunk); font-weight: 600; }
+.scan-now > .bi { color: var(--scan-tone); font-size: 20px; }
+.scan-now > .btn { margin-left: auto; }
+#scan-back > .btn { overflow-wrap: anywhere; white-space: normal; }
+/* While a view is chosen there is only the field. Inside one the switch of the page as ever and its line "For: ..." have no meaning */
+:is([data-scan-view="tiles"], [data-scan-view="out"]) :is(#scan-list-btn, #scan-for, #term-list-btn, #term-for),
+[data-scan-view="tiles"] :is(#scanner-idle, #scanner-result),
+[data-scan-card] :is(#scan-list, #term-list),
+[data-scan-card] #scanner-result > .il-btn-quiet:last-child { display: none !important; }
+
+/* What is not in the list, and the question about another client, above the button that books */
+.scan-lines:has([data-line], [data-scan-note]:not(.d-none)) { margin-top: 14px; }
+.scan-line { margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--il-line); border-left: 4px solid var(--il-warn); border-radius: 8px; background: var(--il-sheet); }
+.scan-line-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.scan-ask { margin-top: 14px; padding: 12px; border: 1px solid var(--il-accent); border-radius: 8px; background: var(--il-pick); }
+.scan-ask-do { display: grid; gap: 8px; }
+.scan-ask-do > .btn { overflow-wrap: anywhere; white-space: normal; }
+/* The button that books stays in reach: at the foot of what scrolls, above the keyboard of a phone (--scan-keyboard) and the edge of its screen */
+[data-scan-view="out"] [data-act="send"] { position: sticky; bottom: calc(max(var(--scan-keyboard, 0px), env(safe-area-inset-bottom)) + 8px); z-index: 2; }
+[data-scan-view="out"] .scan-ask:not(.d-none) ~ [data-act="send"] { position: static; }    /* the answers would lie below it */
+[data-scan-view="out"] [data-act="send"]:disabled { opacity: 1; background: var(--il-sunk); color: var(--il-mute); border-color: var(--il-edge); }
+@media (pointer: coarse) { :is(#scan-list, #term-list) [data-act="details"] { min-height: 44px; } }
+@media (max-width: 599.98px) {
+    #scannerModal .scan-now { display: flex; }
+    #scannerModal .scan-all { display: none; }
+    #scan-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* ── The item window ─── */
 
 /* While an item is read, bars in the place of its texts; a light runs over them from left to right */

@@ -91,7 +91,7 @@ searchInput.addEventListener('input', () => {
     const typed = searchInput.value.trim();
     clearTimeout(liveTimer);
     if (typed.length > 1) liveTimer = setTimeout(() => showMatches(typed), 250);
-    else hideAllCards();
+    else { if (scans.on()) scans.views?.scanned(); hideAllCards(); }
 });
 
 async function showMatches(typed: string) {
@@ -99,6 +99,8 @@ async function showMatches(typed: string) {
     // Without an answer the page stays as it is. Somebody typed on meanwhile, or Enter started a lookup: that one counts
     if (!found || no !== lookupNo || searchInput.value.trim() !== typed) return;
     lookupNo++;
+    // In a list a choice goes into it, as a scan does: that changes no view
+    if (scans.on()) scans.views?.scanned(); else scans.views?.leave();
     currentItem = null;
     if (found.length === 0) { hideAllCards(); return; }
     showPicker(found, null, typed);
@@ -109,6 +111,7 @@ async function showMatches(typed: string) {
 // Shows what was found: one item, a list to choose from, or "not found".
 function lookUp(find: Promise<Found | null>, query?: string) {
     if (scans.on()) { scans.take(find, query); return; }
+    scans.views?.leave();
     picked.touch();
     var no = ++lookupNo, at = scans.switches(), since = picked.hand();
     var before = unbooked;
@@ -193,6 +196,7 @@ function showPicker(results: FoundChoices, before: Promise<ItemStatus | null> | 
 }
 // In the list, a choice the list cannot take now is named like a scanned code. unit: the piece that was scanned (itemStatus)
 window.termPick = function (id, unit) {
+    if (scans.views?.look(id, unit)) return;    // from the card over a list
     var chosen = (listed.items || []).find(function (r) { return r.id === id && !r.contents && !r.displayName; });
     if (scans.on()) scans.take(itemStatus(id, unit), chosen && chosen.name, { chosen: true }); else lookUp(itemStatus(id, unit));
 };
@@ -286,6 +290,8 @@ function forget() {
 window.termReset = () => {
     clearTimeout(liveTimer);
     forget();
+    // A card over the list of a view: the list is there again
+    if (scans.on()) scans.views?.scanned();
     searchInput.value = '';
     searchInput.focus();
 };
@@ -312,6 +318,12 @@ var scans: ScanSeveral = scanSeveral($('term-list-box'),
         begin: function () { lookupNo++; },
         pick: function (found, query) { showPicker(found, null, query); }, clear: hideAllCards,
         openKit: function (kitId) { lookUp(itemStatus(kitId)); },
+        views: !$id('scan-views') ? undefined : {
+            root: $('term-app'),
+            card: function (found) { lookupNo++; if (found.machine) showMachine(found.machine); else loadItem(found as FoundItem); },
+            bring: codeRead,
+            camera: function (isOn) { if (isOn) termStartScan(); else termStopScan(); }
+        },
         switched: function (on) {
             forget();
             $('term-list').classList.toggle('d-none', !on);
@@ -378,3 +390,6 @@ window.termToggleTheme = () => {
     drawThemeButton();
 };
 drawThemeButton();
+
+// Last, as it can switch the camera and the list: the view used last, or the choice of one (#462)
+scans.views?.open('link');

@@ -58,6 +58,7 @@ window.partsInto = (function () {
     // "Scan several" with this machine. A booking that waits since the button was drawn is shown instead
     function start(machine: ScanMachine | null) {
         if (scans!.open()) { if (!scans!.on()) scans!.toggle(); scans!.start(); return; }
+        if (scans!.views && !scans!.views.everything()) return;
         if (!scans!.on()) scans!.toggle();
         scans!.list.setMachine(machine!);
     }

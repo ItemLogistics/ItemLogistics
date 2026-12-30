@@ -88,7 +88,11 @@ function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: Fram
         <script src="${a.asset('/js/scan-camera.js')}"></script>
         <script src="${a.asset('/js/scan-several.js')}"></script>${ctx.modules['machines'] === true ? html`
         <script src="${a.asset('/js/install.js')}"></script>
-        <script src="${a.asset('/js/machine-form.js')}"></script>` : ''}` : ''}
+        <script src="${a.asset('/js/machine-form.js')}"></script>` : ''}${ctx.modules['scan-views'] === true ? html`
+        <script src="${a.asset('/js/scan-views.js')}"></script>
+        <script src="${a.asset('/js/scan-lines.js')}"></script>
+        <script src="${a.asset('/js/scan-out.js')}"></script>
+        <script src="${a.asset('/js/scan-switch.js')}"></script>` : ''}` : ''}
     ${ctx.modules['search'] === true ? html`<script src="${a.asset('/js/search-text.js')}"></script>` : ''}
     <script src="${a.asset('/js/desk-field.js')}"></script>
     <script src="${a.asset('/js/desk-scan.js')}"></script>

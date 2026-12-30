@@ -9,6 +9,7 @@
 import { all, get, int, type Db, type Row } from '../db/db.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { intOrNull, textOrNull } from './dto.ts';
+import { byCulture } from './item-row.ts';
 import { int32 } from './items.ts';
 
 const N = (text: string): string => text;
@@ -51,6 +52,15 @@ export const isCheckPlace = (db: Db, location: number): boolean =>
 /** The Ids of all of them. */
 export const checkPlaces = (db: Db): Set<number> =>
     new Set(all(db, 'SELECT "LocationId" FROM "CheckPlaces" -- any order').map((r) => int32(r['LocationId'], 'LocationId')));
+
+/** A check place, and how many pieces are in check there. */
+export type PlaceInCheck = { readonly id: number; readonly name: string; readonly inCheck: number };
+
+/** All of them by name, each with the number of pieces in check there: where returned pieces can go. */
+export const placesInCheck = (db: Db): PlaceInCheck[] => all(db, `SELECT "l"."Id", "l"."Name", coalesce(sum("r"."Quantity"), 0) AS "Pieces" FROM "CheckPlaces" AS "p"
+    INNER JOIN "Locations" AS "l" ON "l"."Id" = "p"."LocationId" LEFT JOIN "CheckRecords" AS "m" ON "m"."LocationId" = "l"."Id"
+    LEFT JOIN "CheckoutRecords" AS "r" ON "r"."Id" = "m"."CheckoutRecordId" AND "r"."CheckedInAt" IS NULL GROUP BY "l"."Id", "l"."Name" -- any order`)
+    .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']), inCheck: int32(r['Pieces'], 'Quantity') })).sort((a, b) => byCulture(a.name, b.name) || a.id - b.id);
 
 export const isMarked = (db: Db, record: number): boolean =>
     get(db, 'SELECT 1 FROM "CheckRecords" WHERE "CheckoutRecordId" = ?', int(record)) !== undefined;
@@ -98,6 +108,9 @@ export const inCheckOf = (db: Db, item: number): number =>
 export const inCheckByItem = (db: Db): Map<number, number> =>
     new Map(all(db, `SELECT "r"."InventoryItemId", sum("r"."Quantity") AS "Pieces" FROM ${IN_CHECK} GROUP BY "r"."InventoryItemId" -- any order`)
         .map((r) => [int32(r['InventoryItemId'], 'InventoryItemId'), int32(r['Pieces'], 'Quantity')]));
+
+/** Whether anything is in check, also at a place that was deleted since. */
+export const isAnyInCheck = (db: Db): boolean => get(db, `SELECT 1 WHERE EXISTS (SELECT 1 FROM ${IN_CHECK})`) !== undefined;
 
 /** Joins a checkout record ("i" is its alias) to its mark: "Marked" is not NULL when it is in check, "CheckName" the location, and orderIn the prepared order. */
 export const MARK_COLUMNS = `"m"."CheckoutRecordId" AS "Marked", "p"."Name" AS "CheckName", ${ORDER_COLUMNS}`;

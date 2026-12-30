@@ -128,6 +128,8 @@ interface MachineFormList {
     rows(): ScanRow[];
     send: HTMLButtonElement;
     changed(): void;
+    /** Whether no machine can be named there now */
+    off?(): boolean;
 }
 
 /** The number template chosen in a form; '' for none. */

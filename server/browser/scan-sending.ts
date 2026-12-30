@@ -3,7 +3,8 @@
 //
 // list: what it is told and asked: rows() and build() (what to send), booked(back): empty again (back: to the client picked for
 // everything), emptyList(lasting), fill(booking, rows): shown again as it was sent, anew(asks): it is another request,
-// refused(why, row): said under the button, changed() and draw(). on, options: as for scanList.
+// refused(why, row): said under the button, changed(), draw() and
+// renew(row, item): what is known of the item of a row now. on, options: as for scanList.
 (function () {
     var core = window.scanListCore, keeping = core.keeping;
 
@@ -79,9 +80,7 @@
                     // Show what is out now, in case something changed meanwhile
                     list.rows().forEach(function (row) {
                         itemStatus(row.item.id, row.item.unit).then(function (item) {
-                            if (!item || list.rows().indexOf(row) < 0) return;
-                            row.item = item;
-                            list.draw();
+                            if (item) list.renew(row, item);
                         }).catch(function () {});
                     });
                     list.changed();
@@ -150,6 +149,8 @@
                         // The whole list refused: nothing was saved, so it is a new request. asks: the machine went to a client meanwhile
                         else list.anew(e.asks);
                         list.refused(t('Nothing was saved: {0}', e.error), row ? e.row : null);
+                        // In a view the row goes when it does not fit any more (#462)
+                        if (row && booking.body.view) itemStatus(row.item.id, row.item.unit).then(function (item) { if (item && !busy()) list.renew(row!, item); }).catch(function () { /* it stays red */ });
                         return;
                     }
                     var message = typeof e === 'string' ? e : t('Action failed.');

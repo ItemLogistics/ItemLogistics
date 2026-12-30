@@ -391,6 +391,21 @@
     ]
   },
   {
+    "module": "scan-views",
+    "node": [
+      "modules/scan-views/view.ts",
+      "modules/terminal/view.ts",
+      "pages/layout/tail.ts",
+      "routes/table.ts"
+    ],
+    "routes": [
+      "GET /api/scan/views"
+    ],
+    "pages": [
+      "settings/settings-modules"
+    ]
+  },
+  {
     "module": "email",
     "node": [
       "modules/settings/notifications.ts",

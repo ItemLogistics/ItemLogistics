@@ -13,7 +13,7 @@
 //   begin(): a scan begins, so what was looked up for one item before is void.
 //   pick(found, query): several matches of query to choose from. clear(): the card or the choice of one item goes.
 //   switched(on): the switch was used, the page shows the list or the card. openKit(kitId): a kit on its card.
-//   done(): optional, a list was booked.
+//   done(): optional, a list was booked. views: optional, what the scan views need of the page (modules/scan-views/js/scan-switch.ts).
 window.scanSeveral = function (box, look, page) {
     var SHOW = 150;         // ms before the scans being looked up are shown, so that the list does not jump at each scan
     var on = false, switches = 0, turn = Promise.resolve();
@@ -32,19 +32,26 @@ window.scanSeveral = function (box, look, page) {
     var keepKey = box.dataset.keep;
     var messages = scanMessages(look, page, function (kitId) { if (on) toggle(); page.openKit(kitId); });
     var listing = messages.listing, kitLine = messages.kitLine, note = messages.note, say = messages.say, quiet = messages.quiet, drop = messages.drop;
-    var labels = scanCamera(messages, { take: take, problem: problem, booked: function () { return booked; }, switches: function () { return switches; } });
+    var views: ScanSwitch | null = null;    // the scan views (#462), only while their module is on
+    var labels = scanCamera(messages, { take: take, problem: function (name, message, type) { if (!views || !views.unknown(name, message, true)) problem(name, message, type); }, booked: function () { return booked; }, switches: function () { return switches; } });
 
     var list = scanList(box, look, { field: page.field,
         done: function (message, kitsBack) {
             booked++;
+            if (views) message = views.done(message);
             client(page.picked.get());
             page.alert(message, kitsBack.length ? 'info' : 'success');
             kitsBack.forEach(function (kit) { kitLine(t('All parts of kit {0} are back. Check the kit in to finish.', kit.name), kit.kitId); });
             if (page.done) page.done();
+            if (views) views.booked();
         },
         // Not now (a booking on its way or open) is a warning, not an error
-        failed: function (message) { page.alert(message, message === list.locked() ? 'warning' : 'danger'); },
-        notice: function (message) { page.alert(message, 'info'); },
+        failed: function (message) { page.alert(message, message === list.locked() ? 'warning' : 'danger'); if (views) views.failed(); },
+        notice: function (message) { page.alert(message, 'info'); if (views) views.failed(); },
+        unfit: function (row) { return !!views && views.unfit(row); },
+        holds: function () { return !!views && views.isHeld(); },
+        drawn: function () { if (views) views.drawn(); },
+        details: function (item) { if (views) views.details(item); },
         twice: say,
         // A scanner typed into "Where to" or the job number: it is a scan like any other
         // into: typed into "Where to", where the number of a machine is where the list goes (#11), unless what was typed there before is
@@ -178,9 +185,12 @@ window.scanSeveral = function (box, look, page) {
             from.into = was.into;
             drop(function (l) { return l.names.join() === was.names && l.message === was.message; });
         }
-        var several = from.typed || slowEnter && query && page.field.value.trim() === query ? t('Several matches. Choose one.') : t('Several matches. Scan it again.');
+        from.isByHand = !!(from.typed || slowEnter && query && page.field.value.trim() === query);
+        var several = from.isByHand ? t('Several matches. Choose one.') : t('Several matches. Scan it again.');
         find.catch(function () {});    // answered in its turn, after the scans before it: not an unhandled error meanwhile
-        if (list.locked()) { problem(query, list.lockedScan(), 'warning'); return; }
+        if (views) views.scanned();
+        var no = list.locked() ? list.lockedScan() : views ? views.holds() : '';
+        if (no) { problem(query, no, 'warning'); return; }
         var since = page.picked.hand();
         released();    // ten minutes without a scan release the client before this scan counts
         used = Date.now();
@@ -203,21 +213,28 @@ window.scanSeveral = function (box, look, page) {
             if (from!.typed && (!found || found.unknown) && at !== switches) return;
             // Switched to one at a time meanwhile: not into the hidden list. A client is picked in both modes.
             if (at !== switches) { if (found && found.displayName) pick(found, query, since); else switchedAway(query || found && (found.sku || found.name)); return; }
-            if (list.locked()) { problem(query || found && (found.sku || found.name || found.displayName), list.lockedScan(), 'warning'); return; }    // a booking began meanwhile
+            // A booking began meanwhile, or the question about another client
+            var no = list.locked() ? list.lockedScan() : views ? views.holds() : '';
+            if (no) { problem(query || found && (found.sku || found.name || found.displayName), no, 'warning'); return; }
             if (from!.typed && !(list.typedIn(query!, found) && found)) return;
+            if (label === true) return;    // the piece is in the list, or comes with its own scan
+            // In a scan view the view says what it is
+            var is = views ? views.take(found, query, from!, label, page.picked.late(since)) : 'go';
+            if (is === 'done') { page.clear(); return; }
             // A camera that stays on sees the shelf labels of an aisle: it fills an empty "Where to", it never changes it.
             // The released client shown there is picked again, and the same shelf is taken again after it was switched.
-            if (from!.camera && found && (found.displayName || found.contents) && list.target() && !(same(found) && (switched(found) || released()))) {
+            if (is === 'go' && from!.camera && found && (found.displayName || found.contents) && list.target() && !(same(found) && (switched(found) || released()))) {
                 if (same(found)) sound('ok'); else problem(query, t('“Where to” is already set.'), 'warning');
                 return;
             }
-            if (label === true) return;    // the piece is in the list, or comes with its own scan
             var taken = true, now = list.target(), isInto = from!.into && window.partsInto && !(now && now.person && !now.clientId), machine = isInto && partsInto!.target(found);
             if (machine) taken = list.setMachine(machine);
             else if (found && found.displayName) { if (!pick(found, query, since)) return; }
             else if (found && found.contents) { var first = list.size() ? null : (list.target() || {}).place; taken = list.setPlace(found); }
             else if (found && found.id) {
                 taken = list.add(found as FoundItem, from!.seen);
+                if (!taken && views && list.view()) { views.refused(found as FoundItem, query); page.clear(); return; }
+                if (taken && views && views.taken(found as FoundItem, query, label)) label = null;
                 if (taken && label) { label.list = null; list.uncount(found as FoundItem, label); }
                 else if (taken && from!.camera && found.serials && !found.unit) from!.seen!.list = booked;
             }
@@ -230,7 +247,10 @@ window.scanSeveral = function (box, look, page) {
             if (taken) drop(function (l) { return quiet(l) && l.names.join() === query; });
             sound(taken ? 'ok' : 'bad'); page.clear();
             if (taken && first && first.id !== found!.id && !found!.check && !told) { told = true; say(t('To move {0} itself, tap “{1}” first.', first.name, t('One at a time'))); }
-        }).catch(function (msg) { problem(from!.code || query, typeof msg === 'string' ? msg : t('Action failed.'), 'danger'); })
+        }).catch(function (msg) {
+            var name = from!.code || query, text = typeof msg === 'string' ? msg : t('Action failed.');
+            if (!views || at !== switches || !views.unknown(name, text, !!from!.camera)) problem(name, text, 'danger');
+        })
             .then(function () { wait(-1); });
     }
 
@@ -273,13 +293,14 @@ window.scanSeveral = function (box, look, page) {
         if (focused && focused.matches && focused.matches('input, textarea')) focused.blur();
         // Switched on by a tap or a key: the sound can be readied now (a browser allows it only then)
         if (window.scanFeedback && (!navigator.userActivation || navigator.userActivation.isActive)) scanFeedback.wake();
+        if (views) views.listed();
     }
 
     // A booking left open by an earlier page (a reload, a closed tab, the phone ended the app): the list shows it locked,
     // to be sent again or discarded. It is never sent by itself.
     function start() {
         var said = list.reopen();
-        if (list.locked() && !on) toggle();
+        if (list.locked() && !on) toggle(); else if (on && views) views.listed();
         if (said) page.alert(said.text, said.warning ? 'warning' : 'info');
     }
 
@@ -317,8 +338,12 @@ window.scanSeveral = function (box, look, page) {
         return true;
     }
     scanKeys(function () { return on && page.active(); }, { code: code, typed: typed, field: page.field, enter: book });
+    if (page.views && window.scanSwitch)
+        views = window.scanSwitch({ list: list, look: look, page: page, account: box.dataset.account || '', on: function () { return on; }, toggle: toggle, client: client,
+            booked: function () { return booked; }, sound: sound, send: box.querySelector<HTMLButtonElement>('[data-act=send]')! });
 
     return {
+        views: views,
         list: list,
         on: function () { return on; },
         // Scans still being looked up or codes of the camera held, and a promise for when they are answered or named

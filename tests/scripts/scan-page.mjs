@@ -10,6 +10,7 @@ export function element(tag = 'div', type = '', attributes = {}) {
         get textContent() { return this.own + this.children.map(c => c.textContent).join(''); },
         set textContent(text) { this.own = text; this.children = []; },
         classList: null, style: {},
+        get parentElement() { return this.parent ?? null; },
         get className() { return [...this.classes].join(' '); },
         set className(names) { this.classes = new Set(names.split(' ').filter(Boolean)); },
         replaceChildren(...children) { this.own = ''; this.children = []; children.forEach(child => this.appendChild(child instanceof Object ? child : Object.assign(element('#text'), { own: String(child) }))); },

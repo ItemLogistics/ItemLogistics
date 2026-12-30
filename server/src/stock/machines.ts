@@ -83,6 +83,9 @@ const LINK = { own: 'InstalledInUnitId', client: 'InstalledInClientMachineId' } 
 const INSIDE = '("r"."CheckedInAt" IS NULL OR "r"."IsLost" <> 0)';
 const INSTALLED = '("r"."InstalledInUnitId" IS NOT NULL OR "r"."InstalledInClientMachineId" IS NOT NULL) AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0';
 
+/** Whether anything is in a machine now. */
+export const isAnyInstalled = (db: Db): boolean => get(db, `SELECT 1 WHERE EXISTS (SELECT 1 FROM "CheckoutRecords" AS "r" WHERE ${INSTALLED})`) !== undefined;
+
 export const sameMachine = (a: MachineRef | null, b: MachineRef | null): boolean => a !== null && b !== null && a.kind === b.kind && a.id === b.id;
 
 const machine = (ref: MachineRef, itemId: number | null, name: string, number: string): Machine =>

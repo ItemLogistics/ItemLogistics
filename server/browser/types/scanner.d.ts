@@ -1,5 +1,5 @@
-/** Opens the scan window, with a code it looks that up. from.item: the item that was shown when it was scanned */
-declare function openScannerModal(code?: string | null, from?: { item?: ItemStatus | null }): void;
+/** Opens the scan window, with a code it looks that up. from.item: the item that was shown when it was scanned. from.views: the scan views may open (#462) */
+declare function openScannerModal(code?: string | null, from?: { item?: ItemStatus | null; views?: ScanOpening }): void;
 /** The scan window is being closed: the camera goes off. */
 declare function closeModal(): void;
 /** Empties the scan window. */

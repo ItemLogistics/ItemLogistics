@@ -312,6 +312,13 @@ on a lost piece and while a booking waits; and the module switched off with part
 number of a machine on the shelf, of one on loan and one that is the number of the product, with each question answered in the page; an
 unknown number in "Where to" that becomes a client's machine, also of a new client, and is found by its next scan; one number at an own
 piece and at a client; "Add machine" in the window of a client; and nothing of it for a Viewer and with the module off.
+`t-scan-views` covers the scan views (#462), as Staff in the scan window and on the Terminal: nothing of them while their module is off;
+the tiles, the bar and which view each way opens; Check Out with rows before the client, another client and each answer about them, what is
+not in the list, the card over the list, a booking without an answer, also after the module went off, ten minutes without a scan; what holds a
+view and what does not go along into the next one; and a phone in German with a camera, whose barcode detector is replaced.
+`t-scan-views-more` covers them beside other ways to work, with Installed Parts and Contracts on: a client chosen by hand, what no longer fits
+when it is scanned again, a full list, typing in the search field of the Terminal, "Install parts" and a contract before a change of view, the
+scan window closed and opened again, also during a booking, each answer after ten minutes, and the keyboard of a phone. Both use `scan-view-pages.mjs`.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

@@ -443,8 +443,8 @@
 
     // "Scan several" in the field: the scan window with its list
     window.scanSeveralNow = () => whenClosed(() => {
-        openScannerModal();
-        if (!listOn()) toggleScanList();
+        openScannerModal(null, { views: 'several' });
+        if (!scans?.views && !listOn()) toggleScanList();
     });
 
     // The scan window from the view of an item, for what then happens in it (partsInto in modules/machines/js/install.ts)

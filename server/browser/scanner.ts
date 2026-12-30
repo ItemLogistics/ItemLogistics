@@ -54,14 +54,14 @@ function letGoPassed(): void {
     unbooked = nothingUnbooked;
 }
 
-// from.item: the item that was shown when the code was scanned, which the label of a location can take
+// from.item: the item that was shown when the code was scanned, which the label of a location can take. from.views: the scan views may open (#462)
 window.openScannerModal = function (sku, from) {
     resetScanner();
     lastItem = from?.item || null;
     trail.end();
     unbooked = nothingUnbooked;
     showWindow();
-    opening(!!sku);
+    opening(!!sku, from?.views);
     if (!sku) return;
     const code = sku.trim();
     skuInput.value = code;
@@ -87,6 +87,7 @@ modalEl.addEventListener('hidden.bs.modal', function () {
     cameraOff(true);
     pickNo = ++lookupNo;    // a number that was scanned last must not pick a client for the next time
     picked.redraw();        // nor one that is still looked for
+    scans?.views?.closed();
     afterAction();
 });
 
@@ -96,7 +97,7 @@ modalEl.addEventListener('hidden.bs.modal', function () {
 function afterAction(): void {
     if (!_scannerDidAction || modalEl.classList.contains('show')) return;
     if (scans && scans.waiting()) { scans.settled().then(afterAction); return; }
-    if (scans && (scans.list.size() || scans.list.locked() || scans.listing())) return;
+    if (scans && (scans.list.size() || scans.list.locked() || scans.listing() || scans.views?.size())) return;
     // The next scan came into the desk field already, or another window was opened meanwhile
     if (deskBusy() || document.querySelector('.modal.show, body.modal-open')) { setTimeout(afterAction, 200); return; }
     _scannerDidAction = false;
@@ -284,6 +285,7 @@ window.doManualSearch = () => {
 // Shows what `find` returns: one item, a list to choose from, or "not found". barcode: what a new item gets if nothing has it
 function lookUp(title: string, query: string, search: () => Promise<Found | null>, barcode: string | null = null): void {
     if (listOn()) { scans!.take(search(), query); return; }
+    scans?.views?.leave();
     picked.touch();
     windowUsed = performance.now();
     letGoPassed();
@@ -332,6 +334,7 @@ function searchByName(query: string, code: boolean): void {
 
 // unit: the piece of the item that was scanned (itemStatus)
 window.lookupById = function (id, unit) {
+    if (scans?.views?.look(id, unit)) return;    // from the card over a list
     // A choice in the list of matches goes into the list. Opened for one item: one at a time.
     if (listOn() && modalEl.classList.contains('show')) {
         var chosen = (listed.items || []).find(function (r) { return r.id === id && !r.contents && !r.displayName; });
@@ -392,6 +395,17 @@ var scans: ScanSeveral | null = listBox && scanSeveral!(listBox,
         clear: function () { clearCard(''); showScanPart('scanner-result', false); },
         openKit: function (kitId) { lookupById(kitId); },
         done: stockChanged,
+        views: !document.getElementById('scan-views') ? undefined : {
+            root: modalEl,
+            title: function (name) { scanPart('scanner-title').textContent = name || t('Scan Item'); },
+            card: function (found) {
+                lookupNo++;
+                showScanPart('scanner-result', true);
+                if (found.machine) showMachine(found.machine); else loadItemStatus(found as FoundItem);
+            },
+            bring: lookupBarcode,
+            camera: function (isOn) { if (!isOn) cameraOff(true); else if (!cameraReading) cameraOn(); }
+        },
         switched: function (on) {
             lookupNo++;
             clearCard('');
@@ -417,8 +431,14 @@ function switches(): number { return scans ? scans.switches() : 0; }
 // Switched on: a booking left open by an earlier page is shown locked
 window.toggleScanList = function () { if (!scans) return; scans.toggle(); if (scans.on()) scans.start(); };
 // The scan window opens: as when switched on. Opened for one item: one at a time, the booking is only named (held).
-function opening(one: boolean): void {
+// how: which way it was opened, for the scan views
+function opening(one: boolean, how?: ScanOpening): void {
     if (!scans) return;
-    if (!one) scans.start();
-    else scans.one();
+    if (one) {
+        scans.one();
+        scans.views?.leave();
+        return;
+    }
+    scans.start();
+    scans.views?.open(how ?? null);
 }

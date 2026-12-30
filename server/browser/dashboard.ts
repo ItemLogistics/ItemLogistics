@@ -80,4 +80,4 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // The scan shortcut of the installed app
-if (new URLSearchParams(location.search).get('scan') === '1') window.addEventListener('load', () => openScannerModal());
+if (new URLSearchParams(location.search).get('scan') === '1') window.addEventListener('load', () => openScannerModal(null, { views: 'link' }));
