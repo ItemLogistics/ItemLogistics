@@ -147,9 +147,9 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
     window.saidThere = function (box) { return box.querySelector('[data-there]:checked') ? 0 : null; };
 
     // can: { book, manage }, what the role may do. look: { btn, risk, set, put, row, off }, the classes of the buttons; set: those for the condition; off: as in write-off.js.
-    // on: what they do. With the record they are about: back(record, isLinked): it comes back; isLinked: the record does not name the piece
+    // on: what they do. With the record they are about, and the buttons it was pressed with: back(record, isLinked): it comes back; isLinked: the record does not name the piece
     // yet; found; link: this lost record is about the piece; lost: only where the card has that button. Without one: condition(id): the piece
-    // gets this condition, null for none; writeOff(url, body): it is written off without being lost, as book in write-off.js; put(url, body, said) and scans: as for putOffer (location-card.js); software: changes what is on it (unit-software.js); open(id, unit): a part in it was chosen.
+    // gets this condition, null for none; writeOff(url, body): it is written off without being lost, as book in write-off.js; put(url, body, said) and scans: as for putOffer (location-card.js); software: changes what is on it (unit-software.js); seal: its seal (unit-seal.js); open(id, unit): a part in it was chosen.
     window.unitCard = function (item, can, look, on) {
         var unit = item.unit!, record = unit.record, records: CheckoutRecord[] = [], box = document.createElement('div');
         function button(act: UnitCardAct, r: CheckoutRecord, text: string, icon?: string, risk?: boolean): string {
@@ -170,7 +170,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
 
         if (unit.state === 'out' || unit.state === 'check' || unit.state === 'installed')
             parts.push(row('<span data-holder><b>' + escHtml(holderText(record!)) + '</b> <span class="text-muted">' + withJob(record!, [day(record!.checkedOutAt)]) + '</span></span>',
-                record!.check && record!.check.order ? orderLink(record!.check.order, look.set) : can.book ? (on.lost && can.manage ? button('lost', record!, t('Mark Lost'), '', true) : '') + button('back', record!, returnText(record!), 'box-arrow-in-down') : ''));
+                record!.check && record!.check.order ? orderLink(record!.check.order, look.set) : can.book ? (on.lost && can.manage ? button('lost', record!, t('Mark Lost'), '', true) : '') + button('back', record!, returnText(unit.seal && unit.seal.mustCheck ? Object.assign({}, record!, { mustCheck: true }) : record!), 'box-arrow-in-down') : ''));
         if (unit.condition || unit.conditions && can.book) parts.push('<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2" data-condition-row><div>' +
             (unit.condition ? t('Condition') + ':' + conditionHtml(unit) : '') + '</div></div>');
         // In a machine: where it belongs comes second, and it cannot be handed out
@@ -216,7 +216,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             if (history) history.before(inside); else box.append(inside);
         }
         if (window.partsInto && partsInto!.fits(item)) {
-            var into = partsInto!.button(look.row + ' mt-3', function () { partsInto!.start(partsInto!.target(item)); }), before = box.querySelector('details');
+            var into = partsInto!.button(look.row + ' mt-3', function () { var machine = partsInto!.target(item)!; partsInto!.whenOpen(machine, unit.seal, into!, function () { partsInto!.start(machine); }); }), before = box.querySelector('details');
             if (into && before) before.before(into); else if (into) box.append(into);
         }
         if (unit.conditions && can.book) {
@@ -225,6 +225,8 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             var put = putOffer(item as ItemStatus, look.put, on);
             if (put) its.after(put);
         }
+        var seal = window.unitSeal && unitSeal!.card(unit, can.book ? on.seal : null), above = box.querySelector('[data-put]') || box.querySelector('[data-condition-row]'), below = box.querySelector('[data-problem], [data-one], [data-lost], [data-parts], [data-into], details');
+        if (seal && above) above.after(seal); else if (seal && below) below.before(seal); else if (seal) box.append(seal);
         var software = window.unitSoftware && unitSoftware!.card(unit, can.book ? on.software : null), late = box.querySelector('details');
         if (software && late) late.before(software); else if (software) box.append(software);
         var off = can.manage && writeOffRow(item, look.off, { book: on.writeOff }), past = box.querySelector('details');
@@ -233,7 +235,7 @@ window.needsSerialText = function (item) { return t('Every available piece of {0
             var pressed = (e.target as Element).closest<HTMLElement>('[data-act]');
             if (!pressed) return;
             var act = pressed.dataset.act as UnitCardAct, r = records[+pressed.dataset.at!]!;
-            if (act === 'back' || act === 'link-back') on.back(r, act === 'link-back'); else on[act]!(r);
+            if (act === 'back' || act === 'link-back') on.back(r, act === 'link-back', pressed.parentElement!); else on[act]!(r, pressed.parentElement!);
         });
         return box;
     };

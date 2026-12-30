@@ -26,7 +26,7 @@ import { checkView, type ScanView } from './scan-view.ts';
 import { answerRows } from './seal-return.ts';
 import { serviceFor } from './services.ts';
 import { whereWas } from './unit-write.ts';
-import { pieceCounts, unitById } from './units.ts';
+import { itemText, pieceCounts, unitById } from './units.ts';
 
 export { RowRefused };
 export const MAX_ROWS = 200;
@@ -145,7 +145,12 @@ export function bookList(change: StockChange, list: ScanList): ScanResult {
     rows.forEach(({ itemId, unitId }, i) => {
         if (unitId !== null && items.get(itemId)?.wrong === unitId) throw new RowRefused(i, whereWas(change, itemOr(change, itemId), unitById(change.db, unitId)!).message);
     });
-    const result = { rows: rows.length, kitsBack: kitsBack(change, kitCheckouts) };
+    // A row of a view that needs no check goes with the list only when the seal of its piece is not intact
+    const inCheck = goes.flatMap((to, i) => {
+        const { itemId, unitId, toStock } = meant[i]!, place = to === 'stock' ? null : to !== 'list' ? to : view !== null && toStock === true ? target.shelf : null;
+        return place === null ? [] : [{ item: itemText(itemOr(change, itemId), { unit: unitById(change.db, unitId!) }), place: place.name }];
+    });
+    const result = { rows: rows.length, kitsBack: kitsBack(change, kitCheckouts), ...(inCheck.length === 0 ? {} : { inCheck }) };
     saveList(change, requestId, result);
     return result;
 }

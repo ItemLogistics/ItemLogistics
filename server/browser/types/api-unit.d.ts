@@ -23,6 +23,8 @@ interface UnitName {
     assetNumber?: string | null;
     /** In a scan, its card, the lists of an item and of a location: only while there is a condition at all */
     condition?: PieceCondition | null;
+    /** In a scan (#460): only while the module of the seals is on, and on a piece that was sealed once */
+    seal?: SealMark;
 }
 
 /** A software or a licence on a piece (#459). */
@@ -56,6 +58,7 @@ interface UnitCanBe {
 
 /** One piece with everything about it: only when the status was asked for with it. */
 interface ItemUnit extends UnitName, UnitSoftwareHaving {
+    seal?: UnitSeal;
     state: UnitState;
     location: string | null;
     /** Its own shelf, not that of the item */
@@ -84,6 +87,7 @@ interface ItemSerials {
 
 /** A piece in the list of all numbered pieces of an item. */
 interface UnitRow extends UnitName, UnitSoftwareHaving {
+    seal?: UnitSeal;
     state: UnitState;
     location: string | null;
     own?: boolean;
@@ -138,7 +142,7 @@ interface UnitConditionSet {
 /** 409 of the requests about pieces: a question instead of an answer when ask is there. */
 interface UnitQuestion {
     error: string;
-    ask?: 'product' | 'quantity' | 'back' | 'where' | 'which';
+    ask?: 'product' | 'quantity' | 'back' | 'where' | 'which' | 'seal' | 'openSeal';
     quantity?: number;
     choices?: UnitChoice[];
     /** To 'which', of a write-off: the pieces it can be; must: only one of them is an answer */

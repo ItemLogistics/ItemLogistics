@@ -86,6 +86,8 @@ interface CheckoutRecord {
     /** What it belongs to of what is agreed with its client (#461); mayAssign: it is out, and its client has any such entry */
     service?: ServiceNamed;
     mayAssign?: true;
+    /** Its return leads to a check place, as its seal was opened while it was away (#460) */
+    mustCheck?: true;
 }
 
 /** A checkout that was just checked in. */
@@ -94,6 +96,8 @@ interface CheckedInRecord extends CheckoutRecord {
     kitCheckoutId?: number;
     /** The notes from before, when the return replaced them */
     notesBefore?: string | null;
+    /** The check place its piece went to, as its seal was not intact (#460) */
+    inCheck?: { id: number; name: string };
 }
 
 /** What is in a machine, with what is in that. */
@@ -259,6 +263,8 @@ interface ItemRow {
     similar?: true;
     /** The piece whose number was looked for */
     unit?: UnitName;
+    /** It was found by the number of its seal (#460); valid: that one is on it now */
+    bySeal?: { number: string; valid: boolean };
 }
 
 /** GET /api/inventory/available: the list on the overview. */

@@ -66,7 +66,7 @@ function overdueRow(ctx: PageContext, canBook: boolean, r: OutRow): Html {
 function inCheckRow(ctx: PageContext, canBook: boolean, r: InCheckRow): Html {
     const { texts } = ctx, { t } = texts;
     const when: [string, string] = r.days === 0 ? [t('today'), ''] : days(texts, r.days);
-    return row(much('info', ...when, ' il-when'), opener(r.itemId, r.itemName, html`${line(serialPart(r.serial), texts.tn(r.quantity, '{0} piece', '{0} pieces'), ctx.place(r.place))}${notes(r.notes)}`),
+    return row(much('info', ...when, ' il-when'), opener(r.itemId, r.itemName, html`${line(serialPart(r.serial), texts.tn(r.quantity, '{0} piece', '{0} pieces'), ctx.place(r.place), r.seal === undefined ? null : r.seal === 'Broken' ? t('Seal broken') : t('Seal opened'))}${notes(r.notes)}`),
         canBook && r.recordId !== null ? html`<button type="button" class="btn il-btn" data-book="${r.recordId}" data-check${pieceAttr(r.itemName, r.serial)} aria-label="${t('OK, back to stock')}: ${namedPiece(r.itemName, r.serial)}">${t('OK, back to stock')}</button>` : '');
 }
 

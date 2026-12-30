@@ -21,12 +21,13 @@ import { api } from './public-api/module.ts';
 import { reports } from './reports/module.ts';
 import { scanViews } from './scan-views/module.ts';
 import { sds } from './sds/module.ts';
+import { seals } from './seals/module.ts';
 import { search } from './search/module.ts';
 import { services } from './services/module.ts';
 import { software } from './software/module.ts';
 import { webhooks } from './webhooks/module.ts';
 
-export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, orders, services, software, numbers, assetNumber, maintenance, machines, scanViews, email, lookup, reports, labels, search, audit];
+export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, orders, services, software, numbers, assetNumber, maintenance, machines, seals, scanViews, email, lookup, reports, labels, search, audit];
 
 /**
  * A module that is off by default is on only with "true", one that is on by default is off only with "false", or with a row that has no

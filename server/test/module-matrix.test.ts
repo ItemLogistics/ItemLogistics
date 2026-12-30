@@ -77,6 +77,8 @@ const ON: Readonly<Record<string, number>> = {
     '/language/de': 302, '/api/docs': 301,
     // A program on this computer has to show a key, and there are accounts already
     '/api/local/status': 403, '/Auth/Setup': 302,
+    // Nothing here has a serial number
+    '/api/seals/1': 404,
 };
 /** What a module that is off changes besides the routes that are off with it. */
 const EXPECTED: readonly { readonly target: RegExp; readonly module: string; readonly status: number; readonly body?: string }[] = [
@@ -291,6 +293,24 @@ test('software and licences (#459) show on their own page, on the overview and i
     // Without an entry the reports are as while the module is off
     assert.deepEqual([...none[1]].filter(([at, text]) => inReports(at) && bare(text) !== bare(none[0].get(at)!)), []);
     assert.ok(![...none[1]].some(([at, text]) => inReports(at) && text.includes('tab=software')));
+});
+
+test('a seal (#460) is in the answers about its piece and in no page: while its module is off every answer is as without one, and while it is on nothing else but its scripts is new', async (t) => {
+    const { file, turn, ask } = await matrix(t), item = (target: string, pattern: string): Asked => ({ entry: GET.find((r) => r.pattern === pattern)!, target });
+    const asked = [...ASKED.filter(({ handler }) => handler !== 'DownloadBackup'), item('/api/inventory/status/2?unit=1', '/api/inventory/status/{id:int}'), item('/api/inventory/units/2', '/api/inventory/units/{id:int}'),
+        item('/api/scan?code=SN-1', '/api/scan'), item('/api/scan?code=SEAL-1', '/api/scan')];
+    const answers = (on: boolean): Promise<Map<string, string>> => { turn(state('', (key) => key !== 'audit' && (on || key !== 'seals'))); return answersOf(file, ask, asked); };
+    sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) SELECT Id, 'SN-1', 'SN-1', '2026-01-01 00:00:00', 0 FROM InventoryItems WHERE SKU = 'DRILL'");
+    await answers(false);
+    const off = await answers(false), on = await answers(true);
+    sql(file, `INSERT INTO Seals (UnitId, Number, NumberKey, SealedAt, SealedBy, LookedAt, LookedBy, TouchedAt)
+        VALUES (1, 'SEAL-1', 'SEAL-1', '2026-01-02 00:00:00', 'alex', '2026-01-02 00:00:00', 'alex', '2026-01-02 00:00:00')`);
+    assert.deepEqual(differ(off, await answers(false)), [], 'the module is off');
+    const own = ['/api/inventory/status/2?unit=1', '/api/inventory/units/2', '/api/scan?code=SN-1', '/api/scan?code=SEAL-1', '/api/seals/1'];
+    assert.deepEqual(differ(on, await answers(true)).sort(), ROLES.flatMap((role) => own.map((target) => `${role} ${target}`)).sort());
+    const bare = (text: string): string => text.replace(/\s*<script src="\/js\/(?:seal-ask|unit-seal)\.js[^>]*><\/script>/g, '').replace(/"seals":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => at.replace(/^\w+ (\/\w*).*/, '$1'));
+    assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide', '/api'], 'the guide, the list of the modules and its own address');
 });
 
 test('the reader of a page finds a dead link, form, handler, tab, section and script', () => {

@@ -1,5 +1,5 @@
-// Seals (#460) on a database file of this release, for the seal-*.test.ts: the module is on, which it says in the settings by itself, as no page can
-// switch it on yet. A case with a serial number and what is done with its seal, and what a booking asked. Each booking is one second later than the
+// Seals (#460) on a database file of this release, for the seal-*.test.ts: the module is on, which its setting says
+// here. A case with a serial number and what is done with its seal, and what a booking asked. Each booking is one second later than the
 // one before, as a seal compares times. sealed is a test at whose end the counters are those of the records, and each order fits its rows.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
@@ -52,7 +52,7 @@ export function seals(t: TestContext) {
         ...s, turn, all, asks, put, back,
         /** The one case, and a part for it. */
         box: made, part: s.machine('Radio', 'R1'),
-        look: (sealId: number, isIntact: boolean, more: Partial<LookAt> = {}) => s.book((c) => lookAt(c, { sealId, isIntact, placeId: null, recordId: null, ...more })),
+        look: (sealId: number, isIntact: boolean | null, more: Partial<LookAt> = {}) => s.book((c) => lookAt(c, { sealId, isIntact, placeId: null, recordId: null, ...more })),
         open: (sealId: number) => s.book((c) => openSeal(c, sealId)),
         afterAll: (sealId: number) => s.book((c) => intactAfterAll(c, sealId)),
         wrong: (sealId: number) => s.book((c) => wrongNumber(c, sealId)),

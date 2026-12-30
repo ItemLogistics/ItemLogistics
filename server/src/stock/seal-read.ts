@@ -13,7 +13,7 @@
 // neither may import a file that books.
 import { all, get, int, type Db, type Row } from '../db/db.ts';
 import { trimNet } from '../lib/dotnet-case.ts';
-import { setting } from '../lib/settings.ts';
+import { isOn } from '../modules/registry.ts';
 import { isMarked } from './check-places.ts';
 import { textOrNull, type RecordRow } from './dto.ts';
 import { Availability, int32, type StockItem } from './items.ts';
@@ -42,7 +42,7 @@ export type SealState = 'broken' | 'unchecked' | 'intact';
 export type SealNow = Seal & { readonly state: SealState };
 
 /** Whether seals are asked for at all. */
-export const sealsOn = (db: Db): boolean => setting(db, 'module.seals.enabled') === 'true';
+export const sealsOn = (db: Db): boolean => isOn(db, 'seals');
 
 const COLUMNS = '"s"."Id", "s"."UnitId", "s"."Number", "s"."SealedAt", "s"."SealedBy", "s"."LookedAt", "s"."LookedBy", "s"."EndedAt", "s"."EndedBy", "s"."Outcome", "s"."TouchedAt"';
 
@@ -131,6 +131,14 @@ export function sealById(db: Db, id: number): Seal | null {
     return row === undefined ? null : sealRow(row);
 }
 
+/** How the last seal ended of what is in check now, by the Id of the record that says so; nothing while seals are not asked for. */
+export const endedInCheck = (db: Db): Map<number, Outcome> => new Map(!sealsOn(db) ? [] : all(db, `SELECT "r"."Id" AS "Record", ${COLUMNS} FROM ${COUNTING}
+    INNER JOIN "CheckoutRecords" AS "r" ON "r"."UnitId" = "s"."UnitId" AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 AND EXISTS (${MARKED})
+    WHERE "s"."EndedAt" IS NOT NULL -- any order`).map((r) => [int32(r['Record'], 'Id'), sealRow(r).outcome!]));
+
+/** Every seal a piece ever had, the newest first. */
+export const sealsOf = (db: Db, unitId: number): Seal[] => all(db, `SELECT ${COLUMNS} FROM "Seals" AS "s" WHERE "s"."UnitId" = ? ORDER BY "s"."Id" DESC`, int(unitId)).map(sealRow);
+
 /** Whether a number was ever used, on whatever. */
 export const isUsed = (db: Db, number: string): boolean => get(db, 'SELECT 1 FROM "Seals" WHERE "NumberKey" = ?', serialKey(number)) !== undefined;
 
@@ -151,7 +159,7 @@ export function freeSealed(db: Db, item: StockItem): number {
 }
 
 /** Whether an ended seal was still on when this loan or installation began: it was opened or found broken during it. */
-const endedDuring = (seal: Seal | null, { checkedOutAt }: Pick<RecordRow, 'checkedOutAt'>): boolean => seal !== null && seal.endedAt !== null && seal.endedAt >= checkedOutAt;
+export const endedDuring = (seal: Seal | null, { checkedOutAt }: Pick<RecordRow, 'checkedOutAt'>): boolean => seal !== null && seal.endedAt !== null && seal.endedAt >= checkedOutAt;
 
 /** Whether the piece of a loan or an installation has to go to a check place when it comes back. unitId: that piece, when the record does not name it yet. */
 export const mustCheck = (db: Db, record: Pick<RecordRow, 'id' | 'unit' | 'checkedOutAt'>, unitId = record.unit?.id ?? null): boolean =>

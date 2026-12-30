@@ -148,6 +148,7 @@
     function ask(code: string) {
         var since = keptClient.hand();
         return apiGet<ScanAnswer>('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
+            window.sealAsk?.scanned(found.items);
             var hits: DeskHit[] = found.items.map(function (item) { return { item: item }; });
             if (found.machines) hits = found.machines.map(function (machine): DeskHit { return { machine: machine }; }).concat(hits);
             if (found.client) hits.unshift({ client: found.client, since: since });
@@ -163,6 +164,7 @@
         enteredAt = performance.now();
         keptClient.touch();
         if (!text) { if (desk.list) desk.list.ask(''); return; }
+        if (window.sealAsk?.holds(scan || text)) { if (!from) field.select(); return; }
         if (!scan && desk.picked() && desk.marked(text)) { deskOpen(desk.marked(text)!); return; }
         var marked = scan ? undefined : desk.marked(text), mine = ++enters, began = enteredAt;
         waiting++;

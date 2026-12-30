@@ -56,6 +56,7 @@ ${g.table(['Was', 'Admin', 'Manager', 'Mitarbeiter', 'Betrachter'], [
     ['Software und Lizenzen anlegen, ändern, verlängern und löschen, Lizenzschlüssel sehen', g.yes, g.yes, g.no, g.no],
     ['Software und Lizenzen einem Gerät zuordnen, entfernen, Version ändern', g.yes, g.yes, g.yes, g.no],
     ['Software und Lizenzen als kontrolliert melden', g.yes, g.yes, g.yes, g.no],
+    ['Koffer versiegeln, Siegel prüfen und öffnen', g.yes, g.yes, g.yes, g.no],
     ['Artikel in Wartung geben und zurücknehmen', g.yes, g.yes, g.no, g.no],
     ['Artikel und Kisten durch Scannen umlagern, Prüfplätze benutzen', g.yes, g.yes, g.yes, g.no],
     ['Am Terminal arbeiten', g.yes, g.yes, g.yes, g.no],

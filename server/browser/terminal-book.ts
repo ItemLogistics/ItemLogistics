@@ -1,14 +1,14 @@
 // What is booked on the card of an item on the Terminal: hand out, check in, use and restock, and for a piece what its own card
 // (unit-card.js) offers. What it books on is in terminal.ts, which comes after this file: here are only functions.
 
-/** btn: off until the answer is there */
-function apiPost(url: string, body: object, btn?: HTMLButtonElement | null, send = apiSend) {
+/** btn: off until the answer is there. null: a question about a seal was cancelled (sendSealed), and nothing is booked */
+function apiPost<Answer extends Response | null = Response>(url: string, body: object, btn?: HTMLButtonElement | null, send: (url: string, body: object) => Promise<Answer> = apiSend as typeof send): Promise<Answer> {
     const setOff = (isOff: boolean) => { if (btn) btn.disabled = isOff; };
     setOff(true);
     var before = unbooked, no = lookupNo;
     unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
     return send(url, body).then(function (answer) {
-        if (answer.status === 409 && no === lookupNo) unbooked = before;    // a question: nothing is booked yet
+        if ((answer === null || answer.status === 409) && no === lookupNo) unbooked = before;    // a question: nothing is booked yet
         return answer;
     }).catch(function (msg) {
         if (no === lookupNo) unbooked = before;
@@ -47,30 +47,37 @@ window.termCheckout = () => {
     bookItem('term-checkout-btn', '/api/inventory/checkout', sent, says, { job: 'term-co-job', failed: t('Check out failed.') });
 };
 
-// The buttons of the card of a piece (unit-card.js), also those for its condition, its place and its write-off, are off until it is shown again
-function bookOne(url: string, body: object, send = apiSend) {
-    var buttons = $('term-reusable').querySelectorAll<HTMLButtonElement>('[data-act], [data-set], [data-set-condition], [data-put], [data-write-off]');
+// The buttons of the card of a piece (unit-card.js), also those for its condition, its place, its seal and its write-off, are off until it is shown again
+function bookOne<Answer extends Response | null = Response>(url: string, body: object, send: (url: string, body: object) => Promise<Answer> = apiSend as typeof send): Promise<Answer> {
+    var buttons = $('term-reusable').querySelectorAll<HTMLButtonElement>('[data-act], [data-set], [data-set-condition], [data-put], [data-write-off], [data-seal] button');
     buttons.forEach(function (b) { b.disabled = true; });
     var allow = function () { buttons.forEach(function (b) { b.disabled = false; }); };
-    return apiPost(url, body, null, send).then(function (answer) { if (answer.status === 409) allow(); return answer; }, function (msg) { allow(); throw msg; });
+    return apiPost(url, body, null, send).then(function (answer) { if (answer === null || answer.status === 409) allow(); return answer; }, function (msg) { allow(); throw msg; });
 }
 
-// unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
+// The same where a seal can be asked about (#460), at the buttons it was pressed with
+function bookSealed(url: string, body: { recordId?: number }, at: Element | null | undefined) {
+    const item = cardItem, unit = item?.unit ?? item?.activeCheckouts?.find(({ id }) => id === body.recordId)?.unit;
+    return bookOne(url, body, (to, sent) => sendSealed(to, sent, at, item ? scanPieces.title(unit ? { name: item.name, unit } : item) : ''));
+}
+
+// at: the buttons on the card of a piece; those in the list are found by their call. unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
 // A part comes out of its machine with the same button (parts-card.js); how many is asked below its row. The item is that of the card:
 // it can still be pressed while the next code is looked up, and then there is no currentItem
-window.termCheckin = function (recordId, check, unitId) {
-    var no = lookupNo, item = cardItem, sent: { recordId: number; notes: null; unitId?: number } = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
+window.termCheckin = function (recordId, check, unitId, at) {
+    var no = lookupNo, buttons = at || document.querySelector('#term-active-list [onclick^="termCheckin(' + recordId + ',"]'), item = cardItem, sent: { recordId: number; notes: null; unitId?: number } = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
     if (part && !unitId) return takeOut(part, {
-        at: document.querySelector('#term-active-list [data-record="' + recordId + '"]')!, look: { go: 'btn btn-primary term-btn px-3', btn: 'btn btn-outline-secondary term-btn px-3' }, failed: showAlert,
-        book: function (url, body) {
-            return bookOne(url, body).then(function () { showAlert(t('Taken out.'), 'success'); refresh(no); }).catch(function (msg) { showAlert(msg || t('Action failed.')); });
+        at: document.querySelector('#term-active-list [data-record="' + recordId + '"]')!, look: { go: 'btn btn-primary term-btn px-3', btn: 'btn btn-outline-secondary term-btn px-3' }, failed: showAlert, buttons: buttons,
+        book: function (url, body, where) {
+            return bookSealed(url, body, where).then(function (answer) { if (answer === null) return; showAlert(window.sealAsk?.said(answer) || t('Taken out.'), 'success'); refresh(no); }).catch(function (msg) { showAlert(msg || t('Action failed.')); });
         }
     });
     if (unitId) sent.unitId = unitId;
-    bookOne('/api/inventory/checkin', sent)
-        .then((answer) => answer.json() as Promise<CheckedInRecord>)
-        .then(function (record) {
-            showAlert(part ? t('Taken out.') : check ? t('Back in stock.') : t('Checked in.'), 'success');
+    bookSealed('/api/inventory/checkin', sent, buttons)
+        .then(async function (answer) {
+            if (answer === null) return;
+            var record = await answer.json() as CheckedInRecord;
+            showAlert(window.sealAsk?.said(answer) || (part ? t('Taken out.') : check ? t('Back in stock.') : t('Checked in.')), 'success');
             refresh(no);
             if (record.unit) offerPieceUndo(record, item!.name, !!check, !!unitId);
         })
@@ -78,9 +85,9 @@ window.termCheckin = function (recordId, check, unitId) {
 };
 
 // For Admin and Manager, on the card of a piece: it turned up, or it is the one that was lost without its number
-function termOnPiece(url: string, body: object, said: string) {
+function termOnPiece(url: string, body: object, said: string, at?: Element) {
     var no = lookupNo;
-    bookOne(url, body).then(function () { showAlert(said, 'success'); refresh(no); }).catch(function (msg) { showAlert(msg || t('Action failed.')); });
+    bookSealed(url, body, at).then(function (answer) { if (answer === null) return; showAlert(window.sealAsk?.said(answer) || said, 'success'); refresh(no); }).catch(function (msg) { showAlert(msg || t('Action failed.')); });
 }
 
 window.termConsume = () => {

@@ -36,6 +36,7 @@ import { registerItemRoutes } from './modules/stock/item-routes.ts';
 import { registerKitRoutes } from './modules/kits/kit-routes.ts';
 import { registerMachineRoutes } from './modules/machines/routes.ts';
 import { registerMaintenanceRoutes } from './modules/maintenance/maintenance-routes.ts';
+import { registerSealRoutes } from './modules/seals/routes.ts';
 import { registerSearchRoutes } from './modules/search/routes.ts';
 import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
 import { registerScanRoutes } from './modules/stock/scan-routes.ts';
@@ -146,6 +147,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerClientHistoryRoutes(app, db, texts, now);
     registerScanRoutes(app, db, texts, now, log);
     registerScanViewRoutes(app, db, texts, now, log);
+    registerSealRoutes(app, db, texts, now, log);
     // One cache log for both, so a broken LookupCache is one line, not one a module
     const lookupOptions = { db, lookups: options.outbound ?? null, texts, now, cacheLog: new CacheLog(log) };
     registerLookupRoutes(app, lookupOptions);

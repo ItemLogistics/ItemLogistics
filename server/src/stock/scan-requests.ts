@@ -16,8 +16,10 @@ export const KEEP_MS = 30 * 86_400_000;
 
 /** A kit whose parts all came back through the list. Only its own check-in counts the unused consumables. */
 export type KitBack = { readonly kitId: number; readonly name: string };
+/** A piece whose seal (#460) is not intact, and the check place it went to instead of where the list says. */
+export type IntoCheck = { readonly item: string; readonly place: string };
 /** The answer of a booked list. */
-export type ScanResult = { readonly rows: number; readonly kitsBack: readonly KitBack[] };
+export type ScanResult = { readonly rows: number; readonly kitsBack: readonly KitBack[]; readonly inCheck?: readonly IntoCheck[] };
 
 /** A row of a list that was refused. Nothing of the list was saved. */
 export class RowRefused extends Refused {

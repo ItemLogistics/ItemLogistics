@@ -138,10 +138,10 @@
     }
 
     // "Take Out" on a record, the same in the view of an item, the scan window and the Terminal. One piece comes out at once; of more it
-    // asks how many. on: { at: the row of the record, where it asks, notes, look: { go, btn }, book(url, body): books and says so, a
-    // promise that ends in any case, failed(message): nothing was sent }
+    // asks how many. on: { at: the row of the record, where it asks, notes, look: { go, btn }, buttons: where
+    // it was pressed. book(url, body, at): books and says so, a promise that ends in any case; at: where a seal is asked about (#460), failed(message): nothing was sent }
     window.takeOut = function (record, on) {
-        if (record.quantity === 1) return on.book('/api/inventory/checkin', { recordId: record.id, notes: on.notes || null });
+        if (record.quantity === 1) return on.book('/api/inventory/checkin', { recordId: record.id, notes: on.notes || null }, on.buttons);
         var open = on.at.querySelector<HTMLElement>('[data-take-qty]');
         if (open) { open.focus(); return Promise.resolve(); }
         var ask = howMany(record, record.quantity, null, 'take-qty-' + record.id), box = document.createElement('div'), label = document.createElement('label');
@@ -155,7 +155,7 @@
             var parts = [ask.field, no, go], body = ask.body();
             if (!body) { on.failed(noQuantity()); return; }
             parts.forEach(function (el) { el.disabled = true; });
-            on.book('/api/scan/move', body).finally(function () { parts.forEach(function (el) { el.disabled = false; }); });
+            on.book('/api/scan/move', body, box).finally(function () { parts.forEach(function (el) { el.disabled = false; }); });
         });
         if (window.matchMedia('(pointer: fine)').matches) ask.field.select();
         return Promise.resolve();
@@ -182,7 +182,9 @@
         box.innerHTML = '<div class="fw-semibold">' + escHtml(scanPieces!.title(item)) + '</div>';
         groups.slice(0, GROUPS).forEach(function (group) {
             var record = group.record, ask = howMany(record, group.quantity, location), row = document.createElement('div');
-            var go = button(look.second, 'data-take', t('Take out of {0}', machineChoice(record.installed!)) + (numbered(record) && !item.unit ? ' (' + serialText(record) + ')' : ''));
+            // Its seal was opened while it was in there (#460)
+            var toCheck = record.mustCheck || item.unit && item.unit.seal && item.unit.seal.mustCheck, from = machineChoice(record.installed!);
+            var go = button(look.second, 'data-take', (toCheck ? t('Take out of {0}, then into check', from) : t('Take out of {0}', from)) + (numbered(record) && !item.unit ? ' (' + serialText(record) + ')' : ''));
             row.className = 'il-take mt-2';
             if (group.quantity > 1) row.append(ask.field);
             row.append(go);
@@ -191,10 +193,10 @@
                 var all = box.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input'), body = ask.body();
                 if (!body) { on.failed(noQuantity()); return; }
                 all.forEach(function (el) { el.disabled = true; });
-                apiSend('/api/scan/move', body).then(function () { on.moved(t('Taken out.')); }, function (message) {
-                    all.forEach(function (el) { el.disabled = false; });
-                    on.failed(message);
-                });
+                function again() { all.forEach(function (el) { el.disabled = false; }); }
+                sendSealed('/api/scan/move', body, row, scanPieces!.title(numbered(record) ? { name: item.name, unit: record.unit! } : item)).then(function (answer) {
+                    if (answer !== null) on.moved(window.sealAsk?.said(answer) || t('Taken out.')); else again();
+                }, function (message) { again(); on.failed(message); });
             });
         });
         if (groups.length > GROUPS && on.scans) {

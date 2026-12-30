@@ -26,6 +26,7 @@ import { orderRows, type OrderRow } from '../../stock/order-list.ts';
 import { idsIn } from '../../stock/in-list.ts';
 import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
 import { installedByItem, machinesLater } from '../../stock/machines.ts';
+import { endedInCheck, type Outcome } from '../../stock/seal-read.ts';
 import { serviceJson } from '../../stock/service-read.ts';
 import { softwareDue, type SoftwareDue } from '../../stock/software-due.ts';
 import type { MachineNames } from '../../stock/where-text.ts';
@@ -74,6 +75,8 @@ export interface InCheckRow extends ItemRow {
     /** The days since then by the calendar of the site's zone, 0: today */
     readonly days: number;
     readonly serial: string | null;
+    /** How its last seal ended (#460), only when it has none now */
+    readonly seal?: Outcome;
 }
 
 export interface DueRow extends ItemRow {
@@ -261,9 +264,11 @@ export async function dashboardSummary(access: DbAccess, { now, zone, hosted, ma
             out.push(row);
         }
         const [settled, waiting] = [held.filter(({ r }) => r.isSettled), held.filter(({ r }) => !r.isSettled)];
+        const sealsEnded = endedInCheck(db);
         const inCheck = waiting.map(({ r, at }) => ({
             itemId: r.itemId, ...about(r.itemId, r.shelf), recordId: canReturn(r) ? r.id : null, place: r.check!.place, quantity: r.quantity, notes: r.notes,
             days: Math.max(0, Math.round((Date.parse(day) - Date.parse(today(zone, at.ms))) / DAY_MS)), serial: r.serial,
+            ...(sealsEnded.has(r.id) ? { seal: sealsEnded.get(r.id)! } : {}),
         }));
         const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost" <> 0 -- any order`).map(checkout)
             .map((r) => ({ r, at: moment(r.checkedInAt ?? r.checkedOutAt).key })).sort((a, b) => order(b.at, a.at) || a.r.id - b.r.id).map(({ r }) => r);

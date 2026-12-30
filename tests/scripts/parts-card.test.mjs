@@ -57,7 +57,7 @@ test('where a part is: the texts of the server, in both languages, for a record 
     // The same text is who has it, on every page; without a machine it is as ever
     assert.equal(page.holderText(rec(1)), 'Installed in Laptop <T14> (S/N L1), Shelf A');
     assert.equal(page.holderText({ checkedOutBy: 'Anna' }), 'Anna');
-    assert.deepEqual([page.returnText(rec(1)), page.returnText({}), page.returnText({ check: {} })], ['Take Out', 'Check In', 'OK, back to stock']);
+    assert.deepEqual([page.returnText(rec(1)), page.returnText({}), page.returnText({ check: {} }), page.returnText({ mustCheck: true })], ['Take Out', 'Check In', 'OK, back to stock', 'Return, into check']);
 });
 
 test('the numbers: installed is neither out nor in check, and without any nothing is said of it', () => {
@@ -227,7 +227,7 @@ const only = (page, file, start) => vm.runInContext(webText(`js/${file}`).split(
 test('the Terminal: "Check In" and "Take Out" on the card that is still there while the next code is looked up', async () => {
     const page = pageWith(), sent = [], said = [], undo = [], asked = element();
     Object.assign(page, { lookupNo: 2, currentItem: null, cardItem: ram({ activeCheckouts: [{ id: 9 }, rec(1), rec(2, { quantity: 4 })] }), refresh() {}, showAlert: message => said.push(message), offerPieceUndo: (record, name) => undo.push(name),
-        bookOne: async (url, body) => { sent.push([url, plain(body)]); return { json: async () => ({ unit: {} }) }; } });
+        bookSealed: async (url, body) => { sent.push([url, plain(body)]); return { json: async () => ({ unit: {} }) }; } });
     page.document.querySelector = () => asked;
     only(page, 'terminal-book.js', 'window.termCheckin = ');
     page.termCheckin(9, false, null); await later(); page.termCheckin(1, false, null); await later(); page.termCheckin(2, false, null); await later();

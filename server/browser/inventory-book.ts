@@ -207,7 +207,8 @@ function noteBooked(id: string) {
 function bookRecord(action: string, recordId: number, field: string, done: string, failed: string) {
     return forItem(`${action} ${recordId}`, async item => {
         const notes = ((document.getElementById(field + recordId) as HTMLInputElement | null)?.value || '').trim();
-        const res = await bookItem(action, { recordId, notes });
+        const res = await bookItem(action, { recordId, notes }, sealAt(action === 'lost' ? `handleMarkLost(${recordId})` : '', recordId));
+        if (res.isOff) return;
         if (res.success) noteBooked(field + recordId);
         if (res.success) await item.done(done); else item.failed(res.error || failed);
     }, { lock: `record ${recordId}`, once: true });
@@ -219,9 +220,10 @@ function handleCheckIn(recordId: number, check?: boolean) {
     if (part) return takePart(part);
     return forItem(`checkin ${recordId}`, async item => {
         const typed = ((document.getElementById('ci-notes-' + recordId) as HTMLInputElement | null)?.value || '').trim(), { name, activeCheckouts } = _currentItemData!;
-        const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem<CheckedInRecord>('checkin', { recordId, notes: typed });
+        const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem<CheckedInRecord>('checkin', { recordId, notes: typed }, sealAt(`handleCheckIn(${recordId},`, recordId));
+        if (res.isOff) return;
         if (res.success) noteBooked('ci-notes-' + recordId);
-        if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name, check: check!, typed, before }));
+        if (res.success) await item.done(res.said ?? (check ? t('Back in stock.') : t('Checked in successfully.')), undoOffer(res.answer, { name, check: check!, typed, before }));
         else item.failed(res.error || t('Check in failed.'));
     }, { lock: `record ${recordId}`, once: true });
 }
@@ -229,11 +231,13 @@ function takePart(record: CheckoutRecord) {
     return takeOut(record, {
         at: document.querySelector(`#active-checkouts-list [data-record="${record.id}"]`)!, look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' },
         notes: ((document.getElementById('ci-notes-' + record.id) as HTMLInputElement | null)?.value || '').trim(),
-        failed: message => showAlert('modal-alert', message, 'danger'),
-        book: (url, body) => forItem(`checkin ${record.id}`, async item => {
-            try { await sendBooking(url, body); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
+        failed: message => showAlert('modal-alert', message, 'danger'), buttons: besideCall(`handleCheckIn(${record.id},`),
+        book: (url, body, at) => forItem(`checkin ${record.id}`, async item => {
+            let answer;
+            try { answer = await sendBooking(url, body, window.sealAsk && { ...sealAt('', record.id)!, at }); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
+            if (answer === null) return;
             noteBooked('ci-notes-' + record.id);
-            await item.done(t('Taken out.'));
+            await item.done(window.sealAsk?.said(answer) ?? t('Taken out.'));
         }, { lock: `record ${record.id}`, once: true })
     });
 }
@@ -241,9 +245,10 @@ function takePart(record: CheckoutRecord) {
 // piece was is not asked here: its card in the scan window does that
 function offerPlace(s: ItemDetails, u: UnitRow, conditions: ConditionChoice[]) {
     return putOffer({ ...s, unit: { ...u, conditions } } as ItemFigures as ItemStatus, 'btn il-btn mt-2', {
-        put: (url, body, said) => forItem(`put ${u.id}`, async item => {
-            try { await sendBooking(url, body); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
-            await item.done(said);
+        put: (url, body, said, at) => forItem(`put ${u.id}`, async item => {
+            let answer;
+            try { answer = await sendBooking(url, body, window.sealAsk && { at, name: scanPieces!.title({ name: s.name, unit: u }) }); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
+            if (answer !== null) await item.done(window.sealAsk?.said(answer) ?? said);
         }, { lock: `condition ${u.id}` }),
         scans: null
     });
@@ -268,7 +273,7 @@ function writeOff(recordId: number, quantity: number, unitId?: number) {
     return forItem(`writeoff ${recordId}`, async item => {
         const note = 'found-notes-' + recordId, notes = ((document.getElementById(note) as HTMLInputElement | null)?.value || '').trim() || null;
         let res;
-        try { res = await sendBooking('/api/inventory/writeoff', { recordId, notes, unitId }, true); }
+        try { res = await sendAsked('/api/inventory/writeoff', { recordId, notes, unitId }); }
         catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
         if (res.status === 409) {
             const question = await res.json() as UnitQuestion;
@@ -327,7 +332,7 @@ async function writeOffDirectly(url: string, body: object, lock: string): Promis
     let answer: UnitQuestion | boolean = false;
     await forItem(`writeoff ${lock}`, async item => {
         let res;
-        try { res = await sendBooking(url, body, true); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
+        try { res = await sendAsked(url, body); } catch (msg) { item.failed(msg as string || t('Action failed.')); return; }
         if (res.status === 409) {
             const question = await res.json() as UnitQuestion;
             if (item.isOpen()) answer = question; else item.failed(question.error);
@@ -398,7 +403,7 @@ function kitLine({ name, itemType, perKitQuantity, availableQuantity }: KitLine)
 
 // A booking of a kit, by its address below /kit/. The answer, {} for one without a body; a refusal is the server's sentence
 async function kitApiPost<Answer = unknown>(path: string, body: object) {
-    const res = await sendBooking('/api/inventory/kit/' + path, body);
+    const res = (await sendBooking('/api/inventory/kit/' + path, body))!;
     return await res.json().catch(() => ({})) as Answer;
 }
 
@@ -435,22 +440,32 @@ window.handleKitCheckin = async kitCheckoutId => {
 };
 
 // Sends a booking. An answer that comes in the middle of a scan waits until that is over: the field it is typed into then has again
-// what it had (desk-scan.js), and nobody typed anything for the next booking. asks: a question of the server (409) is an answer, too
-async function sendBooking(url: string, body: object, asks = false) {
+// what it had (desk-scan.js), and nobody typed anything for the next booking. seal: where a seal is asked about (#460), and what the message calls the
+// piece; null: that was cancelled
+async function sendBooking(url: string, body: object, seal?: SealPlaceAsked) { return afterScan(() => (seal ? sendSealed(url, body, seal.at, seal.name) : apiSend(url, body))); }
+// The same, but a question of the server (409) is an answer, too
+async function sendAsked(url: string, body: object) {
+    keptClient.touch();    // as apiSend does for a booking (kept-client.js)
+    return afterScan(() => sendAsking(url, body));
+}
+async function afterScan<Answer>(send: () => Promise<Answer>): Promise<Answer> {
     const at = performance.now();
-    try {
-        if (!asks) return await apiSend(url, body);
-        keptClient.touch();    // as apiSend does for a booking (kept-client.js)
-        return await sendAsking(url, body);
-    }
+    try { return await send(); }
     finally { while (_keyAt > at && performance.now() - _keyAt < SCANNING) await new Promise(done => { setTimeout(done, SCANNING); }); }
+}
+// call: that of the button on the record, beside which the seal of its piece is asked about
+function sealAt(call: string, recordId: number): SealPlaceAsked | undefined {
+    if (!window.sealAsk) return undefined;
+    const { name, activeCheckouts } = _currentItemData!, unit = activeCheckouts?.find(c => c.id === recordId)?.unit;
+    return { at: call ? besideCall(call) : null, name: scanPieces!.title(unit ? { name, unit } : { name }) };
 }
 
 // A booking (server/src/modules/stock/book-routes.ts). An empty field is sent as none, so a record keeps the note it has. answer: the
-// record; undefined for a booking without one.
-async function bookItem<Answer = unknown>(action: string, data: Record<string, unknown>): Promise<{ success: boolean; error?: string; answer?: Answer }> {
+// record; undefined for a booking without one. seal: as for sendBooking; isOff: it was cancelled; said: what is said after an answer to it
+async function bookItem<Answer = unknown>(action: string, data: Record<string, unknown>, seal?: SealPlaceAsked): Promise<{ success: boolean; error?: string; answer?: Answer; isOff?: true; said?: string | null }> {
     for (const name of ['notes', 'jobNumber']) if (data[name] === '') data[name] = null;
     let res;
-    try { res = await sendBooking('/api/inventory/' + action, data); } catch (msg) { return { success: false, error: msg as string }; }
-    return { success: true, answer: await res.json().catch(() => undefined) as Answer };
+    try { res = await sendBooking('/api/inventory/' + action, data, seal); } catch (msg) { return { success: false, error: msg as string }; }
+    if (res === null) return { success: false, isOff: true };
+    return { success: true, said: window.sealAsk?.said(res) ?? null, answer: await res.json().catch(() => undefined) as Answer };
 }

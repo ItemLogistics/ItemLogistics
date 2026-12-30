@@ -18,6 +18,11 @@
             .then(function (r) { return r.status === 409 && r.headers.get('Content-Type')?.includes('json') ? r : throwIfFailed(r); });
     };
 
+    // A booking that can ask about a seal (#460, seal-ask.js), at the buttons it was pressed with; without that script it is apiSend. null: it was cancelled there
+    window.sendSealed = function (url, body, at, name) { return window.sealAsk ? sealAsk!.send(url, body, at, name) : apiSend(url, body); };
+    // The buttons beside the one with this call
+    window.besideCall = function (call) { var pressed = document.querySelector('[onclick^="' + call + '"]'); return pressed && pressed.parentElement; };
+
     function element(tag: string, className: string, text?: string): HTMLElement {
         var el = document.createElement(tag);
         el.className = className;

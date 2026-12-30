@@ -339,4 +339,60 @@ ${g.part(null, 'The licence key')}
 <p>When a licence is added, changed or renewed, the key can also be scanned into its field. The other fields there and the search of this page take no scan.</p>
 ${g.note(html`The key is stored as plain text in the database. So it is in every backup too, see ${g.see('database')}. Older ones still have it after it was removed, and it moves along when the data goes to PostgreSQL. Look after the server and its backups accordingly.`)}`,
     },
+    seals: {
+        title: 'Seals on Cases and Servers',
+        body: (g) => html`
+<p>A case that was packed completely can get a seal with a number. As long as the seal is intact, nobody has to look inside to know that everything is there. The app keeps the number, and at each return it asks whether the seal is intact. An Admin switches the module on under ${g.path('Settings', 'Modules', 'Seals')}. Admins, Managers and Staff seal, look at seals and open them. Everybody else can see them.</p>
+
+${g.part(null, 'Which cases can have a seal')}
+<p>A seal belongs to one piece of a reusable item with a ${g.see('serial-numbers', 'serial number')}, such as a case or a server. A case that is prepared again and again should be such an item, with its contents as ${g.see('installed-parts', 'installed parts')}. The app then knows what is in which case.</p>
+<p>A ${g.see('kits', 'kit')} cannot have a seal. It is only a list of what belongs together and does not say which case is meant.</p>
+
+${g.part(null, 'Sealing')}
+${g.steps([
+    'Fill the case and put the seal on it.',
+    html`Scan the serial number of the case, or open the item and find the case under ${g.w('Serial numbers')}.`,
+    html`Click ${g.w('Seal')} and scan or type the number of the seal. Every seal needs a number that was never used before.`,
+])}
+<p>That is possible while the case is on the shelf, in check or set aside in a prepared order. If the number was mistyped, ${g.w('Wrong number')} takes it back for 10 minutes, as long as nothing else happened with the case.</p>
+${g.note('Consumables inside are not counted, because they are gone from the stock once they are installed. Check them before sealing.')}
+
+${g.part(null, 'When a case comes back')}
+<p>The app asks ${g.w('Is seal {0} on it and intact?', 'A-1042')} Compare the number on the case with the one in the question. Another number counts as broken.</p>
+<ul>
+    <li>${g.w('Yes, intact: into stock')}: the case is available again at once.</li>
+    <li>${g.w('No, broken')}: the seal has ended, and the case goes into check at a ${g.see('check-places', 'check place')}. Nobody can hand it out until somebody has looked inside. ${g.w('Add a note')} says what is missing.</li>
+</ul>
+<p>The label of the seal can be scanned while the question is open. The app then says whether it is the right number, but the answer is still given with a button. There has to be at least one check place while something is sealed.</p>
+<p>In a list, for example in ${g.see('scan-several')}, a sealed case cannot be returned. Return it on its own.</p>
+
+${g.part(null, 'After a broken seal')}
+${g.steps([
+    html`Open the case. It is on the page ${g.see('dashboard', g.w('Dashboard'))} under ${g.w('In check')}, with ${g.w('Seal broken')}.`,
+    'Look inside, refill or repair what is needed, and install new parts by scanning.',
+    html`Put a new seal on it, click ${g.w('Seal')} and scan its number.`,
+    html`Click ${g.w('OK, back to stock')}.`,
+])}
+<p>If something has to be ordered first, the case just stays in check, with a note. If ${g.w('No, broken')} was a mistake, ${g.w('Seal is intact after all')} takes it back for 10 minutes, as long as nothing in the case was changed. The case then stays in check until ${g.w('OK, back to stock')} is clicked.</p>
+
+${g.part(null, 'Opening a seal')}
+<p>As long as a case is sealed, no part can be installed in it, taken out or marked lost. The app says so and offers ${g.w('Open seal')} right there. The number cannot be used again. If a seal is opened while the case is with somebody, the case goes into check when it comes back. An opened case on the shelf can still be handed out. The list and the scan then say ${g.w('Seal opened')}.</p>
+
+${g.part(null, 'What the app says about a seal')}
+${g.table(['It says', 'It means'], [
+    [g.w('Sealed'), 'The seal is on it, and somebody looked at it after the last return.'],
+    [g.w('Seal not checked'), 'The case came back, or something about it changed, and nobody was asked about the seal. That happens while the module is off, with a kit, or when the machine it is in comes back.'],
+    [g.w('Seal broken'), 'It was found broken. The case has no new seal yet.'],
+    [g.w('Seal opened'), 'Somebody opened it on purpose. The case has no new seal yet.'],
+])}
+<p>${g.w('Check seal')} says that somebody looked at the seal, without a return. ${g.w('Earlier seals')} lists every seal the case ever had. Scanning the number of a seal finds its case. With an old number the app adds ${g.w('This seal number is no longer valid.')}</p>
+
+${g.part(null, 'What a seal cannot tell')}
+<ul>
+    <li><strong>The label itself:</strong> a label on ordinary paper can be taken off without a trace. A real seal needs material that breaks.</li>
+    <li><strong>A kit by quantity:</strong> a sealed case is not handed out with a kit. If that happened while the module was off, the app does not know which case it was.</li>
+    <li><strong>Changes the app cannot see:</strong> after the item of a part was deleted, or a consumable was put in while the module was off, ${g.w('Seal not checked')} does not appear.</li>
+    <li><strong>After a restored backup:</strong> the app does not know the numbers that were used since that backup. Look at the sealed cases, and seal those the app shows differently again with new numbers.</li>
+</ul>`,
+    },
 };

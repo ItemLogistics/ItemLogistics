@@ -50,17 +50,19 @@ interface UnitCardLook {
     off: WriteOffLook;
 }
 interface UnitCardHandlers extends PutHandlers {
-    /** isLinked: it is said with it that the checkout was this piece. */
-    back(record: CheckoutRecord, isLinked?: boolean): void;
-    found(record: CheckoutRecord): void;
-    link(record: CheckoutRecord): void;
+    /** isLinked: it is said with it that the checkout was this piece. at, here and below: the buttons it was pressed with */
+    back(record: CheckoutRecord, isLinked: boolean, at: Element): void;
+    found(record: CheckoutRecord, at: Element): void;
+    link(record: CheckoutRecord, at: Element): void;
     /** Without it there is no such button. */
-    lost?(record: CheckoutRecord): void;
+    lost?(record: CheckoutRecord, at: Element): void;
     /** The piece gets this condition, null for none (#455). */
     condition(id: number | null): void;
     /** It is written off without being lost, for those who may manage (write-off.d.ts). */
     writeOff: WriteOffHandlers['book'];
     /** Without it the software of the piece is only shown (#459). */
     software?: UnitSoftwareHandlers | null;
+    /** Without it the seal of the piece is only shown (#460). */
+    seal?: UnitSealHandlers | null;
     open: OpenItem;
 }

@@ -20,8 +20,8 @@ export const CLAIM = 'buwGImTZlGwaBbFimjb5WkQz0SB2b_LXB26FVzQVP50';
 
 export const allOn = (off: string | null = null): ModuleMap => Object.fromEntries(MODULES.map((m) => [m.key, m.key !== off]));
 
-/** The modules as the contract test records a page: all but the additional number (#457), the prepared orders (#454), the contracts (#461) and the software (#459), which are off there as in a new installation. */
-export const recordedModules = (off: string | null = null): ModuleMap => ({ ...allOn(off), 'asset-number': false, orders: false, services: false, software: false, 'scan-views': false });
+/** The modules as the contract test records a page: all but the additional number (#457), the prepared orders (#454), the contracts (#461), the software (#459), the seals (#460) and the scan views (#462), which are off there as in a new installation. */
+export const recordedModules = (off: string | null = null): ModuleMap => ({ ...allOn(off), 'asset-number': false, orders: false, services: false, software: false, seals: false, 'scan-views': false });
 
 export interface ShellOptions {
     readonly user?: Partial<ShellUser> | null;

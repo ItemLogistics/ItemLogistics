@@ -24,7 +24,7 @@
 // of a part in a machine (#11) takes it out.
 // checkin of a sealed piece (#460, stock/seal-return.ts) asks (409, ask: seal) whether its seal is intact: sealId says which seal the answer sealIntact is about.
 // When it is not, the piece goes into check, at sealPlaceId or at the only check place there is, and the answer has inCheck, that place, at the end. A
-// part in a sealed machine is refused (409, ask: openSeal) until the seal of that one is opened, also for lost.
+// note sent with that answer replaced the one from before, which is notesBefore. A part in a sealed machine is refused (409, ask: openSeal) until the seal of that one is opened, also for lost.
 // writeoff and writeoff/check of a record without a number ask (409, ask: which) as long as the item has free pieces with one, because what goes may be
 // one of them: unitId says which, 0: none of these, or nobody knows. pieces are those to choose from; must: 0 is no answer.
 // Nobody can tell the records of one item in one check place or machine apart, so recordId means any of them there for checkin, lost,

@@ -63,8 +63,8 @@ export function comeBack(change: StockChange, input: ComeBack): CameBack {
         answerSeal(change, item, unit, answer);
     }
     // Broken is said here and not read again, as the clock of a server can have been set back since the loan began
-    if (unit === null || (answer?.isIntact !== false && !mustCheck(db, record))) return checkIn(change, record.id, notes);
-    const place = sealPlace(change, itemText(item, record), lastSeal(db, unit.id)!, sealPlaceId);
+    if (unit === null || (answer?.isIntact !== false && !mustCheck(db, record))) return { ...checkIn(change, record.id, notes), ...(answer === null || notes === null ? {} : { notesBefore: record.notes }) };
+    const place = sealPlace(change, itemText(item, record), lastSeal(db, unit.id)!, sealPlaceId, answer === null);
     intoCheck(change, item, { records: [record], mark: null, machine: record.installedIn, quantity: record.quantity, unit }, place, notes);
     return { record: openRecord(change, record.id), item, inCheck: place };
 }
@@ -99,7 +99,7 @@ export function answerRows(change: StockChange, rows: readonly ScanRow[], { seal
             throw new Question(t('{0} is sealed. Return it on its own and say whether the seal is intact.', what), 'seal', undefined, undefined, undefined, askedAbout(change, seal!));
         if (answer?.isIntact === false || (record !== null && mustCheck(db, record, piece.id))) {
             if (target.into !== null) throw isOpen(change, what);
-            return target.check ? 'list' : sealPlace(change, what, lastSeal(db, piece.id)!, sealPlaceId);
+            return target.check ? 'list' : sealPlace(change, what, lastSeal(db, piece.id)!, sealPlaceId, answer === null);
         }
         return target.check && record !== null && goesToStock(null, row) ? 'stock' : usual;
     };

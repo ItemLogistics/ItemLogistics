@@ -42,12 +42,12 @@ export const ASSETS = [
     '/js/metadata-explorer.js', '/js/notifications.js', '/js/order-edit.js', '/js/order-scan.js', '/js/order-steps.js', '/js/order-view.js', '/js/orders.js', '/js/own-number.js', '/js/parts-card.js', '/js/phone-bar.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-camera.js', '/js/scan-feedback.js', '/js/scan-in.js', '/js/scan-review.js', '/js/scan-parts.js', '/js/scan-keys.js', '/js/scan-lines.js', '/js/scan-out.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-machines.js', '/js/scan-messages.js', '/js/scan-pieces.js', '/js/scan-sending.js', '/js/scan-several.js', '/js/scan-switch.js', '/js/scan-views.js',
-    '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js', '/js/search-text.js', '/js/service-link.js', '/js/service-out.js', '/js/service-pick.js', '/js/service-words.js', '/js/services.js',
+    '/js/scanner-add.js', '/js/scanner-book.js', '/js/scanner-item.js', '/js/scanner.js', '/js/seal-ask.js', '/js/search-text.js', '/js/service-link.js', '/js/service-out.js', '/js/service-pick.js', '/js/service-words.js', '/js/services.js',
     '/js/settings-apikeys.js', '/js/settings-audit.js', '/js/settings-catalog.js', '/js/settings-certificates.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
     '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
     '/js/settings-sds.js', '/js/settings-update.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
     '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/software-devices.js', '/js/software-due.js', '/js/software-form.js', '/js/software.js', '/js/tag-input.js',
-    '/js/terminal-book.js', '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/unit-software.js', '/js/upc-lookup.js', '/js/update-notice.js', '/js/update-wait.js', '/js/write-off.js',
+    '/js/terminal-book.js', '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/unit-seal.js', '/js/unit-software.js', '/js/upc-lookup.js', '/js/update-notice.js', '/js/update-wait.js', '/js/write-off.js',
 ] as const;
 
 export type AssetPath = (typeof ASSETS)[number];

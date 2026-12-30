@@ -57,6 +57,7 @@ const LIST = [
         { id: 'additional-number', icon: 'bi-tag', modules: ['asset-number'] },
         { id: 'installed-parts', icon: 'bi-pc-display', modules: ['machines'] },
         { id: 'software', icon: 'bi-window-stack', modules: ['software'] },
+        { id: 'seals', icon: 'bi-shield-lock', modules: ['seals'] },
     ] },
     { key: 'places', sections: [
         { id: 'categories', icon: 'bi-tags' },

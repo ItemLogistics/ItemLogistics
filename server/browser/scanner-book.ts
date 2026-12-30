@@ -9,11 +9,12 @@ function scanQuantity(id: string): number | null {
 }
 function scanNotes(id: string): string | null { return scanField(id).value.trim() || null; }
 
-function book(url: string, body: object, send = apiSend): Promise<Response> {
+// null: a question about a seal was cancelled (sendSealed), and nothing is booked
+function book<Answer extends Response | null = Response>(url: string, body: object, send: (url: string, body: object) => Promise<Answer> = apiSend as typeof send): Promise<Answer> {
     var before = unbooked, no = lookupNo;
     unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
     return send(url, body).then(function (answer) {
-        if (answer.status === 409 && no === lookupNo) unbooked = before;    // a question: nothing is booked yet
+        if ((answer === null || answer.status === 409) && no === lookupNo) unbooked = before;    // a question: nothing is booked yet
         return answer;
     }).catch(function (msg) {
         if (no === lookupNo) unbooked = before;
@@ -68,20 +69,21 @@ window.doCheckout = () => {
     }), t('Check out failed.'));
 };
 
-// The buttons of the records and of the card of a piece (unit-card.js), also those for its condition, its place, its software and its write-off, off until the answer is there
+// The buttons of the records and of the card of a piece (unit-card.js), also those for its condition, its place, its software, its seal and its write-off, off until the answer is there
 function switchOff(): () => void {
-    const buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions :is([data-act], [data-set], [data-set-condition], [data-put], [data-write-off], [data-software] button)');
+    const buttons = document.querySelectorAll<HTMLButtonElement>('#checkout-list button, #reusable-actions :is([data-act], [data-set], [data-set-condition], [data-put], [data-write-off], [data-software] button, [data-seal] button)');
     const allow = (isAllowed: boolean): void => buttons.forEach((button) => { button.disabled = !isAllowed; });
     allow(false);
     return () => allow(true);
 }
 
-// Books on one record. Gives what the server says about the record, or null
-async function bookOne(url: string, body: object, said: string, failed: string): Promise<CheckedInRecord | null> {
-    const no = lookupNo, allowAgain = switchOff();
+// Books on one record. Gives what the server says about the record, or null. at: the buttons it was pressed with, where a seal is asked about (#460)
+async function bookOne(url: string, body: object, said: string, failed: string, at?: Element | null): Promise<CheckedInRecord | null> {
+    const no = lookupNo, item = currentItem, allowAgain = switchOff();
     try {
-        const answer = await book(url, body);
-        sayBooked(said, no);
+        const answer = await book(url, body, (to, sent) => sendSealed(to, sent, at, sealedName(item, sent)));
+        if (answer === null) { allowAgain(); return null; }
+        sayBooked(window.sealAsk?.said(answer) ?? said, no);
         return await (answer.json() as Promise<CheckedInRecord>).catch(() => null);
     } catch (message) {
         allowAgain();
@@ -90,20 +92,26 @@ async function bookOne(url: string, body: object, said: string, failed: string):
     }
 }
 
-// unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
+// What a message calls the piece a booking is about: that on the card, or that of the record in the list of the item
+function sealedName(item: ItemStatus | null, { recordId }: { recordId?: number }): string {
+    const unit = item?.unit ?? item?.activeCheckouts?.find(({ id }) => id === recordId)?.unit;
+    return item ? scanPieces!.title(unit ? { name: item.name, unit } : item) : '';
+}
+
+// at: the buttons on the card of a piece; those in the list are found by their call. unitId: the piece that came back, when the record does not name it yet (#10). The return of a piece can be undone (check-in-undo.js)
 // A part comes out of its machine with the same button (parts-card.js); how many is asked below its row
-window.doCheckin = function (recordId, check, unitId) {
-    var item = currentItem, sent: { recordId: number; notes: null; unitId?: number } = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
+window.doCheckin = function (recordId, check, unitId, at) {
+    var item = currentItem, buttons = at || besideCall('doCheckin(' + recordId + ','), sent: { recordId: number; notes: null; unitId?: number } = { recordId: recordId, notes: null }, part = installedRecord(item, recordId);
     if (part && !unitId) return takeOut(part, {
-        at: document.querySelector('#checkout-list [data-record="' + recordId + '"]')!, look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' }, failed: showActionAlert,
-        book: function (url, body) { return bookOne(url, body, t('Taken out.'), t('Action failed.')); }
+        at: document.querySelector('#checkout-list [data-record="' + recordId + '"]')!, look: { go: 'btn il-btn il-btn-go', btn: 'btn il-btn' }, failed: showActionAlert, buttons: buttons,
+        book: function (url, body, where) { return bookOne(url, body, t('Taken out.'), t('Action failed.'), where); }
     });
     if (unitId) sent.unitId = unitId;
-    return bookOne('/api/inventory/checkin', sent, part ? t('Taken out.') : check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.'))
+    return bookOne('/api/inventory/checkin', sent, part ? t('Taken out.') : check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.'), buttons)
         .then(function (record) { if (record && record.unit) offerPieceUndo(record, item!.name, !!check, !!unitId); });
 };
 
-window.doMarkLost = (recordId) => { if (confirm(t('Mark this item as lost?'))) void bookOne('/api/inventory/lost', { recordId, notes: null }, t('Item marked as lost.'), t('Action failed.')); };
+window.doMarkLost = (recordId, at) => { if (confirm(t('Mark this item as lost?'))) void bookOne('/api/inventory/lost', { recordId, notes: null }, t('Item marked as lost.'), t('Action failed.'), at ?? besideCall(`doMarkLost(${recordId})`)); };
 
 // Written off without being lost (write-off.js), for Admin and Manager
 const WRITE_OFF: WriteOffLook = { open: 'btn il-btn il-btn-quiet il-btn-risk', risk: 'btn il-btn', btn: 'btn il-btn il-btn-quiet', input: 'form-control' };
@@ -126,13 +134,13 @@ async function doWriteOff(url: string, body: object): Promise<UnitQuestion | boo
 function doMarkFound(recordId: number): void { bookOne('/api/inventory/found', { recordId: recordId, notes: null }, t('Marked as found.'), t('Action failed.')); }
 function doLinkPiece(recordId: number, unitId: number): void { bookOne('/api/inventory/units/link', { id: unitId, recordId: recordId }, t('Changes saved.'), t('Action failed.')); }
 
-// Something about the piece on the card that is no booking, such as its condition (#455) or what software is on it (#459): the piece still waits for the
-// client scanned next, as it is then. send gives what to say
-function changePiece(item: ItemStatus, send: () => Promise<string>): void {
+// Something about the piece on the card that is no booking, such as its condition (#455) or what software is on it (#459), or its seal (#460): the piece still waits for the
+// client scanned next, as it is then. send gives what to say, null for nothing: it was cancelled
+function changePiece(item: ItemStatus, send: () => Promise<string | null>): void {
     const no = lookupNo, before = unbooked, allowAgain = switchOff(), sent = send();
-    const now = sent.then(() => itemStatus(item.id, item.unit));
+    const now = sent.then((said) => (said === null ? null : itemStatus(item.id, item.unit)));
     unbooked = unbookedStill(before, item, now);
-    sent.then((said) => { picked.touch(); showActionAlert(said, 'success'); stockChanged(); }, (message) => { allowAgain(); showActionAlert(message || t('Action failed.')); });
+    sent.then((said) => { if (said === null) { allowAgain(); return; } picked.touch(); showActionAlert(said, 'success'); stockChanged(); }, (message) => { allowAgain(); showActionAlert(message || t('Action failed.')); });
     now.then((is) => {
         if (!is?.id) return;
         if (no === lookupNo && samePiece(currentItem, item)) loadItemStatus(is);

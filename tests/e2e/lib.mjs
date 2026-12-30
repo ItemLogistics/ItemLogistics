@@ -127,11 +127,15 @@ export const watchCalls = context => context.addInitScript(() => {
   };
   window.fetch = function (input) {
     const url = input instanceof Request ? input.url : String(input), over = call(url), answer = send.apply(this, arguments);
-    answer.then(r => {
+    // Also what reads a copy of the answer, as the question about a seal does
+    const counted = r => {
       for (const read of ['json', 'text', 'blob', 'arrayBuffer']) r[read] = function () {
         const done = call(url), body = Response.prototype[read].call(r); body.then(done, done); return body;
       };
-      over();
+      r.clone = () => counted(Response.prototype.clone.call(r)); return r;
+    };
+    answer.then(r => {
+      counted(r); over();
     }, over);
     return answer;
   };

@@ -256,7 +256,7 @@ window.scanSeveral = function (box, look, page) {
             .then(function () { wait(-1); });
     }
 
-    function code(text: string) { take(findItems(text), text); }
+    function code(text: string) { if (!window.sealAsk?.holds(text)) take(findItems(text), text); }
 
     // A scan into "Where to" or the job number, with keys typed less than 200 ms before it: the first keys of its code, sent
     // slowly, or typed by hand (#68). The server knows the code: with all of these keys, some or none. They are taken out

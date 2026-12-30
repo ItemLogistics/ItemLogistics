@@ -145,6 +145,7 @@ ${g.steps([
     <li>The file may have up to 4096 MB.</li>
 </ul>
 <p>The server also keeps the previous data as <code>inventory.db.bak</code> in <code>/var/lib/itemlogistics</code>, until the next restore.</p>
+<p>The app no longer knows the numbers of ${g.see('seals', 'seals')} that were used since the backup. Look at the sealed cases afterwards.</p>
 
 ${g.part(null, 'With PostgreSQL')}
 <p>Normally the data is in one file on the server, with SQLite. Nothing has to be set up for that, and it is right for nearly everybody. The data can also be in PostgreSQL, a database server of its own. That makes sense where one already runs and is backed up. It does not make the app faster.</p>

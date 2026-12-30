@@ -101,11 +101,17 @@ window.partsInto = (function () {
         };
     }
 
+    // What goes in opens the seal of the machine (#460): that is asked first, at the button it was pressed with, and go runs once it is open
+    function whenOpen(machine: ScanMachine, seal: UnitSeal | undefined, at: Element, go: () => void) {
+        if (!window.sealAsk || !seal || seal.state === 'broken') { go(); return; }
+        void sealAsk!.open(seal, at, t('{0} is sealed ({1}). Open the seal first.', machine.text, seal.number)).then(function (isOpen) { if (isOpen) go(); });
+    }
+
     // The pieces in the view of an item (item-units.js)
     function rows(section: Element, item: ItemFigures, pieces: UnitRow[]) {
         pieces.forEach(function (unit) {
             if (unit.state === 'removed' || unit.state === 'lost') return;
-            var el = button('btn il-btn il-btn-quiet', function () { scanWindowThen!(function () { start(own(item.id, item.name, unit)); }); });
+            var machine = own(item.id, item.name, unit), el = button('btn il-btn il-btn-quiet', function () { whenOpen(machine, unit.seal, el!, function () { scanWindowThen!(function () { start(machine); }); }); });
             if (!el) return;
             var say = section.querySelector('[data-piece="' + unit.id + '"] .il-out-say')!, box = say.querySelector('.il-out-do');
             if (!box) {
@@ -117,5 +123,5 @@ window.partsInto = (function () {
         });
     }
 
-    return { text: text, fits: fits, target: target, numbered: numbered, none: none, button: button, start: start, question: question, rows: rows };
+    return { text: text, fits: fits, target: target, numbered: numbered, none: none, button: button, start: start, whenOpen: whenOpen, question: question, rows: rows };
 }());

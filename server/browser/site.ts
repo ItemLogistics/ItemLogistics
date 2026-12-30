@@ -194,7 +194,7 @@ window.findItemsByName = function (text, words) {
 // words: typed by hand, so what is no code is searched for (searchItems).
 window.findItems = function (code, words) {
     return apiGet<ScanAnswer>('/api/scan?code=' + encodeURIComponent(code)).then<Found | null>(function (found) {
-        var others = ([found.client, found.location].filter(Boolean) as FoundChoice[]).concat((found.machines || []).map(function (machine) { return { machine: machine }; }));
+        window.sealAsk?.scanned(found.items); var others = ([found.client, found.location].filter(Boolean) as FoundChoice[]).concat((found.machines || []).map(function (machine) { return { machine: machine }; }));
         if (found.items.length + others.length > 1) return others.concat(found.items);
         if (others.length) return others[0] as Found;
         if (found.items.length) return itemStatus(found.items[0]!.id, found.items[0]!.unit);

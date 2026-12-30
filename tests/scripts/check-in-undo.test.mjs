@@ -32,6 +32,7 @@ test('the message names a piece by its serial number (#10), and the note to put 
     // The note went on another record of the check place: what that had is in the answer, also when it had none
     for (const [notesBefore, notes] of [['its own', 'its own'], [null, null]]) assert.equal(page.undoOffer({ ...answer, notes: 'torn', notesBefore }, { ...more, typed: 'torn', before: 'before' }).notes, notes);
     assert.equal(page.undoOffer({ ...answer, kitCheckoutId: 1 }, more), null, 'a piece of a kit');
+    assert.equal(page.undoOffer({ ...answer, inCheck: { id: 4, name: 'Bench' } }, more), null, 'a case that went into check, as its seal was broken (#460)');
     assert.equal(page.undoOffer({ ...answer, installed: { machine: 'Laptop (S/N L1)' } }, more), null, 'a part taken out of a machine (#11)');
 });
 

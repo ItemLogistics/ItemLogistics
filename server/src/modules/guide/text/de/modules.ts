@@ -22,6 +22,7 @@ ${g.table(['Modul', 'Wofür es da ist', 'Am Anfang eingeschaltet'], [
     [g.see('public-api', g.w('Public API')), 'Andere Systeme lesen den Bestand und buchen Verbrauch', g.no],
     [g.see('kits', g.w('Kits & Bundles')), 'Mehrere Artikel zusammen ausleihen', g.no],
     [g.see('installed-parts', g.w('Installed Parts')), 'Arbeitsspeicher, Festplatten und andere Teile in Geräten', g.no],
+    [g.see('seals', g.w('Seals')), 'Siegel mit Nummer an Koffern und Servern und bei der Rückgabe die Frage, ob sie heil sind', g.no],
     [g.see('scan-tasks', g.w('Scan Views')), 'Eine Ansicht für jede Aufgabe beim Scannen, zum Beispiel das Ausleihen, das Zurückgeben oder Teile in einem Gerät', g.no],
     [g.see('prepared-orders', g.w('Prepared Orders')), 'Artikel, die vor der Übergabe für einen Kunden bereitgelegt sind', g.no],
     [g.see('contracts', g.w('Contracts')), 'Was mit Kunden vereinbart ist, etwa Wartung oder Softwareupdates', g.no],
