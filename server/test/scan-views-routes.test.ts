@@ -102,7 +102,7 @@ test('what is in check and one decision about it: who may, with what, and never 
 test('the tiles, the bar and their scripts are with those who book, once each; a Viewer and a page with the module off have none', () => {
     const own = /scan-(?:tiles|bar|back|views|lines|out|in|review|switch|now)\b/g;
     for (const lang of ['en', 'de']) {
-        const names = lang === 'en' ? ['Check Out', 'Check In', 'Review', 'Everything'] : ['Ausleihen', 'Zurückgeben', 'Prüfen', 'Alles'];
+        const names = lang === 'en' ? ['Check Out', 'Check In', 'Review', 'Everything', 'Parts', 'Parts and software'] : ['Ausleihen', 'Zurückgeben', 'Prüfen', 'Alles', 'Teile', 'Teile und Software'];
         for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) for (const off of [null, 'scan-views']) {
             const options = { lang, user: {}, roles: [role], modules: allOn(off) };
             const pages = { window: layout(context(options), { title: 'x', active: null, body: html`<p>x</p>` }).toString(), ...(role === 'Viewer' ? {} : { terminal: terminalPage(context(options)).toString() }) };
@@ -110,9 +110,9 @@ test('the tiles, the bar and their scripts are with those who book, once each; a
                 const at = `${name} ${lang} ${role} ${off}`;
                 if (off !== null || role === 'Viewer') { assert.deepEqual([...page.replace(/"scan-views":(?:true|false)/, '').matchAll(own)].map(([found]) => found), [], at); continue; }
                 const tiles = page.slice(page.indexOf('id="scan-tiles"'), page.indexOf('id="scan-bar"'));
-                assert.deepEqual([...tiles.matchAll(/data-view="([a-z]+)"[^>]*>.*?<span>([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]), [['out', names[0]], ['in', names[1]], ['review', names[2]], ['everything', names[3]]], at);
+                assert.deepEqual([...tiles.matchAll(/data-view="([a-z]+)"[^>]*>.*?<span>([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]), [['out', names[0]], ['in', names[1]], ['review', names[2]], ['parts', names[name === 'window' ? 5 : 4]], ['everything', names[3]]], at);
                 for (const id of ['scan-views', 'scan-tiles', 'scan-bar', 'scan-back', 'scan-now']) assert.equal(page.split(`id="${id}"`).length, 2, `${at} ${id}`);
-                assert.deepEqual([...page.matchAll(/src="\/js\/(scan-(?:views|lines|out|in|review|switch))\.js/g)].map((m) => m[1]), ['scan-views', 'scan-lines', 'scan-out', 'scan-in', 'scan-review', 'scan-switch'], at);
+                assert.deepEqual([...page.matchAll(/src="\/js\/(scan-(?:views|lines|out|in|review|parts|switch))\.js/g)].map((m) => m[1]), ['scan-views', 'scan-lines', 'scan-out', 'scan-in', 'scan-review', 'scan-parts', 'scan-switch'], at);
             }
         }
     }

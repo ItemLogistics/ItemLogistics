@@ -556,7 +556,7 @@
 "Scan-Ansichten"
 </b>
 <small>
-"Eigene Ansichten beim Scannen, jede für eine Aufgabe, zum Beispiel das Ausleihen."
+"Eigene Ansichten beim Scannen: Ausleihen, Zurückgeben, Prüfen sowie Teile und Software."
 </small>
 <small class="il-mod-hint">
 "Zum Einrichten aktivieren"

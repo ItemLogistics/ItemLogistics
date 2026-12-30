@@ -227,6 +227,7 @@
     "node": [
       "modules/dashboard/routes.ts",
       "modules/dashboard/view/chips.ts",
+      "modules/scan-views/view.ts",
       "modules/settings/categories.ts",
       "modules/settings/notifications.ts",
       "modules/terminal/view.ts",
@@ -371,6 +372,7 @@
   {
     "module": "machines",
     "node": [
+      "modules/scan-views/view.ts",
       "modules/terminal/view.ts",
       "pages/layout/tail.ts",
       "routes/table.ts",

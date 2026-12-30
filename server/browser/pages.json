@@ -5,11 +5,11 @@
         "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "item-units",
         "upc-lookup", "barcode-scanner", "location-card", "parts-card", "box-card", "unit-card", "unit-software", "write-off",
         "scan-pieces", "scan-machines", "scan-list-core", "scan-sending", "scan-list", "scan-keys", "scan-feedback", "scan-messages", "scan-camera", "scan-several", "install", "machine-form",
-        "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-switch",
+        "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-parts", "scan-switch",
         "search-text", "desk-field", "desk-scan", "desk-keys", "scanner-item", "scanner-book", "scanner-add", "scanner"
     ],
-    "viewer": { "with": "frame", "without": ["service-pick", "service-link", "item-audit", "scan-pieces", "scan-machines", "scan-list-core", "scan-sending", "scan-list", "scan-keys", "scan-feedback", "scan-messages", "scan-camera", "scan-several", "install", "machine-form", "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-switch"] },
-    "all-off": { "with": "frame", "without": ["own-number", "service-pick", "service-link", "unit-software", "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "install", "machine-form", "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-switch", "search-text"] },
+    "viewer": { "with": "frame", "without": ["service-pick", "service-link", "item-audit", "scan-pieces", "scan-machines", "scan-list-core", "scan-sending", "scan-list", "scan-keys", "scan-feedback", "scan-messages", "scan-camera", "scan-several", "install", "machine-form", "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-parts", "scan-switch"] },
+    "all-off": { "with": "frame", "without": ["own-number", "service-pick", "service-link", "unit-software", "item-kits", "item-sds", "item-cost", "item-maintenance", "item-jobs", "item-audit", "install", "machine-form", "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-parts", "scan-switch", "search-text"] },
     "no-audit": { "with": "frame", "without": ["item-audit"] },
     "no-cost": { "with": "frame", "without": ["item-cost"] },
     "no-jobs": { "with": "frame", "without": ["item-jobs"] },
@@ -17,7 +17,7 @@
     "no-machines": { "with": "frame", "without": ["install", "machine-form"] },
     "no-maintenance": { "with": "frame", "without": ["item-maintenance"] },
     "no-numbers": { "with": "frame", "without": ["own-number"] },
-    "no-scan-views": { "with": "frame", "without": ["scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-switch"] },
+    "no-scan-views": { "with": "frame", "without": ["scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-parts", "scan-switch"] },
     "no-sds": { "with": "frame", "without": ["item-sds"] },
     "no-services": { "with": "frame", "without": ["service-pick", "service-link"] },
     "no-software": { "with": "frame", "without": ["unit-software"] },
@@ -72,10 +72,10 @@
     "terminal": [
         "theme", "i18n", "app-config", "barcode-scanner", "site", "tag-input", "location-card", "parts-card", "box-card", "unit-card", "unit-software", "write-off",
         "item-level", "check-in-undo", "client-pick", "service-pick", "scan-pieces", "scan-machines", "scan-list-core", "scan-sending", "scan-list", "scan-keys", "scan-feedback", "scan-messages", "scan-camera", "scan-several",
-        "install", "machine-form", "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-switch", "terminal-item", "terminal-kits", "terminal-book", "terminal", "pwa"
+        "install", "machine-form", "scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-parts", "scan-switch", "terminal-item", "terminal-kits", "terminal-book", "terminal", "pwa"
     ],
     "terminal-no-machines": { "with": "terminal", "without": ["install", "machine-form"] },
-    "terminal-no-scan-views": { "with": "terminal", "without": ["scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-switch"] },
+    "terminal-no-scan-views": { "with": "terminal", "without": ["scan-views", "scan-lines", "scan-out", "scan-in", "scan-review", "scan-parts", "scan-switch"] },
     "terminal-no-services": { "with": "terminal", "without": ["service-pick"] },
     "terminal-no-software": { "with": "terminal", "without": ["unit-software"] },
     "public": ["i18n", "app-config", "site", "public-view"],

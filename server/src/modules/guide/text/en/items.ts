@@ -254,6 +254,7 @@ ${g.steps([
     html`Tap the big button, for example ${g.w('Install {0} in {1}', 3, 'Laptop T14 (S/N 5CG123)')}.`,
 ])}
 <p>Or tap ${g.w('Scan several')}, scan the parts first and then the machine into the field ${g.w('Where to')}. The number can also be typed there; press <kbd>Enter</kbd> after it.</p>
+<p>With the module ${g.w('Scan Views')} there is ${g.see('scan-tasks', 'a view of its own')} for installing and taking out.</p>
 <p>A consumable, such as thermal paste, is used up when it is installed.</p>
 <p>Parts that go into a machine with a client stay there. If the client gives some of them back, an Admin can switch on ${g.w('Ask whether parts stay or come back')} in the settings of the module. The app then asks once for the whole list, and ${g.path('Reports', 'Checked Out')} shows what is ${g.w('Expected back')}. Such a part is never overdue. When the machine is back, the part is simply installed in it.</p>
 

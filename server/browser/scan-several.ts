@@ -342,7 +342,7 @@ window.scanSeveral = function (box, look, page) {
     scanKeys(function () { return on && page.active(); }, { code: code, typed: typed, field: page.field, enter: book });
     if (page.views && window.scanSwitch)
         views = window.scanSwitch({ list: list, look: look, page: page, account: box.dataset.account || '', name: box.dataset.name || '', on: function () { return on; }, toggle: toggle, client: client,
-            booked: function () { return booked; }, sound: sound, send: box.querySelector<HTMLButtonElement>('[data-act=send]')! });
+            booked: function () { return booked; }, sound: sound, wait: wait, send: box.querySelector<HTMLButtonElement>('[data-act=send]')! });
 
     return {
         views: views,

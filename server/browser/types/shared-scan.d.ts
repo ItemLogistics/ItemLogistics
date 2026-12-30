@@ -14,6 +14,8 @@ interface ScanMachine {
     /** Parts that go in need the answer whether they come back, and that answer. */
     asks?: boolean;
     comesBack?: boolean;
+    /** Only in Parts (#462): it stayed after a booking, and what is scanned next can be another device */
+    isOffer?: boolean;
 }
 
 /** Where a list goes; without a target back to the usual places. */
@@ -69,6 +71,8 @@ interface ScanRow {
     told?: boolean;
     /** How many scans added nothing, because the row moves all pieces anyway: uncount takes back one of these first */
     moved?: number;
+    /** Only in Parts (#462): scanned after a booking, it can be the next device */
+    isNext?: boolean;
 }
 
 /** What a row will do. */
@@ -90,6 +94,8 @@ interface ScanMeaning {
     unsaid?: boolean;
     /** Only in Check In (#462): nobody has said whether it needs a check, or where */
     isOpen?: boolean;
+    /** Only in Parts: whether it is a part or the next device is asked */
+    isNext?: boolean;
 }
 
 /** The body of POST /api/scan/move. The account the page is for is not in it: that goes as the header X-Scan-Account. */
@@ -217,7 +223,7 @@ interface ScanListCore {
     /** Why this group does not have as many; null: it does. */
     tooMany(row: ScanRow, record: ScanGroup | CheckoutRecord): string | null;
     /** Whether the shelf is an answer to whose pieces are meant. */
-    takesShelf(row: ScanRow, target: ScanTarget | null): boolean;
+    takesShelf(row: ScanRow, target: ScanTarget | null, view?: ScanView | null): boolean;
 }
 interface ScanOpenText {
     text: string;
@@ -228,7 +234,7 @@ interface ScanPieces {
     /** Drill (S/N FXC) */
     title(item: { name: string; unit?: { serialNumber: string } | null }): string;
     /** Whether the row is about the same item and piece. */
-    same(row: ScanRow, item: ItemStatus): boolean;
+    same(row: ScanRow, item: { id: number; unit?: { id: number } | null }): boolean;
     /** Whether the piece can be one of this group. */
     fits(unit: ItemUnit, group: ScanGroup): boolean;
     choice(group: ScanGroup): ScanGroup;
@@ -246,10 +252,13 @@ interface ScanPieces {
     heldBy(item: ItemFigures, group: ScanGroup | CheckoutRecord): string;
     /** Somebody has it: it is not in check, installed or set aside. */
     isLoan(group: ScanGroup | CheckoutRecord): boolean;
+    /** Is in a machine now; and whether a list for this view brings things back: Check In and Take Out (#462) */
+    isPart(group: ScanGroup | CheckoutRecord): boolean;
+    isBack(view: ScanView | null | undefined): boolean;
     /** Check In: whether a row goes back to its usual place; undefined: nobody has said it */
     toStock(row: Pick<ScanRow, 'toStock'>, target: ScanTarget | null): boolean | undefined;
     /** meaning of a row in Check In */
-    comesBack(row: ScanRow, target: ScanTarget | null): ScanMeaning;
+    comesBack(row: ScanRow, target: ScanTarget | null, view: ScanView): ScanMeaning;
     where(row: Pick<ScanRow, 'item' | 'told'>, groups: ScanGroup[]): ScanPieceWhere;
     /** Why a free piece is not on the shelf; nothing: it may be there. */
     away(item: ItemFigures): string | null | undefined;
@@ -259,7 +268,7 @@ interface ScanPieces {
     meaning(row: Omit<ScanRow, 'quantity'>, target: ScanTarget | null, groups: ScanGroup[]): ScanMeaning;
     /** Takes off the rows by SKU what is in the list by serial number. */
     lower(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): void;
-    without(rows: ScanRow[], unitId: number): ScanRow[];
+    without(rows: ScanRow[], unitId: number, view?: ScanView | null): ScanRow[];
     lessText(row: ScanRow): string;
 }
 /** Where a free piece can be. */
@@ -352,9 +361,11 @@ interface ScanSeen {
 /** The list of "Scan several". */
 interface ScanList {
     /** False when it did not take the item. */
-    add(item: ItemStatus, scan?: ScanSeen): boolean;
+    add(item: ItemStatus, scan?: ScanSeen | null, from?: { quantity: number; recordId: number | null }): boolean;
+    /** Whether there is a row about this item, or this piece of it. */
+    has(item: { id: number; unit?: { id: number } | null }): boolean;
     /** Takes back what this scan counted. */
-    uncount(item: ItemStatus, scan: ScanSeen): void;
+    uncount(item: ItemStatus, scan: Pick<ScanSeen, 'isIdle'>): void;
     /** The row of this item or piece goes: it was scanned again and does not fit the view any more. */
     without(item: ItemStatus): void;
     setPlace(location: LocationFound): boolean;

@@ -272,7 +272,7 @@ test('what a checkout belongs to (#461) shows nowhere while its module is off, a
     assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide'], 'the guide and the list of the modules');
 });
 
-test('software and licences (#459) show on their own page, on the overview and in a report: while their module is off nothing of them is there, and while it is on nothing else but the way to it, its script and the tick at a category is new', async (t) => {
+test('software and licences (#459) show on their own page, on the overview and in a report: while their module is off nothing of them is there, and while it is on nothing else but the way to it, its script, its name in the scan views and the tick at a category is new', async (t) => {
     const { file, turn, ask } = await matrix(t), asked = ASKED.filter(({ handler, entry }) => handler !== 'DownloadBackup' && !/software/i.test(entry.pattern));
     const answers = (on: boolean): Promise<Map<string, string>> => { turn(state('', (key) => key !== 'audit' && (on || key !== 'software'))); return answersOf(file, ask, asked); };
     sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) SELECT Id, 'SN-1', 'SN-1', '2026-01-01 00:00:00', 0 FROM InventoryItems WHERE SKU = 'DRILL'");
@@ -284,7 +284,7 @@ test('software and licences (#459) show on their own page, on the overview and i
     sql(file, 'UPDATE Categories SET HasSoftware = NULL');
     const none = [await answers(false), await answers(true)] as const, inReports = (at: string): boolean => at.includes(' /Reports');
     assert.deepEqual([differ(off, none[0]), differ(on, none[1]).filter((at) => !inReports(at))], [[], ['Admin /', 'Admin /Settings?tab=categories', 'Manager /', 'Manager /Settings?tab=categories', 'Staff /', 'Viewer /']], 'with entries as without, but for the tick and what is due');
-    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/(?:Software|Reports\?tab=software)"[\s\S]*?<\/a>/g, '').replace(/\s*<option value="\/Reports\?tab=software">.*?<\/option>/g, '').replace(/\s*<script src="\/js\/unit-software\.js[^>]*><\/script>/g, '').replace(/"software":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/(?:Software|Reports\?tab=software)"[\s\S]*?<\/a>/g, '').replace(/\s*<option value="\/Reports\?tab=software">.*?<\/option>/g, '').replace(/\s*<script src="\/js\/unit-software\.js[^>]*><\/script>/g, '').replace(/\s*<button\b[^>]*data-view="parts"[\s\S]*?<\/button>/g, '').replace(/"software":(?:true|false)/g, '').replace(/\s+/g, ' ');
     const isOwn = (at: string): boolean => /tab=software|ExportSoftwareCsv/.test(at);
     const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => (isOwn(at) ? 'its report' : at === 'Admin /api/mail/notify' ? 'the box for its mail' : at.replace(/^\w+ (\/\w*).*/, '$1')));
     assert.deepEqual([...new Set(other)].sort(), ['/', '/Settings', '/UserGuide', 'its report', 'the box for its mail'], 'and the overview, the guide and the list of the modules');

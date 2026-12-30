@@ -63,8 +63,8 @@ body { overflow: hidden auto; }
 .scan-tile > .bi { font-size: 2.4rem; }
 .scan-one { min-height: 64px; border-radius: 14px; font-size: 1.2rem; }
 /* On a phone the views of the bar have their icon above the name, as the longest German one has no room beside it */
-@media (max-width: 599.98px) { .scan-all > .scan-one { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: .95rem; } }
-.scan-line, .scan-ask { font-size: 1.1rem; border-radius: 14px; }
+@media (max-width: 599.98px) { .scan-all > .scan-one { flex-direction: column; gap: 2px; padding: 6px; font-size: .95rem; } }
+.scan-line, .scan-ask, .scan-device { font-size: 1.1rem; border-radius: 14px; }
 .scan-review { font-size: 1.1rem; }
 .scan-review :is(.scan-review-place, .scan-review-more, .scan-review-facts) { font-size: 1rem; }
 .scan-review-entry, .scan-review-name { border-radius: 14px; }

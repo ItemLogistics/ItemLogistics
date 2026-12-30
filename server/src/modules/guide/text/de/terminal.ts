@@ -124,6 +124,7 @@ ${g.table(['Ansicht', 'Wofür sie da ist'], [
     [g.w('Check Out'), 'Viele Artikel an eine Person ausgeben'],
     [g.w('Check In'), 'Viele Artikel zurücknehmen, ins Lager oder in Prüfung'],
     [g.w('Review'), 'Über zurückgegebene Artikel einzeln entscheiden: in Ordnung oder nicht'],
+    [g.w('Parts and software'), html`Teile in ein Gerät einbauen oder ausbauen, und die Software darauf. Ist nur eines der beiden Module eingeschaltet, heißt sie ${g.w('Parts')} oder ${g.w('Software')}`],
     [g.w('Everything'), html`Scannen wie ohne dieses Modul: ${g.w('One at a time')} oder ${g.see('scan-several', g.w('Scan several'))}, wo das Regal oder der Kunde entscheidet, was passiert`],
 ])}
 <p>Beim nächsten Mal öffnet sich dieselbe Ansicht. Jedes Gerät merkt sie sich für jedes Konto. Zum Wechseln auf eine andere Ansicht tippen, auf dem Handy auf ${g.w('Other view')}. Ein Scan wechselt die Ansicht nie.</p>
@@ -162,6 +163,25 @@ ${g.steps([
 <p>Jede Entscheidung wird sofort gebucht. Ein Scan entscheidet nie etwas. Bei mehreren Stück ohne Seriennummer eintragen, wie viele in Ordnung sind.</p>
 <p>Hat der Artikel einen Zustand, wird gewählt, ob er ihn behält: ${g.w('OK, remove "{0}"', 'Defekt')} oder ${g.w('OK, keep "{0}"', 'Defekt')}. ${g.w('Undo')} stellt einen Artikel wieder in Prüfung. Wurde ein Zustand entfernt, gibt es das nicht.</p>
 <p>Das Etikett eines Prüfplatzes zeigt nur, was dort ist, ein zweiter Scan davon wieder alles. Was schon dort liegt, wo sein Zustand aufbewahrt wird, steht ganz unten unter ${g.w('Set aside with a condition')}.</p>
+
+${g.part(null, 'Teile in ein Gerät einbauen')}
+${g.steps([
+    html`${g.w('Parts and software')} öffnen. ${g.w('Install parts')} ist gewählt.`,
+    html`Das Gerät scannen. Erscheint stattdessen eine Zeile, darin auf ${g.w('This is the device')} tippen.`,
+    'Die Teile nacheinander scannen. Das Gerät kann auch nach ihnen gescannt werden.',
+    html`Die große Schaltfläche lesen, zum Beispiel ${g.w('Install {0} in {1}', 3, 'Laptop T14 (S/N 5CG123)')}, und darauf tippen.`,
+])}
+<p>Ein Kundengerät ist immer das Gerät. Das gilt auch für ein Stück, in dem Teile oder Software sind oder dessen Kategorie Software haben kann. Nach dem Buchen bleibt das Gerät für weitere Teile stehen. Das nächste Stück mit Nummer ist dann entweder ein Teil oder das nächste Gerät, und die Zeile fragt danach. Nach 10 Minuten ohne Scan ist das Gerät weg.</p>
+<p>Die ${g.see('software', g.w('Software'))} auf dem Gerät steht unter seinem Namen. Änderungen daran werden sofort gespeichert und sind keine Zeile der Liste. Das Terminal zeigt sie nur an.</p>
+
+${g.part(null, 'Teile ausbauen')}
+${g.steps([
+    html`${g.w('Parts and software')} öffnen und auf ${g.w('Take Out')} tippen.`,
+    html`Die Teile scannen. Oder das Gerät scannen und in seiner Liste neben jedem Teil auf ${g.w('Take Out')} tippen.`,
+    html`Wie bei ${g.w('Check In')} ${g.w('Back in stock')} oder ${g.w('Needs a check')} wählen und auf die große Schaltfläche tippen.`,
+])}
+<p>Was für ${g.w('Check In')} als erste Wahl festgelegt ist, ist auch hier zuerst gewählt.</p>
+<p>Das geht auch, wenn das Modul ${g.see('installed-parts', g.w('Installed Parts'))} ausgeschaltet ist, solange noch etwas eingebaut ist.</p>
 
 ${g.part(null, 'Was nicht in der Liste steht')}
 <p>Manche Scans passen nicht, etwa ein schon ausgeliehener Artikel, ein Kit oder ein unbekannter Code. Unter der Liste stehen sie bei ${g.w('Not in the list')}, mit dem Grund. Die anderen Artikel lassen sich buchen, und die Namen bleiben danach stehen. Das Kreuz entfernt einen.</p>

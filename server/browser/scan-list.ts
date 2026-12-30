@@ -148,6 +148,8 @@
                 case 'moveall': row!.moveAll = !row!.moveAll; break;
                 case 'check': row!.toStock = pieces.toStock(row!, target) === false; break;
                 case 'into': list.setMachine(partsInto!.target(row!.item)!); return;
+                // It goes into the device that stayed after the booking (#462), and so does what was scanned after it
+                case 'part': rows.slice(rows.indexOf(row!)).forEach(function (r) { r.isNext = false; }); break;
                 case 'details': if (on.details) on.details(row!.item); return;
                 default: return;
             }
@@ -162,7 +164,8 @@
         // The list is another request with another choice
         if (service) servicePick!.add(service, function () { return target && target.clientId || null; }, { field: on.field, changed: changed, scan: on.scan && function (code) { on.scan!(code, '', undefined, false); } });
 
-        // In Check Out the first thing to say is who gets it, so those fields come before the list, else right after it. In Check In there are none of them
+        // In Check Out the first thing to say is who gets it, so those fields come before the list, else right after it. In Check In there are none of them, and in Parts
+        // only the job number of what is installed: the device has a place of its own there (modules/scan-views/js/scan-parts.ts)
         var arranged: ScanView | null = null;
         function arrange() {
             var label = view === 'out' ? t('Client') : t('Where to'), fields = [machines ? whereTo.parentElement! : whereTo, placeBar, personBox, service && serviceBox, job];
@@ -171,17 +174,16 @@
             whereTo.textContent = label;
             who.setAttribute('aria-label', label);
             who.setAttribute('placeholder', view === 'out' ? t('Name or customer number…') : t('Name, customer number or shelf label…'));
-            if (view === 'in') fields.forEach(function (field) { if (field) field.remove(); });
-            else if (view === 'out') fields.forEach(function (field) { if (field) head.before(field); });
+            if (view) fields.forEach(function (field) { if (field && (view === 'out' || view === 'install' && field === job)) head.before(field); else if (field) field.remove(); });
             else fields.reverse().forEach(function (field) { if (field) rowsBox.after(field); });
         }
         // The view of a list that was kept ends with it when the page has no views (their module was switched off)
         function ends() {
             if (!view || 'scanSwitch' in window || rows.length || emptied) return;
-            var wasBack = view === 'in';
+            var wasOut = view === 'out';
             view = null;
             arrange();
-            if (wasBack) setTarget(null);    // its check place is not where the next list goes
+            if (!wasOut) setTarget(null);    // its check place or device is not where the next list goes
         }
 
         // typing: the field already shows what was typed
@@ -206,7 +208,7 @@
             ends();
             requestId = newId();
             refused = null;
-            rows.forEach(function (row) { row.error = null; if (!row.recordId && !core.takesShelf(row, target)) row.recordId = null; });
+            rows.forEach(function (row) { row.error = null; if (!row.recordId && !core.takesShelf(row, target, view)) row.recordId = null; });
             draw();
         }
 
@@ -251,8 +253,8 @@
 
         // Check In: the first choice counts for every row that has no answer yet
         function answerOpen() { if (answer !== null) rows.forEach(function (row) { if (row.toStock === undefined) row.toStock = answer!; }); }
-        // Where an empty list goes: in Check In as its setting says, again after every booking
-        function startOf(next: ScanView | null): ScanTarget | null { answer = null; return next === 'in' && on.start ? on.start() : null; }
+        // Where an empty list goes: in Check In and Take Out as the setting says, in Parts into the device that stayed, again after every booking
+        function startOf(next: ScanView | null): ScanTarget | null { answer = null; return next && next !== 'out' && on.start ? on.start() : null; }
 
         function draw() {
             empty.classList.toggle('d-none', rows.length > 0 || !!emptied);
@@ -295,7 +297,7 @@
         function booked(back: boolean) {
             rows = [];
             if (job) job.value = '';
-            setTarget(view === 'in' ? startOf(view) : back ? base : null);
+            setTarget(view && view !== 'out' ? startOf(view) : back ? base : null);
         }
 
         // A booking of an earlier page: the list as it was sent, and as the same request
@@ -327,7 +329,8 @@
 
         var list: ScanList = {
             // An item with its status. The same item again counts one more; a piece with a serial number is there only once.
-            add: function (item, scan) {
+            // from: how many, and which group of it, for a new row
+            add: function (item, scan, from) {
                 if (busy()) { on.failed(busy()); return false; }
                 if (item.itemType === 2) { on.kit(item); return false; }
                 core.settle(rowsBox, drawn, false);    // before it counts one more
@@ -343,7 +346,10 @@
                     again = row;
                 } else {
                     if (rows.length >= MAX) { on.failed(t('At most {0} items fit in one list. Book these first.', MAX)); return false; }
-                    rows.push({ item: item, quantity: 1, recordId: null, moveAll: false, error: null });
+                    // The first piece after a booking can be the next device (#462), until something is there for the one that stayed. The other label of its box is nothing of that
+                    var isNext = view === 'install' && !!item.unit && !!target && !!target.machine && !!target.machine.isOffer
+                        && rows.every(function (r) { return r.isNext || !isCounted(r) || !r.item.unit && r.item.id === item.id && r.quantity === 1; });
+                    rows.push({ item: item, quantity: from ? from.quantity : 1, recordId: from ? from.recordId : null, moveAll: false, error: null, isNext: isNext });
                     answerOpen();
                 }
                 changed();
@@ -379,19 +385,20 @@
             },
             // The form for a client's machine with this number (isTyped: by hand). False if it cannot be asked for now
             ask: function (number, isTyped) { return !view && !!machines && machines.ask(number, isTyped); },
+            has: function (item) { return rows.some(function (row) { return pieces.same(row, item); }); },
             // A machine to be filled (target.machine, scan-machines.js). It is no part of itself, so its own row goes
             setMachine: function (machine) {
-                if (view) return false;
+                if (view && view !== 'install') return false;
                 if (busy()) { on.failed(busy()); return false; }
-                if (machine.unitId) rows = pieces.without(rows, machine.unitId);
+                if (machine.unitId) rows = pieces.without(rows, machine.unitId, view);
                 setTarget({ machine: machine });
                 return true;
             },
             // The client picked for everything: the list goes to them. Released, the list goes nowhere. Removing a shelf
             // goes back to them. keep: only remember them, the list keeps where it goes.
-            // Not in Check In: whoever is picked stays picked, and is there again in Check Out
+            // In a view only in Check Out: whoever is picked stays picked, and is there again then
             setClient: function (client, keep) {
-                if (view === 'in') return;
+                if (view && view !== 'out') return;
                 base = client ? { person: client.displayName, clientId: client.id } : null;
                 if (busy() || keep) return;
                 if (client) setTarget(base);
@@ -420,8 +427,8 @@
                 whoField.close();
                 setTarget(startOf(next));
             },
-            // Check In: the check place and what a row without an answer is, and the answer for these rows and those still to come
-            aim: function (next) { if (view === 'in' && !busy()) setTarget(next); },
+            // Check In and Take Out: the check place and what a row without an answer is, and the answer for these rows and those still to come. Install: no device
+            aim: function (next) { if (view && view !== 'out' && !busy()) setTarget(next); },
             answer: function (toStock) {
                 if (busy()) { on.failed(busy()); return; }
                 answer = toStock;

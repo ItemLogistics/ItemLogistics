@@ -10,9 +10,10 @@ declare var scanMachines: {
     outOf(record: ScanGroup | CheckoutRecord, place?: string | null): string;
     /** Whom or what the pieces come from */
     holder(record: ScanGroup | CheckoutRecord): string;
-    meaning(row: ScanRow, machine: ScanMachine): ScanMeaning;
-    /** How many without a number are in machines the row does not mean */
-    apart(row: ScanRow, machine: ScanMachine | null | undefined): number;
+    /** view: in Parts (#462), where the machine can be scanned after its parts */
+    meaning(row: ScanRow, machine: ScanMachine | null, view?: ScanView | null): ScanMeaning;
+    /** How many without a number are in machines the row does not mean; in Parts also in check */
+    apart(row: ScanRow, machine: ScanMachine | null | undefined, view?: ScanView | null): number;
     buttonText(n: number, machine: ScanMachine): string;
     doneText(n: number, machine: ScanMachine): string;
     /** What the request says about the machine */

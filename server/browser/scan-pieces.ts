@@ -7,7 +7,7 @@ window.scanPieces = (function () {
     function title(item: { name: string; unit?: { serialNumber: string } | null }): string { return item.unit ? item.name + ' (S/N ' + item.unit.serialNumber + ')' : item.name; }
 
     // Whether a row is about the same: the item and, if any, the same piece of it
-    function same(row: ScanRow, item: ItemStatus): boolean {
+    function same(row: ScanRow, item: { id: number; unit?: { id: number } | null }): boolean {
         return row.item.id === item.id && (row.item.unit ? row.item.unit.id : 0) === (item.unit ? item.unit.id : 0);
     }
 
@@ -159,15 +159,15 @@ window.scanPieces = (function () {
     // (row.less), and none at 0. Counted again at every change, as "Where to" is often filled in last: a person can only
     // get what is there, a return may also bring what is out without a number, but not the parts in machines the row does not mean, nor what is in check there already.
     // row.told: another row of the item says where its pieces come from (where). In a view (#462) a piece asks for itself all the same.
-    // In Check In only what somebody has comes back.
+    // In Check In only what somebody has comes back, and in Take Out only what is installed.
     function lower(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): void {
         var toPerson = view === 'out' || !!target && !!target.person;
         rows.forEach(function (row) {
             var item = row.item, less = row.less || 0, all = row.quantity + less;
             if (item.unit || !item.serials && !less) return;
             var pieces = rows.filter(function (r) { return r.item.unit && r.item.id === item.id; }).length;
-            var most = !item.serials ? all : view === 'in' ? scanListCore.groupsOf(item).filter(isLoan).reduce(function (sum, g) { return sum + g.quantity; }, 0) : item.serials.withoutNumber + (toPerson ? 0
-                : item.serials.outWithout - (item.installed || item.prepared ? scanMachines.apart(row, target && target.machine) : 0) - checkedAt(item, target));
+            var most = !item.serials ? all : isBack(view) ? scanListCore.groupsOf(item).filter(view === 'in' ? isLoan : isPart).reduce(function (sum, g) { return sum + g.quantity; }, 0) : item.serials.withoutNumber + (toPerson ? 0
+                : item.serials.outWithout - (item.installed || item.prepared || view ? scanMachines.apart(row, target && target.machine, view) : 0) - checkedAt(item, target));
             row.less = Math.min(pieces, Math.max(0, all - most));
             row.quantity = all - row.less;
         });
@@ -178,25 +178,28 @@ window.scanPieces = (function () {
         rows.forEach(function (row) { if (row.item.unit) row.told = telling.some(function (r) { return r !== row && r.item.id === row.item.id; }); });
     }
 
-    // ── Check In (#462) ── What somebody has comes back, to its usual place or into check, and nothing else: not what is in check, installed or set aside
+    // ── Check In and Take Out (#462) ── What somebody has comes back, or in Take Out what is installed, to its usual place or into check, and nothing else: not what is in check or set aside
+    function isBack(view: ScanView | null | undefined): boolean { return view === 'in' || view === 'takeout'; }
     function isLoan(group: ScanGroup | CheckoutRecord): boolean { return !!group.id && !group.check && !group.installed; }
+    function isPart(group: ScanGroup | CheckoutRecord): boolean { return !!group.id && !!group.installed; }
     // Whether a row goes back to its usual place: what was said about it, else what the list is set to. Undefined: nobody has said it. A list without a
     // target has no check place it could go to
     function toStock(row: Pick<ScanRow, 'toStock'>, target: ScanTarget | null): boolean | undefined { return row.toStock !== undefined ? row.toStock : target ? target.toStock : true; }
-    function lentByCount(row: ScanRow, loans: ScanGroup[]): ScanMeaning {
+    function lentByCount(row: ScanRow, loans: ScanGroup[], view: ScanView): ScanMeaning {
         var item = row.item, record = scanListCore.named(loans, row.recordId) || (loans.length === 1 ? loans[0]! : null);
         if (loans.length) return record ? { kind: 'return', record: record, ask: offered(loans), problem: scanListCore.tooMany(row, record) } : scanListCore.whose({ kind: 'return', ask: loans });
-        if (!item.serials) return { kind: 'missing', problem: t('{0} is not checked out.', item.name) };
-        return { kind: 'missing', question: true, serial: true, problem: (item.activeCheckouts || []).some(isLoan) ? t('Only pieces of {0} with a serial number are out. Scan the serial number.', item.name) : t('Scan the serial number') };
+        if (!item.serials) return { kind: 'missing', problem: view === 'in' ? t('{0} is not checked out.', item.name) : t('{0} is not installed.', item.name) };
+        return { kind: 'missing', question: true, serial: true, problem: (item.activeCheckouts || []).some(view === 'in' ? isLoan : isPart) ? t('Only pieces of {0} with a serial number are out. Scan the serial number.', item.name) : t('Scan the serial number') };
     }
-    // As meaning of scan-list-core.js, for a row of Check In. Whose it was is asked first, then whether it needs a check, and where. text says who had it and since when, also while something is asked
-    function comesBack(row: ScanRow, target: ScanTarget | null): ScanMeaning {
-        var item = row.item, groups = scanListCore.groupsOf(item), m = item.unit ? meaning(row, null, groups) : lentByCount(row, groups.filter(isLoan)), record = m.record;
-        if (record ? !isLoan(record) : !m.ask) return m;
+    // As meaning of scan-list-core.js, for a row of Check In or Take Out. Whose it was, or which machine it is in, is asked first, then whether it needs a check, and where. text says who had it and since when, or what it comes out of, also while something is asked
+    function comesBack(row: ScanRow, target: ScanTarget | null, view: ScanView): ScanMeaning {
+        var item = row.item, groups = scanListCore.groupsOf(item), fits = view === 'in' ? isLoan : isPart, m = item.unit ? meaning(row, null, groups) : lentByCount(row, groups.filter(fits), view), record = m.record;
+        if (record ? !fits(record) : !m.ask) return m;
         var isStock = toStock(row, target);
         m.kind = isStock === false ? 'check' : 'return';
         m.isOpen = isStock === undefined || !isStock && !(target && target.place);
-        if (record) m.text = (isStock === false ? t('Return from {0}, then into check', record.checkedOutBy) : t('Return from {0}', record.checkedOutBy)) + ' · ' + t('since {0}', fmtUtc(record.checkedOutAt!, 'date'));
+        if (record && record.installed) m.text = isStock === false ? t('Take out of {0}, then into check', scanMachines.holder(record)) : t('Take out of {0}', scanMachines.holder(record));
+        else if (record) m.text = (isStock === false ? t('Return from {0}, then into check', record.checkedOutBy) : t('Return from {0}', record.checkedOutBy)) + ' · ' + t('since {0}', fmtUtc(record.checkedOutAt!, 'date'));
         if (!m.isOpen || m.problem) return m;
         m.problem = target ? t('Choose where the items go') : t('There is no check place for {0}. An administrator can add one under Settings > Locations.', title(item));
         m.question = true;
@@ -204,18 +207,20 @@ window.scanPieces = (function () {
     }
 
     // The rows without the one about this piece, which is the machine to be filled now (#11). What was taken off for it (row.less) was
-    // the label on its own box, so that does not come back as a part
-    function without(rows: ScanRow[], unitId: number): ScanRow[] {
+    // the label on its own box, so that does not come back as a part. In a view (#462) the label read right before or after it was that one as well, when others lie there without a number
+    function without(rows: ScanRow[], unitId: number, view?: ScanView | null): ScanRow[] {
         var own = rows.find(function (r) { return r.item.unit && r.item.unit.id === unitId; });
         if (!own) return rows;
+        var at = rows.indexOf(own), label = view && [rows[at - 1], rows[at + 1]].find(function (r) { return r && !r.item.unit && r.item.id === own!.item.id && !r.less; });
+        if (label) label.quantity--;
         var others = rows.filter(function (r) { return r !== own; }), left = others.filter(function (r) { return r.item.unit && r.item.id === own!.item.id; }).length;
         return others.filter(function (r) {
-            if (r.item.unit || r.item.id !== own!.item.id || !r.less) return true;
+            if (r.item.unit || r.item.id !== own!.item.id || !r.less) return r !== label || r.quantity > 0;
             r.less = Math.min(r.less, left);
             return r.quantity + r.less > 0;
         });
     }
     function lessText(row: ScanRow): string { return row.less ? t('Less by {0}: in the list by serial number.', row.less) : ''; }
 
-    return { title: title, same: same, inOrder: inOrder, aside: aside, fits: fits, choice: choice, stays: stays, offered: offered, notThere: notThere, isLost: isLost, heldBy: heldBy, isLoan: isLoan, toStock: toStock, comesBack: comesBack, where: where, away: away, openText: openText, shelfOf: shelfOf, question: question, meaning: meaning, lower: lower, without: without, lessText: lessText };
+    return { title: title, same: same, inOrder: inOrder, aside: aside, fits: fits, choice: choice, stays: stays, offered: offered, notThere: notThere, isLost: isLost, heldBy: heldBy, isLoan: isLoan, isPart: isPart, isBack: isBack, toStock: toStock, comesBack: comesBack, where: where, away: away, openText: openText, shelfOf: shelfOf, question: question, meaning: meaning, lower: lower, without: without, lessText: lessText };
 }());
