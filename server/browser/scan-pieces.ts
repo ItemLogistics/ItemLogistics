@@ -148,10 +148,16 @@ window.scanPieces = (function () {
         return m;
     }
 
+    // How much without a number is in check already at the place the list goes to
+    function checkedAt(item: ItemStatus, target: ScanTarget | null): number {
+        var place = target && target.place;
+        return !place || !place.check ? 0 : scanListCore.groupsOf(item).reduce(function (sum, g) { return sum + (g.check && !inOrder(g) && g.check.id === place!.id ? g.quantity : 0); }, 0);
+    }
+
     // A box often has the label of its item and the sticker of its serial number, and a scanner reads both. What the rows by
     // SKU have more than there are without a number was meant by the pieces of the item in the list: that many fewer
     // (row.less), and none at 0. Counted again at every change, as "Where to" is often filled in last: a person can only
-    // get what is there, a return may also bring what is out without a number, but not the parts in machines the row does not mean.
+    // get what is there, a return may also bring what is out without a number, but not the parts in machines the row does not mean, nor what is in check there already.
     // row.told: another row of the item says where its pieces come from (where). In a view (#462) a piece asks for itself all the same.
     // In Check In only what somebody has comes back.
     function lower(rows: ScanRow[], target: ScanTarget | null, view?: ScanView | null): void {
@@ -161,7 +167,7 @@ window.scanPieces = (function () {
             if (item.unit || !item.serials && !less) return;
             var pieces = rows.filter(function (r) { return r.item.unit && r.item.id === item.id; }).length;
             var most = !item.serials ? all : view === 'in' ? scanListCore.groupsOf(item).filter(isLoan).reduce(function (sum, g) { return sum + g.quantity; }, 0) : item.serials.withoutNumber + (toPerson ? 0
-                : item.serials.outWithout - (item.installed || item.prepared ? scanMachines.apart(row, target && target.machine) : 0));
+                : item.serials.outWithout - (item.installed || item.prepared ? scanMachines.apart(row, target && target.machine) : 0) - checkedAt(item, target));
             row.less = Math.min(pieces, Math.max(0, all - most));
             row.quantity = all - row.less;
         });
@@ -185,7 +191,6 @@ window.scanPieces = (function () {
     }
     // As meaning of scan-list-core.js, for a row of Check In. Whose it was is asked first, then whether it needs a check, and where. text says who had it and since when, also while something is asked
     function comesBack(row: ScanRow, target: ScanTarget | null): ScanMeaning {
-        if (!scanListCore.isCounted(row)) return { kind: 'return' };    // in the list by serial number altogether (lower): it asks nothing more
         var item = row.item, groups = scanListCore.groupsOf(item), m = item.unit ? meaning(row, null, groups) : lentByCount(row, groups.filter(isLoan)), record = m.record;
         if (record ? !isLoan(record) : !m.ask) return m;
         var isStock = toStock(row, target);

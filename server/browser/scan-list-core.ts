@@ -167,6 +167,7 @@
     // A quantity that is none (row.typed) comes before every other problem.
     // view (#462), here and below: what the list is for. Missing: everything, as described here
     function meaning(row: ScanRow, target: ScanTarget | null, view?: ScanView | null): ScanMeaning {
+        if (!isCounted(row)) return { kind: 'return' };    // in the list by serial number altogether (lower in scan-pieces.js): it asks nothing more, and is not sent
         var m = view === 'out' ? handedOut(row, target) : view === 'in' ? scanPieces.comesBack(row, target) : booked(row, target);
         return typeof row.typed === 'string' && hasQuantity(row, m) ? Object.assign(m, { problem: noQuantity(), question: false, serial: false }) : m;
     }
