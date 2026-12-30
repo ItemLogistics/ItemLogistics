@@ -21,7 +21,7 @@ export const NOW = Date.UTC(2026, 11, 22, 12);
 
 /** The module of a handler of a page; those of the Reports page are off with it too. */
 export const HANDLER_MODULES: Readonly<Record<string, string>> = {
-    ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs', ExportPiecesCsv: 'asset-number',
+    ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs', ExportPiecesCsv: 'asset-number', ExportSoftwareCsv: 'software',
     ...Object.fromEntries(Object.entries({ ...GET_HANDLERS, ...POST_HANDLERS }).flatMap(([name, { module }]) => (module === undefined ? [] : [[name, module]]))),
 };
 /** The tabs of the Settings page that come with a module. */
@@ -138,7 +138,7 @@ export function deadEnd({ method, target }: Address, page: string, modules: Modu
     if (entry.pattern === '/Reports' && tab !== null) {
         const wanted = REPORT_TABS.find(({ name }) => name === tab);
         if (wanted === undefined) return `no report ${tab}`;
-        if (!wanted.shown({ roles: ['Admin'], modules, reconcile: true, conditions: [], services: false })) return `the report ${tab} is off`;
+        if (!wanted.shown({ roles: ['Admin'], modules, reconcile: true, conditions: [], services: false, software: modules['software'] === true })) return `the report ${tab} is off`;
     }
     return off(entry.module) ?? off(HANDLER_MODULES[handler ?? '']) ?? (entry.pattern === '/Settings' ? off(SETTINGS_TABS[tab ?? '']) ?? off(url.searchParams.get('section')) : null);
 }

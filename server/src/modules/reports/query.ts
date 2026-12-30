@@ -13,6 +13,8 @@ import { REFUSALS, type HistoryQuery } from '../audit/report.ts';
 import type { CheckoutFilter } from './data/checkout-list.ts';
 import type { JobFilter } from './data/jobs.ts';
 import type { PieceFilter } from './data/pieces.ts';
+import type { SoftwareFilter } from './data/software.ts';
+import { SHOWN } from '../software/filter.ts';
 import { tabOf, type Gates, type Tab } from './tabs.ts';
 
 /** The states of a checkout list, in the order of .NET's enum, whose numbers a query may name too. */
@@ -58,6 +60,8 @@ export interface ReportQuery {
     readonly lost: Days & { readonly writtenOff: boolean };
     /** Serial numbers (#457) */
     readonly pieces: PieceFilter;
+    /** Software (#459) */
+    readonly software: SoftwareFilter;
     /** Barcode Sheet: what it has labels of, and the Id to tick: of a location, or of the item whose pieces are ticked (serials) */
     readonly labels: { readonly show: LabelKind; readonly pick: string };
     readonly activity: Days;
@@ -136,6 +140,7 @@ export function reportQuery(url: string, gates: Gates, today: string): ReportQue
         },
         lost: { writtenOff, ...(writtenOff ? days(url) : { from: null, to: null }) },
         pieces: pieces(url, gates),
+        software: { text: text(url, 'q'), kind: (['licence', 'software'] as const).find((kind) => exact(url, 'kind', kind)) ?? 'all', show: SHOWN.find((show) => exact(url, 'show', show)) ?? 'current' },
         labels: { show: LABEL_KINDS.find((kind) => exact(url, 'show', kind)) ?? 'items', pick: joined(url, 'pick') },
         activity: days(url),
         audit: audit(url),

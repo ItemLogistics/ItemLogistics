@@ -113,6 +113,24 @@ test('only what was shown and is still on changes; another stored choice stays',
     assert.equal((await call('POST', cookie, { role: 'Viewer', form: { shown: 'x'.repeat(5_000_000) } })).status, 413);
 });
 
+test('software and licences (#459) are there while their module is on; what a person chose stays while it is off', async (t) => {
+    const { call, cookieOf, off, file } = setUp(t), cookie = cookieOf(12), role = 'Viewer';
+    const without = (await call('GET', cookie, { role })).page;
+    assert.ok(!without.includes('mail-software') && !without.includes('Software or licence'));
+    setting(file, 'module.software.enabled', 'true');
+    const page = (await call('GET', cookie, { role, lang: 'de' })).page;
+    assert.deepEqual([switches(page), page.includes('>Software oder Lizenz fällig</label>'), page.includes('value="lost,login,software,summary"')], [{ lost: true, login: true, software: true, summary: true }, true, true]);
+    await call('POST', cookie, { role, form: { shown: 'lost,login,software,summary', lost: 'true', login: 'true', summary: 'true' } });
+    assert.deepEqual(off(), { 12: 'software' });
+    // Switched off by the admin for all, or with its module: another save, and one of a page from before, leave it
+    setting(file, 'email.notify.software', 'false');
+    assert.deepEqual(Object.keys(switches((await call('GET', cookie, { role })).page)), ['lost', 'login', 'summary']);
+    setting(file, 'email.notify.software', 'true');
+    setting(file, 'module.software.enabled', 'false');
+    await call('POST', cookie, { role, form: { shown: 'lost,login,software,summary', login: 'true', software: 'true', summary: 'true' } });
+    assert.deepEqual(off(), { 12: 'lost,software' });
+});
+
 test('a form of full size with thousands of names is answered at once', async (t) => {
     const { call, cookieOf, off } = setUp(t);
     const body = `shown=${','.repeat(32_000)}lost${'&'.repeat(32_000)}`;

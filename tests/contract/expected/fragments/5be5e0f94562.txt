@@ -1,0 +1,606 @@
+<link href="/css/reports.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Reports"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportSoftwareCsv&q=s&kind=licence&show=all">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"Export CSV"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Print"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Reports" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Stock Levels"
+</option>
+<option value="/Reports?tab=checkout">
+"Checked Out"
+</option>
+<option value="/Reports?tab=lost">
+"Lost Items"
+</option>
+<option value="/Reports?tab=inventory">
+"Take Inventory"
+</option>
+<option value="/Reports?tab=pieces">
+"Serial numbers"
+</option>
+<option selected="selected" value="/Reports?tab=software">
+"Software"
+</option>
+<option value="/Reports?tab=kits">
+"Incomplete Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Reconciliation"
+</option>
+<option value="/Reports?tab=expiry">
+"Expiry"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode Sheet"
+</option>
+<option value="/Reports?tab=activity">
+"Activity Log"
+</option>
+<option value="/Reports?tab=maintenance">
+"Maintenance Due"
+</option>
+<option value="/Reports?tab=jobs">
+"Jobs"
+</option>
+</select>
+<nav aria-label="Reports" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Stock Levels"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Checked Out"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Lost Items"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Take Inventory"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=pieces">
+<i aria-hidden="true" class="bi bi-tag">
+</i>
+<span>
+"Serial numbers"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=software">
+<i aria-hidden="true" class="bi bi-pc-display">
+</i>
+<span>
+"Software"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Incomplete Kits"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Reconciliation"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Expiry"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode Sheet"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Activity Log"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Maintenance Due"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Jobs"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Software and licences -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<form class="il-sheet il-rep-form mb-3 no-print" method="get">
+<input name="tab" type="hidden" value="software">
+<div>
+<label for="sw-text">
+"Search"
+</label>
+<input autocomplete="off" class="form-control" id="sw-text" name="q" type="search" value="s">
+</div>
+<div>
+<label for="sw-kind">
+"Kind"
+</label>
+<select autocomplete="off" class="form-select" id="sw-kind" name="kind">
+<option value="all">
+"Software and licences"
+</option>
+<option selected="selected" value="licence">
+"Licences"
+</option>
+<option value="software">
+"Software"
+</option>
+</select>
+</div>
+<div>
+<label for="sw-show">
+"Show"
+</label>
+<select autocomplete="off" class="form-select" id="sw-show" name="show">
+<option value="current">
+"Not expired or still on a device"
+</option>
+<option value="due">
+"Due"
+</option>
+<option value="free">
+"With free seats"
+</option>
+<option value="noend">
+"Without an end date"
+</option>
+<option value="unused">
+"On no device"
+</option>
+<option value="expired">
+"Expired"
+</option>
+<option selected="selected" value="all">
+"Everything"
+</option>
+</select>
+</div>
+<div class="il-rep-go">
+<button class="btn il-btn il-btn-go" type="submit">
+"Apply"
+</button>
+<a class="btn il-btn" href="/Reports?tab=software">
+"Clear"
+</a>
+</div>
+</form>
+<p class="d-none d-print-block small mb-2">
+"Filter: Kind: Licences, Search: s"
+</p>
+<p class="text-muted">
+"8 entries · on 2 devices"
+</p>
+<div class="il-sheet">
+<div class="table-responsive">
+<table class="table table-sm mb-0" id="software-table">
+<thead class="table-light">
+<tr>
+<th style="min-width:7rem">
+"Name"
+</th>
+<th class="d-none d-sm-table-cell">
+"Seats"
+</th>
+<th>
+"End"
+</th>
+<th class="d-none d-lg-table-cell">
+"Next check"
+</th>
+<th>
+"Item"
+</th>
+<th>
+"Serial number"
+</th>
+<th>
+"Inventory number"
+</th>
+<th class="d-none d-md-table-cell">
+"Location"
+</th>
+<th>
+"With"
+</th>
+</tr>
+</thead>
+<tbody id="rsw-tbody">
+<tr>
+<td class="fw-semibold text-break">
+"S twice (End <date>)"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"2 of 2 free"
+</td>
+<td>
+"<day>"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+<span class="text-muted">
+"On no device"
+</span>
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"S <b>office</b> \"2026\"; x"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"9 of 10 free"
+</td>
+<td>
+"<day>"
+</td>
+<td class="d-none d-lg-table-cell">
+"<day>"
+</td>
+<td>
+"S laptop"
+</td>
+<td class="text-break">
+"S-one"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"=S+1"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"1 of 1 free"
+</td>
+<td>
+"No end"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+<span class="text-muted">
+"On no device"
+</span>
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"S change"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"3 of 3 free"
+</td>
+<td>
+"No end"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+<span class="text-muted">
+"On no device"
+</span>
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"S full"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"0 of 2 free"
+</td>
+<td>
+"No end"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+"S laptop"
+</td>
+<td class="text-break">
+"S-one"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"S full"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"0 of 2 free"
+</td>
+<td>
+"No end"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+"S laptop"
+</td>
+<td class="text-break">
+"S-two"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"S remove"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"1 of 1 free"
+</td>
+<td>
+"No end"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+<span class="text-muted">
+"On no device"
+</span>
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"S twice (No end)"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"2 of 2 free"
+</td>
+<td>
+"No end"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+<span class="text-muted">
+"On no device"
+</span>
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td>
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold text-break">
+"S unkey"
+<div class="text-muted small fw-normal">
+"Licence"
+</div>
+</td>
+<td class="d-none d-sm-table-cell">
+"3 of 3 free"
+</td>
+<td>
+"No end"
+</td>
+<td class="d-none d-lg-table-cell">
+"-"
+</td>
+<td>
+<span class="text-muted">
+"On no device"
+</span>
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-break">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td>
+"-"
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="il-inv-pager no-print" id="rsw-pg-bar">
+<span id="rsw-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('rsw-pg',this.value)">
+<option value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option selected="" value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button class="btn il-btn il-btn-sq" id="rsw-pg-prev" onclick="pgGo('rsw-pg',-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+<span class="visually-hidden">
+"Previous page"
+</span>
+</button>
+<span id="rsw-pg-lbl">
+</span>
+<button class="btn il-btn il-btn-sq" id="rsw-pg-next" onclick="pgGo('rsw-pg',1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+<span class="visually-hidden">
+"Next page"
+</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>

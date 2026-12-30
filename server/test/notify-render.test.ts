@@ -12,8 +12,8 @@ import {
 import { ntfyPost } from '../src/notify/adapters/ntfy.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
-const ALL: NoticeSwitches = { checkout: true, checkin: true, lost: true, lowstock: true, login: true };
-const NONE: NoticeSwitches = { checkout: false, checkin: false, lost: false, lowstock: false, login: false };
+const ALL: NoticeSwitches = { checkout: true, checkin: true, lost: true, lowstock: true, login: true, software: true };
+const NONE: NoticeSwitches = { checkout: false, checkin: false, lost: false, lowstock: false, login: false, software: false };
 const expected = (name: string): Record<string, Record<string, unknown>> =>
     JSON.parse(readFileSync(new URL(`../../tests/contract/expected/${name}.json`, import.meta.url), 'utf8')) as Record<string, Record<string, unknown>>;
 const by = 'Bob Builder';
@@ -97,6 +97,17 @@ test('parts of machines (#11): installed, taken out, also into check, and lost; 
     }
 });
 
+test('software and licences (#459): the lines as they were planned, cut below what ntfy takes, the others counted', () => {
+    const lines = (n: number): string[] => Array.from({ length: n }, (_, i) => `Program ${String(i + 1).padStart(3, '0')} \u{1F600} expires on Dec 31, 2026`);
+    assert.deepEqual(noticePush('software', { lines: lines(2), count: 2 }, ALL), { title: 'Software or licence due', body: lines(2).join('\n'), tags: 'calendar', priority: 'default' });
+    assert.equal(noticePush('software', { lines: lines(2), count: 2 }, { ...ALL, software: false }), null);
+    for (const count of [200, 1_234]) {
+        const body = noticePush('software', { lines: lines(200), count }, ALL)!.body, shown = body.split('\n').slice(0, -1);
+        assert.ok(Buffer.byteLength(body) <= 4_000 && Buffer.byteLength(body) > 3_900, String(Buffer.byteLength(body)));
+        assert.deepEqual([shown, body.split('\n').at(-1)], [lines(shown.length), `…and ${count - shown.length} more`]);
+    }
+});
+
 test('in German: every title and body, tags and priority as in English', () => {
     const de = repositoryTexts().translator('de'), machine = 'Laptop (S/N 5)', titles = new Set<string>();
     const says = (name: string, payload: unknown, title: string, body: string): void => {
@@ -116,6 +127,7 @@ test('in German: every title and body, tags and priority as in English', () => {
     says('lost', { item: 'Säge', by: 'In check: Rücklauf', check: 'Rücklauf' }, 'Artikel als verloren gemeldet', 'Säge als verloren gemeldet, zuletzt in Prüfung: Rücklauf');
     says('lowstock', { itemId: 1, item: 'Leim', available: 2, minimum: 4 }, 'Bestand wird knapp', 'Knapp: Leim (noch 2, Mindestmenge 4)');
     says('login', { user: 'anna' }, 'Anmeldung', 'anna hat sich angemeldet');
+    says('software', { lines: ['Debian 13 läuft am 31. Dez. 2026 ab'], count: 3 }, 'Software oder Lizenz fällig', 'Debian 13 läuft am 31. Dez. 2026 ab\n…und 2 weitere');
     const saw = out('Säge', 2, 'Anna'), back: ItemPush = { ...saw, out: false }, put: ItemPush = { ...saw, item: 'RAM', machine }, took: ItemPush = { ...put, out: false };
     says('batch', { pushes: [saw, out('Leim', 1, 'Anna')] }, '3 Artikel ausgeliehen', 'Anna hat 2x Säge ausgeliehen\nAnna hat 1x Leim ausgeliehen');
     says('batch', { pushes: [back, { ...back, item: 'Leim', check: 'Rücklauf' }] }, '4 Artikel zurückgegeben', 'Anna hat 2x Säge zurückgegeben\nAnna hat 2x Leim zurückgegeben (in Prüfung: Rücklauf)');
@@ -137,7 +149,7 @@ test('a payload of the wrong shape or an unknown name is a bad row', () => {
     for (const [name, payload] of [['checkout', []], ['checkout', null], ['checkout', { item: 1, by: 'b', client: null }],
         ['checkout', { item: 'a', by: 'b', client: 7 }], ['lowstock', { item: 'a', available: '1', minimum: 2 }],
         ['lowstock', { item: 'a', available: 1.5, minimum: 2 }], ['batch', { pushes: 'x' }], ['batch', { pushes: [{ out: 1, item: 'a', who: 'b', quantity: 1 }] }],
-        ['nothing', {}], ['login', { user: false }]] as const)
+        ['nothing', {}], ['login', { user: false }], ['software', { lines: 'x', count: 1 }], ['software', { lines: [1], count: 1 }], ['software', { lines: ['a'] }]] as const)
         assert.throws(() => noticePush(name, payload, ALL), BadRow, `${name} ${JSON.stringify(payload)}`);
 });
 

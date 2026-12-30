@@ -22,9 +22,11 @@ const NOTHING = "SELECT relname FROM pg_class WHERE relnamespace = 'public'::reg
 const ODD = `UPDATE InventoryItems SET Quantity = 5.5, MinimumQuantity = ' 2 pieces' WHERE Id = 3; UPDATE InventoryItems SET LostCount = 1.9, OutForMaintenanceCount = 0.2 WHERE Id = 5;
     UPDATE CheckoutRecords SET Quantity = 1.9 WHERE Id = 4; UPDATE KitCheckouts SET Quantity = 1.4; UPDATE KitComponents SET Quantity = 2.6 WHERE Id = 2; UPDATE KitConsumableAllocations SET AllocatedQuantity = 2.5, UsedQuantity = 0.5;
     UPDATE MaintenanceSchedules SET IntervalValue = 12.7; UPDATE MaintenanceVisits SET Quantity = 1.2; UPDATE NumberTemplates SET NextNumber = 12.5, Digits = '4 digits'; UPDATE StockMovements SET Quantity = 12.5 WHERE Id = 1;`;
+/** One entry, without which there is no report of the software. */
+const SOFTWARE = "INSERT INTO SoftwareEntries (Name, Seats, CreatedAt, UpdatedAt) VALUES ('Office', 5, '2026-01-01 00:00:00', '2026-01-01 00:00:00');";
 
-const PAGES = ['/', '/Inventory', '/Terminal', ...['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs'].map((tab) => `/Reports?tab=${tab}`),
-    ...['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv'].map((handler) => `/Reports?handler=${handler}`),
+const PAGES = ['/', '/Inventory', '/Terminal', ...['stock', 'checkout', 'lost', 'inventory', 'software', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'audit', 'valuation', 'forecast', 'maintenance', 'jobs'].map((tab) => `/Reports?tab=${tab}`),
+    ...['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv', 'ExportSoftwareCsv'].map((handler) => `/Reports?handler=${handler}`),
     ...['cost/valuation', 'forecast', 'inventory/available', 'inventory/form-data', 'inventory/kit/reconcile/pending', 'vendors', 'webhooks', 'apikeys', 'number-templates'].map((path) => `/api/${path}`)];
 /**
  * The server with a clock that stands at NOW when it starts and goes on from there. Many pages say how long ago something was, so the servers before and
@@ -60,7 +62,7 @@ const gone = (before: Map<string, string[]>, after: Map<string, string[]>): stri
 });
 
 test('a server that ran with its file: with the address it waits for the move, then every page and file is the same, and the old file starts no more', { ...onPostgres, timeout: 300_000 }, async (t) => {
-    const { data, file } = dataFolder(t, MODULES.map(({ key }) => `INSERT INTO AppSettings ("Key", Value, UpdatedAt) VALUES ('module.${key}.enabled', 'true', '2026-01-01 00:00:00') ON CONFLICT ("Key") DO UPDATE SET Value = 'true';`).join('') + ODD);
+    const { data, file } = dataFolder(t, MODULES.map(({ key }) => `INSERT INTO AppSettings ("Key", Value, UpdatedAt) VALUES ('module.${key}.enabled', 'true', '2026-01-01 00:00:00') ON CONFLICT ("Key") DO UPDATE SET Value = 'true';`).join('') + ODD + SOFTWARE);
     const entry = atNow(t), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data }, refused = async (to: string, why: RegExp): Promise<void> => {
         const server = await onDatabase(t, to, { data });
         assert.equal((await exitWithin(server)).code, 1, server.stdout());

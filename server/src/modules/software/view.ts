@@ -1,7 +1,6 @@
 // The page of the software and the licences that can be on devices (#459, model: modules/services/view.ts): the entries, the earliest end first, narrowed
 // down by a form that works by the address, and the windows js/software.js, js/software-devices.js and js/software-due.js fill, for Admin and Manager with
 // the form of js/software-form.js. The rows are given on their own (rowsOfSoftware). Whether there is a key, and the notes, are not on the page: the window asks for them.
-import { upperOrdinal, trimNet } from '../../lib/dotnet-case.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { shortDate } from '../../pages/dates.ts';
 import { attrs, html, join, jsonData, type Html } from '../../pages/html.ts';
@@ -13,20 +12,8 @@ import { DAYS, MONTHS, YEARS } from '../../stock/maintenance-due.ts';
 import { labelOf } from '../../stock/software-label.ts';
 import { isLicence, namesOf, REMIND_DAYS, softwareState, type SoftwareEntry } from '../../stock/software-read.ts';
 import { EVERY_MAX, NAME_MAX, REMIND_MAX, SEATS_MAX, VERSION_MAX, type SoftwareKind } from '../../stock/software.ts';
+import { isLate, kindChoices, shownChoices, type Asked } from './filter.ts';
 
-export type Kinds = 'all' | SoftwareKind;
-/**
- * current: what has not expired, or is on a device all the same. due: what ends or needs a check (stock/software-due.ts). free: licences that have not expired and have a free seat. noend: software on a device
- * whose end nobody entered. unused: software on no device
- */
-export const SHOWN = ['current', 'due', 'free', 'noend', 'unused', 'expired', 'all'] as const;
-export type Shown = (typeof SHOWN)[number];
-
-interface Asked {
-    readonly query: string | null;
-    readonly kind: Kinds;
-    readonly show: Shown;
-}
 export interface SoftwareView extends Asked {
     readonly count: number;
     /** There is no entry at all */
@@ -41,31 +28,6 @@ export interface SoftwareView extends Asked {
     readonly open: number | null;
     /** The form for a new one opens with the page (?add=) */
     readonly add: SoftwareKind | null;
-}
-
-/** It has expired, and a device has it. */
-const isLate = (entry: SoftwareEntry, today: string): boolean => entry.used > 0 && softwareState(entry, today) === 'expired';
-
-/** The entries the page shows; what has expired and is still on a device comes first. due: the Ids of those there is something to do about */
-export function chosen(entries: readonly SoftwareEntry[], today: string, { query, kind, show }: Asked, due: ReadonlySet<number>): SoftwareEntry[] {
-    const text = query === null ? '' : upperOrdinal(trimNet(query));
-    const isIn = (entry: SoftwareEntry): boolean => {
-        const isExpired = softwareState(entry, today) === 'expired', { seats, used, endsOn } = entry;
-        switch (show) {
-            case 'current': return !isExpired || used > 0;
-            case 'due': return due.has(entry.id);
-            case 'free': return seats !== null && !isExpired && used < seats;
-            case 'noend': return seats === null && used > 0 && endsOn === null;
-            case 'unused': return seats === null && used === 0;
-            case 'expired': return isExpired;
-            case 'all': return true;
-        }
-    };
-    const isShown = (entry: SoftwareEntry): boolean =>
-        (kind === 'all' || isLicence(entry) === (kind === 'licence')) && isIn(entry)
-            && (text === '' || upperOrdinal(labelOf(entry.name, entry.version)).includes(text));
-    const found = entries.filter(isShown);
-    return [...found.filter((entry) => isLate(entry, today)), ...found.filter((entry) => !isLate(entry, today))];
 }
 
 /** The end of an entry and where it stands; nobody entered that of software without one, while a licence without one has none. */
@@ -145,9 +107,7 @@ function list(ctx: PageContext, { query, kind, show, count }: SoftwareView, rows
             <span>${tn(count, '{0} entry', '{0} entries')}</span>${isPlain ? '' : html`
             <a href="/Software">${t('Clear filters')}</a>`}
         </span>
-        <div class="il-inv-sort">${choice('kind', t('Kind'), kind, [['all', t('Software and licences')], ['licence', t('Licences')], ['software', t('Software')]])}${choice('show', t('Show'), show, [
-            ['current', t('Not expired or still on a device')], ['due', t('Due')], ['free', t('With free seats')], ['noend', t('Without an end date')], ['unused', t('On no device')],
-            ['expired', t('Expired')], ['all', t('Everything')]])}
+        <div class="il-inv-sort">${choice('kind', t('Kind'), kind, kindChoices(t))}${choice('show', t('Show'), show, shownChoices(t))}
         </div>
     </form>${count === 0 ? html`
     <div class="il-inv-none">

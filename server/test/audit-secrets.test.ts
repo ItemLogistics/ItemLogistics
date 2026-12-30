@@ -251,7 +251,7 @@ test('a setting is shown with its value only when it is known to be harmless; ev
     const { file, db } = setUp(t);
     for (const { key, type } of manifestSettings) assert.equal(shownAs(key), type === 'secret' ? 'hidden' : 'value', key);
     for (const { key } of MODULES) assert.equal(shownAs(`module.${key}.enabled`), 'value');
-    for (const key of ['general.timezone', 'https.port', 'labels.sizes', 'ntfy.language', 'ntfy.notify.lost', 'email.off.12', 'privacy.maps', 'public.view.enabled', 'module.audit.enabled'])
+    for (const key of ['general.timezone', 'https.port', 'labels.sizes', 'ntfy.language', 'ntfy.notify.lost', 'ntfy.notify.software', 'email.off.12', 'privacy.maps', 'public.view.enabled', 'module.audit.enabled'])
         assert.equal(shownAs(key), 'value', key);
     for (const key of ['app.publicBaseUrl', 'ntfy.server']) assert.equal(shownAs(key), 'address', key);
     for (const key of [...OWN, 'new.apiToken', 'module.new.key', 'module.x.enabled.key', 'Https.Port', 'email.off.x', 'constructor', '', null, 7]) assert.equal(shownAs(key), 'hidden', String(key));

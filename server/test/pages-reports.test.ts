@@ -22,8 +22,8 @@ const headers = JSON.parse(readFileSync(new URL('../../tests/contract/expected/h
 const KEY = 'reports-test-'.padEnd(43, 'k');
 // 23:30 UTC: already the next day in Berlin
 const NOW = Date.UTC(2026, 11, 21, 23, 30);
-const GATED = ['audit', 'cost', 'forecast', 'kits', 'maintenance', 'jobs', 'asset-number'];
-const FILES = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv'];
+const GATED = ['audit', 'cost', 'forecast', 'kits', 'maintenance', 'jobs', 'asset-number', 'software'];
+const FILES = ['ExportAuditCsv', 'ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv', 'ExportPiecesCsv', 'ExportSoftwareCsv'];
 
 interface Ask { readonly lang?: string; readonly roles?: string | null; readonly shell?: ShellOptions | null; readonly method?: string; readonly signal?: AbortSignal }
 function request(query: string, { lang = 'en', roles = 'Admin', shell: options = {}, method = 'GET', signal }: Ask = {}): Request {
@@ -48,7 +48,7 @@ const titleOf = (page: string): string => page.match(/<title>(.*?) - ItemLogisti
 const activeOf = (page: string): string[] => [...page.matchAll(/<a href="\/Reports\?tab=(\w+)" class="nav-link il-line active" aria-current="page">/g)].map((m) => m[1]!);
 
 const TITLES: Readonly<Record<string, string>> = {
-    stock: 'Stock Levels Report', checkout: 'Checked Out Items', lost: 'Lost Items Report', inventory: 'Take Inventory', pieces: 'Serial numbers', kits: 'Incomplete Kits',
+    stock: 'Stock Levels Report', checkout: 'Checked Out Items', lost: 'Lost Items Report', inventory: 'Take Inventory', pieces: 'Serial numbers', software: 'Software and licences', kits: 'Incomplete Kits',
     reconcile: 'Kit Reconciliation', expiry: 'Expiry Report', barcodes: 'Barcode Sheet', activity: 'Activity Log', audit: 'Audit history', valuation: 'Inventory Valuation',
     forecast: 'Consumption Forecast', maintenance: 'Maintenance Due Report', jobs: 'Jobs Report',
 };
@@ -58,6 +58,7 @@ const has = (roles: string, name: string): boolean => (roles === 'Admin' || name
 test('every tab for each role: its title, its place in the navigation, its script; the managed ones are not a viewer\'s, the audit history only an admin\'s', async (t) => {
     const seed = reportDb(t);
     allModules(seed);
+    seed.add('SoftwareEntries', { Name: 'Debian' });
     const get = serve(seed);
     assert.deepEqual(TABS.map((tab) => tab.name), Object.keys(TITLES));
     for (const roles of ['Admin', 'Manager', 'Viewer'])
@@ -81,7 +82,7 @@ test('a tab whose module is off, or that does not exist, is the stock report, in
     const seed = reportDb(t);
     seed.run("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.audit.enabled', 'false', '2026-01-01')");
     const get = serve(seed);
-    for (const tab of ['audit', 'kits', 'KITS', 'reconcile', 'Reconcile', 'valuation', 'FORECAST', 'maintenance', 'Maintenance', 'jobs', 'JOBS', 'pieces', 'Pieces', 'checkouts', '', '%20', 'nope']) {
+    for (const tab of ['audit', 'kits', 'KITS', 'reconcile', 'Reconcile', 'valuation', 'FORECAST', 'maintenance', 'Maintenance', 'jobs', 'JOBS', 'pieces', 'Pieces', 'software', 'Software', 'checkouts', '', '%20', 'nope']) {
         const page = await (await get(`?tab=${tab}`)).text();
         assert.deepEqual([titleOf(page), activeOf(page)], ['Stock Levels Report', ['stock']], tab);
         assert.ok(page.includes('id="stock-tbody"'), tab);
@@ -102,7 +103,7 @@ test('the page has the recorded headers, its length, and HEAD has the same witho
     assert.deepEqual([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-frame-options')],
         ['text/html; charset=utf-8', recorded.cacheControl, 'SAMEORIGIN']);
     assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(await res.text()));
-    for (const query of ['', '?tab=activity', ...FILES.filter((f) => !['ExportAuditCsv', 'ExportJobsCsv', 'ExportPiecesCsv'].includes(f)).map((f) => `?handler=${f}`)]) {
+    for (const query of ['', '?tab=activity', ...FILES.filter((f) => !['ExportAuditCsv', 'ExportJobsCsv', 'ExportPiecesCsv', 'ExportSoftwareCsv'].includes(f)).map((f) => `?handler=${f}`)]) {
         const [head, full] = [await get(query, { method: 'HEAD' }), await get(query)];
         assert.deepEqual([head.status, await head.text(), [...head.headers.keys()]], [200, '', [...full.headers.keys()]], query);
     }
@@ -110,12 +111,13 @@ test('the page has the recorded headers, its length, and HEAD has the same witho
 
 test('the files: name, type and headers; the day of the site\'s zone', async (t) => {
     const seed = reportDb(t);
-    enable(seed, 'module.jobs.enabled', 'module.asset-number.enabled');
+    enable(seed, 'module.jobs.enabled', 'module.asset-number.enabled', 'module.software.enabled');
+    seed.add('SoftwareEntries', { Name: 'Debian' });
     const get = serve(seed);
     const names: Record<string, string> = {
         '?handler=ExportCsv': 'inventory-2026-12-22.csv', '?handler=ExportCheckoutsCsv': 'checkouts-2026-12-22.csv',
         '?handler=ExportJobsCsv': 'jobs-2026-12-22.csv', '?handler=ExportLostCsv': 'lost-2026-12-22.csv',
-        '?handler=ExportLostCsv&show=writtenoff': 'written-off-2026-12-22.csv', '?handler=ExportPiecesCsv': 'serial-numbers-2026-12-22.csv',
+        '?handler=ExportLostCsv&show=writtenoff': 'written-off-2026-12-22.csv', '?handler=ExportPiecesCsv': 'serial-numbers-2026-12-22.csv', '?handler=ExportSoftwareCsv': 'software-2026-12-22.csv',
         // The name counts in any case, the first of two, and before the tab
         '?tab=jobs&handler=exportCSV': 'inventory-2026-12-22.csv', '?handler=ExportLostCsv&handler=ExportCsv': 'lost-2026-12-22.csv',
     };
@@ -136,9 +138,9 @@ test('the files: name, type and headers; the day of the site\'s zone', async (t)
     assert.equal(titleOf(await (await get('?handler=Nope')).text()), 'Stock Levels Report');
 });
 
-test('the files of the jobs and of the serial numbers are an empty 404 while their module is off', async (t) => {
+test('the files of the jobs, of the serial numbers and of the software are an empty 404 while their module is off', async (t) => {
     const get = serve(reportDb(t));
-    for (const handler of ['ExportJobsCsv', 'ExportPiecesCsv']) {
+    for (const handler of ['ExportJobsCsv', 'ExportPiecesCsv', 'ExportSoftwareCsv']) {
         const res = await get(`?handler=${handler}`);
         assert.deepEqual([res.status, await res.text(), res.headers.get('content-type')], [404, '', null], handler);
     }
@@ -194,7 +196,7 @@ test('a failure after the context is read: the page shows the error page, a file
 });
 
 test('each request is one read transaction and reads only the tables of its tab', async (t) => {
-    // Every page asks for the switches and the conditions, which say what tabs and filters there are
+    // Every page asks for the switches and the conditions, which say what tabs and filters there are, and whether there is software
     const seed = reportDb(t);
     allModules(seed);
     const real = accessTo(seed.file);
@@ -219,7 +221,7 @@ test('each request is one read transaction and reads only the tables of its tab'
         const res = await server.request(request(query, options));
         await res.arrayBuffer();
         assert.deepEqual([res.status, reads], [200, 1], query);
-        return [...new Set(statements.flatMap((sql) => [...sql.matchAll(/(?:FROM|JOIN)\s+"(\w+)"/g)].map((m) => m[1]!)))].filter((n) => n !== 'AppSettings' && n !== 'Conditions').sort();
+        return [...new Set(statements.flatMap((sql) => [...sql.matchAll(/(?:FROM|JOIN)\s+"(\w+)"/g)].map((m) => m[1]!)))].filter((n) => !['AppSettings', 'Conditions', 'SoftwareEntries'].includes(n)).sort();
     };
     for (const tab of MANAGED) assert.deepEqual(await tables(`?tab=${tab}`), [], tab);
     assert.deepEqual(await tables('?tab=activity'), ['ActivityLogs']);
@@ -303,9 +305,11 @@ test('a request given up after the read: the markup and the lines of every file 
     manyRows(seed, 1_500);
     seed.add('InventoryItems', reusable('Drill', { Id: 9_999, Quantity: 1_500 }));
     seed.addAll('ItemUnits', Array.from({ length: 1_500 }, (_, i) => ({ InventoryItemId: 9_999, SerialNumber: `S${i}`, SerialKey: `S${i}` })));
+    enable(seed, 'module.software.enabled');
+    seed.addAll('SoftwareEntries', Array.from({ length: 1_500 }, (_, i) => ({ Name: `App ${i}` })));
     const real = accessTo(seed.file);
-    const files = ['ExportCsv', 'ExportCheckoutsCsv&show=All&from=', 'ExportJobsCsv&show=All', 'ExportLostCsv', `ExportLostCsv&${WRITTEN_OFF}`, 'ExportPiecesCsv'];
-    for (const query of ['', '?tab=inventory', '?tab=lost', '?tab=pieces', ...files.map((f) => `?handler=${f}`)]) {
+    const files = ['ExportCsv', 'ExportCheckoutsCsv&show=All&from=', 'ExportJobsCsv&show=All', 'ExportLostCsv', `ExportLostCsv&${WRITTEN_OFF}`, 'ExportPiecesCsv', 'ExportSoftwareCsv&show=all'];
+    for (const query of ['', '?tab=inventory', '?tab=lost', '?tab=pieces', '?tab=software&show=all', ...files.map((f) => `?handler=${f}`)]) {
         const stop = new AbortController();
         const server = app({
             ...real,

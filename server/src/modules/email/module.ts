@@ -37,6 +37,7 @@ export const email = {
         lost: event('email.notify.lost', N('Item marked lost'), true),
         lowstock: event('email.notify.lowstock', N('Low stock alert (after consume)'), true),
         login: event('email.notify.login', N('User login'), false),
+        software: event('email.notify.software', N('Software or licence due'), true),
         summary: {
             type: 'choice', key: 'email.summary.mode', label: N('Summary'), default: 'off',
             options: [{ value: 'off', label: N('Off') }, { value: 'daily', label: N('Daily at 07:00') }, { value: 'weekly', label: N('Mondays at 07:00') }],

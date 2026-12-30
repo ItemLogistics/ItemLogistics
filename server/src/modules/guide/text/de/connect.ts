@@ -28,9 +28,10 @@ ${g.table(['Ereignis', 'Wann es gesendet wird'], [
     [html`<code>item.lowstock</code>`, 'Nach einem Verbrauch ist die Mindestmenge erreicht oder unterschritten. Kommt bei jedem weiteren Verbrauch wieder'],
     [html`<code>kit.checkout</code>`, 'Ein Kit wurde ausgeliehen'],
     [html`<code>maintenance.out</code>, <code>maintenance.returned</code>`, 'Etwas wurde in Wartung gegeben oder kam daraus zurück'],
+    [html`<code>software.due</code>`, html`Bei ${g.see('software')} steht ein Ende bevor oder ist vorbei, oder eine regelmäßige Kontrolle ist fällig. Einmal am Tag ab 07:00 Uhr, für jeden Fall eine Nachricht`],
     [html`<code>item.created</code>, <code>item.updated</code>, <code>item.deleted</code>`, 'Ein Artikel wurde angelegt, geändert oder gelöscht'],
 ])}
-<p>Die Ereignisse von Kits und Wartung stehen zur Auswahl, solange das Modul eingeschaltet ist. Beim Ausleihen eines Kits kommen für die Verbrauchsartikel darin auch <code>item.consumed</code> und, bei erreichter Mindestmenge, <code>item.lowstock</code>. Beim Zurückgeben kommt nur <code>item.restocked</code>, für die nicht verbrauchten Verbrauchsartikel.</p>
+<p>Die Ereignisse von Kits, Wartung und Software stehen zur Auswahl, solange das Modul eingeschaltet ist. Beim Ausleihen eines Kits kommen für die Verbrauchsartikel darin auch <code>item.consumed</code> und, bei erreichter Mindestmenge, <code>item.lowstock</code>. Beim Zurückgeben kommt nur <code>item.restocked</code>, für die nicht verbrauchten Verbrauchsartikel.</p>
 
 ${g.part(null, 'Was in einer Nachricht steht')}
 <p>Jede Nachricht ist ein <code>POST</code> mit JSON. <code>event</code> ist der Name des Ereignisses, <code>timestamp</code> die Zeit, und <code>data</code> enthält die Einzelheiten. Wurde ein ${g.see('serial-numbers', 'Stück mit Seriennummer')} gebucht, steht in <code>data</code> auch <code>serialNumber</code>. Nach einer rückgängig gemachten Rückgabe steht dort <code>"undone": true</code>.</p>

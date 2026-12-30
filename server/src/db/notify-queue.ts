@@ -33,8 +33,9 @@ export function enqueue(db: Db, kind: Kind, name: string, payloadText: string, n
 export const enqueueMany = (db: Db, messages: readonly (readonly [kind: Kind, name: string, payloadText: string])[], now: number): void =>
     insertMany(db, 'Notifications', ['Kind', 'Name', 'Payload', 'CreatedAt'], messages.map((message) => [...message, int(now)]));
 
-const fact = (db: Db, key: string): string | undefined => scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', key) as string | undefined;
-function setFact(db: Db, key: string, value: string): void {
+/** A row of NodeState. */
+export const fact = (db: Db, key: string): string | undefined => scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', key) as string | undefined;
+export function setFact(db: Db, key: string, value: string): void {
     run(db, 'INSERT INTO NodeState (Key, Value) VALUES (?, ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value', key, value);
 }
 

@@ -134,7 +134,7 @@ interface MailNotify {
     roles: { role: string; on: boolean; people: number; withAddress: number }[];
     recipients: string;
     recipientsLocked: boolean;
-    /** By event: checkout, checkin, lost, lowstock, login */
+    /** By event: checkout, checkin, lost, lowstock, login; software while its module is on */
     events: Record<string, boolean>;
     summary: string;
     last: MailSent | null;

@@ -307,7 +307,7 @@ test('deleted, converted or with too small a quantity: the refusal names what is
     s.sound();
 });
 
-const ON = { checkout: true, checkin: true, lost: true, lowstock: true, login: true };
+const ON = { checkout: true, checkin: true, lost: true, lowstock: true, login: true, software: true };
 
 test('messages: a return into check says so, alone, in a list and in a mail; without it nothing changes', () => {
     const back = { out: false, item: 'Drill', who: 'Anna', quantity: 1 }, held = { ...back, check: 'Returns' };

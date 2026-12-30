@@ -222,7 +222,7 @@ interface RecordedCase { readonly name: string; readonly path: string; readonly 
 /** The file of an export's address: its name without the day, and its parts. */
 async function exported(seed: Seed, { path, lang }: RecordedCase, now: number): Promise<[Parameters<typeof fileName>[0], string[]]> {
     const url = new URL(path, 'http://127.0.0.1');
-    const query = reportQuery(url.href, { roles: ['Admin'], modules: Object.fromEntries(MODULES.map((m) => [m.key, true])), reconcile: true, conditions: [], services: false }, today(ZONE, now));
+    const query = reportQuery(url.href, { roles: ['Admin'], modules: Object.fromEntries(MODULES.map((m) => [m.key, true])), reconcile: true, conditions: [], services: false, software: false }, today(ZONE, now));
     const unknown = textsOf(lang).t('Unknown');
     switch (url.searchParams.get('handler')) {
         case 'ExportCheckoutsCsv':

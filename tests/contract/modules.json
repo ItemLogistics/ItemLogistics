@@ -66,6 +66,7 @@
     "module": "webhooks",
     "node": [
       "notify/deliver.ts",
+      "notify/due-plan.ts",
       "routes/table.ts"
     ],
     "routes": [
@@ -227,7 +228,11 @@
       "modules/dashboard/routes.ts",
       "modules/dashboard/view/chips.ts",
       "modules/settings/categories.ts",
+      "modules/settings/notifications.ts",
       "modules/terminal/view.ts",
+      "modules/webhooks/panel.ts",
+      "notify/due-plan.ts",
+      "notify/mail-options.ts",
       "notify/mail-plan.ts",
       "notify/mail-write.ts",
       "pages/layout/nav.ts",
@@ -237,6 +242,8 @@
     ],
     "routes": [
       "GET /",
+      "GET /Reports",
+      "GET /Reports?handler=ExportSoftwareCsv",
       "GET /Software",
       "GET /Software/Index",
       "GET /api/software/{id:int}",
@@ -255,6 +262,7 @@
     ],
     "pages": [
       "pages/dashboard",
+      "reports/reports",
       "pages/software",
       "fingerprints/software",
       "fingerprints/software-alias",
@@ -455,6 +463,7 @@
       "GET /Reports?handler=ExportJobsCsv",
       "GET /Reports?handler=ExportLostCsv",
       "GET /Reports?handler=ExportPiecesCsv",
+      "GET /Reports?handler=ExportSoftwareCsv",
       "GET /Reports/Index",
       "HEAD /Reports",
       "HEAD /Reports/Index",
@@ -473,6 +482,7 @@
       "reports/export-jobs-csv",
       "reports/export-lost-csv",
       "reports/export-pieces-csv",
+      "reports/export-software-csv",
       "reports-odd/reports-index",
       "reports-odd/path-lower",
       "reports-odd/path-slash",

@@ -32,6 +32,7 @@ ${g.table(['Event', 'A message is sent when'], [
     [g.w('Item marked lost'), 'something that is checked out or in check is marked as lost.'],
     [g.w('Low stock alert (after consume)'), 'stock has been used and only the minimum or less is left. For an item without a minimum, no message is sent.'],
     [g.w('User login'), 'somebody signs in.'],
+    [g.w('Software or licence due'), html`an end is near or past, or a regular check is due, see ${g.see('software')}. It comes once a day from 07:00, and only while that module is on.`],
 ])}
 <p>Items that are booked together come in one push message. Push messages are in the language the app had when ${g.path('Settings', 'Notifications')} was last saved.</p>
 
@@ -56,12 +57,13 @@ ${g.steps([
 ${g.table(['Field', 'Notes'], [
     [g.w('Send to'), html`Beside each role stands how many of its people have an email address. The address is entered under ${g.path('Settings', 'Users')}. Suspended users get no emails.`],
     [g.w('More addresses'), 'Up to 20 addresses, separated by commas, for example a shared mailbox. They get every event that is switched on, and the summary.'],
-    [g.w('Events'), html`The five events of the table above, with switches of their own. ${g.w('Item marked lost')} and ${g.w('Low stock alert (after consume)')} are on at first.`],
+    [g.w('Events'), html`The events of the table above, with switches of their own. ${g.w('Item marked lost')}, ${g.w('Low stock alert (after consume)')} and ${g.w('Software or licence due')} are on at first.`],
     [g.w('Summary'), html`${g.w('Daily at 07:00')} or ${g.w('Mondays at 07:00')}, in the time zone of ${g.path('Settings', 'General')}. It lists low stock, maintenance that is overdue or due within 14 days, and items that have expired or expire within 30 days. While the module for ${g.see('software')} is on, it also lists those with an end that is near or past, or a check whose day has come. With nothing to report, no email is sent. ${g.w('Send summary now')} sends it at once, with the saved settings.`],
 ])}
 <ul>
     <li>What happens within about a minute comes in one email.</li>
     <li>An item that is low on stock is reported once. It is reported again only after its stock was above the minimum in between.</li>
+    <li>Who gets the summary in the morning gets no second email about the software and the licences in it.</li>
     <li>The emails are in the language the app had when this section was last saved.</li>
     <li>While the mail server cannot be reached, emails wait for up to 24 hours. The last line of the section says when the last email was sent, or why it was not.</li>
     <li>Everybody can switch off single emails for themselves, see ${g.see('my-account')}. This does not work for ${g.w('More addresses')}.</li>

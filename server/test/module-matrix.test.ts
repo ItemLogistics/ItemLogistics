@@ -142,9 +142,9 @@ async function matrix(t: { after(fn: () => void): void }) {
 
 const isPage = (res: Response): boolean => (res.headers.get('content-type') ?? '').startsWith('text/html');
 
-test('six handlers belong to a module (the routes: module-off.test.ts)', () => {
+test('seven handlers belong to a module (the routes: module-off.test.ts)', () => {
     assert.deepEqual(HANDLER_MODULES, {
-        ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs', ExportPiecesCsv: 'asset-number', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
+        ExportAuditCsv: 'audit', ExportJobsCsv: 'jobs', ExportPiecesCsv: 'asset-number', ExportSoftwareCsv: 'software', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
     });
     const handlers = ROUTES.flatMap((r) => r.handlers ?? []);
     assert.deepEqual(Object.keys(HANDLER_MODULES).filter((name) => !handlers.includes(name)), []);
@@ -272,7 +272,7 @@ test('what a checkout belongs to (#461) shows nowhere while its module is off, a
     assert.deepEqual([...new Set(other)].sort(), ['/Settings', '/UserGuide'], 'the guide and the list of the modules');
 });
 
-test('software and licences (#459) show on their own page and on the overview: while their module is off nothing of them is there, and while it is on nothing else but the way to it, its script and the tick at a category is new', async (t) => {
+test('software and licences (#459) show on their own page, on the overview and in a report: while their module is off nothing of them is there, and while it is on nothing else but the way to it, its script and the tick at a category is new', async (t) => {
     const { file, turn, ask } = await matrix(t), asked = ASKED.filter(({ handler, entry }) => handler !== 'DownloadBackup' && !/software/i.test(entry.pattern));
     const answers = (on: boolean): Promise<Map<string, string>> => { turn(state('', (key) => key !== 'audit' && (on || key !== 'software'))); return answersOf(file, ask, asked); };
     sql(file, "INSERT INTO ItemUnits (InventoryItemId, SerialNumber, SerialKey, CreatedAt, LeftStock) SELECT Id, 'SN-1', 'SN-1', '2026-01-01 00:00:00', 0 FROM InventoryItems WHERE SKU = 'DRILL'");
@@ -282,10 +282,15 @@ test('software and licences (#459) show on their own page and on the overview: w
     const off = await answers(false), on = await answers(true);
     for (const table of ['DeviceSoftware', 'SoftwareEntries']) sql(file, `DELETE FROM ${table}`);
     sql(file, 'UPDATE Categories SET HasSoftware = NULL');
-    assert.deepEqual([differ(off, await answers(false)), differ(on, await answers(true))], [[], ['Admin /', 'Admin /Settings?tab=categories', 'Manager /', 'Manager /Settings?tab=categories', 'Staff /', 'Viewer /']], 'with entries as without, but for the tick and what is due');
-    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/Software"[\s\S]*?<\/a>/g, '').replace(/\s*<script src="\/js\/unit-software\.js[^>]*><\/script>/g, '').replace(/"software":(?:true|false)/g, '').replace(/\s+/g, ' ');
-    const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => at.replace(/^\w+ (\/\w*).*/, '$1'));
-    assert.deepEqual([...new Set(other)].sort(), ['/', '/Settings', '/UserGuide'], 'the overview, the guide and the list of the modules');
+    const none = [await answers(false), await answers(true)] as const, inReports = (at: string): boolean => at.includes(' /Reports');
+    assert.deepEqual([differ(off, none[0]), differ(on, none[1]).filter((at) => !inReports(at))], [[], ['Admin /', 'Admin /Settings?tab=categories', 'Manager /', 'Manager /Settings?tab=categories', 'Staff /', 'Viewer /']], 'with entries as without, but for the tick and what is due');
+    const bare = (text: string): string => text.replace(/\s*<a\b[^>]*href="\/(?:Software|Reports\?tab=software)"[\s\S]*?<\/a>/g, '').replace(/\s*<option value="\/Reports\?tab=software">.*?<\/option>/g, '').replace(/\s*<script src="\/js\/unit-software\.js[^>]*><\/script>/g, '').replace(/"software":(?:true|false)/g, '').replace(/\s+/g, ' ');
+    const isOwn = (at: string): boolean => /tab=software|ExportSoftwareCsv/.test(at);
+    const other = [...on].filter(([at, text]) => bare(text) !== bare(off.get(at)!)).map(([at]) => (isOwn(at) ? 'its report' : at === 'Admin /api/mail/notify' ? 'the box for its mail' : at.replace(/^\w+ (\/\w*).*/, '$1')));
+    assert.deepEqual([...new Set(other)].sort(), ['/', '/Settings', '/UserGuide', 'its report', 'the box for its mail'], 'and the overview, the guide and the list of the modules');
+    // Without an entry the reports are as while the module is off
+    assert.deepEqual([...none[1]].filter(([at, text]) => inReports(at) && bare(text) !== bare(none[0].get(at)!)), []);
+    assert.ok(![...none[1]].some(([at, text]) => inReports(at) && text.includes('tab=software')));
 });
 
 test('the reader of a page finds a dead link, form, handler, tab, section and script', () => {

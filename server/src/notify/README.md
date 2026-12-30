@@ -27,6 +27,12 @@ again. A test mail has 12 s; one that got through, or a save, opens the target.
   maintenance due within 14 days, items that expire within 30, and, while their module is on, software and licences with an
   end that is near or past or a check whose day has come (`software-lines.ts`, #459). Nothing to report, no mail. Switching
   it on does not send the slot that has passed.
+- **Software and licences** (`due-plan.ts`, #459): the third step of the tick, for ntfy and webhooks too. From 07:00, once a day, the rows of
+  `softwareDue` that say something else than when they were last told become one notice `software`, one mail per recipient and one event
+  `software.due` for each row. An end is told when it comes near and once it is past, a check once. The first time nothing is sent: what is due
+  already counts as told. A row whose messages reached nobody is told again the next morning, and while there is nobody to tell nothing counts as
+  told. Whoever has the summary of that morning gets no second mail about the rows in its list; what it only
+  counts, or was entered after it, comes in the mail.
 - **Recipients** (`mail-options.ts`, `mail-people.ts`): the active users of the ticked roles with an address, without
   those who switched the event off, and the extra addresses. Each address gets one mail.
 - **Text:** in the language of whoever saved the card last.
@@ -36,6 +42,8 @@ again. A test mail has 12 s; one that got through, or a save, opens the target.
 | `mail.planned-to` | the newest `Notifications.Id` that is planned; without it (the first start) it is set to the newest row, so nothing old is mailed |
 | `mail.low-stock` | the items reported as low, so that each is reported once until it is no longer low |
 | `mail.summary-day` | the mode and the date of the last slot handled (`daily 2026-12-22`), or `off` |
+| `software.day` | the last slot whose software was worked out (`daily 2026-12-22`); without it the next one is the next 07:00. A restore removes it, like the one above |
+| `software.told` | what was told of which entry, and the notifications that say it until it is known whether one arrived. A restore keeps it. Both are there only while the module is on |
 
 | Log line | When |
 |---|---|

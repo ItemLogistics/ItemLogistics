@@ -48,7 +48,8 @@ function hosted(t: TestContext): void {
 }
 
 test('the three tabs for every role and language: the whole content and the scripts are the recorded ones', async (t) => {
-    const { file, ask } = settingsApp(t, { host: host() });
+    // Without the module Software and licences (#459), as recorded: its box is on the tab only while it is on
+    const { file, ask } = settingsApp(t, { host: host(), off: ['software'] });
     setting(file, 'general.timezone', 'Europe/Berlin');
     for (const tab of ['general', 'notifications', 'vendors']) for (const [identity, roles] of Object.entries(ROLES)) for (const lang of LANGS) {
         const key = `settings-${tab}|${identity}|${lang}`;
@@ -101,7 +102,7 @@ test('the saved values are shown as text, the token never, only that there is on
     assert.ok(general.includes(`value="https://a.example.test/${escaped}"`));
     assert.ok(general.includes(`<small>https://b.example.test/${escaped}</small>`));
     assert.ok(notifications.includes(`value="https://b.example.test/${escaped}"`) && notifications.includes(`name="ntfyTopic" class="form-control" value="${escaped}"`));
-    assert.deepEqual([...notifications.matchAll(/id="ntfy-(\w+)"[^>]*? checked/g)].map((m) => m[1]), ['lost']);
+    assert.deepEqual([...notifications.matchAll(/id="ntfy-(\w+)"[^>]*? checked/g)].map((m) => m[1]), ['lost', 'software']);
     assert.ok(notifications.includes('onclick="clearToken()"') && notifications.includes('Token is set.'));
     // Nowhere: no tab of the page, no answer, no line of the log
     const pages = [general, notifications, ...await Promise.all(['account', 'network', 'modules', 'info', 'vendors'].map(async (tab) => (await ask(`?tab=${tab}`)).text()))];
@@ -345,6 +346,25 @@ test('SaveNotifications: a typed token replaces the stored one, an empty field k
     const res = await post('ClearNtfyToken');
     assert.deepEqual([said(res), token()], ['/Settings?tab=notifications&success=Token cleared.', null]);
     assert.deepEqual(rows(file, "SELECT UpdatedAt FROM AppSettings WHERE Key = 'ntfy.token'")[0]!['UpdatedAt'], new Date(NOW).toISOString().replace('T', ' ').replace(/\.?0*Z$/, ''));
+});
+
+test('the push about software and licences (#459): on until it is switched off; its box is there and counts only while the module is on', async (t) => {
+    const { file, ask } = settingsApp(t), post = poster(ask), key = 'ntfy.notify.software';
+    const box = async (): Promise<string | undefined> => / id="ntfy-software" name="ntfyOnSoftware" value="true"( checked)?[^>]*><input type="hidden" name="ntfyOnSoftware" value="false" ?\/?>/.exec(await (await ask(NOTIFICATIONS)).text())?.[1] ?? '';
+    // As a browser sends the form: the hidden field always, the box in front of it when it is ticked
+    const save = async (...values: string[]): Promise<unknown> => {
+        await ask('?handler=SaveNotifications', { form: new URLSearchParams([['ntfyTopic', 'a'], ...values.map((value) => ['ntfyOnSoftware', value])]) });
+        return stored(file, key);
+    };
+    assert.deepEqual([await box(), await save(), await box()], [' checked', undefined, ' checked'], 'a page without the box');
+    assert.deepEqual([await save('false'), await box(), await save(), await save('x')], ['false', '', 'false', 'false']);
+    assert.deepEqual([await save('true', 'false'), await box()], ['true', ' checked']);
+    setting(file, 'module.software.enabled', 'false');
+    const page = await (await ask(NOTIFICATIONS)).text();
+    assert.ok(!page.includes('ntfy-software') && !page.includes('Software or licence') && page.includes('id="ntfy-login"'));
+    assert.equal(await save('false'), 'true', 'a page from before the module was switched off');
+    assert.equal((await post('SaveNotifications', { ntfyTopic: 'b' })).status, 302);
+    assert.equal(stored(file, key), 'true');
 });
 
 test('a save is all or nothing', async (t) => {

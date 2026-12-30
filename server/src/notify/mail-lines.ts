@@ -114,6 +114,8 @@ export function noticeLines(row: MailRow, t: Translate): Line[] {
             return [line('lowstock', t('Low stock: {0} ({1} left, minimum {2})', word(p, 'item'), whole(p, 'available'), whole(p, 'minimum')), whole(p, 'itemId'))];
         case 'login':
             return [line('login', t('{0} signed in', word(p, 'user')))];
+        case 'software':
+            return []; // its mails are planned with it (due-plan.ts)
         default:
             throw new BadRow('unknown notice');
     }

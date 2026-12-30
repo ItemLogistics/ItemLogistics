@@ -22,4 +22,6 @@ export default [
     { name: 'export-lost-csv', path: '/Reports?handler=ExportLostCsv', bytes: true },
     // Off in the seed; the file is in writes/asset-number.mjs
     { name: 'export-pieces-csv', module: 'asset-number', path: '/Reports?handler=ExportPiecesCsv', statusOnly: true },
+    // Off in the seed too; the file is in writes/software.mjs
+    { name: 'export-software-csv', module: 'software', path: '/Reports?handler=ExportSoftwareCsv', statusOnly: true },
 ];

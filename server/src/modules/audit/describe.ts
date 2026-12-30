@@ -14,6 +14,7 @@ import { clockTime, today } from '../../lib/zone.ts';
 import { shortDate } from '../../pages/dates.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { pictogramNames } from '../inventory/pictograms.ts';
+import { kindChoices, shownChoices } from '../software/filter.ts';
 import { aboutItself, shortSum } from './itself.ts';
 import { KINDS, type Kind } from './kinds.ts';
 import type { Names } from './names.ts';
@@ -313,6 +314,7 @@ export class Describer {
                 case 'lost': return t('Lost Items');
                 case 'written-off': return t('Written-Off Items');
                 case 'serial-numbers': return t('Serial numbers');
+                case 'software': return t('Software and licences');
                 case 'audit': return t('Audit history');
                 case 'client': return t('Checkouts of the client');
                 case 'summary': return t('Summary');
@@ -327,6 +329,11 @@ export class Describer {
                 case 'Prepared': return t('Prepared');
                 case 'Installed': return t('Installed');
                 case 'Returned': case 'Lost': case 'Used': case 'Reusable': return t(String(value));
+            }
+            // Of the report Software, whose words have small letters
+            if (name === 'show' || name === 'kind') {
+                const known = (name === 'show' ? shownChoices(t) : kindChoices(t)).find(([one]) => one === value);
+                if (known !== undefined) return known[1];
             }
             if (name === 'change' && (value === 'saved' || value === 'removed')) return value === 'saved' ? t('Saved') : t('Removed');
             if (name === 'onlyOverdue' || name === 'onlyNumbered') return t('yes');

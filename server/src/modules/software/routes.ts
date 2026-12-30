@@ -52,7 +52,8 @@ import { addSoftware, changeSoftware, deleteSoftware, renewSoftware, shownKey } 
 import { language, roles, user } from '../../visitor.ts';
 import { bookingRoutes, MAX_BYTES, refusal, STAFF, WRITERS } from '../stock/booking.ts';
 import type { Texts } from '../texts/catalog.ts';
-import { chosen, rowsOfSoftware, SHOWN, softwarePage, type Kinds, type Shown } from './view.ts';
+import { chosen, SHOWN, type Kinds, type Shown } from './filter.ts';
+import { rowsOfSoftware, softwarePage } from './view.ts';
 
 const FIELDS = {
     name: 'string?', version: 'string?', seats: 'int?', key: 'string?', endsOn: 'string?', remindDays: 'int?', checkEvery: 'int?', checkUnit: 'int?', nextCheckOn: 'string?', notes: 'string?',

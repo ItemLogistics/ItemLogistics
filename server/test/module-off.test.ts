@@ -55,6 +55,8 @@ const ALWAYS: Readonly<Record<string, string>> = {
 const pathOf = (pattern: string, value = '999'): string => pattern.replace(/\{\w+:int\}/g, value);
 
 function server(t: { after(fn: () => void): void }, file: At | null = signinDb(t)) {
+    // Its report is there with an entry only
+    if (file !== null) sql(file, "INSERT INTO SoftwareEntries (Name, CreatedAt, UpdatedAt) VALUES ('Debian', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
     const app = createApp(KEY, texts, () => {}, { assets, db: file === null ? null : accessTo(file) });
     // Each sends a body its route refuses, so that nothing is written; `read` tells whether anybody read it
     const ask = async (route: RouteEntry, query: string, role: string | null, method: string = route.method) => {

@@ -331,13 +331,14 @@ Everything entered since the backup is missing afterwards. The old database stay
    If it says that `itemlogistics_old` already exists, that one is from an earlier time. Delete it first, if nobody needs it any more, with the
    line of step 6.
 
-3. The backup also brings back the sign-ins and the waiting messages of that time. End these sign-ins, and delete the messages, so that none is
-   sent a second time. The last line does the same for the daily or weekly summary by mail, and for the key by which the app knows a browser again:
+3. The backup also brings back the sign-ins and the waiting messages of that time. End these sign-ins, and drop the messages, so that none is
+   sent a second time. The last line makes summary and software messages wait for the next 07:00, and gives a new key for known browsers:
 
    ```bash
    sudo runuser -u postgres -- psql -d itemlogistics -c 'DELETE FROM "Sessions"' \
-     -c 'DELETE FROM "NotificationDeliveries"' -c 'DELETE FROM "Notifications"' \
-     -c 'DELETE FROM "NodeState" WHERE "Key" IN ($$mail.summary-day$$, $$signin.known.secret$$)'
+     -c 'UPDATE "NotificationDeliveries" SET "State" = $$dropped$$, "LastResult" = $$restore$$, "DoneAt" = extract(epoch FROM now()) * 1000, "Body" = NULL WHERE "State" IN ($$pending$$, $$sending$$)' \
+     -c 'UPDATE "NodeState" SET "Value" = (SELECT coalesce(max("Id"), 0) FROM "Notifications") WHERE "Key" IN ($$notify.expanded-to$$, $$mail.planned-to$$)' \
+     -c 'DELETE FROM "NodeState" WHERE "Key" IN ($$mail.summary-day$$, $$software.day$$, $$signin.known.secret$$)'
    ```
 
 4. Check it with `sudo itemlogistics-server database check`. It must say `"tables":"those of the app"`.

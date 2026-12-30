@@ -57,7 +57,7 @@ window.addEventListener('afterprint', function () {
     var _storeKey = 'report-filters-' + _tab + (_unit === 'locations' || _unit === 'serials' ? '-' + _unit : '');
 
     // Every list that is turned by pages, by how the ids of its rows and of its bar begin. First of all, as a filter works on the pages.
-    for (const list of ['stock', 'rco', 'rlost', 'rinv', 'rpc', 'rexp', 'rexpiring', 'ract'])
+    for (const list of ['stock', 'rco', 'rlost', 'rinv', 'rpc', 'rsw', 'rexp', 'rexpiring', 'ract'])
         if (document.getElementById(`${list}-tbody`)) pgInit(`${list}-pg`, `${list}-tbody`, 50);
 
     // The filters. Each says whether a row has what is wanted: the text typed, in small letters, or the choice; it is not asked for nothing.

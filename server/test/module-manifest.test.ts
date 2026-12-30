@@ -91,6 +91,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
         'email.lost switch email.notify.lost true',
         'email.lowstock switch email.notify.lowstock true',
         'email.login switch email.notify.login false',
+        'email.software switch email.notify.software true',
         'email.summary choice email.summary.mode "off" off|daily|weekly',
         'email.language choice email.language "en" en|de',
         'lookup.openlibrary switch privacy.lookup.openlibrary true',
@@ -211,7 +212,7 @@ test('the texts of the mail settings are those their scripts show at the field',
         host: [server, labelled('host')], port: [server, labelled('port')], security: [server, labelled('security')], user: [server, labelled('user')],
         password: [server, labelled('password')], fromAddress: [server, labelled('from')], fromName: [server, labelled('name')],
         roles: [notify, (label) => `var to = group(form, t('${label}')`], recipients: [notify, labelled('recipients', 'form')], summary: [notify, labelled('summary', 'form')],
-        checkout: [notify, event('checkout')], checkin: [notify, event('checkin')], lost: [notify, event('lost')], lowstock: [notify, event('lowstock')], login: [notify, event('login')],
+        checkout: [notify, event('checkout')], checkin: [notify, event('checkin')], lost: [notify, event('lost')], lowstock: [notify, event('lowstock')], login: [notify, event('login')], software: [notify, event('software')],
     };
     // The language is no field
     assert.deepEqual(Object.keys(email.own).filter((name) => !(name in fields)), ['language']);

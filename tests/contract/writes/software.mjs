@@ -4,8 +4,12 @@
 // put on a device, moved to another version and taken off, and last what is done about an end or a check. A refusal writes nothing, so it is sent in both languages.
 import { FIXTURES as F, SEED_TIME } from '../lib/fixtures.mjs';
 import { S, setUpSoftware } from '../lib/software-fixtures.mjs';
+import { REPORT_FINGERPRINT } from '../cases/fingerprints.mjs';
 
 const ON = { 'module.software.enabled': 'true' }, READ = `${SEED_TIME.replace(' ', 'T')}.000Z`;
+// The overview says the day of the run
+const DAY = { maskTimes: true };
+const REPORT = { fingerprint: REPORT_FINGERPRINT };
 const both = c => [c, { ...c, name: `${c.name}-de`, lang: 'de' }];
 const get = (name, path, more = {}) => ({ name, method: 'GET', path, identity: 'viewer', setting: ON, ...more });
 const page = (name, path, more = {}) => both(get(name, path, { fingerprint: true, ...more }));
@@ -54,6 +58,13 @@ export default [
     ...page('software-page-licences', '/Software?show=all&kind=licence&q=s', { identity: 'admin' }), ...page('software-page-none', '/Software?q=nothing', { identity: 'staff' }),
     ...page('software-page-free', '/Software?show=free'), ...page('software-page-noend', '/Software?show=noend'), ...page('software-page-unused', '/Software?show=unused'), ...page('software-page-due', '/Software?show=due'),
     off(get('software-page', '/Software')),
+    // The report and its file, for the readers of the reports
+    ...page('software-report', '/Reports?tab=software', REPORT), ...page('software-report-all', '/Reports?tab=software&show=all&kind=licence&q=s', { ...REPORT, setting: { ...ON, 'module.asset-number.enabled': 'true' } }),
+    ...page('software-report-none', '/Reports?tab=software&q=nothing', REPORT), get('software-report-staff', '/Reports?tab=software', { identity: 'staff' }),
+    ...both(get('software-csv', '/Reports?handler=ExportSoftwareCsv&show=all', { bytes: true })), get('software-csv-due', '/Reports?handler=ExportSoftwareCsv&show=due', { bytes: true }),
+    { ...off(get('software-csv', '/Reports?handler=ExportSoftwareCsv')), statusOnly: true },
+    // The switches of its messages
+    ...page('software-notify', '/Settings?tab=notifications', { identity: 'admin' }), get('software-notify-mail', '/api/mail/notify', { identity: 'admin', setting: { ...ON, 'module.email.enabled': 'true' } }),
     // The tick at a category
     ...page('software-categories', '/Settings?tab=categories', { identity: 'manager' }),
 
@@ -113,7 +124,7 @@ export default [
     take('software-take', 'one', S.licence), take('software-take-again', 'one', S.licence, { after: 'software-take' }), take('software-take-viewer', 'one', S.full, { identity: 'viewer' }), off(take('software-take', 'one', S.full)),
 
     // What has expired and is still on a device, on the overview
-    ...page('software-overview', '/'), ...page('software-overview-chip', '/?todo=software', { identity: 'staff', setting: { ...ON, 'module.orders.enabled': 'true' } }), off(get('software-overview', '/', { fingerprint: true })),
+    ...page('software-overview', '/', { fingerprint: DAY }), ...page('software-overview-chip', '/?todo=software', { fingerprint: DAY, identity: 'staff', setting: { ...ON, 'module.orders.enabled': 'true' } }), off(get('software-overview', '/', { fingerprint: DAY })),
 
     // Once for the day the page showed: with another one it is a success that writes nothing
     device('software-checked', 'checked', { id: S.licence, dueOn: '2099-01-31' }), device('software-checked-again', 'checked', { id: S.licence, dueOn: '2099-01-31' }, { after: 'software-checked' }),

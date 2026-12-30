@@ -4,12 +4,15 @@
 //      to do that is all: no write transaction;
 //   2. events: once that notification is a minute old, everything up to now becomes one mail per recipient, and the
 //      mark moves, in one BEGIN IMMEDIATE. Without a mark (the first start) it is set to the newest notification;
-//   3. the summary: once a slot is due (mail-summary.ts), its data is read, then its mark and mails are written together.
-// 2 and 3 are apart, so an error in one never stops the other. An error is logged as mail-plan-failed and tried again
+//   3. the summary: once a slot is due (mail-summary.ts), its data is read, then its mark and mails are written together;
+//   4. software and licences (#459): the messages of the day about what ends or needs a check (due-plan.ts), by ntfy and
+//      webhook too. After the summary, as who has that of this morning gets no second mail.
+// 2, 3 and 4 are apart, so an error in one never stops the others. An error is logged as mail-plan-failed and tried again
 // at the next tick, as is a busy database, after the tries the sender makes (LOCK_WAIT_MS). No tick throws.
 import { SERVER } from '../audit/who.ts';
 import { MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../db/notify-data.ts';
-import { get, int, readTogether, run, scalar, type Db } from '../db/db.ts';
+import { get, int, readTogether, scalar, type Db } from '../db/db.ts';
+import { fact, setFact } from '../db/notify-queue.ts';
 import { openDb } from '../db/open.ts';
 import { dbAccess } from '../lib/db-access.ts';
 import { settingsTogether } from '../lib/settings.ts';
@@ -17,6 +20,7 @@ import { isOn } from '../modules/registry.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { isBusy } from '../signin/store.ts';
+import { planSoftware, softwareStep } from './due-plan.ts';
 import { readReported, reportedText, settle, walk, type Line, type MailRow, type MailStates } from './mail-lines.ts';
 import { mailEvents, mailRecipients, summaryMode, type MailRecipient } from './mail-options.ts';
 import { currentSlot, localTime, summaryData, summaryStep } from './mail-summary.ts';
@@ -34,10 +38,6 @@ export const COLLECT_S = 60;
 export const PLAN_BATCH = 2_000;
 /** It stops earlier once their payloads have this many characters, so large ones never hold the write lock for long. */
 export const PLAN_CHARS = 8 * 1024 * 1024;
-
-const fact = (db: Db, key: string): string | undefined => scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', key) as string | undefined;
-const setFact = (db: Db, key: string, value: string): void =>
-    void run(db, 'INSERT INTO NodeState (Key, Value) VALUES (?, ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value', key, value);
 
 /** The mark; null without one (or with one that is no number): the first start. */
 function plannedTo(db: Db): number | null {
@@ -86,17 +86,19 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
     // The plan changes no setting
     const write = (body: (db: Db) => void): Promise<void> => access.write(SERVER, (db) => stopped ? undefined : (settingsTogether(db), body(db)), { deadlineMs: LOCK_WAIT_MS });
 
-    async function step(work: () => Promise<void>): Promise<void> {
+    /** Whether it can count as done for this tick: not when the database was busy. */
+    async function step(work: () => Promise<void>): Promise<boolean> {
         try {
             if (!stopped) await work();
         } catch (error) {
-            if (isBusy(error)) return; // the sender says it when it lasts (notify-busy)
+            if (isBusy(error)) return false; // the sender says it when it lasts (notify-busy)
             const text = errorText(error), now = ctx.now();
             for (const [old, at] of said) if (since(at, now) >= ms(ERROR_LOG_S, ctx.second)) said.delete(old);
-            if (said.has(text)) return;
+            if (said.has(text)) return true;
             said.set(text, now);
             ctx.log('error', 'mail-plan-failed', { event: 'mail-plan-failed', error: text });
         }
+        return true;
     }
 
     /** Whether the first notification above the mark has waited long enough; one from the future (the clock stepped back) too. */
@@ -132,9 +134,9 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
             },
         });
         if (lines.length > 0) {
-            // The mails hang on the last notice read, not on the last row: that can be the row of a summary, which has
-            // mails to the same addresses already
-            const anchor = rows.findLast((row) => row.Kind === 'notice')!.Id;
+            // The mails hang on the last notice read that gave lines, not on the last row: that can be the row of a summary, which has
+            // mails to the same addresses already. Nor on the notice about software, whose deliveries say whether that one arrived (due-plan.ts)
+            const anchor = rows.findLast((row) => row.Kind === 'notice' && row.Name !== 'software')!.Id;
             const footer = footerOf(db);
             const mails: NewMail[] = [], told = new Set<number>();
             const made = new Map<string, { readonly shown: readonly Line[]; readonly mail: Rendered }>();
@@ -175,8 +177,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
         };
     }
 
-    async function planSummary(): Promise<void> {
-        const now = ctx.now();
+    async function planSummary(now: number): Promise<void> {
         const data = await look(async (db) => {
             const s = summaryNow(db, now);
             return s.step === 'due' && s.people().length > 0 ? summaryData(db, s.today, isOn(db, 'maintenance'), isOn(db, 'software')) : null;
@@ -207,8 +208,13 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
                     await write((db) => void (bad = planEvents(db)));
                     for (const id of bad) ctx.log('warn', 'mail-bad-row', { event: 'mail-bad-row', id });
                 });
-                await step(async () => {
-                    if (await look((db) => summaryNow(db, ctx.now()).step !== 'nothing')) await planSummary();
+                // One time for both, so that no slot begins between them
+                const now = ctx.now();
+                const isPlanned = await step(async () => {
+                    if (await look((db) => summaryNow(db, now).step !== 'nothing')) await planSummary(now);
+                });
+                if (isPlanned) await step(async () => {
+                    if (await look((db) => softwareStep(db, now) !== 'nothing')) await write((db) => planSoftware(db, texts, now, ctx.second));
                 });
             } finally {
                 running = false;
