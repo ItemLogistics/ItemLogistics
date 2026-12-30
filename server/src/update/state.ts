@@ -14,6 +14,7 @@
 //   healthy                 the new release ran healthy; resume finishes step 7 and never goes back
 //   finish, back-done, restored   nothing is left to put back
 import { rm } from 'node:fs/promises';
+import { LICENCE_KEY_FILE } from '../db/licence-key-file.ts';
 import { copiesFolder, databaseForWords, SQLITE, type Database } from './database.ts';
 import { errno, readSmall, syncDir, writeAtomic } from './files.ts';
 import { DOCS, type Layout } from './paths.ts';
@@ -65,19 +66,22 @@ export class StateInvalid extends UpdateRefused {
     }
 }
 
+/** The licence keys in the database may need the one that is there. */
+const KEEP_KEY = `, but keep a ${LICENCE_KEY_FILE} that is there`;
+
 /**
  * How to put a backup set's data back by hand. The live -wal, -shm and -journal files go first: a -wal of the newer
  * version left beside the restored database would be replayed onto it. With PostgreSQL the set has no database, and an inventory.db
  * in the data folder is not the data.
  */
 export const restoreByHand = (l: Layout, setDir: string, database: Database): string => (database.kind === 'postgres'
-    ? `copy the files of the data/ folder of ${setDir} into ${l.data} (owner itemlogistics) and of its ca/ folder into ${l.ca} `
+    ? `copy the files of the data/ folder of ${setDir} into ${l.data} (owner itemlogistics${KEEP_KEY}) and of its ca/ folder into ${l.ca} `
     + '(owner root); backup.json names each file\'s owner and mode; '
     + `the database (${database.place}) was not changed by the updater and stays as it is, and a copy from before a change of its tables, if `
     + `the app made one, is in ${copiesFolder(l)}`
     : `delete inventory.db, inventory.db-wal, inventory.db-shm and inventory.db-journal in ${l.data}, then copy the `
     + `inventory.db* files of ${setDir} in (owner itemlogistics); copy the files of its data/ folder into ${l.data} `
-    + `(owner itemlogistics) and of its ca/ folder into ${l.ca} (owner root); backup.json names each file's owner and mode`);
+    + `(owner itemlogistics${KEEP_KEY}) and of its ca/ folder into ${l.ca} (owner root); backup.json names each file's owner and mode`);
 
 /** The record as written: fixed key order, one object per line. */
 export const stateText = (r: RunRecord): string =>

@@ -121,6 +121,7 @@ ${g.part(null, 'Eine Sicherung herunterladen')}
     <li>Vor jeder großen Änderung sichern, etwa vor einem Import.</li>
     <li>Die Datei auf einem anderen Computer aufbewahren, wo nur Administratoren sie öffnen können. Darin kann das Passwort des E-Mail-Kontos stehen.</li>
     <li>Ein hochgeladenes HTTPS-Zertifikat ist nicht enthalten.</li>
+    <li>Lizenzschlüssel sind darin verschlüsselt, siehe ${g.see('software')}. Lesbar macht sie nur die Datei <code>licence.key</code>, und die ist nicht enthalten. Auf dem Server liegt diese Datei in <code>/var/lib/itemlogistics</code>, außerdem ist sie in der nächtlichen Sicherung. Bei einem Umzug auf einen anderen Server muss sie mit.</li>
 </ul>
 
 ${g.part(null, 'Jede Nacht sichern')}

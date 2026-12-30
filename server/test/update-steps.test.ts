@@ -17,7 +17,7 @@ import { parseTimespan, servicePort, settingIn, startWatched, waitHealthy, type 
 import { checkSpace, checkTree, packageFile, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
 import { checkSigned, UpdateRefused } from '../src/update/verify.ts';
 import { until } from './notify-helpers.ts';
-import { newKey, oneByteWrites, trust, workFolder } from './update-helpers.ts';
+import { newKey, oneByteWrites, quiet, trust, workFolder } from './update-helpers.ts';
 import { DB, installRelease, makeRoot, NEW, OLD, releaseFiles, WAL, writeSignedPackage } from './update-root.ts';
 
 const dir = workFolder();
@@ -195,7 +195,7 @@ test('a backup set holds the database files and units byte for byte; a restore b
     writeFileSync(join(l.data, 'inventory.db'), 'changed by the new version');
     writeFileSync(join(l.data, 'inventory.db-shm'), 'shm');
     rmSync(join(l.data, 'inventory.db-wal'));
-    await restoreData(l, set);
+    await restoreData(l, set, quiet);
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), DB);
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db-wal')), WAL);
     assert.equal(existsSync(join(l.data, 'inventory.db-shm')), false, 'a file the set does not hold is removed');
@@ -206,14 +206,14 @@ test('a backup set holds the database files and units byte for byte; a restore b
     rmSync(join(l.data, 'inventory.db'));
     symlinkSync(outside, join(l.data, 'inventory.db'));
     await assert.rejects(databaseSize(l), isRefused(/inventory\.db is a symbolic link; the updater does not follow it/));
-    await restoreData(l, set);
+    await restoreData(l, set, quiet);
     assert.equal(readFileSync(outside, 'utf8'), 'not to be touched');
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), DB);
 
     // A set whose bytes changed is refused, and so is one without its complete marker.
     writeFileSync(join(set.dir, 'inventory.db-wal'), 'tampered');
     await assert.rejects(checkBackup(set), isRefused(/is damaged: inventory\.db-wal does not have the bytes it had/));
-    await assert.rejects(restoreData(l, set), isRefused(/damaged/));
+    await assert.rejects(restoreData(l, set, quiet), isRefused(/damaged/));
     rmSync(join(set.dir, 'complete'));
     assert.equal(await readBackup(l, set.name), null);
     assert.deepEqual((await listBackups(l)).map((b) => [b.name, b.set]), [[set.name, null]]);

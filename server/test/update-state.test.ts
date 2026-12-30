@@ -17,7 +17,7 @@ import { prune } from '../src/update/prune.ts';
 import { parseState, readState, refuseOpen, RunState, StateInvalid, stateText, type RunRecord } from '../src/update/state.ts';
 import { UpdateRefused } from '../src/update/verify.ts';
 import { Log } from '../src/update/log.ts';
-import { newKey, oneByteWrites, trust, workFolder } from './update-helpers.ts';
+import { newKey, oneByteWrites, quiet, trust, workFolder } from './update-helpers.ts';
 import {
     DATA_FILES, DB, fakeService, healthAnswer, healthServer, installRelease, makeRoot, NEW, NEWER, NOT_SAVED, OLD,
     releaseFiles, WAL, writeSignedPackage, type FakeService,
@@ -166,8 +166,8 @@ test('the backup set holds the rest of the data and ca/, skips links, and a rest
     symlinkSync(outside, join(l.data, 'local-api.key'));
     writeFileSync(join(l.ca, 'ca.key'), 'another CA key');
     writeFileSync(join(l.data, 'inventory.db'), 'changed');
-    await restoreData(l, set);
-    await restoreData(l, set);
+    await restoreData(l, set, quiet);
+    await restoreData(l, set, quiet);
     for (const [path, content] of Object.entries(DATA_FILES)) assert.equal(readFileSync(join(l.data, path), 'utf8'), content, path);
     assert.equal(statSync(join(l.data, 'https.pfx')).mode & 0o777, 0o600, 'the mode it had');
     assert.equal(lstatSync(join(l.data, 'local-api.key')).isFile(), true, 'the planted link was replaced, not followed');
@@ -180,7 +180,7 @@ test('the backup set holds the rest of the data and ca/, skips links, and a rest
     // A set whose saved data lost its bytes is refused before anything is put back.
     writeFileSync(join(set.dir, 'data/keys/key-1.xml'), 'tampered');
     writeFileSync(join(l.data, 'https.pfx'), 'kept');
-    await assert.rejects(restoreData(l, set), /damaged: data\/keys\/key-1\.xml does not have the bytes it had/);
+    await assert.rejects(restoreData(l, set, quiet), /damaged: data\/keys\/key-1\.xml does not have the bytes it had/);
     assert.equal(readFileSync(join(l.data, 'https.pfx'), 'utf8'), 'kept');
 });
 

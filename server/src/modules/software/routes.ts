@@ -22,7 +22,8 @@
 //   POST /api/software/quiet    {id, endsOn}            200 without a body: no reminder for this end any more; null: remind of it again
 //   POST /api/software/delete   {id}                    200 without a body
 // add, change, renew, put and version need a requestId; the same one again books nothing and is a success. And for them too, written by itself:
-//   POST /api/software/{id:int}/key                     {key}, recorded in the audit history; 404 without a body when there is none
+//   POST /api/software/{id:int}/key                     {key}, recorded in the audit history; 404 without a body when there is none, and 400 with a text when it
+//        cannot be decrypted, which is not recorded (stock/licence-key.ts)
 // Days are yyyy-MM-dd, kind is software or licence, state is current, soon or expired on the day it is in the time zone of the site. isQuiet: no reminder for this end. checkUnit is 0 for
 // days, 1 for months and 2 for years. All of it is 404 while the module is off.
 import type { Hono } from 'hono';
@@ -48,6 +49,7 @@ import { byCulture } from '../../stock/item-row.ts';
 import { checkedSoftware, quietSoftware, softwareDue } from '../../stock/software-due.ts';
 import { devicesWith, findDevices } from '../../stock/software-devices.ts';
 import { anyWithSoftware, isLicence, listSoftware, namesOf, softwareById, softwareState, type SoftwareEntry } from '../../stock/software-read.ts';
+import { licenceKeys } from '../../stock/licence-key.ts';
 import { addSoftware, changeSoftware, deleteSoftware, renewSoftware, shownKey } from '../../stock/software.ts';
 import { language, roles, user } from '../../visitor.ts';
 import { bookingRoutes, MAX_BYTES, refusal, STAFF, WRITERS } from '../stock/booking.ts';
@@ -60,7 +62,7 @@ const FIELDS = {
 } as const;
 
 export function registerSoftwareRoutes(app: Hono, deps: PageDeps, texts: Texts, now: () => number, log: Log): void {
-    const { db } = deps;
+    const { db } = deps, keys = licenceKeys(() => db!.dataDir, log);
 
     /** canManage: the notes and whether there is a key are for Admin and Manager alone */
     const entryJson = (d: Db, entry: SoftwareEntry, canManage: boolean): { readonly [name: string]: Json } => {
@@ -132,9 +134,9 @@ export function registerSoftwareRoutes(app: Hono, deps: PageDeps, texts: Texts, 
         if (entry === null) throw new Refused(t('This entry no longer exists.'));
         return entryJson(d, entry, true);
     };
-    route('/api/software/add', WRITERS, { requestId: 'string?', kind: 'string?', ...FIELDS }, (change, { requestId, kind, ...input }) => booked(change, addSoftware(change, requestId, kind, input)));
+    route('/api/software/add', WRITERS, { requestId: 'string?', kind: 'string?', ...FIELDS }, (change, { requestId, kind, ...input }) => booked(change, addSoftware(change, requestId, kind, input, keys)));
     route('/api/software/change', WRITERS, { requestId: 'string?', id: 'int', updatedAt: 'string?', removeKey: 'bool', ...FIELDS },
-        (change, { requestId, ...input }) => booked(change, changeSoftware(change, requestId, input)));
+        (change, { requestId, ...input }) => booked(change, changeSoftware(change, requestId, input, keys)));
     route('/api/software/put', STAFF, { requestId: 'string?', unitId: 'int', softwareId: 'int?', name: 'string?', version: 'string?' },
         (change, { requestId, unitId, ...put }) => ({ id: putSoftware(change, requestId, unitId, put) }));
     route('/api/software/take', STAFF, { unitId: 'int', softwareId: 'int' }, (change, { unitId, softwareId }) => takeSoftware(change, unitId, softwareId));
@@ -142,7 +144,7 @@ export function registerSoftwareRoutes(app: Hono, deps: PageDeps, texts: Texts, 
         (change, { requestId, ...asked }) => changeVersion(change, requestId, asked));
     route('/api/software/checked', STAFF, { id: 'int', dueOn: 'string?' }, (change, { id, dueOn }) => checkedSoftware(change, id, dueOn));
     route('/api/software/renew', WRITERS, { requestId: 'string?', id: 'int', endsOnBefore: 'string?', endsOn: 'string?', key: 'string?', seats: 'int?' },
-        (change, { requestId, ...input }, _, lang) => booked(change, renewSoftware(change, requestId, input, lang)));
+        (change, { requestId, ...input }, _, lang) => booked(change, renewSoftware(change, requestId, input, lang, keys)));
     route('/api/software/quiet', WRITERS, { id: 'int', endsOn: 'string?' }, (change, { id, endsOn }) => quietSoftware(change, id, endsOn));
     route('/api/software/delete', WRITERS, { id: 'int' }, (change, { id }) => deleteSoftware(change, id));
 
@@ -156,9 +158,13 @@ export function registerSoftwareRoutes(app: Hono, deps: PageDeps, texts: Texts, 
             return empty(c, 503, NO_STORE);
         }
         try {
-            const key = await db!.write(whoOf(c), (d) => shownKey(d, id), bookingTime(c));
+            const shown = await db!.write(whoOf(c), (d) => shownKey(d, id, keys), bookingTime(c));
             for (const [name, value] of Object.entries(NO_STORE)) c.header(name, value);
-            return key === null ? empty(c, 404) : ok(c, { key });
+            if (shown === null) return empty(c, 404);
+            if ('key' in shown) return ok(c, { key: shown.key });
+            log('warn', 'a licence key was not shown, as it cannot be read', { path: c.req.path, reason: shown.why });
+            const t = texts.translator(language(c));
+            return refusal(c, t('This licence key cannot be read. The file licence.key in the data folder of the server is missing or is another one. Put the right file back, or enter the key again.'));
         } catch (error) {
             log('warn', 'a licence key was not shown, as that could not be recorded', { path: c.req.path, error: errorText(error) });
             return empty(c, 503, NO_STORE);

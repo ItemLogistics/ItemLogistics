@@ -490,7 +490,7 @@
 <textarea aria-describedby="software-renew-hint" autocapitalize="off" autocomplete="off" class="form-control il-soft-key d-print-none" id="software-renew-key" rows="3" spellcheck="false">
 </textarea>
 <div class="il-soft-hint" id="software-renew-hint">
-"Only Admin and Manager can see it. It is part of every backup."
+"Only Admin and Manager can see it. It is stored encrypted."
 </div>
 </div>
 </div>
@@ -555,7 +555,7 @@
 <textarea aria-describedby="software-key-hint" autocapitalize="off" autocomplete="off" class="form-control il-soft-key d-print-none" id="software-key" rows="3" spellcheck="false">
 </textarea>
 <div class="il-soft-hint" id="software-key-hint">
-"Only Admin and Manager can see it. It is part of every backup."
+"Only Admin and Manager can see it. It is stored encrypted."
 </div>
 <div class="form-check il-check">
 <input class="form-check-input" id="software-remove-key" type="checkbox">

@@ -279,7 +279,7 @@ With PostgreSQL there are **two** things to back up. One without the other is no
 | What | Where |
 |---|---|
 | the database: items, bookings, accounts, settings, history | on the database server, with `pg_dump` |
-| the data folder `/var/lib/itemlogistics`: certificates, keys and notes of the app | on the server of ItemLogistics, with the [nightly backup](operation.md#nightly-backup-on-the-server) |
+| the data folder `/var/lib/itemlogistics`: certificates, keys and notes of the app, also `licence.key`, without which [no licence key](operation.md#the-key-for-the-licence-keys) can be read | on the server of ItemLogistics, with the [nightly backup](operation.md#nightly-backup-on-the-server) |
 
 The nightly backup of ItemLogistics does not save the PostgreSQL database. Save it on the database server, every day and before each update.
 Make a folder there, and open a new file:
@@ -350,7 +350,7 @@ are missing. That is right after a restore.
 
 ### Restore the data folder
 
-Only needed when the files are lost or damaged. Leave out the note of the history, and an old `inventory.db` if one was there:
+Only needed when the files are lost or damaged. Leave out the note of the history, and an old `inventory.db` if one was there. If a `licence.key` is still there, add `--exclude=itemlogistics/licence.key`, too: the database may need its newer lines.
 
 ```bash
 sudo systemctl stop itemlogistics

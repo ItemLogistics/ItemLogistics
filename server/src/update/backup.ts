@@ -7,7 +7,8 @@
 // mode and owner and what was skipped (a symbolic link is never followed), synced, then the marker `complete`. A
 // restore checks every sha256 first, then puts the files back under temporary names renamed into place (owner and mode
 // as they were) and checks the database bytes again: every file of the set then has the bytes it had at the backup,
-// and a database file that was not there is removed; other files the newer version added stay. A database file that is
+// and a database file that was not there is removed; other files the newer version added stay. The key file of the licence keys
+// (licence.key) goes back only when none is there: the one there now is never replaced, and the log says when it lacks a key of the set. A database file that is
 // a link refuses the run before anything stops. The sign-ins of the data a restore replaces are carried into it by
 // sessions-carry.ts around restoreData. With PostgreSQL (database.ts) a set has no database: backup.json says so, and an
 // inventory.db that still lies in the folder is neither copied nor touched by a restore.
@@ -15,10 +16,12 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HEAD_NOTE, HEAD_NOTE_TEMP } from '../db/audit-head-file.ts';
 import { CARRY_APPLYING, CARRY_FILE, CARRY_TEMP } from '../db/sessions-carry-file.ts';
+import { isKeyFileDraft, LICENCE_KEY_FILE, readKeyFile } from '../db/licence-key-file.ts';
 import type { Kind } from './database.ts';
 import { checkDatabaseCopy } from './dbcheck.ts';
 import { copyHashed, hashFile, lstatOrNull, readSmall, stamp, syncDir, writeAtomic } from './files.ts';
-import { RENEW_TIMER, RENEW_UNIT, RESUME_UNIT, type Layout } from './paths.ts';
+import type { Log } from './log.ts';
+import { DOCS, RENEW_TIMER, RENEW_UNIT, RESUME_UNIT, type Layout } from './paths.ts';
 import { isVersion } from './rules.ts';
 import { copyTree, isTreeEntry, restoreTree, treeBytes, type TreeEntry } from './tree.ts';
 import { UpdateRefused } from './verify.ts';
@@ -27,11 +30,11 @@ export const DB_FILES = ['inventory.db', 'inventory.db-wal', 'inventory.db-shm',
 export const UNIT_FILES = ['itemlogistics.service', RESUME_UNIT, 'airgap.conf', RENEW_UNIT, RENEW_TIMER] as const;
 /**
  * Not in a backup set: the database files (saved on their own), the app's own backups, its logs, the sign-ins
- * carried into restored data (sessions-carry.ts), which belong to that one restore only, and the note of the last entry
- * of the audit history, which must not go back with the data (audit-note.ts).
+ * carried into restored data (sessions-carry.ts), which belong to that one restore only, the note of the last entry
+ * of the audit history, which must not go back with the data (audit-note.ts), and a licence.key that was not written to its end.
  */
 const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', CARRY_FILE, CARRY_TEMP, CARRY_APPLYING, HEAD_NOTE, HEAD_NOTE_TEMP]);
-export const notData = (path: string): boolean => NOT_DATA.has(path) || /^\..+\.restore$/.test(path.split('/').at(-1)!);
+export const notData = (path: string): boolean => NOT_DATA.has(path) || isKeyFileDraft(path) || /^\..+\.restore$/.test(path.split('/').at(-1)!);
 /** The two versions and the time in the name of a set; what is a version, rules.ts says. */
 const SET_NAME = /^([a-z\d.-]+?)-to-([a-z\d.-]+)-(\d{8}T\d{6}Z)$/;
 
@@ -224,14 +227,51 @@ async function putBack(folder: string, saved: readonly SavedFile[], names: reado
 }
 
 /**
- * Step 8: the database files (with SQLite), the rest of the data folder and ca/ of the set back, byte for byte. The app must be
- * stopped. Idempotent: after a power cut in the middle it runs again and ends the same.
+ * The rest of the data folder as it goes back: without licence.key when anything has its name now. With PostgreSQL the database stays, and its
+ * licence keys may be encrypted with a newer file than that of the set. With SQLite the older data comes back, and the file of now reads that too as
+ * long as it has the lines it had then: the app takes none out. One that was lost and made anew lacks them, which is for sayMissingKey. One that is
+ * missing now comes back.
  */
-export async function restoreData(l: Layout, set: BackupSet): Promise<void> {
+async function dataToRestore(l: Layout, { info: { data } }: BackupSet): Promise<readonly TreeEntry[]> {
+    if (await lstatOrNull(join(l.data, LICENCE_KEY_FILE)) === null) return data;
+    return data.filter(({ path }) => path !== LICENCE_KEY_FILE && !path.startsWith(`${LICENCE_KEY_FILE}/`));
+}
+
+/** The ids of the keys in the licence.key of this folder; none when there is no such file, or one that cannot be read. */
+function keyIdsIn(folder: string): string[] {
+    try {
+        return readKeyFile(folder)?.keys.map(({ id }) => id) ?? [];
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * The ids of the keys that the licence.key of the set has and the one there now lacks, as one that was lost and then made anew: licence keys may need
+ * them, and the set may have the last copy. A file of the set that cannot be read has none that would help.
+ */
+export function keysOnlyIn(l: Layout, { dir, info }: BackupSet): string[] {
+    if (!info.data.some(({ path, type }) => path === LICENCE_KEY_FILE && type === 'file')) return [];
+    const now = keyIdsIn(l.data);
+    return keyIdsIn(join(dir, 'data')).filter((id) => !now.includes(id));
+}
+
+/** The log says where such a set is, which prune.ts keeps. Never fails the restore, and says nothing of what the files hold. */
+function sayMissingKey(l: Layout, set: BackupSet, log: Log): void {
+    if (keysOnlyIn(l, set).length === 0) return;
+    log.error(`${join(l.data, LICENCE_KEY_FILE)} stays as it is, but ${join(set.dir, 'data', LICENCE_KEY_FILE)} is another one. If licence keys cannot be read now, `
+        + `they may need the lines of that file (docs/operation.md, "The key for the licence keys", at ${DOCS})`);
+}
+
+/**
+ * Step 8: the database files (with SQLite), the rest of the data folder and ca/ of the set back, byte for byte, but for a licence.key that is
+ * there. The app must be stopped. Idempotent: after a power cut in the middle it runs again and ends the same.
+ */
+export async function restoreData(l: Layout, set: BackupSet, log: Log): Promise<void> {
     await checkBackup(set);
     const data = await lstatOrNull(l.data);
     if (!data?.isDirectory()) throw new Error(`${l.data} is not a folder (or is a link); nothing was restored`);
-    await restoreTree(join(set.dir, 'data'), l.data, set.info.data);
+    await restoreTree(join(set.dir, 'data'), l.data, await dataToRestore(l, set));
     await restoreTree(join(set.dir, 'ca'), l.ca, set.info.ca);
     if (set.info.database === 'sqlite') await putBack(set.dir, set.info.files, DB_FILES, (n) => join(l.data, n));
     await syncDir(l.data);
@@ -239,6 +279,7 @@ export async function restoreData(l: Layout, set: BackupSet): Promise<void> {
         const now = await hashFile(join(l.data, f.name));
         if (now.sha256 !== f.sha256) throw new Error(`${f.name} in ${l.data} does not have the bytes of the backup after the restore`);
     }
+    sayMissingKey(l, set, log);
 }
 
 /** The unit and the air-gap drop-in of the set back (a missing one removed); true when something changed. */

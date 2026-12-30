@@ -1,13 +1,15 @@
 // What stays on disk (docs/offline-updates.md, sections 4.4, step 7, and 5): the releases current and updater point
 // at and the previous one (the release the newest backup set for current belongs to, so `rollback` can go back to it);
-// always that rollback set and the newest other complete sets, five in all; the newest run logs; and whatever an open
+// always that rollback set and the newest other complete sets, five in all, and for each key of a licence.key that the
+// one in the data folder lacks the newest set that has it, as that can be its last copy; the newest run logs; and whatever an open
 // run in state.json names (its releases, its set, and its leftovers too, for resume, unless it is the caller's own run
 // that got healthy). Everything else in releases/, backups/ and staging/ is removed: other releases, incomplete sets,
 // .incoming-* and .replaced-* folders and staged copies a broken run left.
 // Runs with the lock held (after apply, rollback and resume, or as `itemlogistics-update prune`).
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { listBackups, type BackupSet } from './backup.ts';
+import { keysOnlyIn, listBackups, type BackupSet } from './backup.ts';
+import { LICENCE_KEY_FILE } from '../db/licence-key-file.ts';
 import type { Log } from './log.ts';
 import type { Layout } from './paths.ts';
 import { linkedVersion, listReleases } from './release.ts';
@@ -91,6 +93,14 @@ export async function prune(env: { l: Layout; log: Log }, options: PruneOptions 
     const sets = await listBackups(l);
     const keepSets = new Set([previous?.set.name, open?.set].filter((n): n is string => !!n));
     for (const { set } of sets) if (set && keepSets.size < KEEP_SETS) keepSets.add(set.name);
+    const kept = new Set(sets.flatMap(({ set }) => (set && keepSets.has(set.name) ? keysOnlyIn(l, set) : [])));
+    for (const { set } of sets) {
+        const only = set && !keepSets.has(set.name) ? keysOnlyIn(l, set).filter((id) => !kept.has(id)) : [];
+        if (!set || only.length === 0) continue;
+        for (const id of only) kept.add(id);
+        keepSets.add(set.name);
+        log.info(`kept the backup set ${set.name}: its ${LICENCE_KEY_FILE} has a key that the one in ${l.data} lacks`);
+    }
     for (const { name, set } of sets) {
         if (keepSets.has(name)) continue;
         await rm(join(l.backups, name), { recursive: true, force: true });

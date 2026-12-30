@@ -121,6 +121,7 @@ ${g.part(null, 'Download a backup')}
     <li>Do this before every big change, such as an import.</li>
     <li>Keep the file on another computer, and where only Admins can open it. It can hold the password of the mail account.</li>
     <li>An uploaded HTTPS certificate is not in it.</li>
+    <li>Licence keys are encrypted in it, see ${g.see('software')}. Only the file <code>licence.key</code> makes them readable, and that is not in it. On the server this file is in <code>/var/lib/itemlogistics</code>, and it is in the nightly backup too. When you move to another server, take it along.</li>
 </ul>
 
 ${g.part(null, 'Back up every night')}

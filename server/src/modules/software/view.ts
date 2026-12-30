@@ -142,7 +142,7 @@ function form(ctx: PageContext): Html {
             <p class="il-note il-full d-none" id="software-all"></p>
             ${field('software-seats', needed(t('Seats')), number('software-seats', 1, SEATS_MAX), { width: 'half', ...forLicence })}
             ${field('software-key', t('Licence key'), html`${textarea('software-key', 3, { 'aria-describedby': 'software-key-hint', class: 'form-control il-soft-key d-print-none', ...AS_TYPED })}
-                <div class="il-soft-hint" id="software-key-hint">${t('Only Admin and Manager can see it. It is part of every backup.')}</div>
+                <div class="il-soft-hint" id="software-key-hint">${t('Only Admin and Manager can see it. It is stored encrypted.')}</div>
                 ${tick('software-remove-key', t('Remove key'), { look: 'il-check' })}`, { width: 'full', ...forLicence })}
             ${field('software-end', t('End'), input('software-end', 'date'), { width: 'half', labelId: 'software-end-label' })}
             <div class="il-f il-full"><label class="il-soft-remind" for="software-remind">${THtml('Remind {0} days before the end', number('software-remind', 0, REMIND_MAX, { placeholder: REMIND_DAYS }))}</label></div>
@@ -207,7 +207,7 @@ function renewWindow({ texts }: PageContext): Html {
             ${field('software-renew-end', needed(t('New end')), input('software-renew-end', 'date'), { width: 'half' })}
             ${field('software-renew-seats', needed(t('Seats')), input('software-renew-seats', 'number', { min: 1, max: SEATS_MAX, step: 1, inputmode: 'numeric', autocomplete: 'off' }), { width: 'half', ...forLicence })}
             ${field('software-renew-key', t('Licence key'), html`${textarea('software-renew-key', 3, { 'aria-describedby': 'software-renew-hint', class: 'form-control il-soft-key d-print-none', ...AS_TYPED })}
-                <div class="il-soft-hint" id="software-renew-hint">${t('Only Admin and Manager can see it. It is part of every backup.')}</div>`, { width: 'full', ...forLicence })}
+                <div class="il-soft-hint" id="software-renew-hint">${t('Only Admin and Manager can see it. It is stored encrypted.')}</div>`, { width: 'full', ...forLicence })}
         </div>`)}${popupFoot(html`${leave(t('Cancel'))}
             <button type="button" class="btn il-btn il-btn-go" id="software-renew-go"><i class="bi bi-floppy" aria-hidden="true"></i>${t('Save')}</button>`)}`);
 }

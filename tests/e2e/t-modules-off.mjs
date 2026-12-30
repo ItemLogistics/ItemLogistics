@@ -12,7 +12,7 @@
 // the rest of the kit; both are done at the end.
 // A module missing from the settings is off or on as its default, so all twenty-two are written, and put back at the end.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
-import { openDb } from './db.mjs';
+import { openDb, sealLicenceKey } from './db.mjs';
 
 const port = +process.argv[2];
 const db = (sql, ...args) => {
@@ -37,7 +37,7 @@ const itemOf = type => db('select Id id, Name name, SKU sku from InventoryItems 
 const items = [['consumable', itemOf(0)], ['tool', itemOf(1)], ['kit', itemOf(2)]];
 const client = db('select Id id, FirstName first, LastName last from Clients where Id in (select ClientId from CheckoutRecords where JobNumber is not null) order by Id limit 1')[0];
 db("insert into ClientServices (ClientId, Name, CreatedAt, UpdatedAt) values (?, 'Off or on', '2026-01-01 00:00:00', '2026-01-01 00:00:00')", client.id); const entry = db('select max(Id) id from ClientServices')[0].id;
-db("insert into SoftwareEntries (Name, Seats, LicenceKey, CreatedAt, UpdatedAt) values ('Off or on', 1, 'KEY-1', '2026-01-01 00:00:00', '2026-01-01 00:00:00')"); const licence = db('select max(Id) id from SoftwareEntries')[0].id;
+db("insert into SoftwareEntries (Name, Seats, LicenceKey, CreatedAt, UpdatedAt) values ('Off or on', 1, ?, '2026-01-01 00:00:00', '2026-01-01 00:00:00')", sealLicenceKey(port, 'KEY-1')); const licence = db('select max(Id) id from SoftwareEntries')[0].id;
 const TABS = ['account', 'general', 'users', 'network', 'certificates', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags', 'conditions', 'locations',
   'numbers', 'vendors', 'info', ...MODULES.map(m => 'modules&section=' + m)].map(t => '/Settings?tab=' + t);
 

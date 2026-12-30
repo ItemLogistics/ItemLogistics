@@ -125,10 +125,11 @@ const software = (name: string, field: string): { write(app: App, marker: string
         await json('/api/software/change', { requestId: `${marker}${name}change`, id: added['id'], updatedAt: added['updatedAt'], removeKey: false, ...input('edit') });
         if (field === 'key') await json('/api/software/renew', { requestId: `${marker}${name}renew`, id: added['id'], endsOnBefore: '2099-01-31', endsOn: '2100-01-31', key: `${marker}renew\r\nx`, seats: null });
     },
-    stored: (app) => column(app, `SoftwareEntries.${name}`).filter((value) => value.startsWith('mArK3r')),
+    // The key is stored encrypted, so what is stored is not the marker, and neither may be anywhere
+    stored: (app) => column(app, `SoftwareEntries.${name}`).filter((value) => value.startsWith(field === 'key' ? 'v1.' : 'mArK3r')),
     // Only what is secret, then the whole entry
     remove: async ({ file, send }) => {
-        for (const { Id } of rows(file, `SELECT Id FROM SoftwareEntries WHERE substr(${name}, 1, 6) = 'mArK3r'`)) {
+        for (const { Id } of rows(file, `SELECT Id FROM SoftwareEntries WHERE ${field === 'key' ? "substr(LicenceKey, 1, 3) = 'v1.'" : `substr(${name}, 1, 6) = 'mArK3r'`}`)) {
             const id = Number(Id), updatedAt = apiDate(String(rows(file, 'SELECT UpdatedAt AS v FROM SoftwareEntries WHERE Id = ?', id)[0]!['v']));
             await send('/api/software/change', { requestId: `remove ${id}`, id, updatedAt, removeKey: true, name: 'Adobe CC', seats: 5 }, { json: true });
             await send('/api/software/delete', { id }, { json: true });

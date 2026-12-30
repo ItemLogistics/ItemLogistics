@@ -116,6 +116,7 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`. With P
 | `inventory.db` (+ `-wal`, `-shm`) | the SQLite database; not used with PostgreSQL |
 | `local-api.key` | the key for local admin requests (password reset) |
 | `https.pfx` | the uploaded certificate, if any |
+| `licence.key` | the key for the licence keys in the database, once there is one. [Keep a copy](#the-key-for-the-licence-keys) |
 | `audit-head.json` | the last entry of the audit history, noted by the app ([Check the audit history](#check-the-audit-history)) |
 | `database-place.json` | which database the data was in at the last start, so that the app never starts with an empty one by mistake. How to [begin anew](database.md#begin-anew-with-an-empty-database) |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
@@ -162,6 +163,17 @@ ends every sign-in but the restoring device's (if its account is in the backup);
   leaves behind is put in order at the next start. `inventory.db.bak.kept` is such a copy that could be read while
   `inventory.db` could not: the log names both, and nothing deletes it.
 
+### The key for the licence keys
+
+The licence keys of the module "Software" are encrypted in the database, with the key in `/var/lib/itemlogistics/licence.key`. The app makes this file when the first licence key is saved. **Without it nobody can read them again.** It is not in a file from Download Backup, so keep a copy of it elsewhere: `sudo install -m 600 -o "$USER" /var/lib/itemlogistics/licence.key ~/licence.key`
+
+- **On a new server**, before a licence key is saved there: `sudo install -m 600 -o itemlogistics -g itemlogistics ~/licence.key /var/lib/itemlogistics/licence.key`
+- **When the server has a `licence.key` already**, for example after the restore of a backup of another server, never replace it. Add the lines of the other file:
+  `{ echo; cat ~/licence.key; } | sudo tee -a /var/lib/itemlogistics/licence.key >/dev/null`. The first key in the file encrypts, each one decrypts. No restart is needed. Only a file that is damaged, so that Settings > Database says none of the licence keys can be read, is taken away: rename it, do not delete it, and put a good copy in its place. A single line that is no key makes the whole file unreadable.
+- **Never remove a line:** licence keys, also those in older backups, may need it. An update and its way back leave a file that is there alone.
+- **When it is lost**, everything else works, and Settings > Database says how many licence keys cannot be read. Look for a copy first, in the nightly backup and in the backup sets of the updater (`/var/lib/itemlogistics-update/backups/*/data/`). Without one, enter those again; the app makes a new file.
+- **It protects** the licence keys from whoever has only the database: a file from Download Backup, a `pg_dump`, a copy in `backups/`. It does not protect them from root, and not from whoever has the whole data folder, so not in the nightly backup and the backup sets of the updater, which have the file in them.
+
 ### Nightly backup on the server
 
 ```bash
@@ -185,6 +197,8 @@ up to date, run the first command once more, as the same user as before.
 
 ### Restore an archive
 
+If a `licence.key` is still there, add `--exclude=itemlogistics/licence.key` to the `tar` line, so that it stays. If licence keys cannot be read afterwards, [add the lines](#the-key-for-the-licence-keys) of the one in the archive.
+
 ```bash
 sudo systemctl stop itemlogistics
 sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /var/lib --exclude=itemlogistics/audit-head.json &&
@@ -196,7 +210,7 @@ sudo systemctl start itemlogistics
 The `migrate` line ends every sign-in the archive brings back ([updating.md](updating.md#when-resume-fails), "A
 database put back by hand"). It refuses a file that is no intact backup, also one without a user, and leaves it
 as it is. Unlike a restore in the app it keeps nothing of the data before: the HTTPS settings are those of the archive, as
-is `https.pfx`, and the audit history ends where the archive was made. With the module "Audit History" on, the next start writes the entry
+is `https.pfx`. The audit history ends where the archive was made. With the module "Audit History" on, the next start writes the entry
 `HistoryGap`, which says how far the history went before. For that `audit-head.json` of the data folder has to stay, so the `tar`
 line leaves out the one of the archive. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
 file would be missing.
@@ -390,7 +404,7 @@ restarts the app with the refreshed unit (the data folder and drop-ins stay). It
 15 minutes; setting up the database may take 10 of them), then up to two minutes for `Healthy`; if either fails, it
 puts `current`, `updater`, the units and the air-gap drop-in back and starts the old version. It refuses an older
 package, an open update and a running `itemlogistics-update`. It does not restore data.
-That is done by hand, with SQLite as in [Restore an archive](#restore-an-archive):
+That is done by hand, with SQLite as in [Restore an archive](#restore-an-archive), also what it says about `licence.key`:
 
 ```bash
 sudo systemctl stop itemlogistics

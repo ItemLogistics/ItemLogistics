@@ -95,7 +95,7 @@ export async function rollback(env: Env, options: RollbackOptions): Promise<Outc
             // Recorded before the first file changes: a cut in the middle of the restore puts the fresh set back.
             await done(env, 'restore');
             if (postgres) {
-                await restoreData(l, set);
+                await restoreData(l, set, log);
                 log.info(`restored the files of the data folder of ${set.name} (sha256 checked); the database stays as it is`);
             } else {
                 await restoreCarrying(l, set, fresh, log);

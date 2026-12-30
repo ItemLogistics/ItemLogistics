@@ -208,7 +208,7 @@ export async function restoreCarrying(l: Layout, set: BackupSet, newer: BackupSe
                 + 'a restore cut short now would not carry them');
         }
     }
-    await restoreData(l, set);
+    await restoreData(l, set, log);
     try {
         await finishCarry(l, set, found, log, now);
         await rm(l.carryFile, { force: true });

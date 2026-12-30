@@ -1,18 +1,20 @@
-// The key of a licence (#459): it is in SoftwareEntries, and it leaves the database by one route alone, POST /api/software/{id}/key, for Admin and
-// Manager, which records who had it shown. Markers are saved, replaced, removed and shown, each once with a write that fails and once for real, and then
-// looked for in every table, every answer, the history with its page and its file, and the log.
+// The key of a licence (#459): it is encrypted in SoftwareEntries, and it leaves the server by one route alone, POST /api/software/{id}/key, for Admin
+// and Manager, which records who had it shown. Markers are saved, replaced, removed and shown, each once with a write that fails and once for real, and
+// then looked for in every table, also their own, every file of the data folder, every answer, the history with its page and its file, and the log. So
+// is the encrypted text, but for its own column, and what is in licence.key. What becomes of the keys without that file is in licence-key-lost.test.ts.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, type TestContext } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
+import { readKeyFile } from '../src/db/licence-key-file.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { ROUTES } from '../src/routes/table.ts';
 import { USER_HEADER } from '../src/visitor.ts';
-import { failing, openDb, whole } from './any-db.ts';
+import { failing, folderOf, openDb, whole } from './any-db.ts';
 import { licence, software, withSoftware } from './software-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { justSent, longer, NOW, rows, setting, sql } from './step7-helpers.ts';
@@ -57,19 +59,28 @@ function fixture(t: TestContext) {
     return { ...s, ask, twice, noted, shown, lines, answers };
 }
 
-test('saved, replaced, shown and removed, each also with a write that fails: a key is in its column and in the answer of its route, and nowhere else', async (t) => {
+test('saved, replaced, shown and removed, each also with a write that fails: a key is encrypted in its column and in the answer of its route, and nowhere else', async (t) => {
     const s = fixture(t), MARK = 'M4RK3R', NOTE = 'N0T3S', keys = ['one', 'two', 'three', 'four', 'five'].map((which) => `${MARK}-${which}\r\nline=2`), asked = { name: 'Adobe CC', seats: 5, endsOn: '2027-01-10', notes: `${NOTE}-1` };
-    const [one, two, three, four, five] = keys as [string, string, string, string, string], secrets = [MARK, NOTE, ...keys.flatMap((key) => [...['hex', 'base64', 'base64url'].map((as) => createHash('sha256').update(key).digest(as as 'hex')), Buffer.from(key).toString('base64')])];
+    const [one, two, three, four, five] = keys as [string, string, string, string, string], secrets: string[] = [MARK, NOTE, ...keys.flatMap((key) => [...['hex', 'base64', 'base64url'].map((as) => createHash('sha256').update(key).digest(as as 'hex')), Buffer.from(key).toString('base64')])];
     let id = 0; // PostgreSQL does not use the number of a failed write again
-    /** In no table but its own, and in that only this one. */
+    /** In no table as it is, and encrypted only in its own; nor is it in a file. */
     const kept = (key: string | null, where: string): void => {
-        assert.equal(s.key(id) ?? null, key, where);
-        for (const [table, content] of JSON.parse(whole(s.file)) as [string, unknown][]) if (table !== 'SoftwareEntries') for (const secret of secrets) assert.ok(!JSON.stringify(content).includes(secret), `${where}: ${table} holds ${secret}`);
+        assert.equal(s.key(id), key, where);
+        const now = s.sealed(id);
+        if (now !== null && !secrets.includes(now)) secrets.push(now);
+        const own = [NOTE, now];
+        for (const [table, content] of JSON.parse(whole(s.file)) as [string, unknown][]) for (const secret of secrets)
+            assert.ok(table === 'SoftwareEntries' && own.includes(secret) || !JSON.stringify(content).includes(secret), `${where}: ${table} holds ${secret}`);
+        const folder = folderOf(s.file);
+        for (const name of readdirSync(folder)) if (statSync(join(folder, name)).isFile()) assert.ok(!readFileSync(join(folder, name)).includes(MARK), `${where}: ${name}`);
     };
+    assert.deepEqual(readdirSync(folderOf(s.file)).filter((name) => name.includes('licence')), [], 'without a licence key there is no file');
     const change = async (more: object): Promise<string> => s.twice('/api/software/change', { requestId: `change ${s.lines.length} ${s.answers.length}`, id, updatedAt: s.updatedAt(id), removeKey: false, ...asked, ...more });
     const added = JSON.parse(await s.twice('/api/software/add', { requestId: 'add', kind: 'licence', ...asked, endsOn: '2026-12-20', key: one })) as Record<string, unknown>;
     id = Number(added['id']);
     assert.deepEqual([added['hasKey'], added['notes']], [true, `${NOTE}-1`]);
+    const fileKey = readKeyFile(folderOf(s.file))!.keys[0]!.bytes;
+    secrets.push(...(['hex', 'base64', 'base64url'] as const).map((as) => fileKey.toString(as)));
     kept(one, 'saved');
     const renewed = JSON.parse(await s.twice('/api/software/renew', { requestId: 'renew', id, endsOnBefore: '2026-12-20', endsOn: '2027-01-10', key: five, seats: null })) as Record<string, unknown>;
     assert.deepEqual([renewed['hasKey'], renewed['endsOn'], 'key' in renewed], [true, '2027-01-10', false]);
@@ -162,8 +173,8 @@ test('the route of the key: who gets it, by which method, what there is without 
     setting(s.file, 'module.audit.enabled', 'false');
     assert.deepEqual(await status(at), [200, '{"key":"AB-12"}']);
     assert.equal(s.shown().length, 1);
-    // A key as a move or a restore brings it, with what the form would refuse, is given out as it is
-    sql(s.file, 'UPDATE SoftwareEntries SET LicenceKey = ? WHERE Id = ?', '</script>"\t\\ä', id);
+    // One with what the form would refuse is given out as it is
+    sql(s.file, 'UPDATE SoftwareEntries SET LicenceKey = ? WHERE Id = ?', s.keys.encrypt('</script>"\t\\ä'), id);
     assert.deepEqual(JSON.parse((await status(at))[1]), { key: '</script>"\t\\ä' });
 });
 
@@ -171,8 +182,10 @@ test('in the source, the column is named by these files alone, and no statement 
     const root = fileURLToPath(new URL('../src/', import.meta.url));
     const files = (readdirSync(root, { recursive: true }) as string[]).filter((name) => /\.(?:ts|json)$/.test(name)).sort(), text = (name: string): string => readFileSync(join(root, name), 'utf8');
     assert.deepEqual(files.filter((name) => text(name).includes('LicenceKey')), ['audit/tables.ts', 'db/postgres/client.ts', 'db/v0006-software.ts', 'modules/audit/describe.ts', 'modules/audit/kinds.ts',
-        'modules/texts/stored.ts', 'stock/software-read.ts', 'stock/software.ts']);
+        'modules/texts/stored.ts', 'stock/licence-key.ts', 'stock/software-read.ts', 'stock/software.ts']);
     // Read, it is only whether there is one
     assert.deepEqual([...text('stock/software-read.ts').matchAll(/"LicenceKey".{12}/g)].map(([found]) => found), ['"LicenceKey" IS NOT NULL']);
+    // and in the settings which key of the file each names
+    assert.deepEqual([...text('stock/licence-key.ts').matchAll(/.{7}"LicenceKey".{7}/g)].map(([found]) => found), ['substr("LicenceKey", 1, 12', ' WHERE "LicenceKey" IS NOT', 'substr("LicenceKey", 1, 12']);
     for (const name of files) assert.doesNotMatch(text(name), /\*\s+FROM "?(?:SoftwareEntries|DeviceSoftware)/, name);
 });

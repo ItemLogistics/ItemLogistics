@@ -13,7 +13,7 @@ import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { pem } from '../src/tls/x509.ts';
 import { answers, certServer, DAY, NOW, settingsOf, type CertServer } from './cert-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
-import { workFolder } from './update-helpers.ts';
+import { quiet, workFolder } from './update-helpers.ts';
 
 const dir = workFolder();
 const servers: CertServer[] = [];
@@ -211,7 +211,7 @@ test('a backup set keeps the certificate files of ca/ and the data folder; a res
     assert.equal(await s.cert(['rollover', '--activate']), 0, s.err.join('\n'));
     assert.notDeepEqual(read('data/https.pfx'), before[0]);
     s.active = false;
-    await restoreData(s.l, set);
+    await restoreData(s.l, set, quiet);
     assert.deepEqual(files.map(read), before);
     assert.deepEqual(settingsOf(s.place)['https.port'], String(s.httpsPort));
     // As before the change: CA 1 issues, CA 2 waits and can be activated again.

@@ -45,7 +45,7 @@ what was entered in between is lost (sign-ins: "Going back by hand" below). With
 [does not go back](#with-postgresql). Once the app is stopped, Ctrl-C or a dropped
 SSH session does not interrupt the run. After a good update, the new release's updater becomes the one that runs the
 next update (after its self test), and old releases and sets are pruned (the running
-release, the one before it and five sets are kept).
+release, the one before it and five sets are kept, and also a set with a key that the `licence.key` of now lacks).
 
 ### Free space for an update
 
@@ -93,11 +93,14 @@ is taken, and after each attempt the next one may have to wait (`status`: until 
 ## What a backup set holds
 
 - `inventory.db` with its `-wal`, `-shm` and `-journal` files, exactly as they were after the stop;
-- the rest of the data folder `/var/lib/itemlogistics`: `https.pfx`, `local-api.key` and anything else there, except the
+- the rest of the data folder `/var/lib/itemlogistics`: `https.pfx`, `local-api.key`, `licence.key` and anything else there, except the
   app's own `backups/` and its `logs/`, `audit-head.json`, the note of the last entry of the audit history, which must not go back with
-  the data, and temporary files of the updater (`.sessions-carry.json*`, `.*.restore`);
+  the data, and temporary files (`.sessions-carry.json*`, `.*.restore`, `.licence.key.*.new`);
 - the certificate tool's folder `/var/lib/itemlogistics-update/ca/`, the units and the air-gap drop-in;
 - `backup.json` with the size, sha256, mode and owner of each file, and what was skipped.
+
+A way back puts these files back, but for one: a `licence.key` that is there now stays, as the licence keys in the database may need its newer lines
+([why](operation.md#the-key-for-the-licence-keys)). The one of the set comes back only when there is none. The log of the run says so when that one has a key which the present file lacks.
 
 The updater never follows a symbolic link in the data folder: a link (or a pipe or device) is skipped and named in the
 run's output, in `backup.json` and in `status` ("skipped: ..."). Find out who put it there.
@@ -223,7 +226,7 @@ or put the server in order by hand:
      `inventory.db*` files of the set in.
    - **The files:** copy those of the set's `data/` folder into `/var/lib/itemlogistics` (owner `itemlogistics`) and those of its
      `ca/` folder into `/var/lib/itemlogistics-update/ca/` (owner root). `backup.json` names the owner and mode of each file. The
-     folder `units/` has the units of that time.
+     folder `units/` has the units of that time. **Keep a `licence.key` that is there**, and copy the one of the set only when there is none.
    - **Leave `audit-head.json`** in the data folder: with it the audit history says that newer entries are missing. A set made by
      a rollback has its own beside `backup.json`: put that one in (owner `itemlogistics`), or, if it is empty, delete the
      one in the data folder.

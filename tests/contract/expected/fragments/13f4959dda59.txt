@@ -18,7 +18,7 @@
 <section aria-label="Software und Lizenzen" class="il-sheet il-inv" id="software-list">
 <form class="il-inv-order" method="get">
 <div class="il-inv-search">
-<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name oder Version…" type="search">
+<input aria-label="Suche" autocomplete="off" class="form-control" name="q" placeholder="Name oder Version…" type="search" value="s">
 <button aria-label="Suche" class="btn il-btn il-btn-sq" title="Suche" type="submit">
 <i aria-hidden="true" class="bi bi-search">
 </i>
@@ -26,15 +26,18 @@
 </div>
 <span class="il-inv-count">
 <span>
-"11 Einträge"
+"8 Einträge"
 </span>
+<a href="/Software">
+"Filter zurücksetzen"
+</a>
 </span>
 <div class="il-inv-sort">
 <select aria-label="Art" autocomplete="off" class="form-select" name="kind" onchange="this.form.submit()">
-<option selected="selected" value="all">
+<option value="all">
 "Software und Lizenzen"
 </option>
-<option value="licence">
+<option selected="selected" value="licence">
 "Lizenzen"
 </option>
 <option value="software">
@@ -42,7 +45,7 @@
 </option>
 </select>
 <select aria-label="Anzeigen" autocomplete="off" class="form-select" name="show" onchange="this.form.submit()">
-<option selected="selected" value="current">
+<option value="current">
 "Nicht abgelaufen oder noch auf einem Gerät"
 </option>
 <option value="due">
@@ -60,7 +63,7 @@
 <option value="expired">
 "Abgelaufen"
 </option>
-<option value="all">
+<option selected="selected" value="all">
 "Alles"
 </option>
 </select>
@@ -87,36 +90,6 @@
 </tr>
 </thead>
 <tbody>
-<tr class="il-line" data-software="66005">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S late 9"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"auf 1 Gerät"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"Ende"
-</span>
-"<date>"
-<span class="il-st il-st-bad">
-<i aria-hidden="true" class="bi bi-x-circle">
-</i>
-"Abgelaufen"
-</span>
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
 <tr class="il-line" data-software="66006">
 <td>
 <button class="il-cl-name" type="button">
@@ -273,56 +246,6 @@
 </td>
 <td class="il-soft-end">
 "Unbefristet"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66010">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S rename 1"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"Auf keinem Gerät"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"Ende:"
-</span>
-"Nicht eingetragen"
-</td>
-<td class="il-soft-check">
-</td>
-</tr>
-<tr class="il-line" data-software="66003">
-<td>
-<button class="il-cl-name" type="button">
-<span>
-<b>
-"S system 13"
-</b>
-</span>
-</button>
-</td>
-<td>
-"Software"
-</td>
-<td>
-"auf 2 Geräten"
-</td>
-<td class="il-soft-end">
-<span class="il-soft-word">
-"Ende:"
-</span>
-"Nicht eingetragen"
 </td>
 <td class="il-soft-check">
 </td>
@@ -567,7 +490,7 @@
 <textarea aria-describedby="software-renew-hint" autocapitalize="off" autocomplete="off" class="form-control il-soft-key d-print-none" id="software-renew-key" rows="3" spellcheck="false">
 </textarea>
 <div class="il-soft-hint" id="software-renew-hint">
-"Nur Administratoren und Manager können ihn sehen. Er ist in jeder Sicherung enthalten."
+"Nur Administratoren und Manager können ihn sehen. Er wird verschlüsselt gespeichert."
 </div>
 </div>
 </div>
@@ -632,7 +555,7 @@
 <textarea aria-describedby="software-key-hint" autocapitalize="off" autocomplete="off" class="form-control il-soft-key d-print-none" id="software-key" rows="3" spellcheck="false">
 </textarea>
 <div class="il-soft-hint" id="software-key-hint">
-"Nur Administratoren und Manager können ihn sehen. Er ist in jeder Sicherung enthalten."
+"Nur Administratoren und Manager können ihn sehen. Er wird verschlüsselt gespeichert."
 </div>
 <div class="form-check il-check">
 <input class="form-check-input" id="software-remove-key" type="checkbox">

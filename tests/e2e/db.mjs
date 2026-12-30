@@ -6,10 +6,12 @@
 // It takes what node:sqlite's DatabaseSync takes, and the SQL is such as both databases know (docs/development.md). Four things are done here for PostgreSQL,
 // so that a test can write as it always did: "insert or replace" becomes its ON CONFLICT, LIKE gets the lower() that says what SQLite does by itself, all() of an
 // INSERT works as run() does, and exec() runs several statements. Any other file, such as a backup, is always SQLite.
+import { dirname } from 'node:path';
 import { brokenLinks, inWrite, openAppDb, POSTGRES } from '../contract/lib/app-db.mjs';
 import { columnsOf, insertMany } from '../../server/src/db/db.ts';
 import { NAMES } from '../../server/src/db/postgres/client.ts';
 import { translate } from '../../server/src/db/postgres/translate.ts';
+import { licenceKeys } from '../../server/src/stock/licence-key.ts';
 import { dbFile } from './lib.mjs';
 import { likeBoth, orReplace } from './statements.mjs';
 export { brokenLinks, columnsOf, insertMany, inWrite, POSTGRES };
@@ -29,6 +31,13 @@ export function onInsert(file, table, statement) {
     CREATE TRIGGER "TestInsert" AFTER INSERT ON "${table}" FOR EACH ROW EXECUTE FUNCTION "TestInsert"()`);
   return () => own('drop trigger TestInsert', 'DROP FUNCTION "TestInsert"() CASCADE');
 }
+
+/** The data folder of an app. */
+export const dataDir = port => dirname(dbFile(port));
+/** The licence key that an app has stored encrypted, as openLicenceKey(port, row.LicenceKey); null: none. One that cannot be read is said so. */
+export const openLicenceKey = (port, stored) => { if (stored === null) return null; const found = licenceKeys(() => dataDir(port), () => {}).open(stored); return found.key ?? `NOT READ: ${found.why}`; };
+/** A licence key as the app would store it, for a row that a test writes itself. */
+export const sealLicenceKey = (port, key) => licenceKeys(() => dataDir(port), () => {}).encrypt(key);
 
 /** timeout: how long a statement waits for a lock of the app, in ms. */
 export function openDb(file, { readOnly = false, timeout = 20000, foreignKeys = true } = {}) {

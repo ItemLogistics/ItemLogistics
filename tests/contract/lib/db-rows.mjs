@@ -22,6 +22,8 @@
 // Phase B reads them too (signIns), as a write may sign in (the sign-in page, the own new password); its harness signs
 // in only before it reads the rows of a case or after it read them again (lib/writes.mjs).
 import { createHash } from 'node:crypto';
+import { readKeyFile } from '../../../server/src/db/licence-key-file.ts';
+import { opened } from '../../../server/src/stock/licence-key.ts';
 import { countersOf, dbFile, keyOf, openAppDb, tablesOf } from './app-db.mjs';
 import { maskText } from './mask.mjs';
 import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
@@ -142,9 +144,15 @@ const KEPT = {
 // maskDbValue(table, column, value, { today, dataDir }): a value of a row as it is recorded. Timestamps the server
 // writes become "<ts>" (the seed's fixed ones and plain midnight dates stay), a date of today "<today>", other text is
 // masked like an answer (GUIDs, long hex such as hashes and security stamps, API keys, the server's address).
-// Numbers and null stay, and so do the prefixes and hashes of the seeded API keys.
+// Numbers and null stay, and so do the prefixes and hashes of the seeded API keys. A licence key is another text each time
+// it is encrypted: recorded is what comes out again with the licence.key of the data folder, and one that is stored in
+// another way stays as it is, so that no record can fit.
 export function maskDbValue(table, column, value, { today = todays(), dataDir } = {}) {
     if (typeof value !== 'string' || KEPT[table]?.[column]?.has(value)) return value;
+    if (table === 'SoftwareEntries' && column === 'LicenceKey') {
+        const file = readKeyFile(dataDir), found = file === null ? {} : opened(value, file);
+        return 'key' in found ? `<encrypted ${found.key}>` : value;
+    }
     const fixed = MASKED_COLUMNS[table]?.[column];
     if (fixed) return fixed;
     if (TIMESTAMP.test(value)) return KEPT_TIMES.has(value) || MIDNIGHT.test(value) ? value : '<ts>';

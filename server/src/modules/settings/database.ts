@@ -35,6 +35,7 @@ import { receive, removeFolder, roomIn, roomNow, transferFolder, type Room } fro
 import { sessionCookie } from '../../signin/cookies.ts';
 import { candidateTokens } from '../../signin/logout.ts';
 import type { SignedIn } from '../../signin/store.ts';
+import { storedKeys } from '../../stock/licence-key.ts';
 import type { Translate } from '../texts/catalog.ts';
 import { done, failed, jsonAnswer, signInAgain } from './answer.ts';
 import { RestoreAnswers } from './restore-answers.ts';
@@ -62,13 +63,37 @@ function sizeWarning({ db, ctx: { texts: { t } } }: View, maxBytes: number): Htm
 const N = (text: string): string => text;
 const NOT_HERE = N('The backup is made on the database server. It cannot be downloaded or restored here.');
 
+/** The licence keys (#459) that cannot be read with the file that is there now, as an alarm; '' when there are none. text: what else is said about the file. */
+function unreadableNote({ ctx: { texts: { t, tn } } }: View, count: number, text: Html | '' = ''): Html | '' {
+    return count === 0 ? '' : html`
+            <div class="il-note il-note-alarm" data-licence-keys>
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div><strong>${tn(count, '{0} licence key cannot be read.', '{0} licence keys cannot be read.')}</strong> ${t('The file licence.key in the data folder of this server is missing, damaged or another one. Put the right file back, or add its line to the file that is there.')}${text}</div>
+            </div>`;
+}
+
+/** Only while a licence key is stored, whether the module is on or off. */
+function licenceKeyNote(v: View): Html | '' {
+    const { count, unreadable } = storedKeys(v.db, v.deps.db!.dataDir), { t } = v.ctx.texts;
+    if (count === 0) return '';
+    const text = t('The licence keys are encrypted in the backup. They can only be read with the file licence.key from the data folder of this server. It is not in the backup and needs a copy of its own.');
+    return unreadable > 0 ? unreadableNote(v, unreadable, html` ${text}`) : html`
+            <div class="il-note" data-licence-keys>
+                <i class="bi bi-key" aria-hidden="true"></i>
+                <div>${text}</div>
+            </div>`;
+}
+
 /** Never the account of the database. */
-function placeSheet(t: Translate, place: Place): Html {
-    const { kind } = place;
-    return sheet(t('Database in use'), kind === 'sqlite' ? html`
-            <p class="il-set-say mb-0">${t('SQLite: one file on this server.')}</p>` : html`
+function placeSheet(v: View, place: Place): Html {
+    const { t } = v.ctx.texts;
+    if (place.kind === 'sqlite') return sheet(t('Database in use'), html`
+            <p class="il-set-say mb-0">${t('SQLite: one file on this server.')}</p>`);
+    const { count, unreadable } = storedKeys(v.db, v.deps.db!.dataDir);
+    return sheet(t('Database in use'), html`
             <p class="il-set-say">${t('PostgreSQL: {0} on {1}.', place.database, hostText(place))}</p>
-            <p class="il-set-say mb-0">${t(NOT_HERE)} ${t('Certificates and keys are in the data folder of this server and need a backup of their own.')}</p>`);
+            <p class="il-set-say${unreadable === 0 ? ' mb-0' : ''}">${t(NOT_HERE)} ${count === 0 ? t('Certificates and keys are in the data folder of this server and need a backup of their own.')
+                : t('Certificates and keys are in the data folder of this server and need a backup of their own, also the file licence.key: without it the licence keys cannot be read.')}</p>${unreadableNote(v, unreadable)}`);
 }
 
 /** maxBytes: the tests give a smaller one. */
@@ -76,8 +101,8 @@ export const databaseTabFor = (maxBytes: number): TabContent => ({
     scripts: ({ deps }) => (deps.db!.place.kind === 'sqlite' ? ['/js/settings-database.js'] : []),
     body: (v) => {
         const { ctx: { texts: { t, THtml } }, raw } = v, { place } = v.deps.db!;
-        if (place.kind === 'postgres') return placeSheet(t, place);
-        return html`${placeSheet(t, place)}${sheet(t('Backup'), html`${sizeWarning(v, maxBytes)}
+        if (place.kind === 'postgres') return placeSheet(v, place);
+        return html`${placeSheet(v, place)}${sheet(t('Backup'), html`${sizeWarning(v, maxBytes)}${licenceKeyNote(v)}
             <p class="il-set-say">
                 ${THtml('Downloads a consistent snapshot of the current database as a <code>.db</code> file.')}
                 ${t('The app continues running normally during the backup.')}

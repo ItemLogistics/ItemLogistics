@@ -3,10 +3,10 @@
 // is taken out again; no address, message or page ever has a key. It is shown, copied with the clipboard of the browser and without it, and gone from the page once the window is
 // closed, also when its answer comes late. Two windows at once: each keeps its field, and the same field asks first. A save whose answer is lost is there once. The list with its
 // search and filters, Manager, Staff and Viewer, and in German on a phone, upright and sideways.
-import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, signIn, addUsers, apiPost, openMenu, out, dbFile } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb } from './db.mjs';
+import { open, ok, summary, until, settled, watchCalls, watchToasts, toasts, signIn, addUsers, apiPost, openMenu, out, dbFile } from './lib.mjs'; import { scanKeys } from './keys.mjs'; import { openDb, openLicenceKey } from './db.mjs';
 const port = +process.argv[2], shots = out(port), flat = text => text.replace(/\s+/g, ' ').trim();
 const db = (sql, ...a) => { const d = openDb(dbFile(port)); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
-const entries = () => db('select * from SoftwareEntries order by Id'), newest = () => entries().at(-1), withId = id => entries().find(e => e.Id === id);
+const entries = () => db('select * from SoftwareEntries order by Id'), newest = () => entries().at(-1), withId = id => entries().find(e => e.Id === id), stored = row => openLicenceKey(port, row.LicenceKey);
 const MARK = 'KEYMARK', KEY = `${MARK}-1111-AAAA\n${MARK}-2222-BBBB`, onBoth = async context => { await watchCalls(context); await watchToasts(context); };
 
 const { browser, context, page } = await open(port, { locale: 'en-US', onContext: onBoth, viewport: { width: 1280, height: 900 } });
@@ -47,7 +47,7 @@ ok((await texts()).length === 1 && (await texts())[0].startsWith('Debian 13 Soft
 await add('software'); await page.fill('#software-name', ' debian  13 '); await save(); ok(await says('There is already an entry Debian 13.') && entries().length === 1, 'the same once more, written otherwise, is refused', await alertOf()); await closed(form);
 
 // ── A licence, and where a scan goes ──
-await add('licence'); ok(await page.locator('#software-seats, #software-key').filter({ visible: true }).count() === 2 && await page.locator('#software-remove-key').isHidden() && flat(await page.innerText('#software-key-hint')).startsWith('Only Admin and Manager can see it.'), 'a licence has both, and says who can see the key');
+await add('licence'); ok(await page.locator('#software-seats, #software-key').filter({ visible: true }).count() === 2 && await page.locator('#software-remove-key').isHidden() && flat(await page.innerText('#software-key-hint')).startsWith('Only Admin and Manager can see it. It is stored encrypted.'), 'a licence has both, and says who can see the key and that it is stored encrypted');
 await page.fill('#software-name', 'Adobe CC'); await save(); ok(await says('Enter a whole number from 1 to 100000.') && entries().length === 1, 'it needs seats', await alertOf()); await page.fill('#software-seats', '10'); await page.fill('#software-end', day(20));
 const before = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#softwareEditModal :is(input, select, textarea)')].map(el => [el.id, el.value])));
 for (const id of Object.keys(before).filter(id => !['software-key', 'software-remove-key'].includes(id))) {
@@ -57,7 +57,7 @@ for (const id of Object.keys(before).filter(id => !['software-key', 'software-re
 await page.focus('#software-save'); await scanKeys(page, `${MARK}-9`); ok(entries().length === 1 && await form.isVisible() && (await has(MARK)).length === 0, 'and with the cursor on "Save" it saves nothing');
 await page.focus('#software-key'); for (const line of KEY.split('\n')) await scanKeys(page, line); await settled(page); ok((await value('key')).trim() === KEY && entries().length === 1 && (await has(MARK)).join() === 'software-key', 'the key field takes it, with every line', JSON.stringify(await value('key')));
 await page.screenshot({ path: shots + 'form-licence.png' }); await loads(save); const adobe = newest();
-ok(adobe.Name === 'Adobe CC' && adobe.Seats === 10 && adobe.LicenceKey === KEY && (await has(MARK)).length === 0, 'saved with the key, and it is nowhere on the page', `${JSON.stringify(adobe)} ${await has(MARK)}`);
+ok(adobe.Name === 'Adobe CC' && adobe.Seats === 10 && stored(adobe) === KEY && !JSON.stringify(adobe).includes(MARK) && (await has(MARK)).length === 0, 'saved with the key, which is encrypted in the database, and it is nowhere on the page', `${JSON.stringify(adobe)} ${await has(MARK)}`);
 ok((await texts())[0].startsWith('Adobe CC Licence 10 of 10 free') && (await texts())[0].includes('Expiring soon') && (await texts())[1].startsWith('Debian 13'), 'the earliest end first, none last', (await texts()).join(' | '));
 await toasts(page); await page.focus('#software-list input[type=search]'); await scanKeys(page, `${MARK}-9`); ok(await until(async () => (await toasts(page)).includes('Not taken. Scan it again.')) && (await has(MARK)).length === 0 && new URL(page.url()).search === '', 'a scan into the search of the page is taken out again', page.url());
 
@@ -82,14 +82,14 @@ const now = async id => await (await page.request.get(`/api/software/${id}`)).js
 const others = async (what, id, change) => { const { updatedAt, name, version, seats, endsOn, remindDays, checkEvery, checkUnit, nextCheckOn, notes } = await now(id); await post(what, '/api/software/change', { requestId: `other-${what.length}-${Date.now()}`, id, updatedAt, removeKey: false, key: null, name, version, seats, endsOn, remindDays, checkEvery, checkUnit, nextCheckOn, notes, ...change }); };
 await editEntry('Adobe CC'); ok(await value('key') === '' && await page.getAttribute('#software-key', 'placeholder') === 'Leave blank to keep the key' && await page.locator('#software-remove-key').isVisible(), 'to change it: the form never has the key');
 await others('somebody else writes the notes', adobe.Id, { notes: 'For the studio' }); await page.fill('#software-seats', '12'); await loads(save);
-ok(withId(adobe.Id).Seats === 12 && withId(adobe.Id).Notes === 'For the studio' && withId(adobe.Id).LicenceKey === KEY, 'each changed another field: both are kept, and so is the key', JSON.stringify(withId(adobe.Id)));
+ok(withId(adobe.Id).Seats === 12 && withId(adobe.Id).Notes === 'For the studio' && stored(withId(adobe.Id)) === KEY, 'each changed another field: both are kept, and so is the key', JSON.stringify(withId(adobe.Id)));
 await editEntry('Adobe CC'); await others('somebody else moves the end', adobe.Id, { endsOn: '2031-05-06' }); await page.fill('#software-end', '2032-01-02'); await page.fill('#software-notes', 'Mine'); await save();
 ok(await says('End was changed by somebody else. Now it is: May 6, 2031. Save again to replace that.') && withId(adobe.Id).EndsOn === '2031-05-06' && await value('end') === '2032-01-02' && await value('notes') === 'Mine', 'both changed the end: it says so, and nothing typed is lost', await alertOf()); await page.screenshot({ path: shots + 'conflict.png' });
 await loads(save); ok(withId(adobe.Id).EndsOn === '2032-01-02' && withId(adobe.Id).Notes === 'Mine', 'saved again it is replaced', JSON.stringify(withId(adobe.Id)));
 await editEntry('Adobe CC'); await page.route('**/api/software/change', async route => { await others('somebody else is faster than the save', adobe.Id, { seats: 15 }); await route.continue(); }, { times: 1 }); await page.fill('#software-notes', 'Mine too'); await loads(save);
 ok(withId(adobe.Id).Seats === 15 && withId(adobe.Id).Notes === 'Mine too', 'changed between reading and saving: it is saved once more by itself', JSON.stringify(withId(adobe.Id)));
 const lose = url => page.route(url, async route => { await route.fetch(); await route.abort(); }, { times: 1 }), sent = () => addresses.filter(a => a.endsWith('/api/software/change')).length;
-await editEntry('Adobe CC'); await page.fill('#software-key', `${MARK}-3`); await lose('**/api/software/change'); await save(); ok(await says('No answer from the server.') && withId(adobe.Id).LicenceKey === `${MARK}-3` && await form.isVisible(), 'a new key, and the answer is lost', await alertOf());
+await editEntry('Adobe CC'); await page.fill('#software-key', `${MARK}-3`); await lose('**/api/software/change'); await save(); ok(await says('No answer from the server.') && stored(withId(adobe.Id)) === `${MARK}-3` && await form.isVisible(), 'a new key, and the answer is lost', await alertOf());
 const stamp = withId(adobe.Id).UpdatedAt, calls = sent(); await settled(page); await loads(save); ok(withId(adobe.Id).UpdatedAt === stamp && sent() === calls + 1 && await empty(), 'saved again it is the same request, and it counts once');
 await add('licence'); await page.fill('#software-name', 'Adobe CC'); await page.fill('#software-seats', '1'); await page.fill('#software-end', day(-3)); await lose('**/api/software/add'); await save(); await says('No answer from the server.'); await settled(page); await loads(save); ok(entries().length === 3, 'a new one whose answer is lost is there once', JSON.stringify(entries().map(e => e.Name)));
 await editEntry('Adobe CC (End Jan 2, 2032)'); await page.check('#software-remove-key'); ok(await page.locator('#software-key').isDisabled(), 'the key is removed: none can be typed'); await loads(save); ok(withId(adobe.Id).LicenceKey === null, 'and it is gone');

@@ -177,7 +177,8 @@
             const answer = await apiFetch(`/api/software/${id}/key`, { method: 'POST' });
             // Somebody removed the key or deleted the entry meanwhile
             if (answer.status === 404) { if (mine === asks) void show(id); return; }
-            if (!answer.ok) throw answer.status === 403 ? t('You do not have permission to do that.') : t('Something went wrong ({0}).', answer.status);
+            // 400 with a text: the file that decrypts it is not there
+            if (!answer.ok) throw answer.status === 403 ? t('You do not have permission to do that.') : answer.status === 400 && await answer.text() || t('Something went wrong ({0}).', answer.status);
             const { key } = await answer.json() as { readonly key: string };
             if (mine !== asks) return;
             const field = part('software-key-text') as HTMLTextAreaElement;
