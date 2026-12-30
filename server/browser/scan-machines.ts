@@ -29,14 +29,18 @@ window.scanMachines = (function () {
             : record.installed ? t('From {0} into this machine', holder(record)) : t('Comes from {0}', holder(record)) };
     }
     function refused(problem: string): ScanMeaning { return { kind: 'refused', problem: problem }; }
+    /** What a list for Parts is judged by before anybody scanned the device (#462) */
+    var NONE: ScanMachine = { text: '', itemId: null, client: null };
     function already(what: string, machine: ScanMachine): ScanMeaning { return refused(t('{0} is already installed in {1}.', what, machine.text)); }
 
     // Pieces without a serial number: the shelf first, then the only other place they can be from
-    function byCount(row: ScanRow, machine: ScanMachine): ScanMeaning {
-        var core = scanListCore, item = row.item, free = core.free(item), open = core.groupsOf(item), all = open.filter(core.notAside), others = all.filter(not(here(machine)));
+    // view (#462): in Parts nothing comes out of a check
+    function byCount(row: ScanRow, machine: ScanMachine, view?: ScanView | null): ScanMeaning {
+        var core = scanListCore, item = row.item, free = core.free(item), open = core.groupsOf(item).filter(function (g) { return !view || !g.check; }), all = open.filter(core.notAside), others = all.filter(not(here(machine)));
         var shelf: ScanGroup | null = free > 0 ? { id: 0, checkedOutBy: t('From the shelf'), quantity: free, checkedOutAt: null, jobNumber: null } : null;
         var ask = shelf ? others.concat([shelf]) : others, chosen = core.named(ask, row.recordId);
         if (!chosen && (free >= row.quantity || !others.length)) {
+            if (view && item.serials && !free && item.availableQuantity < row.quantity) return { kind: 'missing', question: true, serial: true, problem: t('Scan the serial number') };
             if (!free && all.length) return already(item.name, machine);
             if (!free && open.length) return scanPieces.aside(item, open[0]!);
             chosen = shelf;
@@ -90,21 +94,29 @@ window.scanMachines = (function () {
         return open;
     }
 
+    // In Parts (#462) the device stays after a booking, but only as an offer (isOffer): a piece scanned then can be the next one, so that is asked (row.isNext)
+    function inParts(row: ScanRow, machine: ScanMachine | null): ScanMeaning {
+        var m = booked(row, machine || NONE, 'install');
+        if (!machine && m.kind === 'use') m.text = t('Install parts');
+        return !row.isNext || !machine || !machine.isOffer || m.problem && !m.question ? m : { kind: m.kind, text: m.text, problem: t('Is this a part or the next device?'), question: true, isNext: true };
+    }
+
     // As meaning of scan-list-core.js, for a list that goes into a machine. A kit is refused, a consumable is used up.
-    function meaning(row: ScanRow, machine: ScanMachine): ScanMeaning {
+    function meaning(row: ScanRow, machine: ScanMachine | null, view?: ScanView | null): ScanMeaning { return view ? inParts(row, machine) : booked(row, machine!); }
+    function booked(row: ScanRow, machine: ScanMachine, view?: ScanView): ScanMeaning {
         var item = row.item;
         if (item.itemType === 2) return refused(t('{0} is a kit. Kits cannot be installed. Scan the single items instead.', item.name));
         if (item.unit) return piece(row, machine);
-        if (item.itemType === 1) return byCount(row, machine);
+        if (item.itemType === 1) return byCount(row, machine, view);
         return { kind: 'use', text: t('Used up in {0}', machine.text), problem: row.quantity > item.quantity ? t('Only {0} in stock. Cannot consume {1}.', item.quantity, row.quantity) : null };
     }
 
     // How many pieces that are out without a serial number a row by SKU does not mean (lower in scan-pieces.js): those that stay
-    // with a client, unless it names them, and those that are in this machine already
-    function apart(row: ScanRow, machine: ScanMachine | null | undefined): number {
+    // with a client, unless it names them, and those that are in this machine already, in Parts also what is in check
+    function apart(row: ScanRow, machine: ScanMachine | null | undefined, view?: ScanView | null): number {
         var named = scanListCore.named(scanListCore.groupsOf(row.item), row.recordId);
         return scanListCore.groupsOf(row.item).reduce(function (sum, g) {
-            return sum + (machine && here(machine)(g) || scanPieces.stays(g) && !(named && named.id === g.id) ? g.quantity : 0);
+            return sum + (machine && here(machine)(g) || view && g.check || scanPieces.stays(g) && !(named && named.id === g.id) ? g.quantity : 0);
         }, 0);
     }
 

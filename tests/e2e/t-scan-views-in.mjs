@@ -174,7 +174,7 @@ for (const [theme, width] of [['light', 390], ['dark', 360]]) {
   for (const w of [window_(cam), terminal(cam)]) {
     const { name } = w, is = (cond, what, detail) => ok(cond, `${name}, phone ${theme}: ${what}`, detail), says = async () => flat(await w.send.innerText()), box = w.l.locator('.scan-in');
     await back(); await places('View Check', 'Bench B', 'Bench C', 'Werkbank in der Prüfwerkstatt'); await out('Kim', 'IL-1', 'IL-2'); await cam.goto('/Inventory'); await keep(cam, null); await w.open('tap');
-    is((await cam.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Ausleihen,Zurückgeben,Prüfen,Alles', 'the tiles'); await w.shot(`in-phone-${theme}-tiles`); await w.tile('in').tap(); is(await until(reads), 'the tap on the tile starts the camera');
+    is((await cam.locator('#scan-tiles [data-view]').allInnerTexts()).join() === 'Ausleihen,Zurückgeben,Prüfen,Teile,Alles', 'the tiles'); await w.shot(`in-phone-${theme}-tiles`); await w.tile('in').tap(); is(await until(reads), 'the tap on the tile starts the camera');
     // A box with both labels, beside others of its item without a number on the shelf: one thing in either order, wherever its piece is
     await post('scan/move', { requestId: `box-${name}-${theme}`, rows: [{ itemId: laptop, quantity: 1, recordId: null, moveAll: false, unitId: pieces['IL-5'] }], locationId: check, check: true, to: null, clientId: null, jobNumber: null });
     for (const [where, sku, sn, isRow] of [['in check', 'IN-1', 'IL-5'], ['installed', 'IN-3', 'IR-1'], ['with somebody', 'IN-1', 'IL-1', true]]) for (const codes of [[sku, sn], [sn, sku]]) {

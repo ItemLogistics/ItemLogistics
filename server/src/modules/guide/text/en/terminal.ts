@@ -124,6 +124,7 @@ ${g.table(['View', 'What it is for'], [
     [g.w('Check Out'), 'Hand out many items to one person'],
     [g.w('Check In'), 'Take back many items, back in stock or into check'],
     [g.w('Review'), 'Decide about returned items one by one: good, or not'],
+    [g.w('Parts and software'), html`Put parts into a device or take them out, and the software on it. Named ${g.w('Parts')} or ${g.w('Software')} if only one of the two modules is on`],
     [g.w('Everything'), html`Scanning as without this module: ${g.w('One at a time')} or ${g.see('scan-several', g.w('Scan several'))}, where the shelf or the client decides what happens`],
 ])}
 <p>The next time the same view opens. Each device keeps it for each account. To change it, tap another view, or ${g.w('Other view')} on a phone. A scan never changes the view.</p>
@@ -162,6 +163,25 @@ ${g.steps([
 <p>Each decision is booked at once. A scan never decides anything. Of several pieces without a serial number, enter how many are good.</p>
 <p>If the item has a condition, choose whether it keeps it: ${g.w('OK, remove "{0}"', 'Defective')} or ${g.w('OK, keep "{0}"', 'Defective')}. ${g.w('Undo')} puts an item back into check. It is not offered once a condition was removed.</p>
 <p>The label of a check place shows only what is there, and a second scan of it shows everything again. Items that already lie where their condition is kept are at the bottom, under ${g.w('Set aside with a condition')}.</p>
+
+${g.part(null, 'Put parts into a device')}
+${g.steps([
+    html`Open ${g.w('Parts and software')}. ${g.w('Install parts')} is chosen.`,
+    html`Scan the device. If a row appears instead, tap ${g.w('This is the device')} in it.`,
+    'Scan the parts, one after the other. The device can also be scanned after them.',
+    html`Read the big button, for example ${g.w('Install {0} in {1}', 3, 'Laptop T14 (S/N 5CG123)')}, and tap it.`,
+])}
+<p>A client's machine is always a device. So is a piece that has parts or software in it, or whose category can have software. After booking, the device stays for more parts. The next piece with a number is then either a part or the next device, and the row asks which. After 10 minutes without a scan the device is gone.</p>
+<p>The ${g.see('software', g.w('Software'))} on the device is below its name. It is saved at once and is no row of the list. The Terminal only shows it.</p>
+
+${g.part(null, 'Take parts out')}
+${g.steps([
+    html`Open ${g.w('Parts and software')} and tap ${g.w('Take Out')}.`,
+    html`Scan the parts. Or scan the device and tap ${g.w('Take Out')} beside each part in its list.`,
+    html`Choose ${g.w('Back in stock')} or ${g.w('Needs a check')}, as in ${g.w('Check In')}, and tap the big button.`,
+])}
+<p>What an Admin set to be chosen at first for ${g.w('Check In')} is chosen at first here too.</p>
+<p>This is also possible while the module ${g.see('installed-parts', g.w('Installed Parts'))} is off, as long as something is still installed.</p>
 
 ${g.part(null, 'What is not in the list')}
 <p>Some scans do not fit, such as an item that is already checked out, a kit or an unknown code. They are named below the list under ${g.w('Not in the list')}, with the reason. The other items can be booked, and the names stay there afterwards. The cross removes one.</p>

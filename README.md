@@ -94,7 +94,7 @@ Full-text search and Audit History.
 | Reports | the Reports page with printing and CSV files, and the list of kits waiting to be reconciled; **on by default** | |
 | Labels | the Barcode Sheet: labels for items, serial numbers and locations as barcodes or QR codes, on A4 or a label printer. It is a tab of the Reports page, so it needs Reports; **on by default** | |
 | Installed Parts | puts parts into a machine by scanning, and shows what is inside and where it is; what is inside stays visible and can be taken out while the module is off | |
-| Scan Views | a view of its own for a task in the scan window and on the Terminal, such as checking out, taking back into stock or into check, or reviewing what is in check: every scan means the same there, and what does not fit is named and stays visible | |
+| Scan Views | a view of its own for a task in the scan window and on the Terminal, such as checking out, taking back into stock or into check, reviewing what is in check, or putting parts into a device and taking them out: every scan means the same there, and what does not fit is named and stays visible | |
 | Full-text search | finds items by several words in any order, by parts of words and without umlauts, and shows similar words when nothing is found; **on by default** | |
 | Audit History | records who changed what and when, with the old and the new value, in a chain of check values that shows a later change ([docs/operation.md](docs/operation.md#check-the-audit-history)); **on by default** | |
 

@@ -70,8 +70,8 @@ for (const w of [window_(staff), terminal(staff)]) {
   // ── "Install parts" from Check Out, and the machine it leaves behind ──
   const into = async () => { if (inWindow) { await shut(p); await shown(p, 'ML-2'); await settled(p); } else await w.bar('everything').click().then(() => w.scan('ML-2')); await p.locator(inWindow ? '#reusable-actions [data-into]' : '#term-reusable [data-into]').click(); await settled(p); };
   if (inWindow) { await w.scan('MW-1'); await into(); is((await w.said()).startsWith('1 scanned item is not booked yet.') && !await list(w) && (await kept(p)).join() === 'out', '"Install parts" waits for the rows of Check Out, and says so', await w.said()); await shut(p); await shown(p, 'several'); await w.empty(); }
-  await into(); is(await w.view() === 'everything' && await list(w) && (await place(w)).includes('ML-2'), '"Install parts" is the list of "Everything" with that machine', await w.view());
-  await w.bar('out').click(); is(await w.view() === 'out' && !await w.l.locator('.alert-primary').filter({ visible: true }).count() && await w.who.isVisible(), 'the machine does not go along into Check Out');
+  await into(); is(await w.view() === 'install' && await list(w) && flat(await w.l.locator('.scan-device').innerText()).includes('ML-2') && !(await kept(p)).includes('parts'), '"Install parts" opens the view Parts with that machine, for this time', `${await w.view()} ${await kept(p)}`);
+  await w.bar('out').click(); is(await w.view() === 'out' && !await w.l.locator('.alert-primary, .scan-device').filter({ visible: true }).count() && await w.who.isVisible(), 'the machine does not go along into Check Out');
   await w.who.fill('Paula'); await w.scan('MW-1'); await w.send.click(); await settled(p); const body = sent.at(-1);
   is(body.view === 'out' && body.to === 'Paula' && !body.intoUnitId && !body.locationId && !(await w.rows()).length, 'nor into its booking', JSON.stringify(body));
 

@@ -556,7 +556,7 @@
 "Scan Views"
 </b>
 <small>
-"Separate views for scanning, each for one task, such as checking out."
+"Separate views for scanning: check out, check in, review, and parts and software."
 </small>
 <small class="il-mod-hint">
 "Enable to configure"

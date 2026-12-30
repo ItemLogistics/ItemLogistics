@@ -325,7 +325,13 @@ two labels; what changed between the scan and the booking; a list without an ans
 `t-scan-views-review` covers Review, in both places: what is in check by check place, one entry decided as good, partly good or not good, with a
 machine and its parts; two people at once, a place that was deleted, a lost answer and a second press; what a scan does; a worklist that cannot be
 read or is longer than what is shown; and a phone in German, light and dark, with a camera or taking photos.
-All four use `scan-view-pages.mjs`.
+`t-scan-views-parts` covers Parts, in both places: the device before and after its parts, "This is the device" and the question after a booking,
+a box with two labels, a loop the server refuses, a client's machine, the question whether parts come back, the 10 minutes, "Install parts" on a
+card; Take Out by a scan and from the list of a device, with a part of a part, a lost one, one that is gone meanwhile and an item that is
+elsewhere as well; and a list without an answer.
+`t-scan-views-sides` covers what that view offers with Installed Parts or Software off, with and without something still installed; the software on a
+device, also when an answer is lost; how often a scan asks the server; and a phone in German with a camera. Both use `scan-parts-data.mjs`.
+All six use `scan-view-pages.mjs`.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

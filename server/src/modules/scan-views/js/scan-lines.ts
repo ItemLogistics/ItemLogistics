@@ -35,7 +35,7 @@ window.scanLines = function (box, look, on) {
             return [link];
         }
         if (!line.opens || !on.has(line.opens)) return [];
-        const why = on.barred(), go = h('button', { type: 'button', class: look.btn, 'data-line-open': line.opens }, t('Open {0}', on.called(line.opens)));
+        const why = on.barred(), go = h('button', { type: 'button', class: look.btn, 'data-line-open': line.opens }, line.opens === 'takeout' ? t('Take Out') : t('Open {0}', on.called(line.opens)));
         go.disabled = !!why;
         go.addEventListener('click', () => { const view = line.opens!; remove(line); on.open(view, line.code); });
         return [go, why ? h('div', { class: 'text-muted small w-100' }, why) : null];
@@ -71,7 +71,7 @@ window.scanLines = function (box, look, on) {
     // It would be a row now, but nobody scanned it since
     function judged(line: ScanLine, item: ItemStatus) {
         const is = on.judge(item);
-        Object.assign(line, { item, says: is.is === 'row' ? t('Not taken. Scan it again.') : is.says, opens: is.opens, order: is.order, isOnShelf: is.isOnShelf });
+        Object.assign(line, { item, says: is.says ?? t('Not taken. Scan it again.'), opens: is.opens, order: is.order, isOnShelf: is.isOnShelf });
         if (is.is === 'line') settle(line);
     }
     /** It is no longer on the shelf: what was sent about it is over, and would be another piece the next time it lies there. */
@@ -92,10 +92,10 @@ window.scanLines = function (box, look, on) {
             const line = lines.find((other) => other.key === key);
             if (line) remove(line);
         },
-        uncount(scan) {
-            const line = lines.find((other) => other.scans.includes(scan));
+        uncount(scan, key) {
+            const line = lines.find((other) => other.scans.includes(scan) && (scan !== null || other.key === key));
             if (!line) return false;
-            line.scans = line.scans.filter((other) => other !== scan);
+            line.scans.splice(line.scans.indexOf(scan), 1);
             if (line.scans.length === 0) remove(line);
             return true;
         },

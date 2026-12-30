@@ -1,5 +1,5 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
-// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs, scan-machine-form.test.mjs and scan-view-switch.test.mjs.
+// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs, scan-where-to.test.mjs, scan-install.test.mjs, scan-machine-form.test.mjs, scan-view-switch.test.mjs and scan-view-parts.test.mjs.
 import vm from 'node:vm';
 import { noQuantity, piecesFrom, webText } from './script-page.mjs';
 // An element as far as these scripts use it
@@ -159,7 +159,7 @@ export const GONE = {};
 export function whole(codes, { statuses = () => null, keep, install = false, views = false, more = {} } = {}) {
     const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
     const played = [], messages = [], cleared = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : found.machine ? { machines: [found.machine] } : { items: [found] };
-    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js', 'scan-keys.js', 'scan-messages.js', 'scan-camera.js', ...views.root ? ['scan-views.js', 'scan-lines.js', 'scan-in.js', 'scan-out.js', 'scan-review.js', 'scan-switch.js'] : [], 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
+    load(['client-pick.js', 'location-card.js', 'parts-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-machines.js', 'scan-list-core.js', 'scan-sending.js', 'scan-list.js', 'scan-keys.js', 'scan-messages.js', 'scan-camera.js', ...views.root ? ['scan-views.js', 'scan-lines.js', 'scan-in.js', 'scan-out.js', 'scan-review.js', 'scan-parts.js', 'scan-switch.js'] : [], 'scan-several.js', ...install ? ['install.js', 'machine-form.js'] : []], {
         setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
         performance: { now: () => ms.at }, piecesFrom, noQuantity, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
         fmtUtc: date => date.slice(0, 10), itemStatus: (id, unit) => { asked.push([id, unit && unit.id]); return Promise.resolve(statuses(id, unit)); },
@@ -214,7 +214,7 @@ export function whole(codes, { statuses = () => null, keep, install = false, vie
         box.listeners.click.forEach(listener => listener({ target }));
     };
     const rows = () => inRows().map(el => el.textContent);
-    return { page, box, scans, picked, who, job, type, empty, ms, asked, played, messages, cleared, alertBox, find, click, rows, button };
+    return { page, box, scans, field, picked, who, job, type, empty, ms, asked, played, messages, cleared, alertBox, find, click, rows, button };
 }
 // The keys of a scanner: gaps between the first keys, 8 ms between the others, then Enter
 export const scanned = (code, slow = [], first = 1000) => [...code, 'Enter'].map((key, i) => [key, i === 0 ? first : slow[i - 1] ?? 8]);

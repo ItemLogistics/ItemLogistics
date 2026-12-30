@@ -254,6 +254,7 @@ ${g.steps([
     html`Auf die große Schaltfläche tippen, zum Beispiel ${g.w('Install {0} in {1}', 3, 'Laptop T14 (S/N 5CG123)')}.`,
 ])}
 <p>Oder auf ${g.w('Scan several')} tippen, zuerst die Teile scannen und danach das Gerät in das Feld ${g.w('Where to')}. Die Nummer lässt sich dort auch eintippen; danach <kbd>Enter</kbd> drücken.</p>
+<p>Mit dem Modul ${g.w('Scan Views')} gibt es für den Einbau und Ausbau ${g.see('scan-tasks', 'eine eigene Ansicht')}.</p>
 <p>Ein Verbrauchsartikel, zum Beispiel Wärmeleitpaste, gilt beim Einbau als verbraucht.</p>
 <p>Teile, die in ein Gerät bei einem Kunden kommen, bleiben dort. Gibt der Kunde manche davon zurück, schaltet ein Administrator in den Einstellungen des Moduls ${g.w('Ask whether parts stay or come back')} ein. Die App fragt dann einmal für die ganze Liste, und ${g.path('Reports', 'Checked Out')} zeigt, was mit ${g.w('Expected back')} markiert ist. Ein solches Teil ist nie überfällig. Ist das Gerät wieder da, ist das Teil einfach darin eingebaut.</p>
 

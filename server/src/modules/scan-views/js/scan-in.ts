@@ -1,4 +1,4 @@
-// The chooser of the view Check In (#462): whether what is returned goes back into stock or needs a check, and at which check place. How a row takes
+// The chooser of the views Check In and Take Out (#462): whether what is returned or taken out goes back into stock or needs a check, and at which check place. How a row takes
 // its answer is in scan-list.js (answer, aim), what is booked in scan-list-core.js.
 //
 // The setting of the module only preselects. A choice is what somebody presses or scans: it counts for the rows that have no answer yet and for those still
@@ -37,7 +37,7 @@ window.scanIn = function ({ list, look, page, account, name }, box, on) {
         });
     }
 
-    const placeNow = () => list.view() === 'in' ? list.target()?.place ?? null : null;
+    const isBack = () => scanPieces.isBack(list.view()), placeNow = () => isBack() ? list.target()?.place ?? null : null;
     function targetOf(place: ScanTarget['place'] | null): ScanTarget | null {
         if (offered === null) return place ? { place } : {};
         const { places, returns } = offered;
@@ -47,7 +47,7 @@ window.scanIn = function ({ list, look, page, account, name }, box, on) {
     }
     /** The list goes by what is offered now. A booking without an answer stays as it was sent, and is caught up on after it. */
     function aim() {
-        if (list.view() !== 'in') return;
+        if (!isBack()) return;
         isLate = list.locked() !== '';
         if (isLate) return;
         const target = targetOf(placeNow());
@@ -93,7 +93,7 @@ window.scanIn = function ({ list, look, page, account, name }, box, on) {
             button('check', isStock === false, t('Needs a check'), offered.places.length === 1 ? offered.places[0]!.name : '', () => list.answer(false))), ...places ? [places] : []];
     }
     function draw() {
-        const isIn = list.view() === 'in';
+        const isIn = isBack();
         if (isIn && isLate && list.locked() === '') { aim(); }
         const now = !isIn ? '' : JSON.stringify([offered, failed, isReading && offered === null, list.answered(), placeNow(), isOpen, list.isChecking(), on.hasShelfLine(), list.locked() !== '']);
         if (now === drawn) return;
