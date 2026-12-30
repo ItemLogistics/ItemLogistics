@@ -322,7 +322,10 @@ scan window closed and opened again, also during a booking, each answer after te
 `t-scan-views-in` covers Check In, in both places: its setting; no, one, several and many check places, also when they change or cannot be
 read while the page is open; what a row gets and its own switch; a machine that comes back with its parts; what is on the shelf; a box with
 two labels; what changed between the scan and the booking; a list without an answer; the keyboard alone; and a phone in German with a camera.
-All three use `scan-view-pages.mjs`.
+`t-scan-views-review` covers Review, in both places: what is in check by check place, one entry decided as good, partly good or not good, with a
+machine and its parts; two people at once, a place that was deleted, a lost answer and a second press; what a scan does; a worklist that cannot be
+read or is longer than what is shown; and a phone in German, light and dark, with a camera or taking photos.
+All four use `scan-view-pages.mjs`.
 `t-parts-client` covers the machines in the window of a client (#11): the client's own and the filled ones on loan with their parts, one
 changed, given to another client and deleted by a Manager, two forms at once, a machine that somebody else changed meanwhile, each
 refusal with its reason, also that of deleting the client, a late

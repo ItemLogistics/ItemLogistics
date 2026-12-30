@@ -91,7 +91,7 @@ searchInput.addEventListener('input', () => {
     const typed = searchInput.value.trim();
     clearTimeout(liveTimer);
     if (typed.length > 1) liveTimer = setTimeout(() => showMatches(typed), 250);
-    else { if (scans.on()) scans.views?.scanned(); hideAllCards(); }
+    else { scans.views?.scanned(); hideAllCards(); }
 });
 
 async function showMatches(typed: string) {
@@ -99,8 +99,8 @@ async function showMatches(typed: string) {
     // Without an answer the page stays as it is. Somebody typed on meanwhile, or Enter started a lookup: that one counts
     if (!found || no !== lookupNo || searchInput.value.trim() !== typed) return;
     lookupNo++;
-    // In a list a choice goes into it, as a scan does: that changes no view
-    if (scans.on()) scans.views?.scanned(); else scans.views?.leave();
+    // In a list a choice goes into it, as a scan does, and in Review it opens: that changes no view
+    if (scans.on() || scans.views?.isReview()) scans.views?.scanned(); else scans.views?.leave();
     currentItem = null;
     if (found.length === 0) { hideAllCards(); return; }
     showPicker(found, null, typed);
@@ -111,7 +111,7 @@ async function showMatches(typed: string) {
 // Shows what was found: one item, a list to choose from, or "not found".
 function lookUp(find: Promise<Found | null>, query?: string) {
     if (scans.on()) { scans.take(find, query); return; }
-    scans.views?.leave();
+    if (scans.views?.reads(() => find, query ?? '')) { find.catch(() => { /* said there, or not taken */ }); hideAllCards(); return; }    // Review is open: it says what it is
     picked.touch();
     var no = ++lookupNo, at = scans.switches(), since = picked.hand();
     var before = unbooked;
@@ -290,8 +290,8 @@ function forget() {
 window.termReset = () => {
     clearTimeout(liveTimer);
     forget();
-    // A card over the list of a view: the list is there again
-    if (scans.on()) scans.views?.scanned();
+    // A card over a view: the view is there again
+    scans.views?.scanned();
     searchInput.value = '';
     searchInput.focus();
 };
@@ -322,7 +322,8 @@ var scans: ScanSeveral = scanSeveral($('term-list-box'),
             root: $('term-app'),
             card: function (found) { lookupNo++; if (found.machine) showMachine(found.machine); else loadItem(found as FoundItem); },
             bring: codeRead,
-            camera: function (isOn) { if (isOn) termStartScan(); else termStopScan(); }
+            camera: function (isOn, ignored) { if (isOn) termStartScan(ignored); else termStopScan(); },
+            cameraCode: function () { return cameraScan.no === lookupNo ? cameraScan.code : null; }
         },
         switched: function (on) {
             forget();

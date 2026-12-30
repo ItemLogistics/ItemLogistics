@@ -56,6 +56,58 @@ interface ScanViewsOffered {
     returns: 'ask' | 'stock' | 'check';
 }
 
+/** One entry of the worklist of Review: a piece with a serial number, or all of an item without one at one check place. */
+interface ScanWaiting {
+    /** The oldest record of it */
+    recordId: number;
+    itemId: number;
+    name: string;
+    sku: string | null;
+    quantity: number;
+    /** null: the check place was deleted. */
+    place: { id: number; name: string } | null;
+    since: string;
+    /** It is where its condition is kept. */
+    settled: boolean;
+    /** Its usual place, and the places that is in */
+    location: string | null;
+    locationIn?: string[];
+    notes: string | null;
+    unit?: { id: number; serialNumber: string; assetNumber?: string | null; condition?: PieceCondition | null };
+    /** How many pieces are inside */
+    parts?: number;
+    /** Who had it, or the machine it came out of; only when that is certain */
+    from?: string;
+}
+/** GET /api/scan/waiting: what is in check. total: of all entries, pieces: in all of them; places: where something can stay in check */
+interface ScanWaitingList extends Pick<ScanViewsOffered, 'places'> {
+    total: number;
+    pieces: number;
+    entries: ScanWaiting[];
+    conditions?: ConditionChoice[];
+}
+/** POST /api/scan/review; seen...: what the page showed */
+interface ScanReviewRequest {
+    requestId: string;
+    recordId: number;
+    quantity: number;
+    result: 'ok' | 'bad';
+    removeCondition: boolean;
+    conditionId: number | null;
+    locationId: number | null;
+    notes: string | null;
+    seenConditionId: number | null;
+    seenPlaceId: number | null;
+    seenNotes: string | null;
+}
+/** Its answer for what stays in check; for what is released it is that of a return. */
+interface ScanReviewed {
+    recordId: number;
+    place: { id: number; name: string } | null;
+    condition: PieceCondition | null;
+    notes: string | null;
+}
+
 /** 200 of POST /api/scan/move */
 interface ScanMoved {
     rows: number;

@@ -28,6 +28,8 @@ export const C = {
     /** When the piece "off" was written off */
     day: '2025-02-04',
     condition: ids(CONDITIONS), unit: ids(Object.keys(PIECES)),
+    /** The record of the piece in check */
+    inCheck: FIRST + WITH.indexOf('check'),
 };
 
 export function setUpConditions({ dataDir }) {

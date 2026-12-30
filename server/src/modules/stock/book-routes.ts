@@ -65,9 +65,9 @@ const LINK = { id: 'int', recordId: 'int' } as const;
 const recordOf = ({ db }: StockChange, { record, item }: Booked): Json => ({ ...(recordJson(record, item.name) as object), ...bookedInstalled(db, record), ...serviceJson(db)(record) });
 /**
  * Only the return of a piece that belongs to a kit has kitCheckoutId. That one and the return of a part from a machine (installed)
- * cannot be undone, so the page does not offer it.
+ * cannot be undone, so the page does not offer it. That of the view Review (modules/scan-views/routes.ts) is the same.
  */
-const returnOf = ({ db }: StockChange, { record, item, notesBefore }: Booked): Json => ({
+export const returnOf = ({ db }: StockChange, { record, item, notesBefore }: Booked): Json => ({
     ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }), ...bookedInstalled(db, record), ...serviceJson(db)(record),
     ...(notesBefore === undefined ? {} : { notesBefore }),
 });

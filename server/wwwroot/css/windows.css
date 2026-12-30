@@ -203,6 +203,7 @@ h3 + .il-ord-item { border-top: 0; }
    a card lies over its list. The colour of a view is never its only sign. */
 [data-view="out"], [data-scan-view="out"] .scan-now { --scan-tone: var(--il-accent); }
 [data-view="in"], [data-scan-view="in"] .scan-now { --scan-tone: var(--il-ok); }
+[data-view="review"], [data-scan-view="review"] .scan-now { --scan-tone: var(--il-warn); }
 [data-view="everything"], .scan-now { --scan-tone: var(--il-mute); }
 #scan-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
 #scan-tiles > h3 { grid-column: 1 / -1; margin: 0; }
@@ -211,7 +212,8 @@ h3 + .il-ord-item { border-top: 0; }
 .scan-tile > .bi { color: var(--scan-tone); font-size: 28px; line-height: 1; }
 :is(.scan-tile, .scan-one):hover { border-color: var(--scan-tone); background: var(--il-sunk); }
 :is(.scan-tile, .scan-one):focus-visible { outline: 3px solid var(--il-ring); outline-offset: 1px; }
-.scan-all { display: flex; gap: 8px; margin-bottom: 14px; }
+.scan-all { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.scan-all > .scan-one { flex-basis: auto; }    /* a long name gets more room than a short one */
 .scan-one { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 40px; padding: 6px 10px; border-radius: 8px; font-size: 15px; }
 .scan-one[aria-pressed="true"] { border-color: var(--il-accent); background: var(--il-pick); box-shadow: inset 0 0 0 1px var(--il-accent); }
 .scan-one > .bi { color: var(--scan-tone); }
@@ -220,9 +222,9 @@ h3 + .il-ord-item { border-top: 0; }
 .scan-now > .btn { margin-left: auto; }
 #scan-back > .btn { overflow-wrap: anywhere; white-space: normal; }
 /* While a view is chosen there is only the field. Inside one the switch of the page as ever and its line "For: ..." have no meaning */
-:is([data-scan-view="tiles"], [data-scan-view="out"], [data-scan-view="in"]) :is(#scan-list-btn, #scan-for, #term-list-btn, #term-for),
+:is([data-scan-view="tiles"], [data-scan-view="out"], [data-scan-view="in"], [data-scan-view="review"]) :is(#scan-list-btn, #scan-for, #term-list-btn, #term-for),
 [data-scan-view="tiles"] :is(#scanner-idle, #scanner-result),
-[data-scan-card] :is(#scan-list, #term-list),
+[data-scan-card] :is(#scan-list, #term-list, .scan-review),
 [data-scan-card] #scanner-result > .il-btn-quiet:last-child { display: none !important; }
 
 /* The chooser of Check In, above its list: back in stock or into check, and at which check place. Each row has its own switch */
@@ -245,6 +247,33 @@ h3 + .il-ord-item { border-top: 0; }
 .scan-ask { margin-top: 14px; padding: 12px; border: 1px solid var(--il-accent); border-radius: 8px; background: var(--il-pick); }
 .scan-ask-do { display: grid; gap: 8px; }
 .scan-ask-do > .btn { overflow-wrap: anywhere; white-space: normal; }
+/* Review: what is in check, by check place, and the entry that is open. It has no list and no button that books all */
+.scan-review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.scan-review-head > h3 { margin: 0; overflow-wrap: anywhere; }
+.scan-review-place { margin: 14px 0 6px; font-family: inherit; color: var(--il-mute); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.scan-review-entry { margin-bottom: 8px; border: 1px solid var(--il-line); border-radius: 8px; background: var(--il-sheet); }
+.scan-review-entry.is-open { border-color: var(--il-accent); box-shadow: inset 0 0 0 1px var(--il-accent); }
+.scan-review-name { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--il-ink); text-align: left; overflow-wrap: anywhere; }
+.scan-review-name:hover { background: var(--il-sunk); }
+.scan-review-name:focus-visible { outline: 3px solid var(--il-ring); outline-offset: 1px; }
+.scan-review-more { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--il-mute); font-size: 14px; }
+.scan-review-more [data-parts] > .bi { margin-right: 4px; }
+.scan-review [data-open] { padding: 0 12px 12px; }
+.scan-review-facts { display: grid; gap: 2px; margin-bottom: 12px; font-size: 14px; overflow-wrap: anywhere; }
+.scan-review-notes { white-space: pre-line; }
+.scan-review-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.scan-review-do > .btn { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.scan-review-do > .btn > .bi { margin-right: 6px; }
+.scan-review-much { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.scan-review-much > input { width: 96px; }
+.scan-review-bad { display: grid; gap: 12px; }
+.scan-review-label { display: block; margin-bottom: 4px; font-weight: 600; }
+.scan-review-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.scan-review-choices > .scan-one { flex: 0 1 auto; min-height: 44px; overflow-wrap: anywhere; }
+.scan-review-choices > .scan-one > .bi { color: var(--il-accent); }
+.scan-review-stays { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.scan-review > details { margin-top: 14px; }
+.scan-review > details > summary { margin-bottom: 6px; padding: 8px 0; font-weight: 600; }
 /* The button that books stays in reach: at the foot of what scrolls, above the keyboard of a phone (--scan-keyboard) and the edge of its screen */
 :is([data-scan-view="out"], [data-scan-view="in"]) [data-act="send"] { position: sticky; bottom: calc(max(var(--scan-keyboard, 0px), env(safe-area-inset-bottom)) + 8px); z-index: 2; }
 [data-scan-view="out"] .scan-ask:not(.d-none) ~ [data-act="send"] { position: static; }    /* the answers would lie below it */

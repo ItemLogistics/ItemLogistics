@@ -1,9 +1,11 @@
 // The scan views (#462) for the scripts of several pages: what a scan means in each (scan-views.js), what is not in the list
-// (scan-lines.js), the question about another client (scan-out.js), the chooser of Check In (scan-in.js) and the change between them
-// (scan-switch.js). "Everything" is no view of the list: it is the list as it always was, null.
+// (scan-lines.js), the question about another client (scan-out.js), the chooser of Check In (scan-in.js), the box of Review (scan-review.js) and
+// the change between them (scan-switch.js). "Everything" is no view of the list: it is the list as it always was, null.
 
 /** What a list is for, as the server knows it (server/src/stock/scan-view.ts). */
 type ScanView = 'out' | 'in' | 'install' | 'takeout';
+/** What a page shows once something is chosen. Review has no list. */
+type ScanMode = ScanView | 'review' | 'everything';
 
 /** What a scan is in a view: in the list, not in it, only a note, chosen (who gets it, or the check place), or one of several to choose from. */
 interface ScanJudged {
@@ -101,6 +103,39 @@ interface ScanInHandlers {
     use(place: number): void;
     /** Whether a line in "Not in the list" waits for a place */
     hasShelfLine(): boolean;
+    /** What the server offers; null: it could not be read. */
+    said(offered: ScanViewsOffered | null): void;
+}
+
+/** The box of the view Review. */
+interface ScanReview {
+    open(): void;
+    close(): void;
+    /** What is in check can have changed. */
+    again(): void;
+    /** A code was scanned or typed. find: looks it up */
+    take(find: () => Promise<Found | null>, query: string): void;
+    /** Something is typed or chosen and not saved, or a decision has no answer. */
+    isDirty(): boolean;
+}
+interface ScanReviewHandlers extends Pick<ScanLinesHandlers, 'has' | 'called' | 'open'> {
+    /** A card lies over the view. */
+    isCard(): boolean;
+    /** Shows an item, or one piece of it, on that card. */
+    details(id: number, unit?: { id: number } | null): void;
+}
+/** What is chosen and typed for the open entry. undefined: as it is */
+interface ScanReviewForm {
+    /** "Not OK" was pressed. */
+    isBad: boolean;
+    /** null: there is only one piece. all: as many as there were */
+    quantity: HTMLInputElement | null;
+    all: number;
+    note: HTMLInputElement;
+    conditionId: number | null | undefined;
+    placeId: number | undefined;
+    /** Somebody chose the place, not only its condition did. */
+    isPlaceChosen: boolean;
 }
 
 /** The question about a client scanned while the rows are for somebody else. */
@@ -125,7 +160,10 @@ interface ScanPageViews {
     card(found: FoundItem | FoundMachine): void;
     /** Looks a code up as if it was scanned one at a time. */
     bring(code: string): void;
-    camera(isOn: boolean): void;
+    /** ignored: a code before the camera that was read already */
+    camera(isOn: boolean, ignored?: string): void;
+    /** The code the camera read, if nothing was scanned since; null: none */
+    cameraCode(): string | null;
 }
 
 /** How the page is opened: by a tap on "Scan", by its address, by "Scan several"; null: to add something or for what comes next in it. */
@@ -138,6 +176,9 @@ interface ScanSwitch {
     closed(): void;
     /** One thing is looked up, one at a time: that is today's window, for this time. */
     leave(): void;
+    /** The same for a code or a name that is looked up now. True: Review is open and takes it, and the page shows nothing itself. */
+    reads(find: () => Promise<Found | null>, query: string): boolean;
+    isReview(): boolean;
     /** Why the list of Everything cannot be used now, '' when it can */
     barred(): string;
     /** To Everything for this time. False: it cannot, and that was said. */
@@ -175,7 +216,7 @@ interface ScanSwitch {
     /** After that: whoever waited for it is next. */
     booked(): void;
     failed(): void;
-    /** How many scans are not in the list */
+    /** How many scans are not in the list, and whether something in Review is not saved: the page is not loaded again then */
     size(): number;
 }
 /** What "Scan several" gives them. */

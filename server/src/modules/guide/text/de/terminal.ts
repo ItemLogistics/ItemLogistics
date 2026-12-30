@@ -123,6 +123,7 @@ ${g.part(null, 'Eine Ansicht wählen')}
 ${g.table(['Ansicht', 'Wofür sie da ist'], [
     [g.w('Check Out'), 'Viele Artikel an eine Person ausgeben'],
     [g.w('Check In'), 'Viele Artikel zurücknehmen, ins Lager oder in Prüfung'],
+    [g.w('Review'), 'Über zurückgegebene Artikel einzeln entscheiden: in Ordnung oder nicht'],
     [g.w('Everything'), html`Scannen wie ohne dieses Modul: ${g.w('One at a time')} oder ${g.see('scan-several', g.w('Scan several'))}, wo das Regal oder der Kunde entscheidet, was passiert`],
 ])}
 <p>Beim nächsten Mal öffnet sich dieselbe Ansicht. Jedes Gerät merkt sie sich für jedes Konto. Zum Wechseln auf eine andere Ansicht tippen, auf dem Handy auf ${g.w('Other view')}. Ein Scan wechselt die Ansicht nie.</p>
@@ -149,6 +150,18 @@ ${g.steps([
 <p>Die erste Wahl gilt auch für die vorher gescannten Artikel, eine spätere nur für die folgenden. Der Prüfplatz ist immer einer für die ganze Liste. Ohne ${g.see('check-places', 'einen Prüfplatz')} gibt es nichts zu wählen, und alles geht an seinen festen Platz zurück.</p>
 <p>Ein Artikel, der nicht ausgeliehen ist, wird keine Zeile. Mit ${g.w('From the shelf into check')} kann er trotzdem an den Prüfplatz. Ein Gerät kommt mit den Teilen zurück, die darin eingebaut sind.</p>
 <p>Was zuerst gewählt ist, legt ein Administrator unter ${g.path('Settings', 'Modules', 'Scan Views')} fest: ${g.w('Ask each time')}, ${g.w('Back in stock')} oder ${g.w('Needs a check')}.</p>
+
+${g.part(null, 'Zurückgegebene Artikel prüfen')}
+<p>${g.w('Review')} zeigt alles, was in Prüfung ist, nach Prüfplatz geordnet. Was am längsten wartet, steht oben. Die Ansicht gibt es, solange ${g.see('check-places', 'ein Prüfplatz')} festgelegt oder etwas in Prüfung ist.</p>
+${g.steps([
+    html`${g.w('Review')} öffnen.`,
+    'Einen Artikel scannen oder darauf tippen. Er öffnet sich ganz oben und zeigt, seit wann er wartet, wer ihn hatte, seine Notiz und wie viele Teile eingebaut sind.',
+    html`Ist er in Ordnung, auf ${g.w('OK, back to stock')} tippen. Er ist sofort wieder verfügbar, mit den Teilen, die darin eingebaut sind.`,
+    html`Sonst auf ${g.w('Not OK')} tippen. Einen Zustand oder einen anderen Prüfplatz wählen oder eine Notiz eintragen und auf ${g.w('Save')} tippen. Er bleibt in Prüfung.`,
+])}
+<p>Jede Entscheidung wird sofort gebucht. Ein Scan entscheidet nie etwas. Bei mehreren Stück ohne Seriennummer eintragen, wie viele in Ordnung sind.</p>
+<p>Hat der Artikel einen Zustand, wird gewählt, ob er ihn behält: ${g.w('OK, remove "{0}"', 'Defekt')} oder ${g.w('OK, keep "{0}"', 'Defekt')}. ${g.w('Undo')} stellt einen Artikel wieder in Prüfung. Wurde ein Zustand entfernt, gibt es das nicht.</p>
+<p>Das Etikett eines Prüfplatzes zeigt nur, was dort ist, ein zweiter Scan davon wieder alles. Was schon dort liegt, wo sein Zustand aufbewahrt wird, steht ganz unten unter ${g.w('Set aside with a condition')}.</p>
 
 ${g.part(null, 'Was nicht in der Liste steht')}
 <p>Manche Scans passen nicht, etwa ein schon ausgeliehener Artikel, ein Kit oder ein unbekannter Code. Unter der Liste stehen sie bei ${g.w('Not in the list')}, mit dem Grund. Die anderen Artikel lassen sich buchen, und die Namen bleiben danach stehen. Das Kreuz entfernt einen.</p>

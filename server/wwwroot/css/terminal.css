@@ -65,6 +65,10 @@ body { overflow: hidden auto; }
 /* On a phone the views of the bar have their icon above the name, as the longest German one has no room beside it */
 @media (max-width: 599.98px) { .scan-all > .scan-one { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: .95rem; } }
 .scan-line, .scan-ask { font-size: 1.1rem; border-radius: 14px; }
+.scan-review { font-size: 1.1rem; }
+.scan-review :is(.scan-review-place, .scan-review-more, .scan-review-facts) { font-size: 1rem; }
+.scan-review-entry, .scan-review-name { border-radius: 14px; }
+.scan-review-choices > .scan-one { min-height: 56px; }
 .term-co-item { font-size: 1.05rem; }
 /* A part in a machine: its text is long, the button goes below it */
 .term-co-item[data-record] > .btn { margin-left: auto; }

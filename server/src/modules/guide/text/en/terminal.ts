@@ -123,6 +123,7 @@ ${g.part(null, 'Choose a view')}
 ${g.table(['View', 'What it is for'], [
     [g.w('Check Out'), 'Hand out many items to one person'],
     [g.w('Check In'), 'Take back many items, back in stock or into check'],
+    [g.w('Review'), 'Decide about returned items one by one: good, or not'],
     [g.w('Everything'), html`Scanning as without this module: ${g.w('One at a time')} or ${g.see('scan-several', g.w('Scan several'))}, where the shelf or the client decides what happens`],
 ])}
 <p>The next time the same view opens. Each device keeps it for each account. To change it, tap another view, or ${g.w('Other view')} on a phone. A scan never changes the view.</p>
@@ -149,6 +150,18 @@ ${g.steps([
 <p>The first choice also counts for the items scanned before it, a later one only for those that follow. The check place is always one for the whole list. Without a ${g.see('check-places', 'check place')} there is nothing to choose, and everything goes back to its usual place.</p>
 <p>An item that is not checked out is no row. With ${g.w('From the shelf into check')} it can go to the check place all the same. A device comes back with the parts in it.</p>
 <p>An Admin can set what is chosen at first, under ${g.path('Settings', 'Modules', 'Scan Views')}: ${g.w('Ask each time')}, ${g.w('Back in stock')} or ${g.w('Needs a check')}.</p>
+
+${g.part(null, 'Check returned items')}
+<p>${g.w('Review')} shows everything that is in check, by check place, with what has waited longest at the top. It is offered while there is a ${g.see('check-places', 'check place')} or something is in check.</p>
+${g.steps([
+    html`Open ${g.w('Review')}.`,
+    'Scan an item, or tap it. It opens at the top, and says since when it waits, who had it, its note and how many parts are inside.',
+    html`If it is good, tap ${g.w('OK, back to stock')}. It is available again at once, with the parts in it.`,
+    html`If not, tap ${g.w('Not OK')}. Choose a condition or another check place, or write a note, and tap ${g.w('Save')}. It stays in check.`,
+])}
+<p>Each decision is booked at once. A scan never decides anything. Of several pieces without a serial number, enter how many are good.</p>
+<p>If the item has a condition, choose whether it keeps it: ${g.w('OK, remove "{0}"', 'Defective')} or ${g.w('OK, keep "{0}"', 'Defective')}. ${g.w('Undo')} puts an item back into check. It is not offered once a condition was removed.</p>
+<p>The label of a check place shows only what is there, and a second scan of it shows everything again. Items that already lie where their condition is kept are at the bottom, under ${g.w('Set aside with a condition')}.</p>
 
 ${g.part(null, 'What is not in the list')}
 <p>Some scans do not fit, such as an item that is already checked out, a kit or an unknown code. They are named below the list under ${g.w('Not in the list')}, with the reason. The other items can be booked, and the names stay there afterwards. The cross removes one.</p>

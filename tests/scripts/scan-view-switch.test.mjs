@@ -30,7 +30,7 @@ function opened(codes, { places = [BENCH], returns = 'ask', moves = [], device =
         }
     };
     const root = element(), views = { root, card() {}, bring() {}, camera() {} };
-    const byId = id => at[id] ??= Object.assign(element(), id === 'scan-tiles' ? { querySelectorAll: () => tiles } : {});
+    const byId = id => at[id] ??= root.appendChild(Object.assign(element(), id === 'scan-tiles' ? { querySelectorAll: () => tiles } : {}));
     const p = whole(codes, { statuses: id => Object.values(codes).find(item => item.id === id) ?? null, keep: KEPT, views, more: { ...more, byId } });
     const all = el => [el, ...el.children.flatMap(all)], by = (name, value) => all(p.box).filter(el => name in el.attributes && (value === undefined || el.attributes[name] === value));
     const next = () => new Promise(resolve => setTimeout(resolve, 5)), press = async el => { assert.ok(el && !el.disabled, 'it can be pressed'); el.listeners.click.forEach(listener => listener({ target: el })); await next(); };

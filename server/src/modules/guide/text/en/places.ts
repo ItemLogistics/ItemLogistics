@@ -141,7 +141,7 @@ ${g.steps([
     html`Click ${g.w('OK, back to stock')}.`,
     'Put the piece back at its usual place.',
 ])}
-<p>Or scan the item and then the label of a shelf. The button then says, for example, ${g.w('Check finished. Usual place stays {0}', 'Shelf A3')}. If the piece is missing, an Admin or Manager clicks ${g.w('Mark Lost')}. If it is broken, leave it there and give it a ${g.see('conditions', 'condition')}, or write it off, see ${g.see('broken-pieces')}.</p>
+<p>Or scan the item and then the label of a shelf. The button then says, for example, ${g.w('Check finished. Usual place stays {0}', 'Shelf A3')}. For many pieces in a row there is the view ${g.see('scan-tasks', g.w('Review'))}. If the piece is missing, an Admin or Manager clicks ${g.w('Mark Lost')}. If it is broken, leave it there and give it a ${g.see('conditions', 'condition')}, or write it off, see ${g.see('broken-pieces')}.</p>
 ${g.note(html`${g.w('Move to {0}', 'Shelf A3')} only changes the usual place. It does not release anything.`)}
 <p><strong>How the pieces count:</strong> they belong to the total, but are neither available nor checked out. The item, the overview and the reports show them as ${g.w('In check')}. The label of the check place, when scanned, shows what waits there.</p>
 <p>While something is in check at a check place, or was marked as lost from there, it cannot be deleted or turned off. During that time it can only be merged with another check place.</p>`,

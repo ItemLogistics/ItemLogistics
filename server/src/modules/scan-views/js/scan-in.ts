@@ -28,8 +28,8 @@ window.scanIn = function ({ list, look, page, account, name }, box, on) {
             const old = t('This page is out of date. Reload it and try again.');
             showToast(old, 'warning');
             throw old;
-        }).then((answer) => answer.json() as Promise<ScanViewsOffered>).then((answer) => { if (no === readNo) offered = answer; },
-            (message) => { if (no === readNo) failed = typeof message === 'string' ? message : t('Action failed.'); }).then(() => {
+        }).then((answer) => answer.json() as Promise<ScanViewsOffered>).then((answer) => { if (no !== readNo) return; offered = answer; on.said(answer); },
+            (message) => { if (no !== readNo) return; failed = typeof message === 'string' ? message : t('Action failed.'); if (offered === null) on.said(null); }).then(() => {
             if (no !== readNo) return;
             isReading = false;
             aim();

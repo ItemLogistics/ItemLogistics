@@ -145,7 +145,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerClientReadRoutes(app, db);
     registerClientHistoryRoutes(app, db, texts, now);
     registerScanRoutes(app, db, texts, now, log);
-    registerScanViewRoutes(app, db);
+    registerScanViewRoutes(app, db, texts, now, log);
     // One cache log for both, so a broken LookupCache is one line, not one a module
     const lookupOptions = { db, lookups: options.outbound ?? null, texts, now, cacheLog: new CacheLog(log) };
     registerLookupRoutes(app, lookupOptions);

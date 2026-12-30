@@ -72,4 +72,7 @@ export default withoutCsrf([
 
     // The shared label sizes of the Barcode Sheet (#14); modules.json lists it for reports too
     { name: 'label-sizes-bad-body', module: 'labels', method: 'POST', path: '/api/label-sizes', json: {} },
+
+    // Off in the seed; with the module on: server/test/scan-views-routes.test.ts
+    { name: 'scan-review-off', module: 'scan-views', method: 'POST', path: '/api/scan/review', json: {} },
 ]);

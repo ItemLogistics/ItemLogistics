@@ -97,7 +97,7 @@ export const setAsideOf = (db: Db, item: number): { readonly order: OrderRef; re
     .map((r) => ({ order: orderIn(r)!, quantity: int32(r['Pieces'], 'Quantity') })).sort((a, b) => a.order.id - b.order.id);
 
 /** The open records that are in check at a place, or were when it was deleted: "r". What is set aside in a prepared order is none of them. */
-const IN_CHECK = `"CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id" ${BELONGS('r')}
+export const IN_CHECK = `"CheckRecords" AS "m" INNER JOIN "CheckoutRecords" AS "r" ON "m"."CheckoutRecordId" = "r"."Id" ${BELONGS('r')}
     WHERE "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 AND "o"."Id" IS NULL`;
 
 /** How many pieces of an item are in check at all places. */
@@ -111,6 +111,9 @@ export const inCheckByItem = (db: Db): Map<number, number> =>
 
 /** Whether anything is in check, also at a place that was deleted since. */
 export const isAnyInCheck = (db: Db): boolean => get(db, `SELECT 1 WHERE EXISTS (SELECT 1 FROM ${IN_CHECK})`) !== undefined;
+
+/** Whether a piece in check lies at the standard location of its condition (#455), so that nobody has to look at it: 1 or 0. "u" is the piece, "n" its condition, "p" the check place. */
+export const IS_SETTLED = 'CASE WHEN "u"."RetiredAt" IS NULL AND "n"."LocationId" = "p"."Id" THEN 1 ELSE 0 END';
 
 /** Joins a checkout record ("i" is its alias) to its mark: "Marked" is not NULL when it is in check, "CheckName" the location, and orderIn the prepared order. */
 export const MARK_COLUMNS = `"m"."CheckoutRecordId" AS "Marked", "p"."Name" AS "CheckName", ${ORDER_COLUMNS}`;

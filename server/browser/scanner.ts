@@ -285,7 +285,10 @@ window.doManualSearch = () => {
 // Shows what `find` returns: one item, a list to choose from, or "not found". barcode: what a new item gets if nothing has it
 function lookUp(title: string, query: string, search: () => Promise<Found | null>, barcode: string | null = null): void {
     if (listOn()) { scans!.take(search(), query); return; }
-    scans?.views?.leave();
+    if (scans?.views?.reads(search, query)) {    // Review is open: it says what it is
+        if (!cameraReading) showScanPart('scanner-idle', true);    // the next label can be read without a decision about this one
+        return;
+    }
     picked.touch();
     windowUsed = performance.now();
     letGoPassed();
@@ -404,7 +407,8 @@ var scans: ScanSeveral | null = listBox && scanSeveral!(listBox,
                 if (found.machine) showMachine(found.machine); else loadItemStatus(found as FoundItem);
             },
             bring: lookupBarcode,
-            camera: function (isOn) { if (!isOn) cameraOff(true); else if (!cameraReading) cameraOn(); }
+            camera: function (isOn, ignored) { if (!isOn) cameraOff(true); else if (!cameraReading) cameraOn(ignored); },
+            cameraCode: function () { return cameraScan.no === lookupNo ? cameraScan.code : null; }
         },
         switched: function (on) {
             lookupNo++;

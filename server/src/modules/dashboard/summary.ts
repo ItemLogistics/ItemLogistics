@@ -18,7 +18,7 @@ import { isBlank } from '../../lib/dotnet-case.ts';
 import { moment } from '../../lib/ef-date.ts';
 import { today } from '../../lib/zone.ts';
 import { activityLog, type LogEntry } from '../../activity/log.ts';
-import { holderInEnglish, inCheckByItem, MARK_COLUMNS, markJoin, orderIn, type Holder, type OrderRef } from '../../stock/check-places.ts';
+import { holderInEnglish, inCheckByItem, IS_SETTLED, MARK_COLUMNS, markJoin, orderIn, type Holder, type OrderRef } from '../../stock/check-places.ts';
 import { flag, intOrNull, linkOf, textOrNull, type MachineRef } from '../../stock/dto.ts';
 import { expiryDue, isOverdueAfter, kitsOut, maintenanceDue, type DatedItem } from '../../stock/due.ts';
 import { asideByItem } from '../../stock/order-lines.ts';
@@ -208,7 +208,7 @@ function checkout(r: Row): Checkout {
 const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId",
         "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", "u"."SerialNumber", "s"."Name" AS "OwnShelf",
         "c"."InstalledInUnitId", "c"."InstalledInClientMachineId", ${MARK_COLUMNS}, CASE WHEN "kc"."CheckedInAt" IS NULL AND "kc"."IsLost" = 0 THEN "kc"."ServiceId" ELSE "c"."ServiceId" END AS "ServiceId",
-        CASE WHEN "u"."RetiredAt" IS NULL AND "n"."LocationId" = "p"."Id" THEN 1 ELSE 0 END AS "IsSettled"
+        ${IS_SETTLED} AS "IsSettled"
     FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"
     LEFT JOIN "ItemUnits" AS "u" ON "u"."Id" = "c"."UnitId" LEFT JOIN "Locations" AS "s" ON "s"."Id" = "u"."LocationId"
     LEFT JOIN "Conditions" AS "n" ON "n"."Id" = "u"."ConditionId"`;

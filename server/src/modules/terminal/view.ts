@@ -221,6 +221,7 @@ export function terminalPage(ctx: PageContext): Html {
     <script src="${a.asset('/js/scan-lines.js')}"></script>
     <script src="${a.asset('/js/scan-out.js')}"></script>
     <script src="${a.asset('/js/scan-in.js')}"></script>
+    <script src="${a.asset('/js/scan-review.js')}"></script>
     <script src="${a.asset('/js/scan-switch.js')}"></script>` : ''}
     <script src="${a.asset('/js/terminal-item.js')}"></script>
     <script src="${a.asset('/js/terminal-kits.js')}"></script>
