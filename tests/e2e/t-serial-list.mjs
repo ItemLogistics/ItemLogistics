@@ -1,5 +1,5 @@
 // t-serial-list.mjs <port>: pieces with a serial number in "Scan several" (#10): the label of the item and serial numbers in one
-// list, out, back, into check and onto a shelf; a box with both labels counts once; a piece that may have been out before it got
+// list, out, back, into check and onto a shelf; a box with both labels counts once, out and back; a piece that may have been out before it got
 // its number asks where it was; a booking without an answer, reloaded and discarded, still knows its piece; the scan window, and German;
 // a number two items share, chosen on the Terminal; and on both pages a camera (its barcode detector is replaced) that reads two boxes.
 import { open, launch, ok, summary, until, settled, watchCalls, apiPost, out, holds } from './lib.mjs'; import { openDb } from './db.mjs';
@@ -15,7 +15,7 @@ const add = (name, sku, quantity) => {
     values (?, ?, 1, ?, 0, 0, 0, 0, 'Home Shelf', 0, 0, 0, 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`, name, sku, quantity);
   return db('select Id from InventoryItems where SKU=?', sku)[0].Id;
 };
-const drill = add('Serial Drill', 'SER-1', 5), saw = add('Serial Saw', 'SER-2', 2), lamp = add('Serial Lamp', 'SER-3', 3), box = add('Serial Box', 'SER-4', 3), tray = add('Serial Tray', 'SER-5', 2);
+const drill = add('Serial Drill', 'SER-1', 5), saw = add('Serial Saw', 'SER-2', 2), lamp = add('Serial Lamp', 'SER-3', 3), box = add('Serial Box', 'SER-4', 3), tray = add('Serial Tray', 'SER-5', 2), radio = add('Serial Radio', 'SER-6', 2);
 const { browser, page } = await open(port, { locale: 'en-US', onContext: watchCalls }); await holds(page.context());
 const errors = [], watch = p => { p.on('pageerror', e => errors.push(e.message)); return p; }; watch(page);
 const number = async (item, serial) => { const r = await apiPost(page, '/api/inventory/units/add', { itemId: item, serialNumber: serial }); ok(r.ok(), `${serial} has a number`, r.ok() ? '' : await r.text()); return (await r.json()).id; };
@@ -67,6 +67,16 @@ ok(await l.button() === 'Check out 1 to Ben' && (await l.row('Less by 1').innerT
 await l.scan('SER-2'); ok(await l.button() === 'Scan the serial number' && await l.box.locator('[data-act=send]').isDisabled(), 'another label of an item whose pieces all have a number', (await l.rows()).join(' | '));
 await page.screenshot({ path: shots + 'serial.png' });
 await l.scan('SW-Y'); await l.send(); ok(await until(() => held(saw) === 'Ben 1 SW-X, Ben 1 SW-Y'), 'two boxes, two pieces', held(saw));
+
+// The same box comes back, into stock and into check, whichever label is read first; its item has no piece without a number on the shelf
+await number(radio, 'RD-1'); await number(radio, 'RD-2');
+for (const codes of [['SER-6', 'RD-1'], ['RD-1', 'SER-6']]) for (const [to, button, after] of [[[], 'Return 1', ''], [[code(returns)], 'Put 1 into check at Returns', '@Returns 1 RD-1']]) {
+  await l.scan('RD-1'); await l.to('Ben'); await l.send(); ok(await until(() => held(radio) === 'Ben 1 RD-1'), 'the box is out', held(radio));
+  await l.scan(...codes, ...to);
+  ok(await l.button() === button && await l.box.locator('[data-act=send]').isEnabled() && await l.row('Less by 1').count() === 1, `${codes.join(', ')}: both labels come back as one`, (await l.rows()).join(' | '));
+  await l.send(); ok(await until(() => held(radio) === after), `booked: ${button}`, held(radio));
+  if (after) { await l.scan('RD-1'); await l.send(); ok(await until(() => held(radio) === ''), 'released', held(radio)); }
+}
 
 // Lent before the numbers: the row asks, and the answer is linked and booked
 ok((await apiPost(page, '/api/inventory/checkout', { itemId: lamp, checkedOutBy: 'Cem', clientId: null, quantity: 2, notes: null, jobNumber: null })).ok(), 'lent without a number');

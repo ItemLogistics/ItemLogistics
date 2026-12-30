@@ -115,6 +115,40 @@ test('a row by SKU is lowered by the pieces in the list as far as it is short, a
     assert.equal(count([{ ...row(item, 0), less: 1 }, row(piece())], shelfB), 1);
 });
 
+// A row that is only a line under its pieces asks for nothing: it once kept the button off, as its own piece had not been scanned
+test('a box with both labels comes back, or goes anywhere else, wherever its piece is and whatever else is out', () => {
+    const machine = { machine: { key: 'c1', text: 'Server 1', clientItemId: 1 } }, lent = { state: 'out', record: out(1, 'Anna') };
+    const buttons = [[null, 'Return 1'], [shelfB, 'Put 1 on Shelf B'], [returns, 'Put 1 into check at Returns']];
+    for (const [where, item, unit] of [
+        ['none on the shelf', { availableQuantity: 0, activeCheckouts: [out(1, 'Anna', { unit: { id: 1, serialNumber: 'FXC' } })], serials: { active: 1, withoutNumber: 0, outWithout: 0 } }, lent],
+        ['others with a number on the shelf', { availableQuantity: 2, activeCheckouts: [out(1, 'Anna', { unit: { id: 1, serialNumber: 'FXC' } })], serials: { active: 3, withoutNumber: 0, outWithout: 0 } }, lent],
+        ['its piece in check', { availableQuantity: 0, activeCheckouts: [inCheck(1, { unit: { id: 1, serialNumber: 'FXC' } })], serials: { active: 1, withoutNumber: 0, outWithout: 0 } }, { state: 'check', record: inCheck(1) }]
+    ]) for (const isFirst of [true, false]) for (const [target, text] of buttons) {
+        if (unit.state === 'check' && target === returns) continue;    // it is there already, and says so
+        const rows = [row(drill(item)), row(piece(unit, item))];
+        if (!isFirst) rows.reverse();
+        lower(rows, target);
+        const label = rows.find(r => !r.item.unit);
+        assert.deepEqual([label.quantity, label.less], [0, 1], where);
+        assert.deepEqual([rows.map(r => meaning(r, target).problem || '').join(''), buttonText(rows, target)], ['', text], `${where}, ${JSON.stringify(target)}`);
+        // A second label is a second box, and still waits for its number
+        const more = [row(drill(item), 2), row(piece(unit, item))];
+        lower(more, target);
+        assert.ok(meaning(more[0], target).problem || meaning(more[0], target).kind === 'move', `${where}: a second label is not forgotten`);
+    }
+    // What is in check at that place already is not what the label means; what is in check elsewhere can be
+    const both = { availableQuantity: 0, activeCheckouts: [out(1, 'Anna', { unit: { id: 1, serialNumber: 'FXC' } }), inCheck(2)], serials: { active: 1, withoutNumber: 0, outWithout: 1 } };
+    for (const [target, quantity, text] of [[returns, 0, 'Put 1 into check at Returns'], [second, 1, 'Put 2 into check at Second'], [null, 1, 'Return 2'], [shelfB, 1, 'Put 2 on Shelf B']]) {
+        const list = [row(drill(both)), row(piece(lent, both))];
+        lower(list, target);
+        assert.deepEqual([list[0].quantity, buttonText(list, target), list.some(r => meaning(r, target).problem)], [quantity, text, false], JSON.stringify(target));
+    }
+    const rows = [row(drill({ availableQuantity: 1, serials: { active: 1, withoutNumber: 0, outWithout: 0 } })), row(piece({}, { availableQuantity: 1, serials: { active: 1, withoutNumber: 0, outWithout: 0 } }))];
+    lower(rows, machine);
+    assert.equal(rows[0].quantity, 0);
+    assert.ok(!meaning(rows[0], machine).problem, 'into a machine');
+});
+
 // The list itself: DRL is the label of the item, FXC and B are stickers of its pieces
 const box = (withoutNumber = 0, outWithout = 0, more = {}) => {
     const item = { availableQuantity: 5, serials: { active: 3, withoutNumber, outWithout }, ...more };
