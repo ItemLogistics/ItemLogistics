@@ -191,7 +191,7 @@ function kept(column: Column, name: string, change: Change, rows: Rows, facts: F
 }
 
 /** The column that says which piece a row is about. */
-const PIECES: Readonly<Record<string, string>> = { ItemUnits: 'SerialNumber', CheckoutRecords: 'UnitId', DeviceSoftware: 'UnitId' };
+const PIECES: Readonly<Record<string, string>> = { ItemUnits: 'SerialNumber', CheckoutRecords: 'UnitId', DeviceSoftware: 'UnitId', Seals: 'UnitId' };
 
 /** The serial number of that piece now, for a changed row in which this column stays as it is; null for a loan without one. */
 function pieceOf(change: Change, rows: Rows): string | null {

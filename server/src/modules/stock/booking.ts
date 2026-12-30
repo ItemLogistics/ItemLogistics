@@ -6,7 +6,7 @@
 //   2. the body: one over MAX_BYTES 413 without being parsed; the JSON null 400 empty; one that cannot be read, or has a field of the wrong type, 400 {"error": ...}
 //      (#80, was a 500)
 //   3. the booking (src/stock) in one transaction: its answer as JSON, or 200 without a body. A rule that says no answers
-//      400 with its text as text/plain, and one that asks first 409 (unit-routes.ts, book-routes.ts); a database busy or held back to the
+//      400 with its text as text/plain, and one that asks first 409 (unit-routes.ts, book-routes.ts, stock/seal-rules.ts); a database busy or held back to the
 //      end answers 503, nothing booked; so does a request sent on more than 12 s ago, or without that time (guard.ts bookingTime)
 import type { Context, Hono } from 'hono';
 import { whoOf } from '../../audit/who.ts';
@@ -18,7 +18,7 @@ import { bookingTime, refused } from '../../lib/guard.ts';
 import { bindBody, isJsonNull, type Bound, type Fields } from '../../lib/json-body.ts';
 import { errorText } from '../../log.ts';
 import { isBusy, type Log } from '../../signin/store.ts';
-import { bookStock, Question, Refused, type StockChange } from '../../stock/change.ts';
+import { bookStock, Question, Refused, type SealAsked, type StockChange } from '../../stock/change.ts';
 import { language, user } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
 
@@ -70,6 +70,7 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
                 error: error.message, ask: error.ask, ...(error.quantity === undefined ? {} : { quantity: error.quantity }),
                 ...(error.choices === undefined ? {} : { choices: error.choices.map((choice) => ({ ...choice })) }),
                 ...(error.which === undefined ? {} : { pieces: error.which.pieces.map((piece) => ({ ...piece })), ...(error.which.must ? { must: true } : {}) }),
+                ...(error.seal === undefined ? {} : { seal: sealJson(error.seal) }),
             }, 409);
             if (error instanceof Refused) return refusal(c, error.message);
             if (!isBusy(error)) throw error;
@@ -77,6 +78,9 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
             return jsonError(c, 503, t('The data is in use right now. Nothing was booked. Try again.'));
         }
     });
+
+/** The seal a refusal is about, with the check places to choose from when it asks for one. */
+export const sealJson = ({ places, ...seal }: SealAsked): Json => ({ ...seal, ...(places === undefined ? {} : { places: places.map((place) => ({ ...place })) }) });
 
 /** Results.Text(message, "text/plain") with 400: the item window and the Terminal show the body as it is. */
 export const refusal = (c: Context, message: string): Response => c.body(message, 400, { 'Content-Type': 'text/plain' });

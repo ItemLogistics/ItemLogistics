@@ -16,6 +16,8 @@ import { CONSUMABLE, KIT, REUSABLE } from '../../stock/items.ts';
 import { count, kitLabel, kitOutOr, setsKitsAside, uncounted, type KitOut, type Usage } from './kit-count.ts';
 import { insertRecord } from '../../stock/record-rows.ts';
 import { atLeastOne, setCheckedOut, setCounters } from '../../stock/records.ts';
+import { freeSealed } from '../../stock/seal-read.ts';
+import { refuseSealed, sealedText } from '../../stock/seal-rules.ts';
 import { serviceFor } from '../../stock/services.ts';
 
 // ---- the members of a kit ----
@@ -82,12 +84,19 @@ export interface CheckOutKit {
     readonly serviceId?: number | null;
 }
 
-/** The members of which less is there than so many kits take, as the API writes them. */
-const shortages = (members: readonly KitPart[], kits: number): Json[] => members
-    .map((m) => ({ m, required: Math.min(m.perKit * kits, INT_MAX) }))
-    .filter(({ m, required }) => m.available < required)
-    .map(({ m, required }) => ({
-        componentItemId: m.item.id, name: m.item.name, itemType: m.item.type === REUSABLE ? REUSABLE : CONSUMABLE, required, available: m.available,
+/** How many pieces of a member a kit can take by count: a sealed one (#460) never goes that way. */
+const freeOf = ({ db }: StockChange, item: StockItem): number => availableOf(item) - (item.type === REUSABLE ? freeSealed(db, item) : 0);
+
+/**
+ * The members of which less is there than so many kits take, as the API writes them. sealed: how many of the available ones are sealed, with the line
+ * that says so, only when that alone makes it too few: the page of the kit shows them as available.
+ */
+const shortages = (change: StockChange, members: readonly KitPart[], kits: number): Json[] => members
+    .map((m) => ({ m, required: Math.min(m.perKit * kits, INT_MAX), sealed: m.item.type === REUSABLE ? freeSealed(change.db, m.item) : 0 }))
+    .filter(({ m, required, sealed }) => m.available - sealed < required)
+    .map(({ m, required, sealed }) => ({
+        componentItemId: m.item.id, name: m.item.name, itemType: m.item.type === REUSABLE ? REUSABLE : CONSUMABLE, required, available: m.available - sealed,
+        ...(m.available < required ? {} : { sealed, sealedText: sealedText(change, sealed) }),
     }));
 
 interface Taking extends Borrower {
@@ -122,7 +131,7 @@ export function checkOutKit(change: StockChange, input: CheckOutKit): Json {
     atLeastOne(change, input.quantity);
     const kit = kitOr(change, input.kitId);
     if (kit.members.length === 0) throw new Refused(change.t('This kit has no items. Add members before checking it out.'));
-    const short = shortages(kit.members, input.quantity);
+    const short = shortages(change, kit.members, input.quantity);
     if (short.length > 0 && !(kit.allowPartial && input.allowPartialFallback))
         return { completed: false, needsConfirmation: true, allowPartial: kit.allowPartial, shortages: short };
 
@@ -134,7 +143,7 @@ export function checkOutKit(change: StockChange, input: CheckOutKit): Json {
     const taking: Taking = { ...borrower, kit, kitCheckoutId, job, notes: input.notes, serviceId };
     for (const member of kit.members) {
         const item = itemById(change.db, member.item.id)!;
-        const quantity = Math.min(member.perKit * input.quantity, availableOf(item));
+        const quantity = Math.min(member.perKit * input.quantity, freeOf(change, item));
         if (quantity <= 0) continue;
         if (item.type === REUSABLE) takeReusable(change, item, quantity, taking);
         else if (item.type === CONSUMABLE) takeConsumable(change, item, quantity, taking);
@@ -147,9 +156,11 @@ export function checkOutKit(change: StockChange, input: CheckOutKit): Json {
 
 /** Closes the records of the kit's members that are still open, back into the stock or lost. */
 function closeRecords(change: StockChange, out: KitOut, lost: boolean): void {
-    for (const row of all(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."KitCheckoutId" = ? AND "r"."CheckedInAt" IS NULL
-        AND "r"."IsLost" = 0 ORDER BY "r"."Id"`, int(out.id))) {
-        const record = recordRow(row);
+    const records = all(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."KitCheckoutId" = ? AND "r"."CheckedInAt" IS NULL
+        AND "r"."IsLost" = 0 ORDER BY "r"."Id"`, int(out.id)).map(recordRow);
+    // Nobody is asked about a seal here, nor where a broken one goes
+    if (!lost) for (const record of records) refuseSealed(change, record);
+    for (const record of records) {
         run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = ?, "IsLost" = ? WHERE "Id" = ?', change.at, int(lost ? 1 : 0), int(record.id));
         const item = itemById(change.db, record.itemId);
         if (item === null || item.type !== REUSABLE) continue;

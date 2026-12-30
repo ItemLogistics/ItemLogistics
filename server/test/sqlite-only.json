@@ -19,6 +19,7 @@
     "db-restore-signins.test.ts": "migrate --for-restore ends the sign-ins of a SQLite file",
     "db-safety.test.ts": "the copy before a migration, the locks and the damage of a SQLite file",
     "db-schema-file.test.ts": "schema/sqlite/current.sql against a file the migrator makes",
+    "db-seals.test.ts": "the migration of the seals on a SQLite file; postgres-seals.test.ts has PostgreSQL",
     "db-search.test.ts": "the migrator makes the full-text index of SQLite again",
     "db-services.test.ts": "the migration of the contracts on a SQLite file; postgres-services.test.ts has PostgreSQL",
     "db-software.test.ts": "the migration of the software on a SQLite file; postgres-software.test.ts has PostgreSQL",

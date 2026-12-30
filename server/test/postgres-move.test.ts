@@ -29,7 +29,9 @@ test('a file with rows in every table is moved: the same rows, numbers, sign-ins
             UPDATE CheckoutRecords SET ServiceId = 1 WHERE Id = 1; UPDATE KitCheckouts SET ServiceId = 7;
             INSERT INTO SoftwareEntries (Name, Version, Seats, LicenceKey, EndsOn, RemindDays, CheckEvery, CheckUnit, NextCheckOn, CheckedOn, CheckedBy, EndSeenFor, Notes, CreatedAt, UpdatedAt)
                 VALUES ('Büro "X"', '13', 10, '-----BEGIN' || char(13, 10) || 'ä''ß	=' || char(10) || '-----END', '2027-01-31', 60, 1, 1, '2027-01-01', '2026-12-01', 'ada', '2027-01-31', 'a' || char(10) || 'b', '2026-12-20 08:00:00', '2026-12-20 08:00:00');
-            INSERT INTO DeviceSoftware (SoftwareId, UnitId, CreatedAt) VALUES (1, 1, '2026-12-20 08:00:00'); UPDATE Categories SET HasSoftware = 1 WHERE Id = 1`), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
+            INSERT INTO DeviceSoftware (SoftwareId, UnitId, CreatedAt) VALUES (1, 1, '2026-12-20 08:00:00'); UPDATE Categories SET HasSoftware = 1 WHERE Id = 1;
+            INSERT INTO Seals (UnitId, Number, NumberKey, SealedAt, SealedBy, LookedAt, LookedBy, EndedAt, EndedBy, Outcome, TouchedAt) VALUES
+                (1, 'Süß-1', 'SÜß-1', '2026-12-20 08:00:00', 'ada', '2026-12-21 08:00:00', 'kim', '2026-12-22 08:00:00', 'kim', 'Broken', '2026-12-22 09:00:00'), (99, 'a-2', 'A-2', '2026-12-20 08:00:00', 'ada', '2026-12-20 08:00:00', 'ada', NULL, NULL, NULL, NULL)`), address = testDatabase(t), env = { ITEMLOGISTICS_DATABASE: address, ITEMLOGISTICS_DATA: data };
     noteOf(file);
     const before = rowsOf(file), numbers = numbersIn(file), check = await command(['audit', 'check', '--db', file]);
     const tables = new Set(before.map((line) => line.split(' ')[1]));
@@ -197,7 +199,7 @@ test('only a stopped server, an empty database and a file of this release', onPo
     refused(at('text.db'), /^the file cannot be used: /);
     writeFileSync(at('empty.db'), '');
     refused(at('empty.db'), /^the file has no tables of the app$/);
-    refused(file, /^the file has the tables of v0006_software, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: [...MIGRATIONS, companies] });
+    refused(file, /^the file has the tables of v0007_seals, and this release those of v0002_companies: start this release once with the file, or run migrate --db <file>, and move it then$/, { migrations: [...MIGRATIONS, companies] });
     currentDb(at('changed.db'));
     onFile(at('changed.db'), (db) => db.exec('ALTER TABLE Tags ADD COLUMN Mine TEXT'));
     refused(at('changed.db'), /^the tables of the file are not those of this release: table Tags$/);

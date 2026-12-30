@@ -36,6 +36,7 @@ export const BY_ITSELF = {
     'server/src/db/v0004-prepared-orders.ts': 'a migration, which has a part for each database',
     'server/src/db/v0005-client-services.ts': 'a migration, which has a part for each database',
     'server/src/db/v0006-software.ts': 'a migration, which has a part for each database',
+    'server/src/db/v0007-seals.ts': 'a migration, which has a part for each database',
     'server/src/db/postgres/': 'the translator, which names what it refuses, and the connections to PostgreSQL',
     'server/src/postgres/': 'the thread that talks to PostgreSQL, with settings of PostgreSQL',
     'server/src/db/db.ts :: hasTable': 'asks each database about its tables in its own way',

@@ -296,6 +296,7 @@ const LOG_TEXTS: Readonly<Record<number, string>> = {
     4: 'ea66bc4b0a76',
     5: '24e101c6a697',
     6: 'c07f227a8f91',
+    7: '8e285eca24c3',
 };
 test('the full-text search has the languages it was told, and gets a new index when one of their texts changes', () => {
     const line = "'Max' checked out 2x 'Bohrer'";

@@ -13,7 +13,7 @@
 // with a client or not as the machine they are in was with one then.
 import { Refused, type StockChange } from './change.ts';
 import { intoCheck, namedGroup, tooMany } from './check.ts';
-import { marksOf, sameMark } from './check-places.ts';
+import { isMarked, marksOf, sameMark } from './check-places.ts';
 import type { RecordRow } from './dto.ts';
 import { groupWithout, openGroups, recordFor, type Group } from './groups.ts';
 import { refuseCircle } from './install.ts';
@@ -191,10 +191,32 @@ function groupOf(change: StockChange, item: StockItem, piece: Unit, recordId: nu
     return leftOf(change, item.id, group, before.at);
 }
 
-/** The record of a group becomes the one of the piece: that which was found for it before the list (beforeList), else the one it names. */
-export function linkIn(change: StockChange, item: StockItem, piece: Unit, { records }: Group, recordId: number | null, before: Before): RecordRow {
-    const { record } = before.free.get(piece.id)!, back = lastBack(change.db, piece.id), fit = records.filter((r) => fits(back, r));
-    return linkUnit(change, item, records.find((r) => r.id === record) ?? fit.find((r) => r.id === recordId) ?? fit[0] ?? records[0]!, piece.id);
+/** The record of a group that becomes the one of the piece: that which was found for it before the list (beforeList), else the one it names. */
+function recordIn({ db }: StockChange, piece: Unit, { records }: Group, recordId: number | null, before: Before): RecordRow {
+    const { record } = before.free.get(piece.id)!, back = lastBack(db, piece.id), fit = records.filter((r) => fits(back, r));
+    return records.find((r) => r.id === record) ?? fit.find((r) => r.id === recordId) ?? fit[0] ?? records[0]!;
+}
+
+/** It gets the piece. */
+export const linkIn = (change: StockChange, item: StockItem, piece: Unit, group: Group, recordId: number | null, before: Before): RecordRow =>
+    linkUnit(change, item, recordIn(change, piece, group, recordId, before), piece.id);
+
+/**
+ * The record a row about a piece will take back from a person or out of a machine, before anything of the list is booked: that of the piece, or the one
+ * without a number it is on. null: it comes from the shelf or a check, or the booking will ask or refuse. into: the machine it goes into.
+ */
+export function returnOf(change: StockChange, item: StockItem, piece: Unit, recordId: number | null, before: Before | null, into: Machine | null): RecordRow | null {
+    const open = openRecordOf(change.db, piece.id);
+    if (open !== null) return open.isLost || (recordId !== null && recordId !== open.id) || isMarked(change.db, open.id) ? null : open;
+    if (before === null || !before.free.has(piece.id)) return null;
+    try {
+        const group = groupOf(change, item, piece, recordId, before, into);
+        return group === null || group.mark !== null ? null : recordIn(change, piece, group, recordId, before);
+    } catch (error) {
+        // Only what the booking says itself, which reads and writes nothing here that ends the change
+        if (error instanceof Refused) return null;
+        throw error;
+    }
 }
 
 /** Back, into check or onto a shelf (null: where it belongs); the kit checkout the piece came back from, if any. */
@@ -225,22 +247,48 @@ export function returnUnit(change: StockChange, item: StockItem, row: UnitRow, p
     return record?.kitCheckoutId ?? null;
 }
 
-/** The piece of a row that goes into a machine, and the open record it comes from (null: the shelf). */
-export function pieceToInstall(change: StockChange, item: StockItem, row: UnitRow, machine: Machine, before: Before | null): { readonly piece: Unit; readonly record: RecordRow | null } {
-    const { db } = change, piece = pieceIn(change, item, row), open = openRecordOf(db, piece.id), what = itemText(item, { unit: piece });
-    const already = (): Refused => new Refused(change.t('{0} is already installed in {1}.', what, machine.text));
+const alreadyIn = ({ t }: StockChange, what: string, machine: Machine): Refused => new Refused(t('{0} is already installed in {1}.', what, machine.text));
+
+/** The open record of a piece that goes into a machine; null: it has none. Refused when it cannot go in from there, or that machine is inside it. */
+function openToInstall(change: StockChange, item: StockItem, piece: Unit, recordId: number | null, machine: Machine): RecordRow | null {
+    const open = openRecordOf(change.db, piece.id), what = itemText(item, { unit: piece });
     refuseCircle(change, piece.id, what, machine);
-    if (open !== null) {
-        if (!open.isLost && sameMachine(open.installedIn, machine.ref)) throw already();
-        // Lost, or somewhere else than the row says
-        if (open.isLost || (row.recordId !== null && row.recordId !== open.id)) refuseUnlessFree(change, piece);
-        refuseSetAside(change, item, open);
-        return { piece, record: open };
+    if (open === null) return null;
+    if (!open.isLost && sameMachine(open.installedIn, machine.ref)) throw alreadyIn(change, what, machine);
+    // Lost, or somewhere else than the row says
+    if (open.isLost || (recordId !== null && recordId !== open.id)) refuseUnlessFree(change, piece);
+    refuseSetAside(change, item, open);
+    return open;
+}
+
+/** Whether the booking will refuse to install a piece because of where it is, or where the machine is. record: what returnOf found for it. */
+export function cannotInstall(change: StockChange, item: StockItem, piece: Unit, recordId: number | null, record: RecordRow | null, machine: Machine): boolean {
+    if (record !== null && sameMachine(record.installedIn, machine.ref)) return true;
+    try {
+        openToInstall(change, item, piece, recordId, machine);
+        return false;
+    } catch (error) {
+        if (error instanceof Refused) return true;
+        throw error;
     }
+}
+
+/** A piece that goes into a machine, with its open record. */
+export interface Part { readonly piece: Unit; readonly open: RecordRow | null }
+
+/** The piece of a row that goes into a machine; refused when it is known already that it cannot. */
+export function partOf(change: StockChange, item: StockItem, row: UnitRow, machine: Machine): Part {
+    const piece = pieceIn(change, item, row);
+    return { piece, open: openToInstall(change, item, piece, row.recordId, machine) };
+}
+
+/** The same with the open record it comes from (null: the shelf), which is now that of the piece. */
+export function pieceToInstall(change: StockChange, item: StockItem, row: UnitRow, { piece, open }: Part, machine: Machine, before: Before | null): { readonly piece: Unit; readonly record: RecordRow | null } {
+    if (open !== null) return { piece, record: open };
     // An item with an active piece has a Before
     const group = groupOf(change, item, piece, row.recordId, before!, machine);
     if (group === null) return { piece: refuseUnlessTakeable(change, item, piece), record: null };
-    if (sameMachine(group.machine, machine.ref)) throw already();
+    if (sameMachine(group.machine, machine.ref)) throw alreadyIn(change, itemText(item, { unit: piece }), machine);
     return { piece, record: linkIn(change, item, piece, group, row.recordId, before!) };
 }
 

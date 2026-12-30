@@ -429,6 +429,21 @@ CREATE TABLE "SchemaMigrations" (
     "AppliedAt" TEXT NOT NULL
 );
 
+CREATE TABLE "Seals" (
+    "Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "UnitId" INTEGER NOT NULL,
+    "Number" TEXT NOT NULL,
+    "NumberKey" TEXT NOT NULL,
+    "SealedAt" TEXT NOT NULL,
+    "SealedBy" TEXT NOT NULL,
+    "LookedAt" TEXT NOT NULL,
+    "LookedBy" TEXT NOT NULL,
+    "EndedAt" TEXT NULL,
+    "EndedBy" TEXT NULL,
+    "Outcome" TEXT NULL,
+    "TouchedAt" TEXT NULL
+);
+
 CREATE VIRTUAL TABLE "SearchCheckouts" USING fts5("Who", "Job", "Notes", tokenize = 'trigram case_sensitive 1');
 
 CREATE VIRTUAL TABLE "SearchItems" USING fts5("Name", "Sku", "More", "Product", "Hazard", "Serials", "Who", "Job", "Notes", tokenize = 'trigram case_sensitive 1');
@@ -657,6 +672,10 @@ CREATE INDEX "IX_ScanRequests_CreatedAt" ON "ScanRequests" ("CreatedAt");
 
 CREATE UNIQUE INDEX "IX_ScanRequests_UserId_RequestId" ON "ScanRequests" ("UserId", "RequestId");
 
+CREATE UNIQUE INDEX "IX_Seals_NumberKey" ON "Seals" ("NumberKey");
+
+CREATE INDEX "IX_Seals_UnitId" ON "Seals" ("UnitId");
+
 CREATE INDEX "IX_SearchQueue_Part" ON "SearchQueue" ("Part");
 
 CREATE INDEX "IX_Sessions_EndedAt" ON "Sessions" ("EndedAt");
@@ -779,3 +798,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0003_conditions', '
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0004_prepared_orders', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0005_client_services', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0006_software', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('v0007_seals', '2000-01-01 00:00:00');

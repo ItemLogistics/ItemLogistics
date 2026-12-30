@@ -16,6 +16,7 @@ const BOOKINGS: ReadonlySet<string> = new Set([
     'CheckOut', 'CheckIn', 'CheckInUndone', 'CheckStart', 'CheckDone', 'Lost', 'Found', 'WriteOff', 'Consume', 'Restock', 'LocationChanged',
     'KitCheckOut', 'KitCheckIn', 'KitLost', 'KitReconcile', 'MaintenanceOut', 'MaintenanceReturn', 'PartIn', 'PartOut',
     'UnitLinked', 'UnitAdded', 'UnitRemoved', 'UnitRenamed', 'UnitRestored', 'UnitMoved', 'AssetNumberChanged', 'ConditionChanged', 'SetAside', 'PutBack', 'HandedOver',
+    'SealPut', 'SealBroken', 'SealOpened', 'SealIntactAgain', 'SealWrongNumber',
 ]);
 const EVENTS: ReadonlyMap<string, Kind> = new Map([
     ...['Login', 'SignedOut', 'SignInFailed', 'PasswordResetRequested'].map((action) => [action, 'accounts'] as const),

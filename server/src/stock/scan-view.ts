@@ -21,10 +21,14 @@ const VIEWS = ['out', 'in', 'install', 'takeout'] as const;
 export type ScanView = (typeof VIEWS)[number];
 const isView = (view: string): view is ScanView => (VIEWS as readonly string[]).includes(view);
 
-const outOfDate = ({ t }: StockChange): Refused => new Refused(t('This page is out of date. Reload it and try again.'));
+/** What no page of ours sends */
+export const outOfDate = ({ t }: StockChange): Refused => new Refused(t('This page is out of date. Reload it and try again.'));
 
-/** Whether the pieces of a row go back to their usual place although the list goes to a check place. */
-export const goesToStock = (view: ScanView | null, row: ScanRow): boolean => view !== null && row.toStock === true;
+/**
+ * Whether the pieces of a row go back to their usual place although the list goes to a check place. Without a view it counts only for a sealed piece that
+ * comes back with its seal intact (#460, seal-return.ts).
+ */
+export const goesToStock = (view: ScanView | null, row: ScanRow): boolean => row.toStock === true && (view !== null || row.sealIntact === true);
 
 /** Where the list goes, by its view. That a check place still is one, and that a machine still exists, is asked where the target is read (move.ts). */
 function targetFits(view: ScanView, { rows, locationId, check, to, clientId, intoUnitId, intoClientMachineId }: ScanList): boolean {

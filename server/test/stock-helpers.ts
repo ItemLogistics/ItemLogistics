@@ -28,9 +28,11 @@ export interface Counters {
 export function stock(t: { after(fn: () => void): void }) {
     const file = signinDb(t);
     const access = accessTo(file);
+    /** What time a booking has that names none: each one is step later than the one before. */
+    const clock = { now: NOW, step: 0 };
     const item = (id: number) => rows(file, 'SELECT * FROM InventoryItems WHERE Id = ?', id)[0]!;
     return {
-        file, access, item,
+        file, access, item, clock,
         reusable: (name: string, quantity: number, sku: string | null = null): number => {
             const id = addItem(file, name, { quantity, type: REUSABLE });
             sql(file, 'UPDATE InventoryItems SET CheckedOutCount = 0, LostCount = 0, OutForMaintenanceCount = 0, SKU = ? WHERE Id = ?', sku, id);
@@ -54,8 +56,10 @@ export function stock(t: { after(fn: () => void): void }) {
             sql(file, `INSERT INTO Clients (Id, Number, FirstName, LastName, CreatedAt, UpdatedAt)
                 VALUES (?, ?, ?, ?, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`, id, number, first, last),
         /** Books on the tests' clock. */
-        book: <T>(body: (change: StockChange) => T, options: { actor?: Who; batch?: boolean; access?: DbAccess; now?: number } = {}): Promise<T> =>
-            bookStock(options.access ?? access, options.actor ?? ALEX, english, () => options.now ?? NOW, body, { request: null, batch: options.batch ?? false }),
+        book: <T>(body: (change: StockChange) => T, options: { actor?: Who; batch?: boolean; access?: DbAccess; now?: number } = {}): Promise<T> => {
+            clock.now += clock.step;
+            return bookStock(options.access ?? access, options.actor ?? ALEX, english, () => options.now ?? clock.now, body, { request: null, batch: options.batch ?? false });
+        },
         counters: (id: number): Counters => {
             const r = item(id);
             return { quantity: Number(r['Quantity']), checkedOut: Number(r['CheckedOutCount'] ?? 0), lost: Number(r['LostCount'] ?? 0) };

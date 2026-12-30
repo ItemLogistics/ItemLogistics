@@ -89,7 +89,8 @@ test('the kind of every action the app stores, about the thing it is stored with
     const table: Readonly<Record<Kind, Readonly<Record<string, string>>>> = {
         stock: {
             InventoryItem: 'CheckOut CheckIn CheckInUndone CheckStart CheckDone Lost Found WriteOff Consume Restock LocationChanged KitCheckOut KitCheckIn KitLost KitReconcile '
-                + 'MaintenanceOut MaintenanceReturn PartIn PartOut UnitLinked UnitAdded UnitRemoved UnitRenamed UnitRestored UnitMoved AssetNumberChanged ConditionChanged SetAside PutBack HandedOver',
+                + 'MaintenanceOut MaintenanceReturn PartIn PartOut UnitLinked UnitAdded UnitRemoved UnitRenamed UnitRestored UnitMoved AssetNumberChanged ConditionChanged SetAside PutBack HandedOver '
+                + 'SealPut SealBroken SealOpened SealIntactAgain SealWrongNumber',
             PreparedOrder: 'Created Updated Deleted OrderCreated OrderChanged OrderReady OrderEnded',
         },
         items: { InventoryItem: 'Created Updated Deleted CategoryChanged TypeConverted KitComponentLinked KitComponentQuantity KitComponentUnlinked MaintenanceSchedule TagAdded TagRemoved', '': 'ItemsImported' },
